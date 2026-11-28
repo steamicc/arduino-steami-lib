@@ -28,12 +28,32 @@ struct AccelerometerCalibration {
 
 class SteamiConfig {
    public:
+    /// Why the last save() failed. The config zone is flash: save() has to erase it before it
+    /// writes it, so a write that fails after the erase leaves the zone empty or partial. The
+    /// settings stay in memory: call save() again.
+    enum class SaveError : uint8_t {
+        NONE,            // the last save() succeeded, or save() was never called
+        NO_CONFIG_ZONE,  // no bridge, or a DAPLink firmware without the zone: zone not touched
+        TOO_LARGE,       // the JSON does not fit in the zone: zone not touched
+        ERASE_FAILED,    // the erase failed: the zone may be partly erased
+        WRITE_FAILED,    // the zone was erased, then the write failed: it is empty or partial
+    };
+
     explicit SteamiConfig(SteamiDaplinkBridge& bridge);
 
     // --- Lifecycle / persistence ---
     bool begin();
     bool load();
+    /// Erase the zone, then write the current JSON. Every check that can fail without touching
+    /// the zone (bridge, config zone, size) runs before the erase. On false, lastSaveError()
+    /// says why.
     bool save();
+    SaveError lastSaveError() const;
+    /// A short English sentence for `error`, e.g. for Serial.println().
+    static const char* saveErrorText(SaveError error);
+    /// True for the errors after which the stored settings may be lost (ERASE_FAILED,
+    /// WRITE_FAILED): save() again before the board is reset.
+    static bool saveErrorMayHaveEmptiedZone(SaveError error);
     void clear();
     /// True when no value is set: what load() gives for an empty zone, but also when the
     /// first read of the zone failed. Check it before save() replaces a zone.
@@ -104,6 +124,7 @@ class SteamiConfig {
     };
 
     SteamiDaplinkBridge* _bridge;
+    SaveError _lastSaveError = SaveError::NONE;
 
     bool _hasBoardRevision = false;
     int32_t _boardRevision = 0;

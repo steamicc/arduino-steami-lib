@@ -71,21 +71,63 @@ bool SteamiConfig::load() {
 
     return true;
 }
+
 bool SteamiConfig::save() {
+    // The zone is flash: it cannot be rewritten without an erase, so save() cannot know the
+    // write succeeds before erasing. Everything that can fail without touching the zone is
+    // checked first.
     if (_bridge == nullptr) {
+        _lastSaveError = SaveError::NO_CONFIG_ZONE;
         return false;
     }
 
     String json;
     if (!serializeJson(json) || json.length() >= STEAMI_CONFIG_MAX_SIZE) {
+        _lastSaveError = SaveError::TOO_LARGE;
+        return false;
+    }
+
+    if (!_bridge->hasConfigZone()) {
+        _lastSaveError = SaveError::NO_CONFIG_ZONE;
         return false;
     }
 
     if (!_bridge->clearConfig()) {
+        _lastSaveError = SaveError::ERASE_FAILED;
         return false;
     }
 
-    return _bridge->writeConfig(reinterpret_cast<const uint8_t*>(json.c_str()), json.length());
+    if (!_bridge->writeConfig(reinterpret_cast<const uint8_t*>(json.c_str()), json.length())) {
+        _lastSaveError = SaveError::WRITE_FAILED;
+        return false;
+    }
+
+    _lastSaveError = SaveError::NONE;
+    return true;
+}
+
+SteamiConfig::SaveError SteamiConfig::lastSaveError() const {
+    return _lastSaveError;
+}
+
+const char* SteamiConfig::saveErrorText(SaveError error) {
+    switch (error) {
+        case SaveError::NONE:
+            return "saved";
+        case SaveError::NO_CONFIG_ZONE:
+            return "no DAPLink config zone, nothing written";
+        case SaveError::TOO_LARGE:
+            return "the settings do not fit in the config zone, nothing written";
+        case SaveError::ERASE_FAILED:
+            return "the erase of the config zone failed, the zone may be partly erased";
+        case SaveError::WRITE_FAILED:
+            return "the write failed after the erase, the config zone is empty or partial";
+    }
+    return "unknown error";
+}
+
+bool SteamiConfig::saveErrorMayHaveEmptiedZone(SaveError error) {
+    return error == SaveError::ERASE_FAILED || error == SaveError::WRITE_FAILED;
 }
 
 void SteamiConfig::clear() {

@@ -48,6 +48,10 @@
 //
 // `nackReadConfigFrom` NACKs every READ_CONFIG from that one on (0 is the
 // first READ_CONFIG received): an I2C error in the middle of a readConfig().
+//
+// `failWrites` makes every write task fail, CLEAR_CONFIG included.
+// `failConfigWrites` makes only WRITE_CONFIG fail, so CLEAR_CONFIG still
+// erases the zone: a save() that loses the stored settings.
 class FakeDaplinkBridge : public I2CDevice {
    public:
     static constexpr uint8_t WHO_AM_I = 0x01;
@@ -207,6 +211,7 @@ class FakeDaplinkBridge : public I2CDevice {
     size_t clearFlashCommands = 0;
     bool legacyFirmware = false;
     bool failWrites = false;
+    bool failConfigWrites = false;
     bool hung = false;
     size_t nackAfterReadSector = 0;
     size_t readSectorCommands = 0;
@@ -364,7 +369,7 @@ class FakeDaplinkBridge : public I2CDevice {
             error |= ERROR_BAD_PARAM;
             return;
         }
-        if (failWrites || offset + length > ZONE_SIZE) {
+        if (failWrites || failConfigWrites || offset + length > ZONE_SIZE) {
             error |= ERROR_CMD_FAILED;
             return;
         }

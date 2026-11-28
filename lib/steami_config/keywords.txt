@@ -2,9 +2,13 @@ SteamiConfig	KEYWORD1
 TemperatureCalibration	KEYWORD1
 MagnetometerCalibration	KEYWORD1
 AccelerometerCalibration	KEYWORD1
+SaveError	KEYWORD1
 begin	KEYWORD2
 load	KEYWORD2
 save	KEYWORD2
+lastSaveError	KEYWORD2
+saveErrorText	KEYWORD2
+saveErrorMayHaveEmptiedZone	KEYWORD2
 clear	KEYWORD2
 isEmpty	KEYWORD2
 setBoardRevision	KEYWORD2
