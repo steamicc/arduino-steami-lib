@@ -415,7 +415,9 @@ their "unavailable" value without any bus traffic and without printing again.
     waiting samples, then blocks until `count` new ones (16 per millisecond)
     arrived.
   * When the stream stops while the driver runs, the next reading restarts it
-    once and waits for its first window. After `powerOff()` or `end()` made
+    once and waits for its first window. When the stream does not come back,
+    that reading gives `NAN`, prints `E10` and `status()` becomes
+    `NOT_RESPONDING`. After `powerOff()` or `end()` made
     through `steamiImp34dt05()`, the readings give `NAN`, `0` or `false`
     without restarting it, until the next `begin()`. `Steami.end()` stops the
     microphone too, and `begin()` starts it again.

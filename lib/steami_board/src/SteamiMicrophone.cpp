@@ -98,9 +98,12 @@ SteamiIMP34DT05* SteamiMicrophone::liveDriver() {
         return nullptr;  // stopped by end(), Steami.end() or the accessor: no restart
     }
     if (!mic->isAlive()) {
-        // Running, but the DMA interrupt no longer delivers blocks: restart the stream once.
+        // Running, but the DMA interrupt no longer delivers blocks: restart the stream once,
+        // through the probe of a fresh handle, so a stream that stays silent reports E10 and
+        // leaves the object NOT_RESPONDING, as MicroPython does.
         mic->end();
-        if (!mic->begin()) {
+        _handle = SteamiHandle(_handle.board(), kInfo);
+        if (!_handle.begin()) {
             return nullptr;
         }
         _waitFirst = true;  // the restart forgets the level: wait for its first window

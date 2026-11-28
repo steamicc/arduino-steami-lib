@@ -534,12 +534,20 @@ void test_relaunch_when_not_alive(void) {
     TEST_ASSERT_TRUE(waited >= startBlocks + 100U);
     TEST_ASSERT_TRUE(driver->isAlive());
 
-    // A stream that does not come back: NAN, then no further restart while stopped.
+    // A stream that does not come back: NAN and E10, as MicroPython, then no further restart.
     feeding = false;
     delay(60);
+    lines.clear();
     TEST_ASSERT_TRUE(isnan(mic.read()));
     TEST_ASSERT_FALSE(driver->isRunning());
+    assertStatus(SteamiStatus::NOT_RESPONDING, mic.status());
+    TEST_ASSERT_FALSE(mic.isAvailable());
+    TEST_ASSERT_EQUAL_STRING("no answer", mic.error());
+    TEST_ASSERT_FALSE(lines.empty());
+    TEST_ASSERT_EQUAL_STRING(kE10, lines.back().c_str());
+    TEST_ASSERT_EQUAL_UINT32(1, countContaining("(E10)"));
     TEST_ASSERT_EQUAL_UINT32(0, elapsed([&] { TEST_ASSERT_TRUE(isnan(mic.read())); }));
+    TEST_ASSERT_EQUAL_UINT32(1, countContaining("(E10)"));
 }
 
 void test_steami_end_stops_microphone(void) {
