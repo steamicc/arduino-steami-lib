@@ -61,6 +61,35 @@ SteamiConfig* openConfig() {
     return &storedConfig;
 }
 
+// save() erases the config zone, then writes it: when the write fails after the erase, the
+// zone is left empty or partial, and the settings it held are lost unless they are saved again.
+// They are still in memory, so save again before giving up. True once saved.
+bool saveConfig(SteamiConfig& config) {
+    for (uint8_t attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+            delay(200);
+            Serial.println("Saving again...");
+        }
+        if (config.save()) {
+            return true;
+        }
+        const SteamiConfig::SaveError error = config.lastSaveError();
+        Serial.print("\nSave failed: ");
+        Serial.print(SteamiConfig::saveErrorText(error));
+        Serial.println(".");
+        if (!SteamiConfig::saveErrorMayHaveEmptiedZone(error)) {
+            Serial.println("The config zone was not changed: nothing saved.");
+            return false;
+        }
+    }
+    Serial.println(
+        "The config zone may now be empty: the settings it held (board name, revision, "
+        "calibrations) are lost and must be saved again. Run this sketch again; if it reports "
+        "that the zone does not hold valid JSON, erase the zone first "
+        "(SteamiDaplinkBridge::clearConfig()).");
+    return false;
+}
+
 // Config names; the first one of each list is the reference.
 const char* const V1C_SENSORS[] = {
     STEAMI_CONFIG_SENSOR_BME280,
@@ -236,8 +265,7 @@ void setup() {
         Serial.println(offset, 2);
     }
 
-    if (!config->save()) {
-        Serial.println("\nThe calibration does not fit in the config zone: nothing saved.");
+    if (!saveConfig(*config)) {
         return;
     }
     Serial.println("\nCalibration saved.");
