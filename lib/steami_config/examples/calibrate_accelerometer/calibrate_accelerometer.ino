@@ -9,7 +9,8 @@
 // Same steps as calibrate_accelerometer.py in the MicroPython steami_config
 // library.
 //
-// Place the board flat, screen up, and keep it still.
+// Place the board flat, screen up, and keep it still. The sketch saves nothing when the
+// average reading is not that of a board flat and screen up (about (0, 0, -1 g)).
 
 #include <Arduino.h>
 #include <SteamiBoard.h>
@@ -57,8 +58,48 @@ SteamiConfig* openConfig() {
     return &storedConfig;
 }
 
+// save() erases the config zone, then writes it: when the write fails after the erase, the
+// zone is left empty or partial, and the settings it held are lost unless they are saved again.
+// They are still in memory, so save again before giving up. True once saved.
+bool saveConfig(SteamiConfig& config) {
+    for (uint8_t attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+            delay(200);
+            Serial.println("Saving again...");
+        }
+        if (config.save()) {
+            return true;
+        }
+        const SteamiConfig::SaveError error = config.lastSaveError();
+        Serial.print("\nSave failed: ");
+        Serial.print(SteamiConfig::saveErrorText(error));
+        Serial.println(".");
+        if (!SteamiConfig::saveErrorMayHaveEmptiedZone(error)) {
+            Serial.println("The config zone was not changed: nothing saved.");
+            return false;
+        }
+    }
+    Serial.println(
+        "The config zone may now be empty: the settings it held (board name, revision, "
+        "calibrations) are lost and must be saved again. Run this sketch again; if it reports "
+        "that the zone does not hold valid JSON, erase the zone first "
+        "(SteamiDaplinkBridge::clearConfig()).");
+    return false;
+}
+
 const int SAMPLES = 100;
 const uint32_t SAMPLE_DELAY_MS = 20;
+
+// Flat, screen up, the ISM330DL reads about (0, 0, -1 g) (measured on a V1c). A board that is
+// tilted, standing on an edge or screen down reads further than this on some axis, and its
+// "bias" would hold the tilt (screen down gives oz close to 2 g): nothing is saved then.
+const float FLAT_TOLERANCE_G = 0.15F;
+
+// True when the averaged reading (ax, ay, az), in g, is that of a board flat, screen up.
+bool isFlatScreenUp(float ax, float ay, float az) {
+    return fabsf(ax) <= FLAT_TOLERANCE_G && fabsf(ay) <= FLAT_TOLERANCE_G &&
+           fabsf(az + 1.0F) <= FLAT_TOLERANCE_G;
+}
 
 // Prints "  ax = 0.012 g" and the same for y and z, `prefix` being 'a' or 'o'.
 void printVector(char prefix, float x, float y, float z) {
@@ -125,22 +166,33 @@ void setup() {
     const float ay = sy / valid;
     const float az = sz / valid;
 
+    Serial.println("\nMeasured average:");
+    printVector('a', ax, ay, az);
+
+    if (!isFlatScreenUp(ax, ay, az)) {
+        Serial.println("\nThe board is not lying flat, screen up: nothing saved.");
+        if (az > 0.5F) {
+            Serial.println("It lies screen down: turn it over.");
+        }
+        Serial.println(
+            "Lay the board on a level table, screen up (az close to -1 g, ax and ay close to "
+            "0), keep it still, and run the sketch again (reset the board).");
+        return;
+    }
+
     // Flat, screen up, the accelerometer reads (0, 0, -1 g): the Z offset is
     // the measured value minus -1 g.
     const float ox = ax;
     const float oy = ay;
     const float oz = az + 1.0F;
 
-    Serial.println("\nMeasured average:");
-    printVector('a', ax, ay, az);
     Serial.println("\nComputed offsets:");
     printVector('o', ox, oy, oz);
 
     // --- Step 2: save to the config zone ---
 
     config->setAccelerometerCalibration(ox, oy, oz);
-    if (!config->save()) {
-        Serial.println("\nThe calibration does not fit in the config zone: nothing saved.");
+    if (!saveConfig(*config)) {
         return;
     }
     Serial.println("\nCalibration saved to config zone.");
