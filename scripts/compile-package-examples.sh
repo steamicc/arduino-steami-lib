@@ -8,6 +8,16 @@
 # installed. The package is installed as <user dir>/libraries/STeaMi
 # (replacing any previous copy).
 #
+# The examples are compiled one after the other in one shared build path,
+# so the objects of the libraries and of the core are compiled once. Each
+# example is copied to the same sketch folder under a fixed name
+# (sketch/sketch.ino, with its other files), recreated empty for every
+# example; the sketch objects and the binary of the previous example are
+# removed before each compilation. An example with a build_opt.h (options
+# that the dependency check of arduino-cli does not see) gets a fresh build
+# path of its own. Paths into the sketch folder are shown as
+# examples/<COMPONENT>/<name>/... in the log of a failure.
+#
 # With --output-dir, the compiled binary of each example is also copied to
 # DIR/<COMPONENT>/<name>.bin (input of scripts/build-examples-archive.py).
 #
@@ -95,25 +105,62 @@ cp -r "$pkg_dir" "$lib_dir"
 total=0
 passed=0
 failed=0
-log="$(mktemp)"
-build_dir="$(mktemp -d)"
-trap 'rm -rf "$log" "$build_dir"' EXIT
+work="$(mktemp -d)"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+log="$work/log"
+sketch_dir="$work/sketch"
+shared_build="$work/build"
+own_build="$work/build-own"
+
+# A diagnostic line for comparing runners; it never fails the script.
+cpus="$(nproc 2>/dev/null || echo "?")"
+cpu_model="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null |
+    head -n 1 || true)"
+echo "Build host: $cpus CPU, ${cpu_model:-unknown model}"
 
 # Compile one example (name = COMPONENT/example). With --output-dir, keep
 # its binary as $out_dir/COMPONENT/example.bin.
 compile_example() {
     local name="$1"
-    local args=(--fqbn "$FQBN")
-    if [ -z "$out_dir" ]; then
-        arduino-cli compile "${args[@]}" "$lib_dir/examples/$name" >"$log" 2>&1
-        return
+    local example="${name#*/}"
+    local build="$shared_build"
+    [ -z "$out_dir" ] || rm -f "$out_dir/$name.bin" # never keep a binary from an earlier run
+    {
+        rm -rf "$sketch_dir" &&
+            mkdir -p "$sketch_dir" &&
+            cp -R "$lib_dir/examples/$name/." "$sketch_dir/" &&
+            mv "$sketch_dir/$example.ino" "$sketch_dir/sketch.ino"
+    } >"$log" 2>&1 || return 1
+    if [ -f "$sketch_dir/build_opt.h" ]; then
+        build="$own_build"
+        rm -rf "$build"
+    else
+        # Never reuse the sketch objects or the binary of the previous example.
+        rm -rf "$build/sketch"
+        rm -f "$build"/sketch.ino.*
     fi
-    rm -rf "${build_dir:?}"/*
-    rm -f "$out_dir/$name.bin" # never keep a binary from an earlier run
-    arduino-cli compile "${args[@]}" --output-dir "$build_dir" \
-        "$lib_dir/examples/$name" >"$log" 2>&1 || return 1
-    mkdir -p "$out_dir/${name%/*}"
-    cp "$build_dir/${name#*/}.ino.bin" "$out_dir/$name.bin" >>"$log" 2>&1
+    local status=0
+    arduino-cli compile --fqbn "$FQBN" --build-path "$build" "$sketch_dir" >>"$log" 2>&1 || status=1
+    if [ "$status" -eq 0 ] && [ -n "$out_dir" ]; then
+        {
+            mkdir -p "$out_dir/${name%/*}" &&
+                cp "$build/sketch.ino.bin" "$out_dir/$name.bin"
+        } >>"$log" 2>&1 || status=1
+    fi
+    [ "$build" = "$shared_build" ] || rm -rf "$build"
+    return "$status"
+}
+
+# The last lines of the log, with the sketch folder shown as the example.
+show_log() {
+    local name="$1" line
+    local real="examples/$name"
+    tail -n 15 "$log" | while IFS= read -r line || [ -n "$line" ]; do
+        line="${line//"$sketch_dir/sketch.ino"/"$real/${name#*/}.ino"}"
+        line="${line//"$sketch_dir/"/"$real/"}"
+        printf '    %s\n' "$line"
+    done
 }
 
 for name in ${names[@]+"${names[@]}"}; do
@@ -124,7 +171,7 @@ for name in ${names[@]+"${names[@]}"}; do
     else
         failed=$((failed + 1))
         echo "FAIL $name"
-        tail -n 15 "$log" | sed 's/^/    /'
+        show_log "$name"
     fi
 done
 
