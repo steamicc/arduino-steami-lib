@@ -40,7 +40,7 @@ void setup() {
 }
 
 void loop() {
-    // Poll the buttons often: a short tap is missed if they are read only twice per second.
+    // A short tap on MENU made between two reads is found at the next read.
     static uint32_t lastPrint = 0;
 
     if (buttons.wasPressed(SteamiButton::MENU)) {

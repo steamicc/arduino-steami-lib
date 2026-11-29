@@ -10,8 +10,8 @@
 // 240 px colour screen; both read the VL53L1X time-of-flight sensor. The screen lays itself out
 // for the panel it finds.
 //
-// Hold A until the face changes: drawing a screen takes some time, and a short tap between two
-// reads of the button can be missed.
+// Press A to change the face. A short tap made while the screen is drawn is found at the next
+// read of the button.
 //
 // screen.begin() comes first in setup(): the V1c frame buffer is 115 200 bytes in one block, and
 // it is easiest to get while the heap is still empty.
@@ -64,5 +64,5 @@ void loop() {
         }
     }
     screen.show();
-    delay(50);  // read the buttons at least every 50 ms
+    delay(50);
 }
