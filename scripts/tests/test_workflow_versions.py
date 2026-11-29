@@ -4,7 +4,8 @@
 The release archive of compiled examples is built with the STM32duinoBLE
 version named by STM32DUINOBLE_VERSION in the workflows. It must not drift
 between workflows, every install must be pinned, and it must equal the lower
-bound of stm32duino/STM32duinoBLE in platformio.ini.
+bound of stm32duino/STM32duinoBLE in platformio.ini, as must the lower bound
+of the depends line of the generated library.properties.
 
 The toolchain caches are saved by the `caches` job of ci.yml only, on main,
 and restored everywhere else: arduino-cli and the STM32 core are pinned to
@@ -152,6 +153,15 @@ class Stm32duinoBleVersionTest(unittest.TestCase):
                     pin = found[0]
                 self.assertEqual(pin, bound, f"{where} vs platformio.ini ^{bound}")
         self.assertGreaterEqual(installs, len(PINNED_WORKFLOWS))
+
+    def test_package_depends_matches_platformio_lower_bound(self) -> None:
+        script = (ROOT / "scripts" / "build-arduino-package.py").read_text(encoding="utf-8")
+        found = re.findall(r"^depends=STM32duinoBLE \(>=(\d+\.\d+\.\d+)\)$", script, re.M)
+        self.assertEqual(
+            found,
+            [platformio_lower_bound()],
+            "library.properties: depends=STM32duinoBLE (>=X.Y.Z) vs platformio.ini ^X.Y.Z",
+        )
 
 
 class ToolchainCacheTest(unittest.TestCase):

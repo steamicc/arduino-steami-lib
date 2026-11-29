@@ -40,7 +40,7 @@ Board" in the STM32 MCU based boards package.
 category=Sensors
 url=https://github.com/steamicc/arduino-steami-lib
 architectures=stm32
-depends=STM32duinoBLE
+depends=STM32duinoBLE (>=1.5.0)
 includes=STeaMi.h
 """
 
