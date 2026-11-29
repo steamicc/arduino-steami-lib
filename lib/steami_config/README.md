@@ -57,22 +57,29 @@ the other stored settings are lost.
 | [`calibrate_temperature`](examples/calibrate_temperature/) | Align every temperature sensor on the reference of the release (BME280 on a V1c, WSEN-HIDS on a V1a/V1b) and save the offsets (`tc`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_temperature) |
 | [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat, screen up, and save it (`ca`); refuses a tilted or upside-down board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_accelerometer) |
 | [`calibrate_magnetometer`](examples/calibrate_magnetometer/) | Press MENU, turn the board for 12 s, save the LIS2MDL hard and soft iron (`cm`) and check the heading. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_magnetometer) |
+| [`erase_config`](examples/erase_config/) | Erase the whole config zone after a press on A (B, or no press for 10 s, cancels); the way out of a zone that does not hold valid JSON. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#erase_config) |
 
 The three `calibrate_*` examples write the config zone. When the zone is read,
 they keep the other stored settings (they `load()` the zone before saving). An
 empty read is tried again, and refused when the board found settings in the
 zone at startup, since a failed read looks like an empty zone. They mirror the
 examples of the same name in the MicroPython `steami_config` library, so a
-board calibrated in one language reads the same in the other.
+board calibrated in one language reads the same in the other: same checks and
+messages as the MicroPython example of the same name.
 
 They save nothing from a failed measurement: `calibrate_magnetometer` stops
-when `calibrateMinmax3d()` returns `false` (a reading failed), and
+when `calibrateMinmax3d()` returns `false` (a reading failed) or when the
+board was not turned enough on an axis (`unturnedMagnetometerAxis()`), and
 `calibrate_accelerometer` stops when the board is not flat, screen up (the
 average must stay within 0.15 g of `(0, 0, -1 g)`; screen down would give
 `oz` close to 2 g). When `save()` fails, they print the reason
 (`saveErrorText()`); when the zone may have been erased
 (`saveErrorMayHaveEmptiedZone()`), they save again, then say that the zone
 may be empty and must be saved again.
+
+`erase_config` is the way out of a zone that does not hold valid JSON, which the
+`calibrate_*` examples refuse: it erases the zone after a press on A (B, or no
+press for 10 s, cancels), and the next `calibrate_*` run writes a new one.
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config).
 
@@ -259,6 +266,19 @@ does not depend directly on the magnetometer driver.
 | `void setMagnetometerCalibration(float hardIronX = 0, float hardIronY = 0, float hardIronZ = 0, float softIronX = 1, float softIronY = 1, float softIronZ = 1)` | Store the hard-iron offsets and soft-iron scales. |
 | `bool getMagnetometerCalibration(MagnetometerCalibration& calibration) const` | `false` when nothing is stored. |
 | `void clearMagnetometerCalibration()` | Forget the magnetometer calibration. |
+| `static char unturnedMagnetometerAxis(float softIronX, float softIronY, float softIronZ)` | The first axis (`'X'`, `'Y'`, `'Z'`) whose range (2 x soft-iron scale, in LSB) is under `MIN_MAGNETOMETER_RANGE_LSB` (200 LSB, about 30 uT), or NaN (refused too); `'\0'` when the three are plausible. |
+
+A min/max calibration of a board that was not turned is valid but useless:
+the offsets are the field itself and the scales are the noise range (a few
+LSB instead of about 300 LSB for the Earth field), so the heading is random.
+Check it before saving:
+
+```cpp
+mag->calibrateMinmax3d();
+if (SteamiConfig::unturnedMagnetometerAxis(mag->xScale, mag->yScale, mag->zScale) != '\0') {
+    // the board was not turned enough on that axis: save nothing
+}
+```
 
 ### Accelerometer calibration
 

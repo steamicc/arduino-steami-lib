@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <math.h>
 #include <string.h>
 #include <unity.h>
 
@@ -554,6 +555,30 @@ void test_save_error_zone_may_be_lost_only_after_the_erase_started(void) {
         SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::WRITE_FAILED));
 }
 
+// Turning the board in every direction spans about 2 x 300 LSB per axis for the Earth field
+// (1.5 mG/LSB); an unturned board only spans the noise, a few LSB.
+void test_unturned_magnetometer_axis_accepts_a_turned_board(void) {
+    TEST_ASSERT_EQUAL_FLOAT(200.0f, SteamiConfig::MIN_MAGNETOMETER_RANGE_LSB);
+    TEST_ASSERT_EQUAL_CHAR('\0', SteamiConfig::unturnedMagnetometerAxis(310.0f, 295.0f, 320.0f));
+    // A range of exactly the minimum (scale 100 LSB) is accepted.
+    TEST_ASSERT_EQUAL_CHAR('\0', SteamiConfig::unturnedMagnetometerAxis(100.0f, 100.0f, 100.0f));
+}
+
+void test_unturned_magnetometer_axis_names_the_first_short_axis(void) {
+    // Board left on the table: every scale is the noise range.
+    TEST_ASSERT_EQUAL_CHAR('X', SteamiConfig::unturnedMagnetometerAxis(3.0f, 2.5f, 4.0f));
+    // Turned flat only: X and Y are covered, Z stays close to the vertical field.
+    TEST_ASSERT_EQUAL_CHAR('Z', SteamiConfig::unturnedMagnetometerAxis(300.0f, 300.0f, 20.0f));
+    TEST_ASSERT_EQUAL_CHAR('Y', SteamiConfig::unturnedMagnetometerAxis(300.0f, 99.9f, 20.0f));
+}
+
+void test_unturned_magnetometer_axis_refuses_the_neutral_and_invalid_scales(void) {
+    // calibrateMinmax3d() stores 1 for an axis that did not move at all.
+    TEST_ASSERT_EQUAL_CHAR('X', SteamiConfig::unturnedMagnetometerAxis(1.0f, 1.0f, 1.0f));
+    TEST_ASSERT_EQUAL_CHAR('Y', SteamiConfig::unturnedMagnetometerAxis(300.0f, -300.0f, 300.0f));
+    TEST_ASSERT_EQUAL_CHAR('Z', SteamiConfig::unturnedMagnetometerAxis(300.0f, 300.0f, NAN));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_initial_config_is_empty);
@@ -588,5 +613,8 @@ int main(void) {
     RUN_TEST(test_save_again_after_a_failed_write_restores_the_zone);
     RUN_TEST(test_save_error_text_names_every_error);
     RUN_TEST(test_save_error_zone_may_be_lost_only_after_the_erase_started);
+    RUN_TEST(test_unturned_magnetometer_axis_accepts_a_turned_board);
+    RUN_TEST(test_unturned_magnetometer_axis_names_the_first_short_axis);
+    RUN_TEST(test_unturned_magnetometer_axis_refuses_the_neutral_and_invalid_scales);
     return UNITY_END();
 }

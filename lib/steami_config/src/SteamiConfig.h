@@ -94,6 +94,15 @@ class SteamiConfig {
                                     float softIronY = 1.0f, float softIronZ = 1.0f);
     bool getMagnetometerCalibration(MagnetometerCalibration& calibration) const;
     void clearMagnetometerCalibration();
+    /// Smallest plausible range (max - min, i.e. 2 x soft iron scale) of one LIS2MDL axis
+    /// after a min/max calibration: about 30 uT at 1.5 mG/LSB. Turning the board in every
+    /// direction spans about 2 x 300 LSB per axis for the Earth field; an unturned board only
+    /// spans the noise, a few LSB.
+    static constexpr float MIN_MAGNETOMETER_RANGE_LSB = 200.0f;
+    /// The first axis ('X', 'Y' or 'Z') whose range (2 x soft iron scale, in LSB) is under
+    /// MIN_MAGNETOMETER_RANGE_LSB, or NaN (refused too): the board was not turned enough on it and
+    /// the calibration must not be saved. '\0' when the three axes are plausible.
+    static char unturnedMagnetometerAxis(float softIronX, float softIronY, float softIronZ);
 
     // --- Accelerometer calibration ---
     void setAccelerometerCalibration(float offsetX = 0.0f, float offsetY = 0.0f,

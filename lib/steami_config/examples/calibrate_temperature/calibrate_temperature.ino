@@ -10,7 +10,8 @@
 // the MicroPython libraries read ("bme", or "hid" and "pad", plus "mag" and
 // "ism") and survive power cycles. The legacy "hts" entry of older tools is
 // removed, never written. Same steps as calibrate_temperature.py in the
-// MicroPython steami_config library.
+// MicroPython steami_config library. Same checks and messages as the
+// MicroPython example of the same name.
 //
 // Leave the board a few minutes at a stable room temperature, away from any
 // heat source, before running it.
@@ -86,7 +87,7 @@ bool saveConfig(SteamiConfig& config) {
         "The config zone may now be empty: the settings it held (board name, revision, "
         "calibrations) are lost and must be saved again. Run this sketch again; if it reports "
         "that the zone does not hold valid JSON, erase the zone first "
-        "(SteamiDaplinkBridge::clearConfig()).");
+        "with the erase_config example.");
     return false;
 }
 
