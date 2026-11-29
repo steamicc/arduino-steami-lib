@@ -34,7 +34,7 @@ class SteamiDaplinkBridge {
     // Whether the firmware announces it is checked once, when STATUS reads
     // cleanly; the version itself is read at each call.
     bool firmwareVersion(SteamiDaplinkVersion& out);
-    // "2026-11-25.3", or "dev" for a local build (release 0). False, with
+    // "2026-11-29.5", or "dev" for a local build (release 0). False, with
     // an empty `buf`, when the version is unknown or `buf` cannot hold the
     // name and its '\0'. 24 bytes hold any name.
     bool firmwareReleaseName(char* buf, size_t len);

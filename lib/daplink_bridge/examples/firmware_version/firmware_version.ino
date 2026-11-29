@@ -5,7 +5,7 @@
  * the serial monitor (115200 baud).
  *
  * The release is named after its build day and a run number, for example
- * "2026-11-25.3"; a firmware built locally prints "dev". Older firmwares
+ * "2026-11-29.5"; a firmware built locally prints "dev". Older firmwares
  * cannot report their release over I2C: the sketch then says so, and the
  * driver sends them nothing they would not understand.
  */
