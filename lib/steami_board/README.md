@@ -428,12 +428,12 @@ their "unavailable" value without any bus traffic and without printing again.
 ### Heading convention
 
 `SteamiCompass::heading()` is in degrees clockwise from north, in [0, 360),
-with the board held flat and the screen up. 0 means that the top of the screen
-(the USB connector side) points north, 90 east, 180 south and
-270 west. It is `atan2(-x, y)` of the corrected X and Y fields, measured on a
-V1c: the convention of the `SteamiLIS2MDL` driver (`headingFlatOnly()`).
-Without tilt compensation, so keep the board flat. With the screen up, the
-accelerometer reads `z` about -1 g.
+with the board held flat and the screen up. 0 means that the top edge of the
+screen (the edge with the USB connector, which is on the back of the board)
+points north, 90 east, 180 south and 270 west. It is `atan2(-x, y)` of the
+corrected X and Y fields, measured on a V1c: the convention of the
+`SteamiLIS2MDL` driver (`headingFlatOnly()`). Without tilt compensation, so keep
+the board flat. With the screen up, the accelerometer reads `z` about -1 g.
 
 `SteamiCompass::headingTiltCompensated()` gives the same heading for a tilted
 board, up to about 60 degrees: it reads the ISM330DL accelerometer (started as

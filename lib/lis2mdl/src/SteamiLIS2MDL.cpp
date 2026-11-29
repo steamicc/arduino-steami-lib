@@ -696,7 +696,8 @@ float SteamiLIS2MDL::headingFromVectors(float x, float y, float z, bool calibrat
         x = (x - xOff) / (xScale != 0.0f ? xScale : 1.0f);
         y = (y - yOff) / (yScale != 0.0f ? yScale : 1.0f);
     }
-    // Clockwise from north, 0 when the top of the screen points north (measured on a V1c).
+    // Clockwise from north, 0 when the top of the screen (the USB connector edge) points north
+    // (measured on a V1c).
     float angle = degrees(atan2(-x, y));
     angle = applyHeadingOffsets(angle);
     return filterHeading(angle);
