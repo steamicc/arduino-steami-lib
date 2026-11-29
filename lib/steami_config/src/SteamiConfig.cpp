@@ -270,6 +270,18 @@ void SteamiConfig::clearMagnetometerCalibration() {
     _magnetometerCalibration = MagnetometerCalibration{};
 }
 
+char SteamiConfig::unturnedMagnetometerAxis(float softIronX, float softIronY, float softIronZ) {
+    const float scales[3] = {softIronX, softIronY, softIronZ};
+    const char axes[3] = {'X', 'Y', 'Z'};
+    for (uint8_t i = 0; i < 3; ++i) {
+        // Written so that NaN is refused too: every comparison with NaN is false.
+        if (!(2.0f * scales[i] >= MIN_MAGNETOMETER_RANGE_LSB)) {
+            return axes[i];
+        }
+    }
+    return '\0';
+}
+
 // ---------------------------------------------------------------------
 // Accelerometer calibration
 // ---------------------------------------------------------------------
