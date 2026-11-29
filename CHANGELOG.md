@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.49.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.48.2...v0.49.0) (2026-11-29)
+
+
+### Features
+
+* **steami_config:** Store the microphone dB SPL offset under mi. ([#364](https://github.com/steamicc/arduino-steami-lib/issues/364)) ([f413c52](https://github.com/steamicc/arduino-steami-lib/commit/f413c522bad3ff47038d492ca7cd558b2f14373e)), closes [#363](https://github.com/steamicc/arduino-steami-lib/issues/363)
+
 ## [0.48.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.48.1...v0.48.2) (2026-11-29)
 
 
