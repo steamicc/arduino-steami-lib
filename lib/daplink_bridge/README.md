@@ -53,10 +53,10 @@ See [examples/bridge_info/](examples/bridge_info/) for the full sketch.
 
 ## Examples
 
-| Example | What it does |
-|---------|--------------|
-| [`bridge_info`](examples/bridge_info/) | Print WHO_AM_I, the busy flag, the error register, the config zone support and the text stored in the zone. Read only. |
-| [`firmware_version`](examples/firmware_version/) | Print the DAPLink firmware release (`2026-11-25.3`, `dev` for a local build), or say that the firmware is too old to report it. Read only. |
+| Example | What it does | Try it |
+|---------|--------------|--------|
+| [`bridge_info`](examples/bridge_info/) | Print WHO_AM_I, the busy flag, the error register, the config zone support and the text stored in the zone. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-bridge#bridge_info) |
+| [`firmware_version`](examples/firmware_version/) | Print the DAPLink firmware release (`2026-11-29.5`, `dev` for a local build), or say that the firmware is too old to report it. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-bridge#firmware_version) |
 
 ### Building an example
 
@@ -93,9 +93,9 @@ make capture-daplink_bridge/bridge_info DURATION=30
 The DAPLink firmwares that have the `GET_VERSION` command (`0x02`) report
 their release over I2C and announce it with bit 0 of `STATUS`
 (`DAPLINK_BRIDGE_STATUS_VERSION`). This needs a DAPLink release that has
-`GET_VERSION` ([steamicc/DAPLink](https://github.com/steamicc/DAPLink/releases)):
-on the releases published before it, both methods return `false` and the
-rest of the driver works as before. The driver sends `GET_VERSION` only to a firmware whose `STATUS`
+`GET_VERSION` ([steamicc/DAPLink](https://github.com/steamicc/DAPLink/releases)),
+from `2026-11-29.5` on: on the older releases (`2026-11-25.3` and before), both
+methods return `false` and the rest of the driver works as before. The driver sends `GET_VERSION` only to a firmware whose `STATUS`
 was read without error, with BUSY at 0 and bit 0 at 1: an older firmware
 ignores the command and then holds the I2C bus for up to 500 ms on the read
 that follows.
@@ -108,13 +108,13 @@ local build reports release 0 and date 0.
 | Method | Description |
 |--------|-------------|
 | `bool firmwareVersion(SteamiDaplinkVersion& out)` | Fill `out.release` (`N`, e.g. `3`) and `out.date` (`YYYYMMDD`, e.g. `20261125`). A busy bridge is waited for, up to `DAPLINK_BRIDGE_PROBE_TIMEOUT_MS` (500 ms). `false` when the firmware does not announce the command, the bridge does not answer or is still busy after that wait, or the answer lacks the `STM1` mark; `out` is then left untouched. `STATUS` is read once when it gives a clear answer (bit 0 set or not, BUSY at 0); after a bus error, a bridge still busy or a bad mark, the next call reads it again. The version itself is read at each call (`GET_VERSION`, then a 12-byte read). |
-| `bool firmwareReleaseName(char* buf, size_t len)` | Write `"2026-11-25.3"`, or `"dev"` for release 0, into `buf`. `false` when the version is unknown or `buf` cannot hold the name and its terminating `'\0'` (13 bytes for `2026-11-25.3`; 24 bytes hold any name); `buf` then holds an empty string (when `len` > 0). Same strings as `firmware_release_name()` in MicroPython. |
+| `bool firmwareReleaseName(char* buf, size_t len)` | Write `"2026-11-29.5"`, or `"dev"` for release 0, into `buf`. `false` when the version is unknown or `buf` cannot hold the name and its terminating `'\0'` (13 bytes for `2026-11-29.5`; 24 bytes hold any name); `buf` then holds an empty string (when `len` > 0). Same strings as `firmware_release_name()` in MicroPython. |
 
 ```cpp
 SteamiDaplinkVersion version;
 char name[24];
 if (bridge.firmwareVersion(version) && bridge.firmwareReleaseName(name, sizeof(name))) {
-    Serial.println(name);  // 2026-11-25.3
+    Serial.println(name);  // 2026-11-29.5
 }
 ```
 
