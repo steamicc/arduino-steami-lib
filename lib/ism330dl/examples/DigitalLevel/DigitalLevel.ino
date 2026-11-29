@@ -8,8 +8,8 @@
 // UNLEVEL_DEG (the gap between the two keeps the state from flickering at the limit).
 //
 // Press A to zero the level on the surface the board lies on (the ISM330DL offsets, averaged over
-// ZERO_SAMPLES readings); press B to drop the zero. Hold the button until the screen reacts:
-// drawing a frame takes some time, and a short tap between two reads of the button can be missed.
+// ZERO_SAMPLES readings); press B to drop the zero. A short tap made while a frame is drawn is
+// found at the next read of the button.
 //
 // The same sketch runs on every release: V1a/V1b have a 128 px screen with 16 grey levels, V1c a
 // 240 px colour screen. The drawing is sized from screen.width(). The acceleration comes from the
@@ -36,7 +36,7 @@ constexpr float UNLEVEL_DEG = 1.5F;      // above this angle, it is no longer le
 constexpr float FULL_SCALE_DEG = 15.0F;  // the bubble touches the ring at this angle
 constexpr float SMOOTHING = 0.3F;        // weight of a new reading, 1 for no smoothing
 constexpr uint8_t ZERO_SAMPLES = 20;     // readings averaged when A zeroes the level
-constexpr uint32_t LOOP_MS = 50;         // read the buttons at least every 50 ms
+constexpr uint32_t LOOP_MS = 50;         // pause between two frames
 
 // --------------------------------------------------------------------------------------------
 
