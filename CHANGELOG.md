@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.48.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.47.1...v0.48.0) (2026-11-29)
+
+
+### Features
+
+* **board:** Add the SteamiMicrophone function class. ([#354](https://github.com/steamicc/arduino-steami-lib/issues/354)) ([aa774f7](https://github.com/steamicc/arduino-steami-lib/commit/aa774f7fb2fb43f0698253fd926cc5ae59e3d1c9)), closes [#353](https://github.com/steamicc/arduino-steami-lib/issues/353)
+
 ## [0.47.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.47.0...v0.47.1) (2026-11-28)
 
 
