@@ -18,6 +18,9 @@ constexpr uint8_t DAPLINK_BRIDGE_WHO_AM_I = 0x4C;
 // ============================================================================
 
 constexpr uint8_t DAPLINK_BRIDGE_CMD_WHO_AM_I = 0x01;
+// Firmware version, 12 bytes: see DAPLINK_BRIDGE_VERSION_LEN. Only send it
+// to a firmware that sets DAPLINK_BRIDGE_STATUS_VERSION.
+constexpr uint8_t DAPLINK_BRIDGE_CMD_GET_VERSION = 0x02;
 constexpr uint8_t DAPLINK_BRIDGE_CMD_READ_SECTOR = 0x20;
 constexpr uint8_t DAPLINK_BRIDGE_CMD_WRITE_CONFIG = 0x30;
 constexpr uint8_t DAPLINK_BRIDGE_CMD_READ_CONFIG = 0x31;
@@ -35,6 +38,10 @@ constexpr uint8_t DAPLINK_BRIDGE_REG_ERROR = 0x81;
 // ============================================================================
 
 constexpr uint8_t DAPLINK_BRIDGE_STATUS_BUSY = 0x80;
+// Set permanently by the firmwares that answer GET_VERSION. Older firmwares
+// leave bits 0-6 at 0; a bridge that does not answer reads 0xFF, which
+// also sets BUSY.
+constexpr uint8_t DAPLINK_BRIDGE_STATUS_VERSION = 0x01;
 
 // ============================================================================
 // Error register bits
@@ -63,6 +70,11 @@ constexpr uint16_t DAPLINK_BRIDGE_READ_CONFIG_LEN = 256;
 // TwoWire::requestFrom() at 255 bytes, so readConfig() never asks for the
 // full 256-byte block at once.
 constexpr uint8_t DAPLINK_BRIDGE_MAX_READ_LEN = 255;
+
+// GET_VERSION answer: the mark 'S', 'T', 'M', '1', then the release number
+// N of the DAPLink release "YYYY-MM-DD.N" and the build date YYYYMMDD, both
+// uint32 little-endian. A local build answers release 0 and date 0.
+constexpr uint8_t DAPLINK_BRIDGE_VERSION_LEN = 12;
 
 // Most argument bytes a command takes (WRITE_DATA, WRITE_CONFIG).
 constexpr uint8_t DAPLINK_BRIDGE_MAX_ARGS = 31;

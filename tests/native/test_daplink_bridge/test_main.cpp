@@ -344,6 +344,214 @@ void test_read_config_returns_blocks_read_before_an_i2c_error(void) {
     TEST_ASSERT_EQUAL_HEX8_ARRAY(firmware.zone.data(), buf, DAPLINK_BRIDGE_MAX_READ_LEN);
 }
 
+// ---------------------------------------------------------------------
+// Firmware version (GET_VERSION, announced by bit 0 of STATUS)
+// ---------------------------------------------------------------------
+
+static FakeDaplinkBridge& attachVersionFirmware(uint32_t release, uint32_t date) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.versionFirmware = true;
+    firmware.release = release;
+    firmware.date = date;
+    return firmware;
+}
+
+void test_firmware_version_on_recent_firmware(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {0, 0};
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(3, version.release);
+    TEST_ASSERT_EQUAL_UINT32(20261125, version.date);
+    TEST_ASSERT_EQUAL_INT(1, firmware.getVersionCommands);
+}
+
+void test_firmware_release_name_on_recent_firmware(void) {
+    attachVersionFirmware(3, 20261125);
+    bridge.begin();
+
+    char name[16] = "x";
+    TEST_ASSERT_TRUE(bridge.firmwareReleaseName(name, sizeof(name)));
+    TEST_ASSERT_EQUAL_STRING("2026-11-25.3", name);
+}
+
+void test_firmware_release_name_of_a_local_build_is_dev(void) {
+    attachVersionFirmware(0, 0);
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {1, 1};
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(0, version.release);
+    TEST_ASSERT_EQUAL_UINT32(0, version.date);
+
+    char name[16] = "x";
+    TEST_ASSERT_TRUE(bridge.firmwareReleaseName(name, sizeof(name)));
+    TEST_ASSERT_EQUAL_STRING("dev", name);
+}
+
+void test_firmware_release_name_needs_room_for_the_terminator(void) {
+    attachVersionFirmware(3, 20261125);
+    bridge.begin();
+
+    char name[16] = "x";
+    // "2026-11-25.3" is 12 characters: 12 bytes cannot hold its '\0'.
+    TEST_ASSERT_FALSE(bridge.firmwareReleaseName(name, 12));
+    TEST_ASSERT_EQUAL_STRING("", name);
+    TEST_ASSERT_TRUE(bridge.firmwareReleaseName(name, 13));
+    TEST_ASSERT_EQUAL_STRING("2026-11-25.3", name);
+    TEST_ASSERT_FALSE(bridge.firmwareReleaseName(nullptr, 16));
+    TEST_ASSERT_FALSE(bridge.firmwareReleaseName(name, 0));
+}
+
+void test_firmware_release_name_fits_24_bytes(void) {
+    attachVersionFirmware(UINT32_MAX, UINT32_MAX);
+    bridge.begin();
+
+    char name[24] = "x";
+    TEST_ASSERT_TRUE(bridge.firmwareReleaseName(name, sizeof(name)));
+    TEST_ASSERT_EQUAL_STRING("429496-72-95.4294967295", name);
+}
+
+void test_firmware_version_support_is_checked_once(void) {
+    // STATUS is read once; the version itself is read at each call, so a
+    // later call sees the current answer.
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {0, 0};
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    const size_t statusReads = firmware.statusCommands;
+    firmware.release = 4;
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    char name[16] = "";
+    TEST_ASSERT_TRUE(bridge.firmwareReleaseName(name, sizeof(name)));
+
+    TEST_ASSERT_EQUAL_UINT32(4, version.release);
+    TEST_ASSERT_EQUAL_STRING("2026-11-25.4", name);
+    TEST_ASSERT_EQUAL_INT(3, firmware.getVersionCommands);
+    TEST_ASSERT_EQUAL_INT(statusReads, firmware.statusCommands);
+}
+
+void test_no_firmware_version_on_current_firmware(void) {
+    // The released firmwares leave bit 0 of STATUS at 0: they would ignore
+    // GET_VERSION and then hold the bus on the read that follows.
+    FakeDaplinkBridge& firmware = attachFirmware();
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {7, 7};
+    char name[16] = "x";
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_FALSE(bridge.firmwareReleaseName(name, sizeof(name)));
+    TEST_ASSERT_EQUAL_STRING("", name);
+    TEST_ASSERT_EQUAL_UINT32(7, version.release);
+    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
+}
+
+void test_no_firmware_version_on_legacy_firmware(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.legacyFirmware = true;
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {0, 0};
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_FALSE(bridge.hasConfigZone());
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+
+    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
+    TEST_ASSERT_FALSE(firmware.hung);
+    TEST_ASSERT_EQUAL_HEX8(DAPLINK_BRIDGE_WHO_AM_I, bridge.deviceId());
+}
+
+void test_missing_firmware_version_is_kept(void) {
+    // A clean STATUS without bit 0 is a definite answer: STATUS is not read
+    // again, and GET_VERSION is never sent.
+    FakeDaplinkBridge& firmware = attachFirmware();
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {0, 0};
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    const size_t statusReads = firmware.statusCommands;
+    firmware.versionFirmware = true;
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_INT(statusReads, firmware.statusCommands);
+    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
+}
+
+void test_mute_bridge_has_no_firmware_version(void) {
+    // A mute bridge reads 0xFF, bit 0 included: BUSY rules it out. The
+    // answer is unknown, so the next call asks again.
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    firmware.muteAnswers = true;
+
+    SteamiDaplinkVersion version = {0, 0};
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
+
+    firmware.muteAnswers = false;
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(3, version.release);
+}
+
+void test_firmware_version_retried_after_i2c_error(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {0, 0};
+    Wire.setEndTransmissionResult(2);
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+
+    Wire.setEndTransmissionResult(0);
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(20261125, version.date);
+    TEST_ASSERT_EQUAL_INT(1, firmware.getVersionCommands);
+}
+
+void test_busy_bridge_has_no_firmware_version_yet(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    bridge.begin();
+    const uint8_t sector[2] = {0x00, 0x00};
+    TEST_ASSERT_TRUE(bridge.sendCommand(DAPLINK_BRIDGE_CMD_READ_SECTOR, sector, sizeof(sector)));
+
+    SteamiDaplinkVersion version = {0, 0};
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
+
+    TEST_ASSERT_TRUE(bridge.waitReady(DAPLINK_BRIDGE_PROBE_TIMEOUT_MS));
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(3, version.release);
+}
+
+void test_firmware_version_rejects_a_bad_mark(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    firmware.versionMark[3] = '2';
+    bridge.begin();
+
+    SteamiDaplinkVersion version = {7, 7};
+    char name[16] = "x";
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(7, version.release);
+    TEST_ASSERT_FALSE(bridge.firmwareReleaseName(name, sizeof(name)));
+    TEST_ASSERT_EQUAL_STRING("", name);
+
+    // Not kept: STATUS is checked again and a good answer later is read.
+    firmware.versionMark[3] = '1';
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(3, version.release);
+}
+
+void test_recent_firmware_has_config_zone_without_probe(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    bridge.begin();
+
+    TEST_ASSERT_TRUE(bridge.hasConfigZone());
+    TEST_ASSERT_EQUAL_INT(0, firmware.readSectorCommands);
+
+    firmware.store("hello");
+    uint8_t buf[8] = {0};
+    TEST_ASSERT_EQUAL_INT(5, bridge.readConfig(buf, sizeof(buf)));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -376,5 +584,19 @@ int main(void) {
     RUN_TEST(test_silent_bridge_never_reads_as_config_zone);
     RUN_TEST(test_read_config_returns_zero_on_i2c_error);
     RUN_TEST(test_read_config_returns_blocks_read_before_an_i2c_error);
+    RUN_TEST(test_firmware_version_on_recent_firmware);
+    RUN_TEST(test_firmware_release_name_on_recent_firmware);
+    RUN_TEST(test_firmware_release_name_of_a_local_build_is_dev);
+    RUN_TEST(test_firmware_release_name_needs_room_for_the_terminator);
+    RUN_TEST(test_firmware_release_name_fits_24_bytes);
+    RUN_TEST(test_firmware_version_support_is_checked_once);
+    RUN_TEST(test_no_firmware_version_on_current_firmware);
+    RUN_TEST(test_no_firmware_version_on_legacy_firmware);
+    RUN_TEST(test_missing_firmware_version_is_kept);
+    RUN_TEST(test_mute_bridge_has_no_firmware_version);
+    RUN_TEST(test_firmware_version_retried_after_i2c_error);
+    RUN_TEST(test_busy_bridge_has_no_firmware_version_yet);
+    RUN_TEST(test_firmware_version_rejects_a_bad_mark);
+    RUN_TEST(test_recent_firmware_has_config_zone_without_probe);
     return UNITY_END();
 }

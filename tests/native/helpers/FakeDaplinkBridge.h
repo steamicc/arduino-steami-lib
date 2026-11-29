@@ -30,6 +30,18 @@
 //   failure reported only through that bit is lost as soon as the host
 //   sends anything else, a STATUS poll included.
 //
+// With `versionFirmware` set, it models the firmwares that answer
+// GET_VERSION (0x02) at once with 12 bytes: `versionMark` ('STM1'), then
+// `release` and `date` in little-endian, busy or not. STATUS then always
+// has its bit 0 set. Other firmwares ignore 0x02 without touching the
+// error register, and the read that follows finds an empty TX buffer.
+// `getVersionCommands` counts every 0x02 frame written to the bus,
+// whatever the firmware does with it; `statusCommands` the STATUS frames
+// the firmware received.
+//
+// `muteAnswers` models a bridge that acknowledges every transaction but
+// has nothing to send: every byte read is 0xFF (a STATUS of 0xFF).
+//
 // With `legacyFirmware` set, it models the builds that predate the config
 // zone (release_letssteam, 2024): config commands are unknown, READ_SECTOR
 // rejects its 2-byte sector number, and an unknown command followed by
@@ -55,6 +67,7 @@
 class FakeDaplinkBridge : public I2CDevice {
    public:
     static constexpr uint8_t WHO_AM_I = 0x01;
+    static constexpr uint8_t GET_VERSION = 0x02;
     static constexpr uint8_t SET_FILENAME = 0x03;
     static constexpr uint8_t GET_FILENAME = 0x04;
     static constexpr uint8_t CLEAR_FLASH = 0x10;
@@ -67,6 +80,7 @@ class FakeDaplinkBridge : public I2CDevice {
     static constexpr uint8_t ERROR_STATUS = 0x81;
 
     static constexpr uint8_t STATUS_BUSY = 0x80;
+    static constexpr uint8_t STATUS_VERSION = 0x01;
     static constexpr uint8_t ERROR_BAD_PARAM = 0x01;
     static constexpr uint8_t ERROR_BAD_FILENAME = 0x02;
     static constexpr uint8_t ERROR_FILE_FULL = 0x04;
@@ -84,6 +98,12 @@ class FakeDaplinkBridge : public I2CDevice {
     FakeDaplinkBridge() : zone(ZONE_SIZE, 0xFF), flash(FLASH_SIZE, 0xFF), filename(11, 0xFF) {}
 
     uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        if (!frame.empty() && frame[0] == GET_VERSION) {
+            getVersionCommands++;
+        }
+        if (muteAnswers) {
+            return 0;
+        }
         if (hung) {
             return 2;  // NACK: the F103 no longer answers
         }
@@ -113,8 +133,16 @@ class FakeDaplinkBridge : public I2CDevice {
             case WHO_AM_I:
                 tx = {0x4C};
                 break;
+            case GET_VERSION:
+                if (!versionFirmware) {
+                    return 0;  // unknown command: ignored, error left as is
+                }
+                tx = versionReply();
+                break;
             case STATUS:
-                tx = {static_cast<uint8_t>(busy() ? STATUS_BUSY : 0x00)};
+                statusCommands++;
+                tx = {static_cast<uint8_t>((busy() ? STATUS_BUSY : 0x00) |
+                                           (versionFirmware ? STATUS_VERSION : 0x00))};
                 break;
             case ERROR_STATUS:
                 tx = {error};
@@ -176,6 +204,9 @@ class FakeDaplinkBridge : public I2CDevice {
     }
 
     std::vector<uint8_t> onRead(size_t quantity) override {
+        if (muteAnswers) {
+            return std::vector<uint8_t>(quantity, 0xFF);
+        }
         if (hung || silent) {
             return {};  // the master gets no byte at all
         }
@@ -210,6 +241,13 @@ class FakeDaplinkBridge : public I2CDevice {
     uint8_t error = 0;
     size_t clearFlashCommands = 0;
     bool legacyFirmware = false;
+    bool versionFirmware = false;
+    uint8_t versionMark[4] = {'S', 'T', 'M', '1'};
+    uint32_t release = 0;
+    uint32_t date = 0;
+    size_t getVersionCommands = 0;
+    size_t statusCommands = 0;
+    bool muteAnswers = false;
     bool failWrites = false;
     bool failConfigWrites = false;
     bool hung = false;
@@ -224,6 +262,17 @@ class FakeDaplinkBridge : public I2CDevice {
     std::vector<size_t> writeFrameLengths;
 
    private:
+    // board_vendor_version() of the firmware.
+    std::vector<uint8_t> versionReply() const {
+        std::vector<uint8_t> reply(versionMark, versionMark + 4);
+        for (uint32_t value : {release, date}) {
+            for (int shift = 0; shift < 32; shift += 8) {
+                reply.push_back(static_cast<uint8_t>(value >> shift));
+            }
+        }
+        return reply;
+    }
+
     // Next 30 ms tick of the F103 main loop strictly after `t`.
     static uint32_t nextTick(uint32_t t) { return (t / TICK_MS + 1) * TICK_MS; }
 

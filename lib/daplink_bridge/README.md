@@ -56,6 +56,7 @@ See [examples/bridge_info/](examples/bridge_info/) for the full sketch.
 | Example | What it does |
 |---------|--------------|
 | [`bridge_info`](examples/bridge_info/) | Print WHO_AM_I, the busy flag, the error register, the config zone support and the text stored in the zone. Read only. |
+| [`firmware_version`](examples/firmware_version/) | Print the DAPLink firmware release (`2026-11-25.3`, `dev` for a local build), or say that the firmware is too old to report it. Read only. |
 
 ### Building an example
 
@@ -87,6 +88,36 @@ make capture-daplink_bridge/bridge_info DURATION=30
 |--------|-------------|
 | `bool busy()` | Read `STATUS.BUSY`. The bridge is busy while erasing or writing flash. Also `true` when the bridge does not answer, as it does for a short while after sending a block. |
 
+### Firmware version
+
+The DAPLink firmwares that have the `GET_VERSION` command (`0x02`) report
+their release over I2C and announce it with bit 0 of `STATUS`
+(`DAPLINK_BRIDGE_STATUS_VERSION`). This needs a DAPLink release that has
+`GET_VERSION` ([steamicc/DAPLink](https://github.com/steamicc/DAPLink/releases)):
+on the releases published before it, both methods return `false` and the
+rest of the driver works as before. The driver sends `GET_VERSION` only to a firmware whose `STATUS`
+was read without error, with BUSY at 0 and bit 0 at 1: an older firmware
+ignores the command and then holds the I2C bus for up to 500 ms on the read
+that follows.
+
+The release is named `YYYY-MM-DD.N`: the UTC build day and `N`, the run
+number of the DAPLink release workflow, which grows across the whole
+repository. Compare releases by `release` (`N`), never by the date alone. A
+local build reports release 0 and date 0.
+
+| Method | Description |
+|--------|-------------|
+| `bool firmwareVersion(SteamiDaplinkVersion& out)` | Fill `out.release` (`N`, e.g. `3`) and `out.date` (`YYYYMMDD`, e.g. `20261125`). `false` when the firmware does not announce the command, the bridge does not answer or is busy, or the answer lacks the `STM1` mark; `out` is then left untouched. `STATUS` is read once when it gives a clear answer (bit 0 set or not, BUSY at 0); after a bus error, a busy bridge or a bad mark, the next call reads it again. The version itself is read at each call (`GET_VERSION`, then a 12-byte read). |
+| `bool firmwareReleaseName(char* buf, size_t len)` | Write `"2026-11-25.3"`, or `"dev"` for release 0, into `buf`. `false` when the version is unknown or `buf` cannot hold the name and its terminating `'\0'` (13 bytes for `2026-11-25.3`; 24 bytes hold any name); `buf` then holds an empty string (when `len` > 0). Same strings as `firmware_release_name()` in MicroPython. |
+
+```cpp
+SteamiDaplinkVersion version;
+char name[24];
+if (bridge.firmwareVersion(version) && bridge.firmwareReleaseName(name, sizeof(name))) {
+    Serial.println(name);  // 2026-11-25.3
+}
+```
+
 ### Config zone
 
 A 1 KB block (`DAPLINK_BRIDGE_CONFIG_SIZE`) of persistent storage in
@@ -95,7 +126,7 @@ matching the erased-flash state.
 
 | Method | Description |
 |--------|-------------|
-| `bool hasConfigZone()` | `true` when the DAPLink firmware provides the config zone. Older firmwares (e.g. the 2024 `release_letssteam` builds) lock up, until the board is unplugged, when they receive a config command: every config method checks this first and fails without sending anything. The result of the first check is kept; when the bridge does not answer, the answer is `false` and the check runs again next time. |
+| `bool hasConfigZone()` | `true` when the DAPLink firmware provides the config zone. Older firmwares (e.g. the 2024 `release_letssteam` builds) lock up, until the board is unplugged, when they receive a config command: every config method checks this first and fails without sending anything. A firmware that announces `GET_VERSION` in `STATUS` has the zone, and the check stops there; the others get a harmless `READ_SECTOR` probe. The result of the first check is kept; when the bridge does not answer, the answer is `false` and the check runs again next time. |
 | `bool clearConfig()` | Erase the entire 1 KB config zone. Waits for the busy bit to clear and returns `false` if the device reports an error. |
 | `bool writeConfig(const uint8_t* data, size_t length, uint16_t offset = 0)` | Write raw bytes to the zone starting at `offset`. The driver chunks the payload into fixed 32-byte frames carrying at most `DAPLINK_BRIDGE_MAX_WRITE_CHUNK` (28) bytes each, and waits for the busy bit between chunks. Returns `false` if the range overflows the zone or the device reports an error. |
 | `bool writeConfig(const char* str, uint16_t offset = 0)` | Convenience overload for null-terminated strings. |
@@ -116,9 +147,11 @@ For drivers built on the bridge, such as
 
 ## Register constants
 
-`SteamiDaplinkBridge_const.h` exports command codes (`DAPLINK_BRIDGE_CMD_*`),
-register addresses (`DAPLINK_BRIDGE_REG_*`), status / error bits, the
-`DAPLINK_BRIDGE_CONFIG_SIZE` constant, and the protocol's chunk-size and
+`SteamiDaplinkBridge_const.h` exports command codes (`DAPLINK_BRIDGE_CMD_*`,
+`DAPLINK_BRIDGE_CMD_GET_VERSION` included), register addresses
+(`DAPLINK_BRIDGE_REG_*`), status / error bits (`DAPLINK_BRIDGE_STATUS_BUSY`,
+`DAPLINK_BRIDGE_STATUS_VERSION`, ...), the `DAPLINK_BRIDGE_CONFIG_SIZE` and
+`DAPLINK_BRIDGE_VERSION_LEN` constants, and the protocol's chunk-size and
 timeout limits. Applications can reach for them if they need something
 outside the driver's API surface.
 
