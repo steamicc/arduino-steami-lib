@@ -21,6 +21,7 @@ getTemperatureCalibration	KEYWORD2
 applyTemperatureCalibration	KEYWORD2
 setMagnetometerCalibration	KEYWORD2
 getMagnetometerCalibration	KEYWORD2
+unturnedMagnetometerAxis	KEYWORD2
 setAccelerometerCalibration	KEYWORD2
 getAccelerometerCalibration	KEYWORD2
 applyAccelerometerCalibration	KEYWORD2
@@ -31,3 +32,4 @@ applyMicrophoneCalibration	KEYWORD2
 setBootCount	KEYWORD2
 bootCount	KEYWORD2
 incrementBootCount	KEYWORD2
+MIN_MAGNETOMETER_RANGE_LSB	LITERAL1

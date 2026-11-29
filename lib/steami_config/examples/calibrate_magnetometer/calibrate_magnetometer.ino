@@ -8,7 +8,8 @@
 // to the magnetometer and the compass (key "cm"), in Arduino as in
 // MicroPython. Same steps as calibrate_magnetometer.py in the MicroPython
 // steami_config library, with the instructions on the serial monitor
-// instead of the screen.
+// instead of the screen. Same checks and messages as the MicroPython example
+// of the same name.
 //
 // Press MENU, then turn the board slowly in every direction for 12 s.
 
@@ -84,7 +85,7 @@ bool saveConfig(SteamiConfig& config) {
         "The config zone may now be empty: the settings it held (board name, revision, "
         "calibrations) are lost and must be saved again. Run this sketch again; if it reports "
         "that the zone does not hold valid JSON, erase the zone first "
-        "(SteamiDaplinkBridge::clearConfig()).");
+        "with the erase_config example.");
     return false;
 }
 
@@ -145,9 +146,20 @@ void setup() {
             "sketch again (reset the board).");
         return;
     }
-    Serial.println("Calibration complete!");
     printTriple("  hard iron (LSB): ", mag->xOff, mag->yOff, mag->zOff);
     printTriple("  soft iron (LSB): ", mag->xScale, mag->yScale, mag->zScale);
+    // A board left still gives a valid but useless calibration: offsets equal to the field and
+    // scales equal to the noise range, so a random heading. Refuse an axis that barely moved.
+    const char axis = SteamiConfig::unturnedMagnetometerAxis(mag->xScale, mag->yScale, mag->zScale);
+    if (axis != '\0') {
+        Serial.print("\nThe board was not turned enough on axis ");
+        Serial.print(axis);
+        Serial.println(
+            ": nothing saved, turn it in every direction. Run the sketch again (reset the "
+            "board).");
+        return;
+    }
+    Serial.println("Calibration complete!");
 
     // --- Step 3: save ---
 
