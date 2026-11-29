@@ -89,7 +89,7 @@ class BuildPackageTest(unittest.TestCase):
         self.assertEqual(props["name"], "STeaMi")
         self.assertEqual(props["version"], "1.2.3")
         self.assertEqual(props["architectures"], "stm32")
-        self.assertEqual(props["depends"], "STM32duinoBLE")
+        self.assertEqual(props["depends"], "STM32duinoBLE (>=1.5.0)")
         self.assertEqual(props["includes"], "STeaMi.h")
         self.assertEqual(props["category"], "Sensors")
         self.assertEqual(props["url"], "https://github.com/steamicc/arduino-steami-lib")
