@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.50.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.49.2...v0.50.0) (2026-11-29)
+
+
+### Features
+
+* **daplink_bridge:** Read the DAPLink firmware version over I2C. ([#375](https://github.com/steamicc/arduino-steami-lib/issues/375)) ([15ca4e9](https://github.com/steamicc/arduino-steami-lib/commit/15ca4e9e21f0041538b37f246f152b0e032f9078)), closes [#372](https://github.com/steamicc/arduino-steami-lib/issues/372)
+
 ## [0.49.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.49.1...v0.49.2) (2026-11-29)
 
 
