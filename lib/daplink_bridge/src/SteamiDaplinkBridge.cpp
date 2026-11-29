@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SteamiDaplinkBridge.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include <algorithm>
+
+namespace {
+
+uint32_t readU32Le(const uint8_t* p) {
+    return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
+           (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+}
+
+}  // namespace
 
 SteamiDaplinkBridge::SteamiDaplinkBridge(TwoWire& wire, uint8_t address)
     : _wire(&wire), _address(address) {}
@@ -37,12 +47,101 @@ bool SteamiDaplinkBridge::busy() {
 }
 
 // ---------------------------------------------------------------------
+// Firmware version
+// ---------------------------------------------------------------------
+
+bool SteamiDaplinkBridge::firmwareVersion(SteamiDaplinkVersion& out) {
+    if (_versionSupport == VersionSupport::Unknown) {
+        _versionSupport = probeVersion();
+    }
+    if (_versionSupport != VersionSupport::Present) {
+        return false;
+    }
+    if (!readVersion(out)) {
+        // Check STATUS again before the next GET_VERSION.
+        _versionSupport = VersionSupport::Unknown;
+        return false;
+    }
+    return true;
+}
+
+bool SteamiDaplinkBridge::firmwareReleaseName(char* buf, size_t len) {
+    if (buf == nullptr || len == 0) {
+        return false;
+    }
+    buf[0] = '\0';  // never leave a stale or truncated name behind
+    SteamiDaplinkVersion version = {0, 0};
+    if (!firmwareVersion(version)) {
+        return false;
+    }
+    int written = 0;
+    if (version.release == 0) {
+        written = snprintf(buf, len, "dev");
+    } else {
+        written = snprintf(buf, len, "%04lu-%02lu-%02lu.%lu",
+                           static_cast<unsigned long>(version.date / 10000),
+                           static_cast<unsigned long>((version.date / 100) % 100),
+                           static_cast<unsigned long>(version.date % 100),
+                           static_cast<unsigned long>(version.release));
+    }
+    if (written < 0 || static_cast<size_t>(written) >= len) {
+        buf[0] = '\0';
+        return false;
+    }
+    return true;
+}
+
+SteamiDaplinkBridge::VersionSupport SteamiDaplinkBridge::probeVersion() {
+    // Older firmwares ignore GET_VERSION, then hold SCL low for up to
+    // 500 ms on the read that follows: ask only a firmware that sets the
+    // version bit of STATUS. A bridge that does not answer reads 0xFF,
+    // BUSY included, so the bit only counts on an idle bridge. Wait for
+    // a busy bridge to settle, as the config zone probe does; a bus error
+    // or a bridge still busy after the timeout leaves the answer unknown.
+    const uint32_t start = millis();
+    uint8_t status = 0;
+    while (true) {
+        if (!readReg(DAPLINK_BRIDGE_REG_STATUS, status)) {
+            return VersionSupport::Unknown;
+        }
+        if ((status & DAPLINK_BRIDGE_STATUS_BUSY) == 0) {
+            break;
+        }
+        if ((millis() - start) > DAPLINK_BRIDGE_PROBE_TIMEOUT_MS) {
+            return VersionSupport::Unknown;
+        }
+        delay(2);
+    }
+    return (status & DAPLINK_BRIDGE_STATUS_VERSION) != 0 ? VersionSupport::Present
+                                                         : VersionSupport::Absent;
+}
+
+bool SteamiDaplinkBridge::readVersion(SteamiDaplinkVersion& out) {
+    // The firmware prepares the answer as soon as it gets the command,
+    // busy or not.
+    uint8_t reply[DAPLINK_BRIDGE_VERSION_LEN];
+    if (!readRegs(DAPLINK_BRIDGE_CMD_GET_VERSION, reply, sizeof(reply)) ||
+        memcmp(reply, "STM1", 4) != 0) {
+        return false;
+    }
+    out.release = readU32Le(&reply[4]);
+    out.date = readU32Le(&reply[8]);
+    return true;
+}
+
+// ---------------------------------------------------------------------
 // Config zone
 // ---------------------------------------------------------------------
 
 bool SteamiDaplinkBridge::hasConfigZone() {
     if (_configZone == ConfigZoneSupport::Unknown) {
-        _configZone = probeConfigZone();
+        // Every firmware that announces GET_VERSION has the config zone:
+        // the probe is only needed for the older ones.
+        if (_versionSupport == VersionSupport::Unknown) {
+            _versionSupport = probeVersion();
+        }
+        _configZone = _versionSupport == VersionSupport::Present ? ConfigZoneSupport::Present
+                                                                 : probeConfigZone();
     }
     return _configZone == ConfigZoneSupport::Present;
 }
@@ -266,6 +365,11 @@ bool SteamiDaplinkBridge::isPresent() {
 }
 
 bool SteamiDaplinkBridge::readReg(uint8_t reg, uint8_t& value) {
+    return readRegs(reg, &value, 1);
+}
+
+bool SteamiDaplinkBridge::readRegs(uint8_t reg, uint8_t* buf, uint8_t len) {
+    memset(buf, 0, len);
     // Retry while the bridge refuses the request: the F103 answers reads
     // from its main loop and NACKs for a while after sending a block.
     // Once the bridge took the request, reading the error register has
@@ -276,8 +380,10 @@ bool SteamiDaplinkBridge::readReg(uint8_t reg, uint8_t& value) {
         _wire->beginTransmission(_address);
         _wire->write(reg);
         if (_wire->endTransmission(false) == 0) {
-            if (_wire->requestFrom(_address, static_cast<uint8_t>(1)) == 1 && _wire->available()) {
-                value = static_cast<uint8_t>(_wire->read());
+            if (_wire->requestFrom(_address, len) == len && _wire->available() >= len) {
+                for (uint8_t i = 0; i < len; ++i) {
+                    buf[i] = static_cast<uint8_t>(_wire->read());
+                }
                 return true;
             }
             if (!retryRead) {

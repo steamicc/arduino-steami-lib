@@ -6,6 +6,13 @@
 
 #include "SteamiDaplinkBridge_const.h"
 
+// DAPLink firmware version: release N of the release "YYYY-MM-DD.N" and the
+// build date YYYYMMDD (20261125). A local build has release 0 and date 0.
+struct SteamiDaplinkVersion {
+    uint32_t release;
+    uint32_t date;
+};
+
 class SteamiDaplinkBridge {
    public:
     SteamiDaplinkBridge(TwoWire& wire = Wire, uint8_t address = DAPLINK_BRIDGE_DEFAULT_ADDR);
@@ -17,6 +24,20 @@ class SteamiDaplinkBridge {
     // --- Status ---
     // True while the bridge runs a command, or when it does not answer.
     bool busy();
+
+    // --- Firmware version ---
+    // Only the DAPLink firmwares that announce it in STATUS answer the
+    // version: the driver never asks the others, which would hold the I2C
+    // bus for up to 500 ms. False for those firmwares, and when the bridge
+    // does not answer, stays busy for more than 500 ms or sends an answer
+    // without the 'STM1' mark.
+    // Whether the firmware announces it is checked once, when STATUS reads
+    // cleanly; the version itself is read at each call.
+    bool firmwareVersion(SteamiDaplinkVersion& out);
+    // "2026-11-25.3", or "dev" for a local build (release 0). False, with
+    // an empty `buf`, when the version is unknown or `buf` cannot hold the
+    // name and its '\0'. 24 bytes hold any name.
+    bool firmwareReleaseName(char* buf, size_t len);
 
     // --- Config zone (1 KB persistent storage in F103 internal flash) ---
     // DAPLink firmwares older than the config zone (e.g. the 2024
@@ -51,17 +72,24 @@ class SteamiDaplinkBridge {
 
    private:
     enum class ConfigZoneSupport : uint8_t { Unknown, Present, Absent };
+    enum class VersionSupport : uint8_t { Unknown, Present, Absent };
     enum class CommandResult : uint8_t { Ok, Failed, Unknown };
 
     TwoWire* _wire;
     uint8_t _address;
     ConfigZoneSupport _configZone = ConfigZoneSupport::Unknown;
+    // The version itself is not kept: 8 more bytes per bridge would push
+    // sizeof(SteamiBoard) past its budget.
+    VersionSupport _versionSupport = VersionSupport::Unknown;
 
     ConfigZoneSupport probeConfigZone();
+    VersionSupport probeVersion();
+    bool readVersion(SteamiDaplinkVersion& out);
 
     // I2C helpers
     bool isPresent();
     bool readReg(uint8_t reg, uint8_t& value);
+    bool readRegs(uint8_t reg, uint8_t* buf, uint8_t len);
     bool writeFrame(const uint8_t* data, size_t len);
 
     // Status / error
