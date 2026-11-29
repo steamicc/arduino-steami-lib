@@ -55,7 +55,7 @@ the other stored settings are lost.
 |---------|--------------|--------|
 | [`show_config`](examples/show_config/) | Load and print the stored board information, calibrations and boot count, without writing anything. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#show_config) |
 | [`calibrate_temperature`](examples/calibrate_temperature/) | Align every temperature sensor on the reference of the release (BME280 on a V1c, WSEN-HIDS on a V1a/V1b) and save the offsets (`tc`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_temperature) |
-| [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat and save it (`ca`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_accelerometer) |
+| [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat, screen up, and save it (`ca`); refuses a tilted or upside-down board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_accelerometer) |
 | [`calibrate_magnetometer`](examples/calibrate_magnetometer/) | Press MENU, turn the board for 12 s, save the LIS2MDL hard and soft iron (`cm`) and check the heading. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_magnetometer) |
 
 The three `calibrate_*` examples write the config zone. When the zone is read,
@@ -64,6 +64,15 @@ empty read is tried again, and refused when the board found settings in the
 zone at startup, since a failed read looks like an empty zone. They mirror the
 examples of the same name in the MicroPython `steami_config` library, so a
 board calibrated in one language reads the same in the other.
+
+They save nothing from a failed measurement: `calibrate_magnetometer` stops
+when `calibrateMinmax3d()` returns `false` (a reading failed), and
+`calibrate_accelerometer` stops when the board is not flat, screen up (the
+average must stay within 0.15 g of `(0, 0, -1 g)`; screen down would give
+`oz` close to 2 g). When `save()` fails, they print the reason
+(`saveErrorText()`); when the zone may have been erased
+(`saveErrorMayHaveEmptiedZone()`), they save again, then say that the zone
+may be empty and must be saved again.
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config).
 
@@ -89,9 +98,38 @@ make capture-steami_config/show_config DURATION=30
 |---|---|
 | `bool begin()` | Probe the DAPLink bridge. Returns `false` if it is missing or if its firmware has no config zone. |
 | `bool load()` | Load the JSON configuration from the config zone. An empty zone gives an empty configuration. |
-| `bool save()` | Erase the config zone and write the current compact JSON. Returns `false` if it does not fit. |
+| `bool save()` | Erase the config zone and write the current compact JSON. Returns `false` on failure, with the reason in `lastSaveError()`. |
+| `SaveError lastSaveError() const` | Why the last `save()` failed; `SaveError::NONE` after a success or before any `save()`. |
+| `static const char* saveErrorText(SaveError error)` | A short English sentence for `error`, for the serial monitor. |
+| `static bool saveErrorMayHaveEmptiedZone(SaveError error)` | True for `ERASE_FAILED` and `WRITE_FAILED`: the stored settings may be lost. |
 | `void clear()` | Clear only the in-memory configuration. |
 | `bool isEmpty() const` | True when no value is set (no board information, calibration or boot count). |
+
+#### Save errors
+
+The config zone is flash: `save()` has to erase it before writing the new
+JSON, so it cannot know that the write will succeed before the erase. It runs
+every check that can fail without touching the zone first.
+
+| `SteamiConfig::SaveError` | Meaning | Config zone |
+|---|---|---|
+| `NONE` | The last `save()` succeeded (or none ran yet). | Holds the in-memory configuration. |
+| `NO_CONFIG_ZONE` | No bridge, or a DAPLink firmware without the config zone. | Not touched. |
+| `TOO_LARGE` | The JSON does not fit in the zone. | Not touched. |
+| `ERASE_FAILED` | The erase command failed. | May be partly erased. |
+| `WRITE_FAILED` | The zone was erased, then the write failed. | Empty, or a truncated JSON. |
+
+After `ERASE_FAILED` or `WRITE_FAILED`, every stored setting may be lost, but
+it is still in memory: call `save()` again before the board is reset.
+
+```cpp
+if (!config.save()) {
+    Serial.println(SteamiConfig::saveErrorText(config.lastSaveError()));
+    if (SteamiConfig::saveErrorMayHaveEmptiedZone(config.lastSaveError())) {
+        config.save();  // the settings are still in memory
+    }
+}
+```
 
 Invalid JSON is discarded: `load()` returns `false` and leaves an empty
 in-memory configuration.

@@ -357,6 +357,7 @@ void test_save_rejects_config_larger_than_zone(void) {
 
     config.setBoardName(repeat('n', STEAMI_CONFIG_MAX_SIZE));
     TEST_ASSERT_FALSE(config.save());
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::TOO_LARGE);
 
     // The previous content is left untouched.
     TEST_ASSERT_EQUAL_STRING_LEN("{\"bc\":1}", reinterpret_cast<const char*>(firmware.zone.data()),
@@ -439,6 +440,120 @@ void test_legacy_firmware_is_refused_without_locking_it_up(void) {
     TEST_ASSERT_FALSE(firmware.hung);
 }
 
+// ---------------------------------------------------------------------
+// Why save() failed: lastSaveError()
+// ---------------------------------------------------------------------
+
+static bool zoneIsErased(const FakeDaplinkBridge& firmware) {
+    for (uint8_t byte : firmware.zone) {
+        if (byte != 0xFF) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void test_last_save_error_is_none_before_any_save(void) {
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::NONE);
+}
+
+void test_last_save_error_is_none_after_a_successful_save(void) {
+    attachFirmware();
+    config.setBootCount(3);
+
+    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::NONE);
+}
+
+void test_save_without_config_zone_reports_it(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.legacyFirmware = true;
+
+    config.setBootCount(1);
+    TEST_ASSERT_FALSE(config.save());
+
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::NO_CONFIG_ZONE);
+    TEST_ASSERT_EQUAL_INT(0, firmware.configCommandsOnLegacy);
+}
+
+void test_save_reports_a_failed_erase(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    TEST_ASSERT_TRUE(config.begin());
+    firmware.store("{\"bc\":1}");
+    firmware.failWrites = true;
+
+    config.setBootCount(2);
+    TEST_ASSERT_FALSE(config.save());
+
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::ERASE_FAILED);
+}
+
+void test_save_reports_a_write_that_failed_after_the_erase(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    TEST_ASSERT_TRUE(config.begin());
+    firmware.store("{\"rev\":131,\"bc\":1}");
+    firmware.failConfigWrites = true;
+
+    config.setBoardRevision(131);
+    config.setBootCount(2);
+    TEST_ASSERT_FALSE(config.save());
+
+    // The zone is lost, the settings are still in memory.
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::WRITE_FAILED);
+    TEST_ASSERT_TRUE(zoneIsErased(firmware));
+    int32_t revision = 0;
+    TEST_ASSERT_TRUE(config.boardRevision(revision));
+    TEST_ASSERT_EQUAL_INT32(131, revision);
+}
+
+void test_save_again_after_a_failed_write_restores_the_zone(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    TEST_ASSERT_TRUE(config.begin());
+    firmware.failConfigWrites = true;
+
+    config.setBoardRevision(131);
+    TEST_ASSERT_FALSE(config.save());
+
+    firmware.failConfigWrites = false;
+    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::NONE);
+
+    SteamiConfig reloaded(bridge);
+    TEST_ASSERT_TRUE(reloaded.load());
+    int32_t revision = 0;
+    TEST_ASSERT_TRUE(reloaded.boardRevision(revision));
+    TEST_ASSERT_EQUAL_INT32(131, revision);
+}
+
+void test_save_error_text_names_every_error(void) {
+    const SteamiConfig::SaveError errors[] = {
+        SteamiConfig::SaveError::NONE,         SteamiConfig::SaveError::NO_CONFIG_ZONE,
+        SteamiConfig::SaveError::TOO_LARGE,    SteamiConfig::SaveError::ERASE_FAILED,
+        SteamiConfig::SaveError::WRITE_FAILED,
+    };
+    const size_t count = sizeof(errors) / sizeof(errors[0]);
+    for (size_t i = 0; i < count; ++i) {
+        const char* text = SteamiConfig::saveErrorText(errors[i]);
+        TEST_ASSERT_NOT_NULL(text);
+        TEST_ASSERT_TRUE(strlen(text) > 0);
+        for (size_t j = 0; j < i; ++j) {
+            TEST_ASSERT_TRUE(strcmp(text, SteamiConfig::saveErrorText(errors[j])) != 0);
+        }
+    }
+}
+
+void test_save_error_zone_may_be_lost_only_after_the_erase_started(void) {
+    TEST_ASSERT_FALSE(SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::NONE));
+    TEST_ASSERT_FALSE(
+        SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::NO_CONFIG_ZONE));
+    TEST_ASSERT_FALSE(
+        SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::TOO_LARGE));
+    TEST_ASSERT_TRUE(
+        SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::ERASE_FAILED));
+    TEST_ASSERT_TRUE(
+        SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::WRITE_FAILED));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_initial_config_is_empty);
@@ -465,5 +580,13 @@ int main(void) {
     RUN_TEST(test_load_of_empty_zone_gives_empty_config);
     RUN_TEST(test_load_of_stored_zone_is_not_empty);
     RUN_TEST(test_legacy_firmware_is_refused_without_locking_it_up);
+    RUN_TEST(test_last_save_error_is_none_before_any_save);
+    RUN_TEST(test_last_save_error_is_none_after_a_successful_save);
+    RUN_TEST(test_save_without_config_zone_reports_it);
+    RUN_TEST(test_save_reports_a_failed_erase);
+    RUN_TEST(test_save_reports_a_write_that_failed_after_the_erase);
+    RUN_TEST(test_save_again_after_a_failed_write_restores_the_zone);
+    RUN_TEST(test_save_error_text_names_every_error);
+    RUN_TEST(test_save_error_zone_may_be_lost_only_after_the_erase_started);
     return UNITY_END();
 }
