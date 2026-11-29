@@ -201,17 +201,25 @@ void setup() {
         Serial.print("VL53L1X detected, model ID = 0x");
         Serial.println(vl53l1x.deviceId(), HEX);
 
-        // distanceMm() starts ranging and waits up to 1 s; 0 when no data.
-        Serial.print("VL53L1X first read: d = ");
-        Serial.print(vl53l1x.distanceMm());
-        Serial.println(" mm");
+        // distanceMm() starts ranging and waits up to 1 s; it returns 0 when
+        // no data came in that time (and an empty I2C read also gives 0), so
+        // 0 is reported as a failed read.
+        const uint16_t distance = vl53l1x.distanceMm();
+        if (distance != 0) {
+            Serial.print("VL53L1X first read: d = ");
+            Serial.print(distance);
+            Serial.println(" mm");
+        } else {
+            Serial.println("VL53L1X first read failed (no data in 1 s or empty read)");
+        }
         vl53l1x.stopRanging();
     } else {
         Serial.println("VL53L1X not detected");
     }
 
     // --- BQ27441 (Li-Po fuel gauge) ---
-    // begin() also fails when the gauge answers but setting the capacity does not.
+    // begin() also fails when the gauge answers but setting the capacity does
+    // not: the else branch reads DEVICE_ID again to tell the two cases apart.
     if (bq27441.begin()) {
         Serial.print("BQ27441 detected, DEVICE_ID = 0x");
         Serial.println(bq27441.deviceId(), HEX);
@@ -221,6 +229,8 @@ void setup() {
         Serial.print(" mV, SOC = ");
         Serial.print(bq27441.stateOfCharge());
         Serial.println(" %");
+    } else if (bq27441.deviceId() == BQ27441_DEVICE_ID) {
+        Serial.println("BQ27441 answered but setting the capacity failed");
     } else {
         Serial.println("BQ27441 not detected");
     }
@@ -256,6 +266,8 @@ void setup() {
             printHex2(sector[0]);
             Serial.println(sector[0] == 0xFF ? " (erased)" : "");
 
+            // getFilename() is false both when no name was ever set and when
+            // the bridge times out or answers short: the line says both.
             SteamiDaplinkFlash::Filename name{};
             if (daplink_flash.getFilename(name)) {
                 Serial.print("DAPLink flash file name: ");
@@ -263,7 +275,7 @@ void setup() {
                 Serial.print('.');
                 Serial.println(name.ext);
             } else {
-                Serial.println("DAPLink flash file name: none set");
+                Serial.println("DAPLink flash: no file name (none set or read failed)");
             }
         } else {
             Serial.println("DAPLink flash not responding");
