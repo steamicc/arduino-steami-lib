@@ -42,6 +42,16 @@ struct FakeAccelerometer {
     }
 };
 
+struct FakeMicrophone {
+    float offset = 0.0f;
+    bool called = false;
+
+    void setLevelOffset(float newOffset) {
+        offset = newOffset;
+        called = true;
+    }
+};
+
 void setUp(void) {
     Wire = TwoWire();
     bridge = SteamiDaplinkBridge(Wire);
@@ -554,6 +564,125 @@ void test_save_error_zone_may_be_lost_only_after_the_erase_started(void) {
         SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::WRITE_FAILED));
 }
 
+// ---------------------------------------------------------------------
+// Microphone calibration ("mi")
+// ---------------------------------------------------------------------
+
+void test_microphone_calibration_round_trip(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    TEST_ASSERT_TRUE(config.begin());
+
+    config.setMicrophoneCalibration(3.0f);
+    TEST_ASSERT_FALSE(config.isEmpty());
+    TEST_ASSERT_TRUE(config.save());
+
+    // Same float format as the other entries.
+    const char* expected = "{\"mi\":{\"o\":3}}";
+    TEST_ASSERT_EQUAL_STRING_LEN(expected, reinterpret_cast<const char*>(firmware.zone.data()),
+                                 strlen(expected));
+
+    SteamiConfig reloaded(bridge);
+    TEST_ASSERT_TRUE(reloaded.load());
+    MicrophoneCalibration microphone;
+    TEST_ASSERT_TRUE(reloaded.getMicrophoneCalibration(microphone));
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, microphone.offset);
+}
+
+void test_microphone_calibration_reads_micropython_json(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.store("{\"mi\": {\"o\": -1.25}}");
+
+    TEST_ASSERT_TRUE(config.load());
+    MicrophoneCalibration microphone;
+    TEST_ASSERT_TRUE(config.getMicrophoneCalibration(microphone));
+    TEST_ASSERT_EQUAL_FLOAT(-1.25f, microphone.offset);
+}
+
+void test_microphone_calibration_clear(void) {
+    MicrophoneCalibration microphone;
+    TEST_ASSERT_FALSE(config.getMicrophoneCalibration(microphone));
+
+    config.setMicrophoneCalibration(-4.5f);
+    TEST_ASSERT_TRUE(config.getMicrophoneCalibration(microphone));
+    TEST_ASSERT_EQUAL_FLOAT(-4.5f, microphone.offset);
+
+    config.clearMicrophoneCalibration();
+    TEST_ASSERT_FALSE(config.getMicrophoneCalibration(microphone));
+    TEST_ASSERT_TRUE(config.isEmpty());
+
+    config.setMicrophoneCalibration(1.0f);
+    config.clear();
+    TEST_ASSERT_FALSE(config.getMicrophoneCalibration(microphone));
+    TEST_ASSERT_TRUE(config.isEmpty());
+}
+
+void test_microphone_entry_malformed(void) {
+    // A malformed "mi" entry is ignored: no calibration, and the rest of the config still loads.
+    const char* const documents[] = {
+        "{\"rev\":131,\"mi\":{\"o\":\"x\"}}",
+        "{\"rev\":131,\"mi\":{}}",
+        "{\"rev\":131,\"mi\":3}",
+    };
+    for (const char* document : documents) {
+        FakeDaplinkBridge& firmware = attachFirmware();
+        firmware.store(document);
+        TEST_ASSERT_TRUE_MESSAGE(config.load(), document);
+
+        MicrophoneCalibration microphone;
+        TEST_ASSERT_FALSE_MESSAGE(config.getMicrophoneCalibration(microphone), document);
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, microphone.offset);
+        int32_t revision = 0;
+        TEST_ASSERT_TRUE_MESSAGE(config.boardRevision(revision), document);
+        TEST_ASSERT_EQUAL_INT32(131, revision);
+
+        FakeMicrophone mic;
+        TEST_ASSERT_FALSE(config.applyMicrophoneCalibration(mic));
+        TEST_ASSERT_FALSE(mic.called);
+    }
+}
+
+void test_apply_microphone_calibration_uses_level_offset(void) {
+    FakeMicrophone mic;
+    TEST_ASSERT_FALSE(config.applyMicrophoneCalibration(mic));
+    TEST_ASSERT_FALSE(mic.called);
+
+    config.setMicrophoneCalibration(2.5f);
+    TEST_ASSERT_TRUE(config.applyMicrophoneCalibration(mic));
+    TEST_ASSERT_TRUE(mic.called);
+    TEST_ASSERT_EQUAL_FLOAT(2.5f, mic.offset);
+}
+
+void test_other_entries_survive_microphone(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.store(
+        "{\"rev\":131,\"tc\":{\"bme\":{\"g\":1.0,\"o\":-2.0}},"
+        "\"cm\":{\"hx\":12.5,\"hy\":-4.0,\"hz\":0.5,\"sx\":1.0,\"sy\":1.0,\"sz\":1.0},"
+        "\"ca\":{\"ox\":0.01,\"oy\":0.0,\"oz\":-0.02}}");
+    TEST_ASSERT_TRUE(config.load());
+
+    config.setMicrophoneCalibration(6.0f);
+    TEST_ASSERT_TRUE(config.save());
+    config.clearMicrophoneCalibration();
+    TEST_ASSERT_TRUE(config.save());
+
+    SteamiConfig reloaded(bridge);
+    TEST_ASSERT_TRUE(reloaded.load());
+    MicrophoneCalibration microphone;
+    TemperatureCalibration temperature;
+    MagnetometerCalibration magnetometer;
+    AccelerometerCalibration accelerometer;
+    TEST_ASSERT_FALSE(reloaded.getMicrophoneCalibration(microphone));
+    TEST_ASSERT_TRUE(reloaded.getTemperatureCalibration("bme280", temperature));
+    TEST_ASSERT_EQUAL_FLOAT(-2.0f, temperature.offset);
+    TEST_ASSERT_TRUE(reloaded.getMagnetometerCalibration(magnetometer));
+    TEST_ASSERT_EQUAL_FLOAT(12.5f, magnetometer.hardIronX);
+    TEST_ASSERT_TRUE(reloaded.getAccelerometerCalibration(accelerometer));
+    TEST_ASSERT_EQUAL_FLOAT(-0.02f, accelerometer.offsetZ);
+    int32_t revision = 0;
+    TEST_ASSERT_TRUE(reloaded.boardRevision(revision));
+    TEST_ASSERT_EQUAL_INT32(131, revision);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_initial_config_is_empty);
@@ -588,5 +717,11 @@ int main(void) {
     RUN_TEST(test_save_again_after_a_failed_write_restores_the_zone);
     RUN_TEST(test_save_error_text_names_every_error);
     RUN_TEST(test_save_error_zone_may_be_lost_only_after_the_erase_started);
+    RUN_TEST(test_microphone_calibration_round_trip);
+    RUN_TEST(test_microphone_calibration_reads_micropython_json);
+    RUN_TEST(test_microphone_calibration_clear);
+    RUN_TEST(test_microphone_entry_malformed);
+    RUN_TEST(test_apply_microphone_calibration_uses_level_offset);
+    RUN_TEST(test_other_entries_survive_microphone);
     return UNITY_END();
 }

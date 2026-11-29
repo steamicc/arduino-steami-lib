@@ -390,10 +390,11 @@ their "unavailable" value without any bus traffic and without printing again.
   it and `Steami.claim()` does not serve it.
   * `read()` estimates dB SPL from the datasheet sensitivity (-26 dBFS at
     94 dB SPL) and the volume: `dbfs() - 20 * log10(2 * volume) + 26 + 94`,
-    plus the driver offset and `setOffset()`. It is not calibrated and not
-    A-weighted (a low rumble reads louder than on a dB(A) meter). At volume 5
-    (the default) it reads from about 30 dB SPL (the microphone's own noise)
-    to 100 dB SPL (digital clipping); `setVolume(1)` for very loud places
+    plus the driver offset and `setOffset()`. The driver offset is the `mi`
+    calibration of the board config (see Calibration), 0 without it. It is
+    not A-weighted (a low rumble reads louder than on a dB(A) meter). At
+    volume 5 (the default) it reads from about 30 dB SPL (the microphone's
+    own noise) to 100 dB SPL (digital clipping); `setVolume(1)` for very loud places
     (clipping near 114 dB SPL). At volume 0, `read()` is `NAN` and `dbfs()`
     -120.
   * `read()`, `dbfs()`, `peak()` and `isLoud()` give the last completed
@@ -503,13 +504,22 @@ calibration. `Steami.calibrate(chip)` applies it on demand and
 `Steami.calibrated(chip)` tells whether it was applied. Without a config
 zone, nothing changes.
 
-Two more keys are applied automatically when the config holds them, with the
+Three more keys are applied automatically when the config holds them, with the
 same names as in the MicroPython `steami_config`:
 
 | Key | Fields | Goes to |
 |-----|--------|---------|
 | `ca` | `ox`, `oy`, `oz` offsets in g | the ISM330DL (accelerometer) |
 | `cm` | `hx`, `hy`, `hz` hard iron in LSB, `sx`, `sy`, `sz` scales | the LIS2MDL (magnetometer and compass) |
+| `mi` | `o` offset in dB | the IMP34DT05 (microphone): `setLevelOffset()` of the shared driver |
+
+The microphone calibration is applied when the driver starts, by
+`SteamiMicrophone::begin()` or `steamiImp34dt05()`: `Steami.calibrate(SteamiChip::IMP34DT05)`
+called before returns `false` and is tried again then. `setOffset()` of a
+`SteamiMicrophone` adds on top of it. `Steami.end()` sets the driver offset
+back to 0. A `mi` entry without a numeric `o` is ignored. The
+[`calibrate_microphone`](../steami_config/examples/calibrate_microphone/)
+example of `steami_config` measures it against a sound level meter.
 
 The classes share their driver with `Steami.bme280()` and the others: once a
 class has begun, the shared driver returns calibrated temperatures, and a

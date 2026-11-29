@@ -57,8 +57,9 @@ the other stored settings are lost.
 | [`calibrate_temperature`](examples/calibrate_temperature/) | Align every temperature sensor on the reference of the release (BME280 on a V1c, WSEN-HIDS on a V1a/V1b) and save the offsets (`tc`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_temperature) |
 | [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat, screen up, and save it (`ca`); refuses a tilted or upside-down board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_accelerometer) |
 | [`calibrate_magnetometer`](examples/calibrate_magnetometer/) | Press MENU, turn the board for 12 s, save the LIS2MDL hard and soft iron (`cm`) and check the heading. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_magnetometer) |
+| [`calibrate_microphone`](examples/calibrate_microphone/) | Average the IMP34DT05 level for 5 s against a steady sound measured by a reference sound level meter (`REFERENCE_DB_SPL`, 70 dB SPL to edit) and save the dB offset (`mi`). | — |
 
-The three `calibrate_*` examples write the config zone. When the zone is read,
+The four `calibrate_*` examples write the config zone. When the zone is read,
 they keep the other stored settings (they `load()` the zone before saving). An
 empty read is tried again, and refused when the board found settings in the
 zone at startup, since a failed read looks like an empty zone. They mirror the
@@ -284,6 +285,37 @@ config.applyAccelerometerCalibration(imu);
 | `void clearAccelerometerCalibration()` | Forget the accelerometer offsets. |
 | `bool applyAccelerometerCalibration(Sensor& instance) const` | Pass the stored offsets to `instance.setAccelOffset()`. `false` when nothing is stored. |
 
+### Microphone calibration
+
+The dB SPL offset of the IMP34DT05 microphone, added to the level that
+`SteamiMicrophone::read()` estimates from the datasheet sensitivity. The board
+library applies it to the shared driver when the microphone starts.
+
+```cpp
+config.setMicrophoneCalibration(2.5f);
+
+MicrophoneCalibration cal;
+if (config.getMicrophoneCalibration(cal)) {
+    // cal.offset, in dB
+}
+```
+
+For a driver exposing `setLevelOffset(db)`, such as `SteamiIMP34DT05`:
+
+```cpp
+SteamiIMP34DT05* mic = steamiImp34dt05();  // nullptr when the microphone sends no sound
+if (mic != nullptr) {
+    config.applyMicrophoneCalibration(*mic);
+}
+```
+
+| Method | Description |
+|---|---|
+| `void setMicrophoneCalibration(float offset = 0)` | Store the microphone offset, in dB. |
+| `bool getMicrophoneCalibration(MicrophoneCalibration& calibration) const` | `false` when nothing is stored, or when the stored `mi` entry has no numeric `o` (such an entry is ignored by `load()`). |
+| `void clearMicrophoneCalibration()` | Forget the microphone offset. |
+| `bool applyMicrophoneCalibration(Sensor& instance) const` | Pass the stored offset to `instance.setLevelOffset()`. `false` when nothing is stored. |
+
 ### Boot counter
 
 ```cpp
@@ -307,7 +339,7 @@ if (config.bootCount(count)) {
 The format is compatible with the MicroPython sister library:
 
 ```json
-{"rev":131,"name":"STeaMi-01","tc":{"hid":{"g":1.0,"o":-0.5}},"cm":{"hx":12.3,"hy":-5.1,"hz":0.8,"sx":1.01,"sy":0.98,"sz":1.0},"ca":{"ox":0.01,"oy":-0.02,"oz":0.03},"bc":1}
+{"rev":131,"name":"STeaMi-01","tc":{"hid":{"g":1.0,"o":-0.5}},"cm":{"hx":12.3,"hy":-5.1,"hz":0.8,"sx":1.01,"sy":0.98,"sz":1.0},"ca":{"ox":0.01,"oy":-0.02,"oz":0.03},"mi":{"o":2.5},"bc":1}
 ```
 
 | Key | Content |
@@ -317,6 +349,7 @@ The format is compatible with the MicroPython sister library:
 | `tc` | Temperature calibration map |
 | `cm` | Magnetometer hard-/soft-iron calibration |
 | `ca` | Accelerometer offsets |
+| `mi` | Microphone dB SPL offset (`o`) |
 | `bc` | Boot counter |
 
 Temperature sensor short keys are `hts`, `mag`, `ism`, `hid`, `pad`, and `bme`.
