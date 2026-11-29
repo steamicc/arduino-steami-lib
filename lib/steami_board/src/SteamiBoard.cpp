@@ -521,6 +521,9 @@ bool SteamiBoard::calibrated(SteamiChip c) const {
 }
 
 bool SteamiBoard::calibrate(SteamiChip c) {
+    if (c == SteamiChip::IMP34DT05) {
+        return calibrateMicrophone();  // not a slot of the board: claim() does not know it
+    }
     if (claim(c) != SteamiStatus::OK) {
         return false;
     }
@@ -579,6 +582,27 @@ bool SteamiBoard::calibrate(SteamiChip c) {
         _calibrationApplied |= bit;
     }
     return applied;
+}
+
+bool SteamiBoard::calibrateMicrophone() {
+    if (_microphoneSetOffset == nullptr) {
+        return false;  // no probe has started the driver yet: tried again after it
+    }
+    const uint16_t bit = static_cast<uint16_t>(1U << static_cast<unsigned>(SteamiChip::IMP34DT05));
+    if ((_calibrationTried & bit) != 0) {
+        return calibrated(SteamiChip::IMP34DT05);
+    }
+    _calibrationTried |= bit;  // before any bus traffic: a failing config read is not retried
+    if (!loadConfig()) {
+        return false;
+    }
+    MicrophoneCalibration cal;
+    if (!_config.get()->getMicrophoneCalibration(cal)) {
+        return false;
+    }
+    _microphoneSetOffset(cal.offset);
+    _calibrationApplied |= bit;
+    return true;
 }
 
 void SteamiBoard::printInfoTo(bool (*emit)(void* ctx, const char* line), void* ctx, bool toLogger) {
@@ -697,6 +721,10 @@ void SteamiBoard::attachMicrophone(void (*stop)(), void (*setOffset)(float)) {
 void SteamiBoard::end() {
     if (_microphoneStop != nullptr) {
         _microphoneStop();  // SAI1 and its DMA channel keep running otherwise
+    }
+    if (_microphoneSetOffset != nullptr && calibrated(SteamiChip::IMP34DT05)) {
+        // The shared driver outlives the board: forget the offset with the other calibrations.
+        _microphoneSetOffset(0.0f);
     }
     _microphoneStop = nullptr;
     _microphoneSetOffset = nullptr;

@@ -147,13 +147,16 @@ void SteamiConfig::clear() {
     _hasAccelerometerCalibration = false;
     _accelerometerCalibration = AccelerometerCalibration{};
 
+    _hasMicrophoneCalibration = false;
+    _microphoneCalibration = MicrophoneCalibration{};
+
     _hasBootCount = false;
     _bootCount = 0;
 }
 
 bool SteamiConfig::isEmpty() const {
     if (_hasBoardRevision || _hasBoardName || _hasMagnetometerCalibration ||
-        _hasAccelerometerCalibration || _hasBootCount) {
+        _hasAccelerometerCalibration || _hasMicrophoneCalibration || _hasBootCount) {
         return false;
     }
     for (uint8_t i = 0; i < STEAMI_CONFIG_SENSOR_COUNT; ++i) {
@@ -308,6 +311,29 @@ void SteamiConfig::clearAccelerometerCalibration() {
 }
 
 // ---------------------------------------------------------------------
+// Microphone calibration
+// ---------------------------------------------------------------------
+
+void SteamiConfig::setMicrophoneCalibration(float offset) {
+    _microphoneCalibration.offset = offset;
+    _hasMicrophoneCalibration = true;
+}
+
+bool SteamiConfig::getMicrophoneCalibration(MicrophoneCalibration& calibration) const {
+    if (!_hasMicrophoneCalibration) {
+        return false;
+    }
+
+    calibration = _microphoneCalibration;
+    return true;
+}
+
+void SteamiConfig::clearMicrophoneCalibration() {
+    _hasMicrophoneCalibration = false;
+    _microphoneCalibration = MicrophoneCalibration{};
+}
+
+// ---------------------------------------------------------------------
 // Boot counter
 // ---------------------------------------------------------------------
 
@@ -445,6 +471,13 @@ bool SteamiConfig::serializeJson(String& json) const {
         appendFloat(json, _accelerometerCalibration.offsetY);
         json += ",\"oz\":";
         appendFloat(json, _accelerometerCalibration.offsetZ);
+        json += "}";
+    }
+
+    if (_hasMicrophoneCalibration) {
+        field("mi");
+        json += "{\"o\":";
+        appendFloat(json, _microphoneCalibration.offset);
         json += "}";
     }
 
@@ -749,6 +782,15 @@ bool SteamiConfig::parseJson(const char* json) {
         parseFloatValue(accelerometerObject.c_str(), "oz", calibration.offsetZ);
 
         setAccelerometerCalibration(calibration.offsetX, calibration.offsetY, calibration.offsetZ);
+    }
+
+    // A "mi" entry that is not an object with a numeric "o" is skipped, as MicroPython does:
+    // no microphone calibration, and the other settings still load.
+    String microphoneObject;
+    float microphoneOffset = 0.0f;
+    if (extractObject(json, "mi", microphoneObject) &&
+        parseFloatValue(microphoneObject.c_str(), "o", microphoneOffset)) {
+        setMicrophoneCalibration(microphoneOffset);
     }
 
     uint32_t count = 0;

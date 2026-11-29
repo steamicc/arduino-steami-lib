@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../test_im34dt05/golden_vectors.h"
+#include "FakeDaplinkBridge.h"
 #include "SteamiBoard.h"
 #include "SteamiHandle.h"
 #include "SteamiIMP34DT05.h"
@@ -613,6 +614,95 @@ void test_existing_classes_unchanged(void) {
         1, countContaining("BME280 temperature sensor (I2C 0x76) did not answer"));
 }
 
+// --- Stored calibration ("mi") ------------------------------------------------
+
+// The DAPLink bridge of the board, holding `json` in its config zone.
+static void storeConfig(const char* json) {
+    static FakeDaplinkBridge firmware;
+    firmware = FakeDaplinkBridge();
+    firmware.store(json);
+    Wire.attachDevice(DAPLINK_BRIDGE_DEFAULT_ADDR, &firmware);
+}
+
+void test_calibrate_applies_stored_offset(void) {
+    storeConfig("{\"mi\":{\"o\":2.5}}");
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::IMP34DT05));
+    TEST_ASSERT_TRUE(board.calibrate(SteamiChip::IMP34DT05));  // once: true again
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 99.853f + 2.5f, mic.read());
+
+    // The offset of the object adds on top, as SteamiTemperature does.
+    mic.setOffset(1.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 99.853f + 3.5f, mic.read());
+
+    // end() of the board forgets the calibration with the other ones.
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    TEST_ASSERT_EQUAL_FLOAT(2.5f, driver->levelOffset());
+    board.end();
+    TEST_ASSERT_FALSE(board.calibrated(SteamiChip::IMP34DT05));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, driver->levelOffset());
+}
+
+void test_calibrate_without_entry_changes_nothing(void) {
+    storeConfig("{\"rev\":131}");
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    TEST_ASSERT_FALSE(board.calibrated(SteamiChip::IMP34DT05));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 99.853f, mic.read());
+}
+
+void test_calibrate_malformed_entry_leaves_offset_zero(void) {
+    const char* const documents[] = {
+        "{\"mi\":{\"o\":\"x\"}}",
+        "{\"mi\":{}}",
+        "{\"mi\":3}",
+    };
+    for (const char* document : documents) {
+        board.end();
+        Wire = TwoWire();
+        TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+        storeConfig(document);
+        feedFromStart();
+        SteamiMicrophone mic(board);
+        TEST_ASSERT_TRUE_MESSAGE(mic.begin(), document);
+        TEST_ASSERT_FALSE_MESSAGE(board.calibrate(SteamiChip::IMP34DT05), document);
+        TEST_ASSERT_FALSE_MESSAGE(board.calibrated(SteamiChip::IMP34DT05), document);
+        SteamiIMP34DT05* driver = steamiImp34dt05();
+        TEST_ASSERT_NOT_NULL(driver);
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, driver->levelOffset());
+        TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 99.853f, mic.read(), document);
+    }
+}
+
+void test_calibrate_before_probe_is_retried(void) {
+    storeConfig("{\"mi\":{\"o\":2.5}}");
+    // No probe has run on this board: nothing to apply the offset to, and nothing remembered.
+    TEST_ASSERT_FALSE(board.calibrate(SteamiChip::IMP34DT05));
+    TEST_ASSERT_FALSE(board.calibrated(SteamiChip::IMP34DT05));
+
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::IMP34DT05));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 99.853f + 2.5f, mic.read());
+}
+
+void test_accessor_applies_calibration(void) {
+    storeConfig("{\"mi\":{\"o\":2.5}}");
+    feedFromStart();
+    // No SteamiMicrophone object: the accessor alone carries the stored calibration.
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    TEST_ASSERT_TRUE(Steami.calibrated(SteamiChip::IMP34DT05));
+    TEST_ASSERT_EQUAL_FLOAT(2.5f, driver->levelOffset());
+    Steami.end();
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, driver->levelOffset());
+}
+
 int main(int /* argc */, char** /* argv */) {
     UNITY_BEGIN();
     RUN_TEST(test_route_all_releases);
@@ -637,5 +727,10 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_steami_end_stops_microphone);
     RUN_TEST(test_end_then_begin_restarts);
     RUN_TEST(test_existing_classes_unchanged);
+    RUN_TEST(test_calibrate_applies_stored_offset);
+    RUN_TEST(test_calibrate_without_entry_changes_nothing);
+    RUN_TEST(test_calibrate_malformed_entry_leaves_offset_zero);
+    RUN_TEST(test_calibrate_before_probe_is_retried);
+    RUN_TEST(test_accessor_applies_calibration);
     return UNITY_END();
 }

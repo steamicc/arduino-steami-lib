@@ -26,6 +26,10 @@ struct AccelerometerCalibration {
     float offsetZ = 0.0f;
 };
 
+struct MicrophoneCalibration {
+    float offset = 0.0f;  // dB, added to the dB SPL level of the IMP34DT05
+};
+
 class SteamiConfig {
    public:
     /// Why the last save() failed. The config zone is flash: save() has to erase it before it
@@ -121,6 +125,24 @@ class SteamiConfig {
         return true;
     }
 
+    // --- Microphone calibration ---
+    /// Store the dB SPL offset of the IMP34DT05 microphone ("mi" key, `{"o": offset}`).
+    void setMicrophoneCalibration(float offset = 0.0f);
+    /// False when nothing is stored, or when the stored "mi" entry has no numeric "o".
+    bool getMicrophoneCalibration(MicrophoneCalibration& calibration) const;
+    void clearMicrophoneCalibration();
+
+    template <typename Sensor>
+    bool applyMicrophoneCalibration(Sensor& instance) const {
+        MicrophoneCalibration calibration;
+        if (!getMicrophoneCalibration(calibration)) {
+            return false;
+        }
+
+        instance.setLevelOffset(calibration.offset);
+        return true;
+    }
+
     // --- Boot counter ---
     void setBootCount(uint32_t count);
     bool bootCount(uint32_t& count) const;
@@ -147,7 +169,9 @@ class SteamiConfig {
     MagnetometerCalibration _magnetometerCalibration;
 
     bool _hasAccelerometerCalibration = false;
+    bool _hasMicrophoneCalibration = false;  // beside the flag above: no padding added
     AccelerometerCalibration _accelerometerCalibration;
+    MicrophoneCalibration _microphoneCalibration;
 
     bool _hasBootCount = false;
     uint32_t _bootCount = 0;

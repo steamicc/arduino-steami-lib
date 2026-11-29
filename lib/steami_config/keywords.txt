@@ -2,6 +2,7 @@ SteamiConfig	KEYWORD1
 TemperatureCalibration	KEYWORD1
 MagnetometerCalibration	KEYWORD1
 AccelerometerCalibration	KEYWORD1
+MicrophoneCalibration	KEYWORD1
 SaveError	KEYWORD1
 begin	KEYWORD2
 load	KEYWORD2
@@ -24,6 +25,10 @@ unturnedMagnetometerAxis	KEYWORD2
 setAccelerometerCalibration	KEYWORD2
 getAccelerometerCalibration	KEYWORD2
 applyAccelerometerCalibration	KEYWORD2
+setMicrophoneCalibration	KEYWORD2
+getMicrophoneCalibration	KEYWORD2
+clearMicrophoneCalibration	KEYWORD2
+applyMicrophoneCalibration	KEYWORD2
 setBootCount	KEYWORD2
 bootCount	KEYWORD2
 incrementBootCount	KEYWORD2

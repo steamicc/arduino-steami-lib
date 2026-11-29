@@ -107,9 +107,12 @@ class SteamiBoard {
 
     /// Applies the config calibration of a chip once: claims the chip, loads the board config on
     /// demand and applies the temperature calibration (`tc`) of BME280, WSEN-HIDS and WSEN-PADS,
-    /// the accelerometer offsets (`ca`) of ISM330DL and the hard and soft iron (`cm`) of LIS2MDL.
-    /// True when a calibration was applied, now or on an earlier call; false for the other chips,
-    /// a chip that does not answer, and a config without calibration for it.
+    /// the accelerometer offsets (`ca`) of ISM330DL, the hard and soft iron (`cm`) of LIS2MDL and
+    /// the dB SPL offset (`mi`) of IMP34DT05. The microphone is not claimed: its calibration
+    /// waits for its probe (SteamiMicrophone::begin() or steamiImp34dt05()), which calls this
+    /// again, and a call before the probe is not counted as an attempt. True when a calibration
+    /// was applied, now or on an earlier call; false for the other chips, a chip that does not
+    /// answer, and a config without calibration for it.
     bool calibrate(SteamiChip c);
 
     /// True when a calibration was applied to the chip.
@@ -177,10 +180,11 @@ class SteamiBoard {
     /// use it.
     void attachMicrophone(void (*stop)(), void (*setOffset)(float));
 
-    /// Stops the microphone when its probe registered a hook, then destroys the slots, the panel
-    /// slots included (their drivers free the frame buffer, the panel is not powered off), and
-    /// forgets reported pairs and delivered lines, the injected display backend, the cached
-    /// display status and the microphone hooks. The logger is kept.
+    /// Stops the microphone when its probe registered a hook (and sets its dB offset back to 0
+    /// when calibrate() set it), then destroys the slots, the panel slots included (their
+    /// drivers free the frame buffer, the panel is not powered off), and forgets reported pairs
+    /// and delivered lines, the injected display backend, the cached display status and the
+    /// microphone hooks. The logger is kept.
     void end();
 
    private:
@@ -196,6 +200,7 @@ class SteamiBoard {
     void detect();
     bool detectFromConfig();
     bool loadConfig();
+    bool calibrateMicrophone();
     bool detectByProbe();
     bool readId(uint8_t address, uint8_t reg, uint8_t& id);
     void formatBanner(char* line, size_t size) const;
