@@ -507,19 +507,41 @@ void test_firmware_version_retried_after_i2c_error(void) {
     TEST_ASSERT_EQUAL_INT(1, firmware.getVersionCommands);
 }
 
-void test_busy_bridge_has_no_firmware_version_yet(void) {
+void test_firmware_version_waits_for_a_busy_bridge(void) {
+    // A bridge busy for a short while (here READ_SECTOR, two ticks) is
+    // waited for, as MicroPython does: the guard then reads the idle
+    // STATUS, and GET_VERSION only goes out after it.
     FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
     bridge.begin();
     const uint8_t sector[2] = {0x00, 0x00};
     TEST_ASSERT_TRUE(bridge.sendCommand(DAPLINK_BRIDGE_CMD_READ_SECTOR, sector, sizeof(sector)));
+    TEST_ASSERT_TRUE(bridge.busy());
 
     SteamiDaplinkVersion version = {0, 0};
-    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
-    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
-
-    TEST_ASSERT_TRUE(bridge.waitReady(DAPLINK_BRIDGE_PROBE_TIMEOUT_MS));
     TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
     TEST_ASSERT_EQUAL_UINT32(3, version.release);
+    TEST_ASSERT_EQUAL_UINT32(20261125, version.date);
+    TEST_ASSERT_EQUAL_INT(1, firmware.getVersionCommands);
+}
+
+void test_bridge_busy_too_long_has_no_firmware_version_yet(void) {
+    // Still busy after DAPLINK_BRIDGE_PROBE_TIMEOUT_MS: unknown, so no
+    // GET_VERSION, and nothing kept: the next call asks again.
+    FakeDaplinkBridge& firmware = attachVersionFirmware(3, 20261125);
+    bridge.begin();
+    firmware.stuckBusy = true;
+
+    SteamiDaplinkVersion version = {7, 7};
+    const uint32_t start = millis();
+    TEST_ASSERT_FALSE(bridge.firmwareVersion(version));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(DAPLINK_BRIDGE_PROBE_TIMEOUT_MS, millis() - start);
+    TEST_ASSERT_EQUAL_UINT32(7, version.release);
+    TEST_ASSERT_EQUAL_INT(0, firmware.getVersionCommands);
+
+    firmware.stuckBusy = false;
+    TEST_ASSERT_TRUE(bridge.firmwareVersion(version));
+    TEST_ASSERT_EQUAL_UINT32(3, version.release);
+    TEST_ASSERT_EQUAL_INT(1, firmware.getVersionCommands);
 }
 
 void test_firmware_version_rejects_a_bad_mark(void) {
@@ -595,7 +617,8 @@ int main(void) {
     RUN_TEST(test_missing_firmware_version_is_kept);
     RUN_TEST(test_mute_bridge_has_no_firmware_version);
     RUN_TEST(test_firmware_version_retried_after_i2c_error);
-    RUN_TEST(test_busy_bridge_has_no_firmware_version_yet);
+    RUN_TEST(test_firmware_version_waits_for_a_busy_bridge);
+    RUN_TEST(test_bridge_busy_too_long_has_no_firmware_version_yet);
     RUN_TEST(test_firmware_version_rejects_a_bad_mark);
     RUN_TEST(test_recent_firmware_has_config_zone_without_probe);
     return UNITY_END();

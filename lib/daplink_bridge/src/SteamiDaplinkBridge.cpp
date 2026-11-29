@@ -95,10 +95,22 @@ SteamiDaplinkBridge::VersionSupport SteamiDaplinkBridge::probeVersion() {
     // Older firmwares ignore GET_VERSION, then hold SCL low for up to
     // 500 ms on the read that follows: ask only a firmware that sets the
     // version bit of STATUS. A bridge that does not answer reads 0xFF,
-    // BUSY included, so the bit only counts on an idle bridge.
+    // BUSY included, so the bit only counts on an idle bridge. Wait for
+    // a busy bridge to settle, as the config zone probe does; a bus error
+    // or a bridge still busy after the timeout leaves the answer unknown.
+    const uint32_t start = millis();
     uint8_t status = 0;
-    if (!readReg(DAPLINK_BRIDGE_REG_STATUS, status) || (status & DAPLINK_BRIDGE_STATUS_BUSY) != 0) {
-        return VersionSupport::Unknown;
+    while (true) {
+        if (!readReg(DAPLINK_BRIDGE_REG_STATUS, status)) {
+            return VersionSupport::Unknown;
+        }
+        if ((status & DAPLINK_BRIDGE_STATUS_BUSY) == 0) {
+            break;
+        }
+        if ((millis() - start) > DAPLINK_BRIDGE_PROBE_TIMEOUT_MS) {
+            return VersionSupport::Unknown;
+        }
+        delay(2);
     }
     return (status & DAPLINK_BRIDGE_STATUS_VERSION) != 0 ? VersionSupport::Present
                                                          : VersionSupport::Absent;

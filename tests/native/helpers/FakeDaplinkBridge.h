@@ -42,6 +42,9 @@
 // `muteAnswers` models a bridge that acknowledges every transaction but
 // has nothing to send: every byte read is 0xFF (a STATUS of 0xFF).
 //
+// `stuckBusy` keeps BUSY set in STATUS, whatever the tasks: a bridge that
+// stays busy longer than any wait of the library.
+//
 // With `legacyFirmware` set, it models the builds that predate the config
 // zone (release_letssteam, 2024): config commands are unknown, READ_SECTOR
 // rejects its 2-byte sector number, and an unknown command followed by
@@ -248,6 +251,7 @@ class FakeDaplinkBridge : public I2CDevice {
     size_t getVersionCommands = 0;
     size_t statusCommands = 0;
     bool muteAnswers = false;
+    bool stuckBusy = false;
     bool failWrites = false;
     bool failConfigWrites = false;
     bool hung = false;
@@ -276,7 +280,7 @@ class FakeDaplinkBridge : public I2CDevice {
     // Next 30 ms tick of the F103 main loop strictly after `t`.
     static uint32_t nextTick(uint32_t t) { return (t / TICK_MS + 1) * TICK_MS; }
 
-    bool busy() const { return taskPending || waitPending; }
+    bool busy() const { return taskPending || waitPending || stuckBusy; }
 
     void schedule(uint8_t cmd, const std::vector<uint8_t>& args) {
         if (busy()) {

@@ -29,7 +29,8 @@ class SteamiDaplinkBridge {
     // Only the DAPLink firmwares that announce it in STATUS answer the
     // version: the driver never asks the others, which would hold the I2C
     // bus for up to 500 ms. False for those firmwares, and when the bridge
-    // does not answer, is busy or sends an answer without the 'STM1' mark.
+    // does not answer, stays busy for more than 500 ms or sends an answer
+    // without the 'STM1' mark.
     // Whether the firmware announces it is checked once, when STATUS reads
     // cleanly; the version itself is read at each call.
     bool firmwareVersion(SteamiDaplinkVersion& out);

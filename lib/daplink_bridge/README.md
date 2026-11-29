@@ -107,7 +107,7 @@ local build reports release 0 and date 0.
 
 | Method | Description |
 |--------|-------------|
-| `bool firmwareVersion(SteamiDaplinkVersion& out)` | Fill `out.release` (`N`, e.g. `3`) and `out.date` (`YYYYMMDD`, e.g. `20261125`). `false` when the firmware does not announce the command, the bridge does not answer or is busy, or the answer lacks the `STM1` mark; `out` is then left untouched. `STATUS` is read once when it gives a clear answer (bit 0 set or not, BUSY at 0); after a bus error, a busy bridge or a bad mark, the next call reads it again. The version itself is read at each call (`GET_VERSION`, then a 12-byte read). |
+| `bool firmwareVersion(SteamiDaplinkVersion& out)` | Fill `out.release` (`N`, e.g. `3`) and `out.date` (`YYYYMMDD`, e.g. `20261125`). A busy bridge is waited for, up to `DAPLINK_BRIDGE_PROBE_TIMEOUT_MS` (500 ms). `false` when the firmware does not announce the command, the bridge does not answer or is still busy after that wait, or the answer lacks the `STM1` mark; `out` is then left untouched. `STATUS` is read once when it gives a clear answer (bit 0 set or not, BUSY at 0); after a bus error, a bridge still busy or a bad mark, the next call reads it again. The version itself is read at each call (`GET_VERSION`, then a 12-byte read). |
 | `bool firmwareReleaseName(char* buf, size_t len)` | Write `"2026-11-25.3"`, or `"dev"` for release 0, into `buf`. `false` when the version is unknown or `buf` cannot hold the name and its terminating `'\0'` (13 bytes for `2026-11-25.3`; 24 bytes hold any name); `buf` then holds an empty string (when `len` > 0). Same strings as `firmware_release_name()` in MicroPython. |
 
 ```cpp
