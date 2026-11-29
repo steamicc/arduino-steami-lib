@@ -173,7 +173,7 @@ six values are only replaced when every sample was read.
 
 ### Heading / Compass
 
-Heading: 0° when the top of the screen (the USB connector side) points north, increasing clockwise (`atan2(-x, y)`, measured on a V1c). Every heading is in [0, 360): 360 reads as 0.
+Heading: 0° when the top edge of the screen (the edge with the USB connector, which is on the back of the board) points north, increasing clockwise (`atan2(-x, y)`, measured on a V1c). Every heading is in [0, 360): 360 reads as 0.
 
 Tilt-compensated heading: `headingWithTiltCompensation()` takes the ISM330DL acceleration in g on its own axes (screen up and flat: about `{0, 0, -1}`) and gives the same heading as `headingFlatOnly()` when the board is flat. It needs a 3D calibration (`calibrateMinmax3d()`): after `calibrateMinmax2d()`, `z` stays in raw LSB and the result is meaningless. It holds up to about 60° of tilt; `setHeadingFilter()` smooths the accelerometer noise.
 

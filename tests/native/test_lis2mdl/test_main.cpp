@@ -673,9 +673,10 @@ void test_heading_convention_matches_board(void) {
 
 // --- Tilt-compensated heading ---
 //
-// Board frame: R right of the screen, T top of the screen (the USB connector side),
-// U out of the screen. LIS2MDL: x = R, y = T, z = LIS2MDL_MAG_Z_SIGN * U. ISM330DL at rest:
-// x = -T, y = -R, z = -U (screen up and flat: about 0, 0, -1 g).
+// Board frame: R right of the screen, T top of the screen (the edge with the USB connector, which
+// is on the back of the board), U out of the screen. LIS2MDL: x = R, y = T,
+// z = LIS2MDL_MAG_Z_SIGN * U. ISM330DL at rest: x = -T, y = -R, z = -U (screen up and flat: about
+// 0, 0, -1 g).
 
 struct TiltReading {
     float x, y, z;     // LIS2MDL
