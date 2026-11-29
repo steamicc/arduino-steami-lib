@@ -19,13 +19,14 @@
  *
  * 1. begin() is true, the slot is 0 or 1, begin() lasts less than 60 ms, and the DMA interrupt
  *    sits at NVIC priority 15 (IMP34DT05_DMA_IRQ_PRIORITY).
- * 2. Silence for 5 s: every read() between 30 and 50 dB SPL, no NAN, overruns() unchanged.
+ * 2. Silence for 5 s: every read() between 30 and 50 dB SPL, no NAN, overruns() unchanged, no
+ *    DMA block lost.
  * 3. Loud voice or claps for 5 s: the loudest peak() is more than 20 dB above the peaks of the
  *    silence, and levelReady() is seen for every window.
  * 4. The buzzer at 2 000, 3 000 and 4 000 Hz: frequency() within 2 % (HSI clock).
  * 5. conversionStats(): the conversion takes at most 30 % of the CPU on average.
  * 7. BLE advertising, the screen redrawn at every turn of the loop and presses on A for 10 s: no
- *    NAN, overruns() unchanged, and every press on A counted.
+ *    NAN, overruns() unchanged, no DMA block lost, and every press on A counted.
  * 8. powerOff() through steamiImp34dt05(): read() is NAN and does not restart the driver.
  * 9. Steami.end(), then begin() on the same object is true again and read() a number.
  * 11. The stored offset (D4): "mi": {"o": 3.0} in the config zone, Steami.end(), a new object:
@@ -34,8 +35,11 @@
  * overruns() counts the samples lost because the sample buffer (64 ms) was full. A loop that
  * reads only the level never empties it, so every loop below calls clear() at each turn, as a
  * program that also records would read the samples: overruns() unchanged then means that no
- * turn of the loop left the buffer full. The samples delivered to onReceive() are also counted
- * and printed against the time elapsed (16 per millisecond), as a hint of lost DMA blocks.
+ * turn of the loop left the buffer full. It says nothing about the DMA blocks themselves, so
+ * steps 2, 3 and 7 also count the samples delivered to onReceive() and check them against the
+ * time elapsed: 16 per millisecond, within 3 blocks (48 samples) for the two millis() readings
+ * and a block still in flight. The PDM clock and millis() come from the same PLL input, so the
+ * count does not drift with the HSI. A lost block shows there, an ISR late but in time does not.
  */
 
 #include <Arduino.h>
@@ -183,13 +187,42 @@ static void countSamples(const int16_t* /* samples */, size_t count) {
     gSamples = gSamples + count;
 }
 
+// The two millis() readings around a count (1 block each) and a block still in flight.
+static constexpr uint32_t DELIVERY_MARGIN = 3 * IMP34DT05_SAMPLES_PER_BLOCK;
+
+// The samples the DMA delivers in `elapsedMs`: 16 per millisecond.
+static uint32_t expectedSamples(uint32_t elapsedMs) {
+    return elapsedMs * (IMP34DT05_SAMPLE_RATE_16K / 1000);
+}
+
+// The samples missing from `samples` beyond the margin, 0 when no block was lost.
+static uint32_t missingSamples(uint32_t samples, uint32_t elapsedMs) {
+    const uint32_t expected = expectedSamples(elapsedMs);
+    return samples + DELIVERY_MARGIN < expected ? expected - samples : 0;
+}
+
+// The count matches the time elapsed, within the margin both ways.
+static bool deliveredAll(uint32_t samples, uint32_t elapsedMs) {
+    const uint32_t expected = expectedSamples(elapsedMs);
+    const uint32_t gap = samples > expected ? samples - expected : expected - samples;
+    return gap <= DELIVERY_MARGIN;
+}
+
 // Prints the samples delivered over `elapsedMs` against the 16 per millisecond expected.
 static void printDelivered(uint32_t samples, uint32_t elapsedMs) {
     char text[112];
-    snprintf(text, sizeof(text), "%lu samples delivered in %lu ms (%lu expected)",
+    snprintf(text, sizeof(text), "%lu samples delivered in %lu ms (%lu expected, margin %lu)",
              static_cast<unsigned long>(samples), static_cast<unsigned long>(elapsedMs),
-             static_cast<unsigned long>(elapsedMs * (IMP34DT05_SAMPLE_RATE_16K / 1000)));
+             static_cast<unsigned long>(expectedSamples(elapsedMs)),
+             static_cast<unsigned long>(DELIVERY_MARGIN));
     TEST_MESSAGE(text);
+}
+
+// Fails the step when DMA blocks were lost (or samples came from nowhere).
+static void assertDelivered(uint32_t samples, uint32_t elapsedMs) {
+    TEST_ASSERT_UINT32_WITHIN_MESSAGE(DELIVERY_MARGIN, expectedSamples(elapsedMs), samples,
+                                      "samples delivered to onReceive() against the time "
+                                      "elapsed: DMA blocks lost");
 }
 
 // --- Every window of the level for a while ---
@@ -327,14 +360,17 @@ void test_silence(void) {
     char l2[24];
     snprintf(l1, sizeof(l1), "%s à %s dB SPL", fmt1(a, sizeof(a), r.minDb),
              fmt1(b, sizeof(b), r.maxDb));
+    // Lost: the samples overruns() counted and those the DMA did not deliver.
     snprintf(l2, sizeof(l2), "%lu NAN, %lu perdus", static_cast<unsigned long>(r.nans),
-             static_cast<unsigned long>(r.overruns));
+             static_cast<unsigned long>(r.overruns + missingSamples(r.samples, r.elapsedMs)));
     const bool good = r.windows > 0 && r.nans == 0 && r.overruns == 0 &&
-                      r.minDb >= SILENCE_MIN_DB && r.maxDb <= SILENCE_MAX_DB;
+                      deliveredAll(r.samples, r.elapsedMs) && r.minDb >= SILENCE_MIN_DB &&
+                      r.maxDb <= SILENCE_MAX_DB;
     showResult(good, l1, l2);
     TEST_ASSERT_TRUE_MESSAGE(r.windows > 0, "no window in 5 s");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, r.nans, "read() gave NAN");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, r.overruns, "samples lost (overruns())");
+    assertDelivered(r.samples, r.elapsedMs);
     TEST_ASSERT_TRUE_MESSAGE(r.minDb >= SILENCE_MIN_DB, "read() below 30 dB SPL in silence");
     TEST_ASSERT_TRUE_MESSAGE(r.maxDb <= SILENCE_MAX_DB, "read() above 50 dB SPL in silence");
 }
@@ -379,9 +415,11 @@ void test_loud_voice_or_claps(void) {
     snprintf(l2, sizeof(l2), "%lu fenêtres vues", static_cast<unsigned long>(r.windows));
     const bool loud = r.maxPeakDb > gSilencePeakDb + LOUD_MARGIN_DB;
     const bool every = r.windows > 0 && r.windows + 1 >= completed;
-    showResult(loud && every, l1, l2);
+    const bool delivered = deliveredAll(r.samples, r.elapsedMs);
+    showResult(loud && every && delivered, l1, l2);
     TEST_ASSERT_TRUE_MESSAGE(loud, "loudest peak not 20 dB above the silence");
     TEST_ASSERT_TRUE_MESSAGE(every, "levelReady() missed windows");
+    assertDelivered(r.samples, r.elapsedMs);
 }
 
 // --- 4. Buzzer ---
@@ -596,7 +634,9 @@ void test_ble_screen_and_buttons(void) {
     presses += buttons.getPresses(SteamiButton::A);
     const uint32_t elapsedMs = millis() - start;
     driver.onReceive(nullptr);
+    const uint32_t samples = gSamples;
     const uint32_t lost = driver.overruns() - overruns0;
+    const bool delivered = deliveredAll(samples, elapsedMs);
     const uint32_t finger = stopReference();
     BLE.stopAdvertise();
     BLE.end();
@@ -609,14 +649,15 @@ void test_ble_screen_and_buttons(void) {
              static_cast<unsigned long>(longestTurn), static_cast<unsigned long>(presses),
              static_cast<unsigned long>(finger));
     TEST_MESSAGE(text);
-    printDelivered(gSamples, elapsedMs);
+    printDelivered(samples, elapsedMs);
     char l1[32];
     char l2[24];
     snprintf(l1, sizeof(l1), "A : %lu / %lu au doigt", static_cast<unsigned long>(presses),
              static_cast<unsigned long>(finger));
+    // Lost: the samples overruns() counted and those the DMA did not deliver.
     snprintf(l2, sizeof(l2), "%lu NAN, %lu perdus", static_cast<unsigned long>(nans),
-             static_cast<unsigned long>(lost));
-    const bool good = advertising && liveOk && windows > 0 && nans == 0 && lost == 0 &&
+             static_cast<unsigned long>(lost + missingSamples(samples, elapsedMs)));
+    const bool good = advertising && liveOk && windows > 0 && nans == 0 && lost == 0 && delivered &&
                       finger > 0 && presses == finger;
     showResult(good, l1, l2);
     TEST_ASSERT_TRUE_MESSAGE(advertising, "BLE.advertise() failed");
@@ -624,6 +665,7 @@ void test_ble_screen_and_buttons(void) {
     TEST_ASSERT_TRUE_MESSAGE(windows > 0, "no window in 10 s");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, nans, "read() gave NAN");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, lost, "samples lost (overruns())");
+    assertDelivered(samples, elapsedMs);
     TEST_ASSERT_TRUE_MESSAGE(finger > 0, "A was not pressed");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(finger, presses, "presses on A missed");
 }
