@@ -9,7 +9,9 @@
 # (replacing any previous copy).
 #
 # The examples are compiled one after the other in one shared build path,
-# so the objects of the libraries and of the core are compiled once. Each
+# so the objects of the libraries and of the core are reused while
+# consecutive examples use the same libraries (arduino-cli rebuilds every
+# library when the list or the order of the detected libraries changes). Each
 # example is copied to the same sketch folder under a fixed name
 # (sketch/sketch.ino, with its other files), recreated empty for every
 # example; the sketch objects and the binary of the previous example are
@@ -134,11 +136,13 @@ compile_example() {
     } >"$log" 2>&1 || return 1
     if [ -f "$sketch_dir/build_opt.h" ]; then
         build="$own_build"
-        rm -rf "$build"
+        rm -rf "$build" >>"$log" 2>&1 || return 1
     else
         # Never reuse the sketch objects or the binary of the previous example.
-        rm -rf "$build/sketch"
-        rm -f "$build"/sketch.ino.*
+        {
+            rm -rf "$build/sketch" &&
+                rm -f "$build"/sketch.ino.*
+        } >>"$log" 2>&1 || return 1
     fi
     local status=0
     arduino-cli compile --fqbn "$FQBN" --build-path "$build" "$sketch_dir" >>"$log" 2>&1 || status=1
