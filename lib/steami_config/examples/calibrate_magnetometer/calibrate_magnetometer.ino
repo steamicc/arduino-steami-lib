@@ -8,7 +8,9 @@
 // to the magnetometer and the compass (key "cm"), in Arduino as in
 // MicroPython. Same steps as calibrate_magnetometer.py in the MicroPython
 // steami_config library, with the instructions on the serial monitor
-// instead of the screen.
+// instead of the screen. The checks before the save (a failed reading, an
+// axis the board was not turned on, why save() failed) come to the
+// MicroPython example with steamicc/micropython-steami-lib#533.
 //
 // Press MENU, then turn the board slowly in every direction for 12 s.
 
@@ -145,9 +147,20 @@ void setup() {
             "sketch again (reset the board).");
         return;
     }
-    Serial.println("Calibration complete!");
     printTriple("  hard iron (LSB): ", mag->xOff, mag->yOff, mag->zOff);
     printTriple("  soft iron (LSB): ", mag->xScale, mag->yScale, mag->zScale);
+    // A board left still gives a valid but useless calibration: offsets equal to the field and
+    // scales equal to the noise range, so a random heading. Refuse an axis that barely moved.
+    const char axis = SteamiConfig::unturnedMagnetometerAxis(mag->xScale, mag->yScale, mag->zScale);
+    if (axis != '\0') {
+        Serial.print("\nThe board was not turned enough on axis ");
+        Serial.print(axis);
+        Serial.println(
+            ": nothing saved, turn it in every direction. Run the sketch again (reset the "
+            "board).");
+        return;
+    }
+    Serial.println("Calibration complete!");
 
     // --- Step 3: save ---
 

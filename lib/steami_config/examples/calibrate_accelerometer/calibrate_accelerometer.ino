@@ -7,7 +7,9 @@
 // The offsets (ox, oy, oz) survive power cycles: the STeaMi Board library
 // applies them to the accelerometer (key "ca"), in Arduino as in MicroPython.
 // Same steps as calibrate_accelerometer.py in the MicroPython steami_config
-// library.
+// library. The checks before the save (board flat and screen up, why save()
+// failed) come to the MicroPython example with
+// steamicc/micropython-steami-lib#533.
 //
 // Place the board flat, screen up, and keep it still. The sketch saves nothing when the
 // average reading is not that of a board flat and screen up (about (0, 0, -1 g)).

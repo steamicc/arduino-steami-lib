@@ -10,7 +10,8 @@
 // the MicroPython libraries read ("bme", or "hid" and "pad", plus "mag" and
 // "ism") and survive power cycles. The legacy "hts" entry of older tools is
 // removed, never written. Same steps as calibrate_temperature.py in the
-// MicroPython steami_config library.
+// MicroPython steami_config library. The report of a failed save() comes to
+// the MicroPython example with steamicc/micropython-steami-lib#533.
 //
 // Leave the board a few minutes at a stable room temperature, away from any
 // heat source, before running it.
