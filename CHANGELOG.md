@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.48.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.48.1...v0.48.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **tooling:** Require STM32duinoBLE 1.5.0 or later in library.properties. ([#366](https://github.com/steamicc/arduino-steami-lib/issues/366)) ([354f5a0](https://github.com/steamicc/arduino-steami-lib/commit/354f5a0c5ce4a57d1776254692a56ac0553f3eeb)), closes [#365](https://github.com/steamicc/arduino-steami-lib/issues/365)
+
 ## [0.48.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.48.0...v0.48.1) (2026-11-29)
 
 
