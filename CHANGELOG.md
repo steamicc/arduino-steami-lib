@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.48.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.48.0...v0.48.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **steami_config:** Save no magnetometer calibration of an unturned board. ([#358](https://github.com/steamicc/arduino-steami-lib/issues/358)) ([cf23b94](https://github.com/steamicc/arduino-steami-lib/commit/cf23b94d3381d3faef42e0ba1772e0c709a674c5)), closes [#357](https://github.com/steamicc/arduino-steami-lib/issues/357) [#357](https://github.com/steamicc/arduino-steami-lib/issues/357)
+
 # [0.48.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.47.1...v0.48.0) (2026-11-29)
 
 
