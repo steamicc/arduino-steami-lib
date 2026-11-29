@@ -93,7 +93,7 @@ bool saveConfig(SteamiConfig& config) {
         "The config zone may now be empty: the settings it held (board name, revision, "
         "calibrations) are lost and must be saved again. Run this sketch again; if it reports "
         "that the zone does not hold valid JSON, erase the zone first "
-        "(SteamiDaplinkBridge::clearConfig()).");
+        "with the erase_config example.");
     return false;
 }
 
