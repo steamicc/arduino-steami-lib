@@ -226,6 +226,9 @@ NATIVE_TEST_KEYS := $(patsubst tests/native/test_%,%,$(wildcard tests/native/tes
 test-native: .venv/bin/pio ## Run all host-side native tests (no board required)
 	$(PIO) test -e native
 
+.PHONY: test
+test: test-native ## Alias of test-native: host-side native tests (no board required)
+
 # Per-suite native test targets — `make test-native/<name>` runs only
 # that suite via PlatformIO's --filter flag. Adding a new
 # tests/native/test_<name>/ directory picks up automatically.

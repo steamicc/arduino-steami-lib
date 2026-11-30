@@ -28,6 +28,7 @@ Run `make help` for the full list of targets. The ones you'll use most:
 | `make check-spdx` | Verify every `.h`/`.cpp`/`.ino` carries the SPDX-License-Identifier header. |
 | `make build` | Build the STeaMi firmware (`pio run`; `steami` is the default env). |
 | `make test-native` | Run host-side unit tests (no board required). |
+| `make test` | Alias of `make test-native`, the name used by `micropython-steami-lib` for its host-side tests. |
 | `make test-hardware` | Run on-board unit tests (STeaMi required). |
 | `make ci` | `lint + build + test-native` — the quick pre-push check. |
 | `make upload` | Flash the firmware to a connected STeaMi. |
@@ -48,6 +49,8 @@ Two shapes are in use, and they reflect the underlying directory structure:
   * `capture-<driver>/<example>` — same, but route serial through `scripts/capture-serial.py` instead of opening miniterm.
   * `test-native/<suite>` / `test-hardware/<suite>` / `test-integration/<suite>` — run one test suite from a single tier. The suite is the directory name under `tests/<tier>/test_*` and isn't always a driver — `wire` and `led` cover mocks and board features rather than lib drivers.
   * `test/<suite>` — composite: chains every tier that exists for that suite.
+
+  `make test` alone is not the composite of every suite: it is an alias of `make test-native`, like `make test` in `micropython-steami-lib`, and never needs a board.
 
 The `/` separator (rather than another `-`) avoids visual ambiguity: drivers can themselves contain hyphens (`wsen-pads`, `wsen-hids`), and `flash-wsen-pads-altitude` would force the reader to guess where the boundary is. `flash-wsen-pads/altitude` is unambiguous and gives zsh's tab-completion a natural drill-down (`make flash-wsen-pads/<TAB>` lists only that driver's examples).
 

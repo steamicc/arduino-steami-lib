@@ -153,6 +153,7 @@ Run `make help` to see all available targets:
 | `make lint-fix` | Auto-fix formatting |
 | `make build` | Build with PlatformIO |
 | `make test-native` | Run host-side unit tests (no board required) |
+| `make test` | Alias of `make test-native` |
 | `make test-hardware` | Run on-board unit tests (STeaMi required) |
 | `make upload` | Upload to board |
 | `make clean` | Remove build artifacts |
