@@ -216,6 +216,15 @@ class BuildPackageTest(unittest.TestCase):
         self.assertIn(load_fonts_module().NOTICE, readme)
         self.assertIn("v1.2.3", readme)
 
+    def test_package_readme_uses_the_board_bus(self) -> None:
+        # The board has one internal I2C bus, Steami.wire(): a sketch that
+        # builds its own TwoWire on I2C_INT_SDA/SCL breaks the library's.
+        template = REAL_ROOT / "scripts" / "arduino-package" / "README.md"
+        readme = template.read_text(encoding="utf-8").format(version="1.2.3")
+        self.assertIn("SteamiBME280 sensor(Steami.wire());", readme)
+        self.assertIn("void setup() {\n", readme)
+        self.assertNotRegex(readme, r"TwoWire\s+\w+\s*\(\s*I2C_INT_SDA")
+
     def test_out_dir_rebuilt(self) -> None:
         write(self.out / "stale.txt", "old")
         self.build()
