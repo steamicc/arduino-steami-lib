@@ -21,6 +21,9 @@ permissions:
 
 jobs:
   label:
+    # Dependabot runs get a read-only token and only the Dependabot secrets,
+    # even under pull_request_target: skip them instead of failing.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: "🏷 Sync label with the PR title type"

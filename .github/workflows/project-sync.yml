@@ -30,6 +30,9 @@ permissions:
 
 jobs:
   sync:
+    # Dependabot runs get a read-only token and only the Dependabot secrets,
+    # even under pull_request_target: skip them instead of failing.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: "📋 Add to project + set status"
