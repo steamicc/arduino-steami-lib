@@ -100,6 +100,12 @@ class ExemplesConcernesTest(unittest.TestCase):
     def test_gitkeep_sans_effet(self):
         self.assertEqual(self.sel(["lib/a/examples/.gitkeep"]), RIEN)
 
+    def test_configuration_dependabot_sans_effet(self):
+        # The updates it opens do compile: requirements.txt is not in the
+        # no-effect list.
+        self.assertEqual(self.sel([".github/dependabot.yml"]), RIEN)
+        self.assertTrue(self.sel(["requirements.txt"])["tout"])
+
     def test_pilote_et_dependants(self):
         r = self.sel(["lib/a/src/SteamiA.cpp"])
         self.assertEqual(

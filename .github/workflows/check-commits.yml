@@ -25,6 +25,17 @@ jobs:
   check-commit-messages:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      # Dependabot pull requests (.github/dependabot.yml) cannot follow the
+      # conventions below: their branch is dependabot/..., and their commits
+      # and title read "chore(deps): bump x from 1 to 2" (lowercase, no final
+      # period, scope outside the list, long lines in the body). For them
+      # only, the branch and commit steps are skipped and the title step
+      # accepts the chore(deps) title, which never releases (.releaserc.json).
+      # The job still runs and succeeds, so the required check passes. The
+      # author of a pull request cannot be impersonated; every other pull
+      # request is checked as before.
+      DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/') }}
     steps:
       - name: "⏳ Checkout repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +52,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: "🌿 Validate branch name"
+        if: env.DEPENDABOT != 'true'
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
@@ -58,9 +70,16 @@ jobs:
           "
 
       - name: "📜 Validate commit messages"
+        if: env.DEPENDABOT != 'true'
         run: npx --no-install commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
 
       - name: "📜 Validate PR title (used as squash commit message)"
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" | npx --no-install commitlint --verbose
+        run: |
+          # Dependabot's own title. Retitled by hand, it is checked like any other.
+          if [ "$DEPENDABOT" = true ] && [[ "$PR_TITLE" == 'chore(deps): '?* ]]; then
+            echo "✓ Dependabot title (chore, no release): $PR_TITLE"
+            exit 0
+          fi
+          printf '%s\n' "$PR_TITLE" | npx --no-install commitlint --verbose
