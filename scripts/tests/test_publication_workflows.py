@@ -32,6 +32,8 @@ PUBLISH = "publish-arduino-package.yml"
 SKIPPED = "if: ${{ !inputs.artefacts }}"
 SKIPPED_INSTALL = "if: ${{ !inputs.artefacts && steps.arduino15.outputs.cache-hit != 'true' }}"
 DOWNLOADED = "if: ${{ inputs.artefacts }}"
+# The artifact actions stay on v4, pinned by commit SHA with the tag as a comment.
+PINNED_V4 = r"^uses: actions/{}@[0-9a-f]{{40}} # v4\.\d+\.\d+$"
 
 
 def load_helpers():
@@ -116,7 +118,7 @@ class CheckWorkflowTest(unittest.TestCase):
 
     def test_upload_of_the_compiled_examples(self) -> None:
         step = self.steps["Upload the compiled examples"]
-        self.assertTrue(wv.step_uses(step).startswith("actions/upload-artifact@v4"))
+        self.assertRegex(wv.step_lines(step, "uses:")[0], PINNED_V4.format("upload-artifact"))
         self.assertEqual(step_if(step), "if: ${{ inputs.binaires }}")
         self.assertEqual(with_value(step, "name"), "exemples-bin")
         self.assertEqual(with_value(step, "path"), "build/exemples-bin")
@@ -226,7 +228,8 @@ class ArchiveWorkflowTest(unittest.TestCase):
         ):
             with self.subTest(step=name):
                 step = self.steps[name]
-                self.assertTrue(wv.step_uses(step).startswith("actions/download-artifact@v4"))
+                uses = wv.step_lines(step, "uses:")[0]
+                self.assertRegex(uses, PINNED_V4.format("download-artifact"))
                 self.assertEqual(step_if(step), DOWNLOADED)
                 self.assertEqual(with_value(step, "name"), artifact)
                 self.assertEqual(with_value(step, "path"), path)
