@@ -9,6 +9,10 @@ on:
       - synchronize
     branches:
       - "main"
+  # The merge queue has no pull request, hence no branch, range or title to
+  # check: the job is skipped there, and a skipped job counts as a success
+  # should a ruleset ever require it (only ci-ok is required today).
+  merge_group:
 
 permissions:
   contents: read
@@ -19,6 +23,7 @@ concurrency:
 
 jobs:
   check-commit-messages:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: "⏳ Checkout repository"
@@ -54,3 +59,8 @@ jobs:
 
       - name: "📜 Validate commit messages"
         run: npx --no-install commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+
+      - name: "📜 Validate PR title (used as squash commit message)"
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | npx --no-install commitlint --verbose
