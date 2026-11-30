@@ -626,6 +626,16 @@ pass. `check-commits.yml` (`commitlint` on every commit in the PR range
 and on the PR title, and the branch name) and CodeQL run beside `ci.yml`.
 Its job is skipped in the merge queue, where there is no PR to check.
 
+`.github/dependabot.yml` opens one grouped PR per ecosystem (GitHub
+Actions, pip, npm) each month, plus the security updates. Its commits and
+titles read `chore(deps): bump ...`, which never releases. For PRs opened
+by `dependabot[bot]` only, `check-commits.yml` skips the branch name and
+commit checks and accepts the `chore(deps):` title; every other PR is
+checked as above. Major versions of the actions, `platformio` (a tool
+version moves through `outils.json`, see below) and `ruff` (same version
+across the organisation) are moved by hand. Dependabot PRs are reviewed
+and merged by hand, never automatically.
+
 ## Changing a tool version
 
 [`outils.json`](outils.json), at the root, is the single source of the

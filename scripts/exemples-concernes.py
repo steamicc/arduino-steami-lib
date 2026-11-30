@@ -67,6 +67,7 @@ NO_EFFECT_PATTERNS = (
     "tests/qualification/*",
     "scripts/tests/*",
     ".github/ISSUE_TEMPLATE/*",
+    ".github/dependabot.yml",
     ".github/workflows/auto-assign-author.yml",
     ".github/workflows/auto-label-pr.yml",
     ".github/workflows/check-commits.yml",
