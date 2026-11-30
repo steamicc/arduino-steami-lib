@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
-#include <Wire.h>
+#include <SteamiBoard.h>
 #include <math.h>
 #include <unity.h>
 
@@ -19,8 +19,7 @@ constexpr float MAX_PRESSURE_HPA = 1260.0f;
 constexpr float MIN_TEMPERATURE_C = -40.0f;
 constexpr float MAX_TEMPERATURE_C = 85.0f;
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiWsenPads sensor(internalI2C);
+SteamiWsenPads sensor(Steami.wire());
 
 bool waitForDataReady(uint32_t timeoutMs = DATA_READY_TIMEOUT_MS) {
     const uint32_t start = millis();
@@ -94,7 +93,6 @@ void test_wsen_pads_power_cycle() {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_wsen_pads_begin);

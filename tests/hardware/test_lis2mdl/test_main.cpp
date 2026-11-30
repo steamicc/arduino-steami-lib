@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
-#include <Wire.h>
 #include <math.h>
 #include <unity.h>
 
 #include "driver_checks.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiLIS2MDL sensor(internalI2C);
+SteamiLIS2MDL sensor(Steami.wire());
 
 void setUp(void) {
     sensor.begin();
@@ -56,7 +55,6 @@ void test_lis2mdl_heading_flat_only_in_range(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_lis2mdl_begin);

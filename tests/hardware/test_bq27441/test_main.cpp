@@ -14,13 +14,12 @@
 
 #include <Arduino.h>
 #include <SteamiBQ27441.h>
-#include <Wire.h>
+#include <SteamiBoard.h>
 #include <unity.h>
 
 #include "driver_checks.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiBQ27441 sensor(internalI2C);
+SteamiBQ27441 sensor(Steami.wire());
 
 void setUp(void) {
     sensor.begin();
@@ -71,7 +70,6 @@ void test_bq27441_battery_temperature_in_plausible_range() {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_bq27441_begin);

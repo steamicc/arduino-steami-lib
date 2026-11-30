@@ -14,15 +14,14 @@
  */
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiISM330DL.h>
-#include <Wire.h>
 #include <math.h>
 #include <unity.h>
 
 #include "driver_checks.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiISM330DL sensor(internalI2C);
+SteamiISM330DL sensor(Steami.wire());
 
 void setUp(void) {
     TEST_ASSERT_TRUE_MESSAGE(sensor.begin(), "ISM330DL begin() failed");
@@ -143,7 +142,6 @@ void test_ism330dl_power_cycle_restores_measurements(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_ism330dl_begin);

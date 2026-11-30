@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
-#include <Wire.h>
+#include <SteamiBoard.h>
 #include <math.h>
 #include <unity.h>
 
@@ -26,8 +26,7 @@ constexpr float MAX_TEMPERATURE_C = 85.0F;
 constexpr float ACCEL_CHANGE_EPSILON_G = 0.0001F;
 constexpr float GYRO_CHANGE_EPSILON_DPS = 0.001F;
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiISM330DL sensor(internalI2C);
+SteamiISM330DL sensor(Steami.wire());
 
 bool waitForDataReady(uint32_t timeoutMs = DATA_READY_TIMEOUT_MS) {
     const uint32_t start = millis();
@@ -167,7 +166,6 @@ void test_power_off_on_cycle_restores_measurements(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_device_detection_and_id);

@@ -11,13 +11,12 @@
  */
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiWsenHids.h>
-#include <Wire.h>
 #include <math.h>
 #include <unity.h>
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiWsenHids sensor(internalI2C);
+SteamiWsenHids sensor(Steami.wire());
 
 static constexpr int SAMPLE_COUNT = 10;
 static constexpr float MIN_TEMP = 0.0f;
@@ -96,7 +95,6 @@ void test_wsen_hids_continuous_runtime_behavior() {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_wsen_hids_continuous_runtime_behavior);

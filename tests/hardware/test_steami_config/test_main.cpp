@@ -9,15 +9,14 @@
  */
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiConfig.h>
 #include <SteamiDaplinkBridge.h>
-#include <Wire.h>
 #include <unity.h>
 
 #include "config_zone_backup.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiDaplinkBridge bridge(internalI2C);
+SteamiDaplinkBridge bridge(Steami.wire());
 SteamiConfig config(bridge);
 ConfigZoneBackup backup;
 
@@ -145,7 +144,6 @@ void test_daplink_firmware_has_config_zone(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
     bridge.begin();
 
     UNITY_BEGIN();
