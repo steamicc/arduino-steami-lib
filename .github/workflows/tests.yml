@@ -37,7 +37,7 @@ jobs:
       - name: Install Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.13.18'
+          python-version: '3.15.2'
 
       # Restore only: the caches job of ci.yml saves it, on main.
       - name: Restore the PlatformIO packages
@@ -61,7 +61,7 @@ jobs:
       - name: Install Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.13.18'
+          python-version: '3.15.2'
 
       # Restore only: the caches job of ci.yml saves it, on main.
       - name: Restore the PlatformIO packages
@@ -110,6 +110,7 @@ jobs:
       - name: Install Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
+          # Stays on 3.13.18: pillow 12.1.1 and numpy 2.3.5 (pinned below) have no cp315 wheel.
           python-version: '3.13.18'
 
       # Restore only: the caches job of ci.yml saves it, on main.
