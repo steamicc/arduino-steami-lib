@@ -60,7 +60,7 @@ jobs:
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Also run by the tooling job of tests.yml on every PR. Kept here so
       # that the publication, which calls this workflow, stays guarded.
@@ -76,7 +76,7 @@ jobs:
       # here: on a miss, the core and the library are installed below.
       - name: Restore the Arduino toolchain
         id: arduino15
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.arduino15
@@ -84,7 +84,7 @@ jobs:
           key: arduino15-${{ runner.os }}-cli${{ env.ARDUINO_CLI_VERSION }}-stm32-${{ env.STM32_CORE_VERSION }}-ble${{ env.STM32DUINOBLE_VERSION }}
 
       - name: Install Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
+        uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
         with:
           version: ${{ env.ARDUINO_CLI_VERSION }}
 
@@ -99,7 +99,7 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
       - name: Lint the package
-        uses: arduino/arduino-lint-action@v2
+        uses: arduino/arduino-lint-action@4de5fc895deecbda2f6b1cc05de7a8fdd5c4c51f # v2.0.0
         with:
           path: build/arduino-package
           library-manager: ${{ steps.lint-mode.outputs.mode }}
@@ -135,7 +135,7 @@ jobs:
           scripts/compile-package-examples.sh build/arduino-package ${args[@]+"${args[@]}"}
 
       - name: Upload the package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: arduino-package
           path: build/arduino-package
@@ -144,7 +144,7 @@ jobs:
       # Reused by examples-archive.yml in the same run of the publication.
       - name: Upload the compiled examples
         if: ${{ inputs.binaires }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: exemples-bin
           path: build/exemples-bin
