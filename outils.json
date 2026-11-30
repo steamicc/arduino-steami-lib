@@ -1,0 +1,8 @@
+{
+  "platformio-core": "6.1.19",
+  "ststm32": "20.0.0",
+  "framework-arduinoststm32": "4.30100.0",
+  "stm32duino": "3.1.0",
+  "STM32duinoBLE": "1.5.0",
+  "arduino-cli": "1.6.0"
+}

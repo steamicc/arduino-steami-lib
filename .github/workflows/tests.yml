@@ -22,6 +22,11 @@ jobs:
       - name: Test the tooling
         run: python3 -m unittest discover -s scripts/tests
 
+      # A ::warning:: when the PlatformIO framework packages an older STM32duino
+      # core than outils.json names (tolerated), a failure when it is newer.
+      - name: Check the tool versions of outils.json
+        run: python3 scripts/outils.py verifier
+
   native:
     runs-on: ubuntu-latest
 

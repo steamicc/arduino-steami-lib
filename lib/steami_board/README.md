@@ -815,13 +815,13 @@ void setup() {
 * Pass `Steami.wire()` to every driver you build yourself. It can be called
   from a global initialiser (`SteamiBME280 bme(Steami.wire());`): the bus
   object is built and begun on first use. Checked on a V1c with STM32duino
-  3.1.0.
+  3.x.
 * Do not build a `SteamiGC9A01` or a `SteamiSSD1327` next to `SteamiDisplay`:
   that is a second frame buffer (115 200 B on a V1c, 8 KB on a V1a/V1b) and two
   drivers drawing to the same panel. The screen shows whichever called `show()`
   last.
 * Never create a second `TwoWire` on `I2C_INT_SDA` / `I2C_INT_SCL`. On
-  STM32duino 3.1.0 the last `TwoWire` to call `begin()` owns the I2C1
+  STM32duino 3.x the last `TwoWire` to call `begin()` owns the I2C1
   interrupt (`i2c_handles[I2C1_INDEX]` in `twi.c`); the transfers of the other
   one time out without any error.
 

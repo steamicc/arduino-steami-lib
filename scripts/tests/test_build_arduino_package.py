@@ -11,6 +11,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "build-arduino-package.py"
 FONTS_SCRIPT = SCRIPT.with_name("gen-spleen-fonts.py")
+OUTILS_SCRIPT = SCRIPT.with_name("outils.py")
 REAL_ROOT = SCRIPT.parent.parent
 
 
@@ -25,6 +26,13 @@ def load_fonts_module():
     spec = importlib.util.spec_from_file_location("gen_spleen_fonts", FONTS_SCRIPT)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_outils():
+    spec = importlib.util.spec_from_file_location("outils", OUTILS_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
@@ -89,7 +97,8 @@ class BuildPackageTest(unittest.TestCase):
         self.assertEqual(props["name"], "STeaMi")
         self.assertEqual(props["version"], "1.2.3")
         self.assertEqual(props["architectures"], "stm32")
-        self.assertEqual(props["depends"], "STM32duinoBLE (>=1.5.0)")
+        ble = load_outils().charger()["STM32duinoBLE"]
+        self.assertEqual(props["depends"], f"STM32duinoBLE (>={ble})")
         self.assertEqual(props["includes"], "STeaMi.h")
         self.assertEqual(props["category"], "Sensors")
         self.assertEqual(props["url"], "https://github.com/steamicc/arduino-steami-lib")

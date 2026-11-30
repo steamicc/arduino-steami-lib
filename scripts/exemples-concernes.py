@@ -55,7 +55,9 @@ PACKAGE_PATTERNS = (
 )
 
 # Files without any effect on a compilation. tests/shared/** is not in this list:
-# platformio.ini adds it with -I to the steami environment.
+# platformio.ini adds it with -I to the steami environment. outils.json is not in
+# it either, on purpose: a tool version change compiles every example
+# (scripts/tests/test_outils.py).
 NO_EFFECT_PATTERNS = (
     "docs/*",
     "LICENSE",
