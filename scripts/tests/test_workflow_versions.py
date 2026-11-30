@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check that CI installs the same, pinned toolchains everywhere.
 
-The release archive of compiled examples is built with the STM32duinoBLE
-version named by STM32DUINOBLE_VERSION in the workflows. It must not drift
-between workflows, every install must be pinned, and it must equal the lower
-bound of stm32duino/STM32duinoBLE in platformio.ini, as must the lower bound
-of the depends line of the generated library.properties.
+The versions come from outils.json, the single source of the Arduino tool
+versions (scripts/outils.py, test_outils.py). The release archive of compiled
+examples is built with the STM32duinoBLE version named by
+STM32DUINOBLE_VERSION in the workflows. It must not drift between workflows,
+every install must be pinned, and it must equal the exact version of
+stm32duino/STM32duinoBLE in platformio.ini and of outils.json, as must the
+lower bound of the depends line of the generated library.properties.
 
 The toolchain caches are saved by the `caches` job of ci.yml only, on main,
 and restored everywhere else: arduino-cli and the STM32 core are pinned to
@@ -16,6 +18,7 @@ steps are identical, and no other workflow saves ~/.platformio or
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import unittest
 from pathlib import Path
@@ -25,12 +28,23 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 PINNED_WORKFLOWS = ("arduino-package-check.yml", "examples-archive.yml", "ci.yml")
 # The only workflow allowed to save the toolchain caches (its `caches` job).
 SAVING_WORKFLOW = "ci.yml"
-ARDUINO_CLI_VERSION = "1.6.0"
-STM32_CORE_VERSION = "3.1.0"
+
+
+def load_outils():
+    spec = importlib.util.spec_from_file_location("outils", ROOT / "scripts" / "outils.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+OUTILS = load_outils().charger()
+ARDUINO_CLI_VERSION = OUTILS["arduino-cli"]
+STM32_CORE_VERSION = OUTILS["stm32duino"]
+STM32DUINOBLE_VERSION = OUTILS["STM32duinoBLE"]
 
 ENV_RE = re.compile(r"^\s*STM32DUINOBLE_VERSION:\s*['\"]?([^'\"\s#]+)['\"]?\s*(?:#.*)?$", re.M)
 INSTALL_RE = re.compile(r"lib\s+install\s+['\"]?STM32duinoBLE(?:@([^'\"\s]+))?")
-PIO_RE = re.compile(r"^\s*stm32duino/STM32duinoBLE\s*@\s*\^(\d+\.\d+\.\d+)\s*$", re.M)
+PIO_RE = re.compile(r"^\s*stm32duino/STM32duinoBLE\s*@\s*(\d+\.\d+\.\d+)\s*$", re.M)
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 VAR_REFS = ("${STM32DUINOBLE_VERSION}", "$STM32DUINOBLE_VERSION")
 # A YAML list item: in a workflow, a step (or an entry of another list).
@@ -109,11 +123,11 @@ def cache_steps(path: str) -> list[tuple[str, str]]:
     return found
 
 
-def platformio_lower_bound() -> str:
+def platformio_version() -> str:
     found = PIO_RE.findall((ROOT / "platformio.ini").read_text(encoding="utf-8"))
     if len(found) != 1:
         raise AssertionError(
-            f"expected one stm32duino/STM32duinoBLE@^X.Y.Z in platformio.ini, found {found}"
+            f"expected one stm32duino/STM32duinoBLE@X.Y.Z in platformio.ini, found {found}"
         )
     return found[0]
 
@@ -130,14 +144,16 @@ class Stm32duinoBleVersionTest(unittest.TestCase):
             versions[name] = found[0]
         self.assertEqual(len(set(versions.values())), 1, versions)
 
-    def test_version_matches_platformio_lower_bound(self) -> None:
-        bound = platformio_lower_bound()
+    def test_platformio_matches_outils(self) -> None:
+        self.assertEqual(platformio_version(), STM32DUINOBLE_VERSION, "platformio.ini")
+
+    def test_version_matches_outils(self) -> None:
         for name in PINNED_WORKFLOWS:
             found = env_versions((WORKFLOWS / name).read_text(encoding="utf-8"))
-            self.assertEqual(found, [bound], f"{name} vs platformio.ini ^{bound}")
+            self.assertEqual(found, [STM32DUINOBLE_VERSION], f"{name} vs outils.json")
 
     def test_every_install_is_pinned(self) -> None:
-        bound = platformio_lower_bound()
+        bound = STM32DUINOBLE_VERSION
         installs = 0
         for path in sorted(WORKFLOWS.glob("*.yml")):
             text = path.read_text(encoding="utf-8")
@@ -151,16 +167,16 @@ class Stm32duinoBleVersionTest(unittest.TestCase):
                     found = env_versions(text)
                     self.assertEqual(len(found), 1, f"{where}: {pin} but no STM32DUINOBLE_VERSION")
                     pin = found[0]
-                self.assertEqual(pin, bound, f"{where} vs platformio.ini ^{bound}")
+                self.assertEqual(pin, bound, f"{where} vs outils.json {bound}")
         self.assertGreaterEqual(installs, len(PINNED_WORKFLOWS))
 
-    def test_package_depends_matches_platformio_lower_bound(self) -> None:
+    def test_package_depends_matches_outils(self) -> None:
         script = (ROOT / "scripts" / "build-arduino-package.py").read_text(encoding="utf-8")
         found = re.findall(r"^depends=STM32duinoBLE \(>=(\d+\.\d+\.\d+)\)$", script, re.M)
         self.assertEqual(
             found,
-            [platformio_lower_bound()],
-            "library.properties: depends=STM32duinoBLE (>=X.Y.Z) vs platformio.ini ^X.Y.Z",
+            [STM32DUINOBLE_VERSION],
+            "library.properties: depends=STM32duinoBLE (>=X.Y.Z) vs outils.json",
         )
 
 

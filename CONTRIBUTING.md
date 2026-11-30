@@ -458,8 +458,9 @@ in [`steamicc/DAPLink`](https://github.com/steamicc/DAPLink), branch
   again for each chunk with an argument that moves the start:
   `readConfig()` sends `READ_CONFIG` again with the next offset and skips
   the bytes it already has. `readResponse()` refuses more than 255 bytes on
-  STM32duino 2.x; the PlatformIO build uses STM32duino 3.1.0, where
-  `readSector()` reads its 256 bytes at once.
+  STM32duino 2.x; the PlatformIO build uses STM32duino 3.x (the exact
+  version is in `outils.json`), where `readSector()` reads its 256 bytes
+  at once.
 - Check the outcome by reading `ERROR_STATUS` first, then `STATUS`
   (`commandResult()`), since any other command clears the "last command
   failed" bit. For a command with an answer, read the answer first, then
@@ -595,8 +596,9 @@ live in `scripts/exemples-concernes.py`. On a push to `main`, only `lint`,
 `tests` and `caches` run: the PR already compiled its examples, and the
 publication compiles all of them again at the tag.
 
-The toolchains are cached: `~/.arduino15` (arduino-cli, pinned in the
-workflows, with the STM32 core and STM32duinoBLE) and `~/.platformio`.
+The toolchains are cached: `~/.arduino15` (arduino-cli, with the STM32
+core and STM32duinoBLE, at the versions of `outils.json`) and
+`~/.platformio`.
 Only the `caches` job of `ci.yml` saves them, on `main`, where it installs
 the toolchains without compiling; every other job only restores them. A
 cache saved on `main` is the one PRs and the merge queue can see. The
@@ -611,6 +613,55 @@ requires it, it is the check that gates the merge. If `changements`
 fails, `ci-ok` fails too, so that skipped compiles never count as a
 pass. `check-commits.yml` (`commitlint` on every commit in the PR range,
 and the branch name) and CodeQL run beside `ci.yml`.
+
+## Changing a tool version
+
+[`outils.json`](outils.json), at the root, is the single source of the
+Arduino tool versions. Each key is a package name, each value an exact
+`X.Y.Z` version, never a range:
+
+| Key | Tool | Used by |
+|-----|------|---------|
+| `platformio-core` | PlatformIO Core | `requirements.txt` |
+| `ststm32` | PlatformIO platform | `platformio.ini` |
+| `framework-arduinoststm32` | STM32duino core packaged for PlatformIO | `platformio.ini` |
+| `stm32duino` | STM32duino core (`STMicroelectronics:stm32`) of arduino-cli and the Arduino IDE | the workflows, `scripts/build-examples-archive.py` |
+| `STM32duinoBLE` | STM32duinoBLE library | `platformio.ini`, the workflows, `scripts/build-arduino-package.py` |
+| `arduino-cli` | arduino-cli | the workflows |
+
+To change a version:
+
+1. Edit `outils.json`.
+2. Run `make test-tooling`. `scripts/tests/test_outils.py` and
+   `test_workflow_versions.py` fail on every file that still names the old
+   version: `requirements.txt`, `platformio.ini`, the `env` of `ci.yml`,
+   `arduino-package-check.yml` and `examples-archive.yml`, `CORE_VERSION`
+   in `scripts/build-examples-archive.py` and the `depends` line of
+   `scripts/build-arduino-package.py`. Update them in the same commit.
+   The `depends=STM32duinoBLE (>=X.Y.Z)` line keeps its `>=`: that is how
+   the Library Manager reads `depends`.
+3. Commit with the `tooling` type, for instance
+   `tooling: Move to STM32duino 3.1.1.` A `tooling` commit publishes a
+   patch release; `ci`, `build` or `chore` would publish nothing, and the
+   new versions would never leave this repository.
+
+A change to `outils.json` compiles every example (it is not in the
+no-effect list of `scripts/exemples-concernes.py`), and the new versions
+change the toolchain cache keys. After the release, the Codespace image
+reads `outils.json` and `boards/steami.json` at its tag, and the sample
+reads `outils.json`; the starter and the wiki follow the image. A tag
+without `outils.json` changes no tool version downstream.
+
+PlatformIO packages the STM32duino core under another number:
+`framework-arduinoststm32` `4.(MAJ*10000 + MIN*100 + PATCH).<suffix>` is
+the core `MAJ.MIN.PATCH` (`4.30100.0` is the core `3.1.0`). The registry
+of PlatformIO often gets a new core later than the Arduino IDE, so the
+framework may lag behind `stm32duino`: `scripts/outils.py verifier` (the
+tooling job of `tests.yml`) then adds a warning to the run summary
+and passes. Until a later release raises the framework, PlatformIO
+(`make build`, the Codespace, the starter) compiles with an older core
+than arduino-cli, the Arduino IDE, the sample and the archive of
+compiled examples. A framework newer than `stm32duino` fails the CI.
 
 ## Publication
 

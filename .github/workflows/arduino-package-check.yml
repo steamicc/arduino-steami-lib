@@ -32,10 +32,11 @@ permissions:
   contents: read
 
 env:
+  # The tool versions are those of outils.json (stm32duino, STM32duinoBLE,
+  # arduino-cli), checked by scripts/tests/test_workflow_versions.py.
   STM32_CORE_VERSION: '3.1.0'
   # Pinned so the compiled examples do not change with each STM32duinoBLE
-  # release. Keep equal to the lower bound of stm32duino/STM32duinoBLE in
-  # platformio.ini (checked by scripts/tests/test_workflow_versions.py).
+  # release.
   STM32DUINOBLE_VERSION: '1.5.0'
   # Pinned as in ci.yml, whose caches job saves the ~/.arduino15 cache.
   ARDUINO_CLI_VERSION: '1.6.0'

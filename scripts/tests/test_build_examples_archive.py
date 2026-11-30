@@ -12,12 +12,20 @@ import zipfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "build-examples-archive.py"
+OUTILS_SCRIPT = SCRIPT.with_name("outils.py")
 
 EXAMPLES = ("VL53L1X/GestureDetection", "APDS9960/ambient_light")
 
 
 def load_module():
     spec = importlib.util.spec_from_file_location("build_examples_archive", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_outils():
+    spec = importlib.util.spec_from_file_location("outils", OUTILS_SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -64,7 +72,7 @@ class BuildExamplesArchiveTest(unittest.TestCase):
         index = self.mod.construire_index(self.pkg, self.bins, "v0.34.0")
         self.assertEqual(index["version"], "v0.34.0")
         self.assertEqual(index["fqbn"], "STMicroelectronics:stm32:STeaMi")
-        self.assertEqual(index["coeur"], "3.1.0")
+        self.assertEqual(index["coeur"], load_outils().charger()["stm32duino"])
         self.assertEqual(
             [e["id"] for e in index["exemples"]],
             ["APDS9960/ambient_light", "VL53L1X/GestureDetection"],
