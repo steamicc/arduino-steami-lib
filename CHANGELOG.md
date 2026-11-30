@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.50.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.50.0...v0.50.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **tooling:** Declare the 64 MHz core clock in boards/steami.json. ([#381](https://github.com/steamicc/arduino-steami-lib/issues/381)) ([933b9fc](https://github.com/steamicc/arduino-steami-lib/commit/933b9fc5dd4a44725e740ca5c27de7833b54ab31)), closes [#380](https://github.com/steamicc/arduino-steami-lib/issues/380)
+
 # [0.50.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.49.2...v0.50.0) (2026-11-29)
 
 
