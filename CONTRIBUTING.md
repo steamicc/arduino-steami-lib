@@ -508,7 +508,8 @@ is a good reference.
 ## Commit messages
 
 Format enforced by [commitlint](https://commitlint.js.org/) via a git
-hook (and the `check-commits` workflow on every PR):
+hook (and the `check-commits` workflow on every PR, which also checks
+the PR title, since it becomes the squash commit message):
 
 ```
 <type>[(<scope>)]: <Description starting with a capital letter ending with a period.>
@@ -611,8 +612,9 @@ the keys and that nothing else saves these caches.
 `ci-ok` is the only check that matters: once the repository ruleset
 requires it, it is the check that gates the merge. If `changements`
 fails, `ci-ok` fails too, so that skipped compiles never count as a
-pass. `check-commits.yml` (`commitlint` on every commit in the PR range,
-and the branch name) and CodeQL run beside `ci.yml`.
+pass. `check-commits.yml` (`commitlint` on every commit in the PR range
+and on the PR title, and the branch name) and CodeQL run beside `ci.yml`.
+Its job is skipped in the merge queue, where there is no PR to check.
 
 ## Changing a tool version
 
