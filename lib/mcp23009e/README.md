@@ -9,6 +9,7 @@ STeaMi board.
 * 8 configurable GPIO pins with optional pull-ups, polarity inversion, and
   interrupt-on-change support.
 * Hardware reset via a dedicated reset pin.
+* STeaMi releases: V1a, V1b and V1c.
 
 ## Quick start
 

@@ -93,6 +93,62 @@ This builds, uploads, and opens the serial monitor at 115200 baud. Swap
 make capture-steami_board/BoardInfo DURATION=30
 ```
 
+## API
+
+| Method | Description |
+|--------|-------------|
+| `bool begin()` | Detect the release once. `false` when it stays `UNKNOWN`. |
+| `bool begin(SteamiRelease forced)` | Force the release (highest precedence, no I2C traffic). `UNKNOWN` is the same as `begin()`. |
+| `SteamiRelease release()` | The release (`UNKNOWN`, `V1A`, `V1B`, `V1AB`, `V1C`); detects it on the first call. |
+| `const char* releaseName()` | `"V1a"`, `"V1b"`, `"V1a/V1b"`, `"V1c"` or `"unknown"`. |
+| `bool isV1c()` / `bool isV1ab()` | Release tests. `isV1ab()` is true for V1a, V1b and V1a/V1b. |
+| `SteamiOrigin origin()` | Where the release comes from. |
+| `int32_t revision()` | Revision code read from the config zone, `-1` when none. |
+| `bool isPrototype()` | Valid revision with schematic index 0. |
+| `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none. |
+| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `BATTERY`, `BUTTONS`, `SCREEN`). |
+| `SteamiConfig* config()` | The board config, non-null only after it was loaded during detection. |
+| `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
+| `bool built(SteamiChip c)` | True when the driver of the chip is constructed. |
+| `bme280()`, `wsenHids()`, `wsenPads()`, `apds9960()`, `ism330dl()`, `lis2mdl()`, `vl53l1x()`, `bq27441()`, `mcp23009e()` | The shared driver of a chip, `nullptr` unless `claim()` gives `OK`. |
+| `void printInfo()` | Through the logger: the banner (unless the logger already delivered it), the I2C chips of the release, the screen line `<chip> screen <state>`, then the last message (unless the logger already delivered it). |
+| `void printInfo(Print& out)` | A full report to `out`: always the banner, the I2C chips of the release, the screen line `<chip> screen <state>`, then the last message unless the logger already delivered it. |
+| `void setLogger(void (*log)(const char*))` | Where messages go; `nullptr` keeps the library silent. |
+| `const char* lastError()` | The last message reported, `""` when none. |
+| `void report(const char* who, SteamiStatus s, const char* detail, uint8_t code)` | Store and log a coded message (once per pair). `who` must be a literal. |
+| `TwoWire& wire()` | The internal I2C bus; begins it the first time. |
+| `const SteamiBoardPins& pins()` | The pins the board layer uses. |
+| `void end()` | Destroy the shared drivers, free the screen buffer and forget reported messages. The logger is kept. |
+| `SteamiDisplayBackend* display()` | The backend of the screen of the release, built but not begun; `nullptr` on an unknown board. |
+| `void setDisplayBackend(SteamiDisplayBackend& b)` | Use `b` as the screen (tests, other panels). Ignored once `beginDisplay()` ran, until `end()`. |
+| `SteamiStatus beginDisplay()` | Begin the screen once and keep the result: `OK`, `UNKNOWN_BOARD` or `NO_MEMORY`. |
+
+Free functions: `steamiDecodeRevision(int32_t)`, `steamiRoute(release,
+function, candidate)`, `steamiChipName(chip)`, `steamiChipAddress(chip)`,
+`steamiDisplayStateText(status)` (`"OK"`, `"not started"`, `"unknown board"`,
+`"no memory"`) and `steamiForceRelease(release)` (used by the `#define`
+mechanism, do not call it).
+
+### Pads on the expander
+
+The crocodile pads P28, P29, P24 and P25 are GPIO 0 to 3 of the MCP23009E, not
+pins of the MCU. `STEAMI_PAD_P28`, `STEAMI_PAD_P29`, `STEAMI_PAD_P24` and
+`STEAMI_PAD_P25` (in `SteamiTypes.h`) give their GPIO number, for the shared
+expander driver. The [`Pads`](examples/Pads/) example reads one pad and drives
+another:
+
+```cpp
+SteamiMCP23009E* expander = Steami.mcp23009e();  // nullptr when it does not answer
+expander->setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT, MCP23009_PULLUP);
+expander->getLevel(STEAMI_PAD_P24);  // MCP23009_LOGIC_LOW when grounded
+```
+
+The expander outputs are open-drain: they sink current (25 mA at most per pin)
+but do not source it. Wire a load such as an LED from 3V3 to the pad and drive
+the pad `MCP23009_LOGIC_LOW` to turn it on.
+
+The MicroPython names are `steami.PAD_P24`...
+
 ## Detection order
 
 `begin()` detects the release once; later calls make no I2C traffic.
@@ -162,62 +218,6 @@ the last message again only when the logger did not deliver it (no logger, or
 The default logger prints on `Serial` only once `Serial` is started
 (`if (Serial)`). `Steami.setLogger(nullptr)` silences the library, and
 `Steami.setLogger(myFunction)` sends the lines elsewhere.
-
-## API
-
-| Method | Description |
-|--------|-------------|
-| `bool begin()` | Detect the release once. `false` when it stays `UNKNOWN`. |
-| `bool begin(SteamiRelease forced)` | Force the release (highest precedence, no I2C traffic). `UNKNOWN` is the same as `begin()`. |
-| `SteamiRelease release()` | The release (`UNKNOWN`, `V1A`, `V1B`, `V1AB`, `V1C`); detects it on the first call. |
-| `const char* releaseName()` | `"V1a"`, `"V1b"`, `"V1a/V1b"`, `"V1c"` or `"unknown"`. |
-| `bool isV1c()` / `bool isV1ab()` | Release tests. `isV1ab()` is true for V1a, V1b and V1a/V1b. |
-| `SteamiOrigin origin()` | Where the release comes from. |
-| `int32_t revision()` | Revision code read from the config zone, `-1` when none. |
-| `bool isPrototype()` | Valid revision with schematic index 0. |
-| `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none. |
-| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `BATTERY`, `BUTTONS`, `SCREEN`). |
-| `SteamiConfig* config()` | The board config, non-null only after it was loaded during detection. |
-| `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
-| `bool built(SteamiChip c)` | True when the driver of the chip is constructed. |
-| `bme280()`, `wsenHids()`, `wsenPads()`, `apds9960()`, `ism330dl()`, `lis2mdl()`, `vl53l1x()`, `bq27441()`, `mcp23009e()` | The shared driver of a chip, `nullptr` unless `claim()` gives `OK`. |
-| `void printInfo()` | Through the logger: the banner (unless the logger already delivered it), the I2C chips of the release, the screen line `<chip> screen <state>`, then the last message (unless the logger already delivered it). |
-| `void printInfo(Print& out)` | A full report to `out`: always the banner, the I2C chips of the release, the screen line `<chip> screen <state>`, then the last message unless the logger already delivered it. |
-| `void setLogger(void (*log)(const char*))` | Where messages go; `nullptr` keeps the library silent. |
-| `const char* lastError()` | The last message reported, `""` when none. |
-| `void report(const char* who, SteamiStatus s, const char* detail, uint8_t code)` | Store and log a coded message (once per pair). `who` must be a literal. |
-| `TwoWire& wire()` | The internal I2C bus; begins it the first time. |
-| `const SteamiBoardPins& pins()` | The pins the board layer uses. |
-| `void end()` | Destroy the shared drivers, free the screen buffer and forget reported messages. The logger is kept. |
-| `SteamiDisplayBackend* display()` | The backend of the screen of the release, built but not begun; `nullptr` on an unknown board. |
-| `void setDisplayBackend(SteamiDisplayBackend& b)` | Use `b` as the screen (tests, other panels). Ignored once `beginDisplay()` ran, until `end()`. |
-| `SteamiStatus beginDisplay()` | Begin the screen once and keep the result: `OK`, `UNKNOWN_BOARD` or `NO_MEMORY`. |
-
-Free functions: `steamiDecodeRevision(int32_t)`, `steamiRoute(release,
-function, candidate)`, `steamiChipName(chip)`, `steamiChipAddress(chip)`,
-`steamiDisplayStateText(status)` (`"OK"`, `"not started"`, `"unknown board"`,
-`"no memory"`) and `steamiForceRelease(release)` (used by the `#define`
-mechanism, do not call it).
-
-### Pads on the expander
-
-The crocodile pads P28, P29, P24 and P25 are GPIO 0 to 3 of the MCP23009E, not
-pins of the MCU. `STEAMI_PAD_P28`, `STEAMI_PAD_P29`, `STEAMI_PAD_P24` and
-`STEAMI_PAD_P25` (in `SteamiTypes.h`) give their GPIO number, for the shared
-expander driver. The [`Pads`](examples/Pads/) example reads one pad and drives
-another:
-
-```cpp
-SteamiMCP23009E* expander = Steami.mcp23009e();  // nullptr when it does not answer
-expander->setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT, MCP23009_PULLUP);
-expander->getLevel(STEAMI_PAD_P24);  // MCP23009_LOGIC_LOW when grounded
-```
-
-The expander outputs are open-drain: they sink current (25 mA at most per pin)
-but do not source it. Wire a load such as an LED from 3V3 to the pad and drive
-the pad `MCP23009_LOGIC_LOW` to turn it on.
-
-The MicroPython names are `steami.PAD_P24`...
 
 ## Function classes
 
@@ -833,25 +833,6 @@ void setup() {
   adds `-DSTEAMI_IMP34DT05_NO_DMA_IRQ_HANDLER`, as the
   [IMP34DT05 README](../im34dt05/README.md#limitations) explains.
 
-## Testing
-
-```bash
-make test-native/steami_board   # detection, routing, messages, lazy slots
-make test-native/steami_microphone   # SteamiMicrophone over a simulated SAI1
-make test-native/steami_display_board   # display primitives, E30, E31
-make test-native/steami_screen   # widgets, layout rules, SteamiValue, E30, E31
-make test-native/steami_screen_mockups   # mockups 01 to 09 at 128 and 240 px
-# score the mockup renders against the tutorials' images (needs Pillow and NumPy)
-mkdir -p /tmp/mockups   # writePpm does not create the folder
-STEAMI_PPM_DIR=/tmp/mockups .venv/bin/pio test -e native -f native/test_steami_screen_mockups
-python3 scripts/mockup-review.py --ppm-dir /tmp/mockups --out /tmp/mockup-review
-.venv/bin/pio test -e native_asan
-.venv/bin/python3 scripts/check-footprint.py
-make test-examples/steami_board
-make build
-make lint
-```
-
 ## Third-party fonts
 
 The 8x8 font of the 128 px screen is MicroPython's `extmod/font_petme128_8x8.h`
@@ -911,6 +892,25 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+```
+
+## Testing
+
+```bash
+make test-native/steami_board   # detection, routing, messages, lazy slots
+make test-native/steami_microphone   # SteamiMicrophone over a simulated SAI1
+make test-native/steami_display_board   # display primitives, E30, E31
+make test-native/steami_screen   # widgets, layout rules, SteamiValue, E30, E31
+make test-native/steami_screen_mockups   # mockups 01 to 09 at 128 and 240 px
+# score the mockup renders against the tutorials' images (needs Pillow and NumPy)
+mkdir -p /tmp/mockups   # writePpm does not create the folder
+STEAMI_PPM_DIR=/tmp/mockups .venv/bin/pio test -e native -f native/test_steami_screen_mockups
+python3 scripts/mockup-review.py --ppm-dir /tmp/mockups --out /tmp/mockup-review
+.venv/bin/pio test -e native_asan
+.venv/bin/python3 scripts/check-footprint.py
+make test-examples/steami_board
+make build
+make lint
 ```
 
 ## References

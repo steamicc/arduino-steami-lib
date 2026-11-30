@@ -7,6 +7,7 @@ Arduino/C++ driver for the ST LIS2MDL 3-axis magnetometer on the STeaMi board.
 * I2C sensor, default 7-bit address `0x1E`.
 * Fixed ±50 gauss full scale, 1.5 mG/LSB (0.15 µT/LSB).
 * Output Data Rate: 10, 20, 50, or 100 Hz.
+* STeaMi releases: V1a, V1b and V1c.
 
 ## Quick start
 

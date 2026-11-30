@@ -11,6 +11,7 @@ starting ranging operations, and reading distance measurements over I2C.
 * Default 7-bit I2C address: `0x29`
 * Distance measurements returned in millimeters
 * Based on the ST default configuration sequence
+* STeaMi releases: V1a, V1b and V1c.
 
 ## Quick start
 

@@ -10,6 +10,7 @@ and temperature sensor on the STeaMi board.
 * No factory calibration block — conversions use the fixed sensitivity
   constants from the datasheet (1 LSB = 1/4096 hPa for pressure, 0.01 °C for
   temperature).
+* STeaMi releases: V1a and V1b (the V1c has a BME280 instead).
 
 ## Quick start
 

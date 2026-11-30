@@ -20,6 +20,7 @@ Arduino/C++ driver for the ST ISM330DL 6-axis inertial measurement unit
   * ±1000 dps
   * ±2000 dps
 * Integrated temperature sensor
+* STeaMi releases: V1a, V1b and V1c.
 
 ## Quick start
 

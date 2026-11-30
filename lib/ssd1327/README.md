@@ -14,6 +14,7 @@ Arduino/C++ driver for the SSD1327 128x128 grayscale OLED display used on the ST
   * data/command: `SPI_INT_MISO`
   * reset: `RST_DISPLAY`
   * chip select: `CS_DISPLAY`
+* STeaMi releases: V1a and V1b (the V1c has a GC9A01 instead).
 
 ## Quick start
 
