@@ -244,6 +244,17 @@ window sizes and the datasheet sensitivity.
 * STM32WB55 only: on another board `begin()` returns `false` (the sources
   still compile, for host tests and for the Library Manager package).
 
+## Credits
+
+The PDM to PCM filter (`SteamiPdmFilter`) and the structure of the SAI/DMA
+capture (`SteamiPdmSai`) are adapted from STMicroelectronics'
+[X-NUCLEO-IKS02A1-Audio](https://github.com/stm32duino/X-NUCLEO-IKS02A1-Audio)
+library (version 1.1.1), which supports the IMP34DT05 on the NUCLEO-F401RE
+(I2S3) and NUCLEO-L476RG (SAI1). Those two files keep ST's BSD-3-Clause
+licence and copyright notice (`SPDX-License-Identifier: BSD-3-Clause`); the
+changes are listed at the top of each file. The SAI1 PDM settings follow ST's
+STM32WB5MM-DK board support package.
+
 ## Testing
 
 ```bash
@@ -269,17 +280,6 @@ and `hostFeed()`, built only for the native tests).
 The hardware suite in `tests/hardware/test_im34dt05/` needs a STeaMi: it
 also prints the CPU share of the conversion (and fails above 30 %) and
 checks that the microphone hears the buzzer from 2 to 4 kHz.
-
-## Credits
-
-The PDM to PCM filter (`SteamiPdmFilter`) and the structure of the SAI/DMA
-capture (`SteamiPdmSai`) are adapted from STMicroelectronics'
-[X-NUCLEO-IKS02A1-Audio](https://github.com/stm32duino/X-NUCLEO-IKS02A1-Audio)
-library (version 1.1.1), which supports the IMP34DT05 on the NUCLEO-F401RE
-(I2S3) and NUCLEO-L476RG (SAI1). Those two files keep ST's BSD-3-Clause
-licence and copyright notice (`SPDX-License-Identifier: BSD-3-Clause`); the
-changes are listed at the top of each file. The SAI1 PDM settings follow ST's
-STM32WB5MM-DK board support package.
 
 ## References
 

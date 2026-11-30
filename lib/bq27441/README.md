@@ -9,6 +9,7 @@ Li-Po fuel gauge on the STeaMi board.
 * Autonomous fuel gauge — the IC tracks battery state of charge,
   voltage, current, temperature, and health without host intervention.
 * Optional GPOUT pin for low-battery or SOC-change interrupts.
+* STeaMi releases: V1a, V1b and V1c.
 
 ## Quick start
 

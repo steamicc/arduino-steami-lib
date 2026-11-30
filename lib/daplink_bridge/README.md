@@ -13,6 +13,7 @@ board.
   Wire receive buffer.
 * Exposed only on the STeaMi **internal** I2C bus, not the default
   global `Wire`.
+* STeaMi releases: V1a, V1b and V1c.
 
 ## Quick start
 

@@ -184,7 +184,8 @@ Every `lib/<component>/README.md` uses the same sections, in this order
 ([`lib/wsen-hids/README.md`](lib/wsen-hids/README.md) is the reference):
 
 1. `# <Chip>` and a one-paragraph description.
-2. `## Hardware`: bus, I2C address, what the chip does on the board.
+2. `## Hardware`: bus, I2C address, what the chip does on the board, and
+   the STeaMi releases (V1a, V1b, V1c) that carry it.
 3. `## Quick start`: a short sketch built on `Steami.wire()`.
 4. `## Examples`: a table (example, what it does, **Try it** link to the
    wiki page when there is one), then `### Building an example` with the
@@ -193,13 +194,19 @@ Every `lib/<component>/README.md` uses the same sections, in this order
    Calibration, ...), one table row per public method with its signature.
 6. `## Register constants` (or `## Constants`): what `*_const.h` exports.
    Sections specific to the driver (limitations, firmware notes, JSON
-   format, ...) go after it.
+   format, credits, ...) go after it, before `## Testing`.
 7. `## Testing`: the `make test-native/<suite>` command, and
    `make test-hardware/<suite>` with the board it needs when
    `tests/hardware/test_<suite>/` exists.
 8. `## References`: the datasheet, the hardware page of the STeaMi wiki and
    the MicroPython counterpart in `steamicc/micropython-steami-lib`.
 9. `## License`: `GPL-3.0-or-later — see [LICENSE](../../LICENSE).`
+
+The driver READMEs of `steamicc/micropython-steami-lib` follow the same
+order with the same section names; its
+[CONTRIBUTING](https://github.com/steamicc/micropython-steami-lib/blob/main/CONTRIBUTING.md#driver-readme)
+(§ "Driver README") lists the MicroPython variants. A section moved or
+renamed on one side is moved or renamed on the other.
 
 ## Coding conventions
 

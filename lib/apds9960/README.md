@@ -8,6 +8,7 @@ light, RGB colour, and gesture sensor on the STeaMi board.
 * I2C sensor, default 7-bit address `0x39`.
 * Integrated proximity, ambient light, RGB colour and gesture detection.
 * Mounted on the **internal** STeaMi I2C bus.
+* STeaMi releases: V1a and V1b (the V1c has no APDS-9960).
 
 ## Quick start
 

@@ -8,6 +8,7 @@ and temperature sensor on the STeaMi board.
 * I2C sensor, default 7-bit address `0x5F`.
 * Factory-calibrated humidity and temperature MEMS environmental sensor.
 * Mounted on the **internal** STeaMi I2C bus.
+* STeaMi releases: V1a and V1b (the V1c has a BME280 instead).
 
 ## Quick start
 
