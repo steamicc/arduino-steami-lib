@@ -2,15 +2,16 @@
 
 #include <Arduino.h>
 #include <SteamiAPDS9960.h>
+#include <SteamiBoard.h>
 #include <Wire.h>
 #include <unity.h>
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiAPDS9960 sensor(internalI2C);
+SteamiAPDS9960 sensor(Steami.wire());
 
 static bool i2cDevicePresent(uint8_t address) {
-    internalI2C.beginTransmission(address);
-    return internalI2C.endTransmission() == 0;
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(address);
+    return bus.endTransmission() == 0;
 }
 
 static bool supportedDeviceId(uint8_t id) {
@@ -91,7 +92,6 @@ void test_apds9960_power_cycle(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_apds9960_is_present_on_internal_i2c_bus);

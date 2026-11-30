@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
+#include <SteamiMCP23009E_const.h>
 #include <Wire.h>
 #include <unity.h>
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-
 static constexpr uint32_t PRESS_TIMEOUT_MS = 5000;
 
+// MCP23009_IODIR, MCP23009_GPPU and MCP23009_GPIO come from SteamiMCP23009E_const.h.
 static constexpr uint8_t MCP23009_ADDRESS = 0x20;
-static constexpr uint8_t MCP23009_IODIR = 0x00;
-static constexpr uint8_t MCP23009_GPPU = 0x06;
-static constexpr uint8_t MCP23009_GPIO = 0x09;
 
 static constexpr uint8_t DPAD_RIGHT_BIT = 4;
 static constexpr uint8_t DPAD_DOWN_BIT = 5;
@@ -19,20 +17,22 @@ static constexpr uint8_t DPAD_LEFT_BIT = 6;
 static constexpr uint8_t DPAD_UP_BIT = 7;
 
 static void writeExpanderRegister(uint8_t reg, uint8_t value) {
-    internalI2C.beginTransmission(MCP23009_ADDRESS);
-    internalI2C.write(reg);
-    internalI2C.write(value);
-    internalI2C.endTransmission();
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(MCP23009_ADDRESS);
+    bus.write(reg);
+    bus.write(value);
+    bus.endTransmission();
 }
 
 static uint8_t readExpanderRegister(uint8_t reg) {
-    internalI2C.beginTransmission(MCP23009_ADDRESS);
-    internalI2C.write(reg);
-    internalI2C.endTransmission(false);
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(MCP23009_ADDRESS);
+    bus.write(reg);
+    bus.endTransmission(false);
 
-    internalI2C.requestFrom(MCP23009_ADDRESS, static_cast<uint8_t>(1));
+    bus.requestFrom(MCP23009_ADDRESS, static_cast<uint8_t>(1));
 
-    return internalI2C.available() ? internalI2C.read() : 0xFF;
+    return bus.available() ? bus.read() : 0xFF;
 }
 
 static bool waitForDirectButton(uint32_t pin) {
@@ -126,7 +126,7 @@ void setup() {
     digitalWrite(RST_EXPANDER, HIGH);
     delay(10);
 
-    internalI2C.begin();
+    Steami.wire();  // begins the internal I2C bus
 
     // D-PAD GPIO4..7 as inputs + pull-ups.
     writeExpanderRegister(MCP23009_IODIR, 0xF0);

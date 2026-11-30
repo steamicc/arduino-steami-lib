@@ -11,6 +11,7 @@
  */
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiWsenHids.h>
 #include <Wire.h>
 #include <math.h>
@@ -18,26 +19,26 @@
 
 #include "driver_checks.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiWsenHids sensor(internalI2C);
+SteamiWsenHids sensor(Steami.wire());
 
 // Direct register read straight off the wire — bypasses the driver so
 // tests can assert what is actually present in the chip after a driver
 // call, not what the driver's cached state thinks it wrote.
 static uint8_t readRawRegister(uint8_t reg) {
-    internalI2C.beginTransmission(WSEN_HIDS_DEFAULT_ADDRESS);
-    internalI2C.write(reg);
-    internalI2C.endTransmission(false);
-    internalI2C.requestFrom(static_cast<uint8_t>(WSEN_HIDS_DEFAULT_ADDRESS),
-                            static_cast<uint8_t>(1));
-    return internalI2C.available() ? static_cast<uint8_t>(internalI2C.read()) : 0;
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(WSEN_HIDS_DEFAULT_ADDRESS);
+    bus.write(reg);
+    bus.endTransmission(false);
+    bus.requestFrom(static_cast<uint8_t>(WSEN_HIDS_DEFAULT_ADDRESS), static_cast<uint8_t>(1));
+    return bus.available() ? static_cast<uint8_t>(bus.read()) : 0;
 }
 
 static void writeRawRegister(uint8_t reg, uint8_t value) {
-    internalI2C.beginTransmission(WSEN_HIDS_DEFAULT_ADDRESS);
-    internalI2C.write(reg);
-    internalI2C.write(value);
-    internalI2C.endTransmission();
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(WSEN_HIDS_DEFAULT_ADDRESS);
+    bus.write(reg);
+    bus.write(value);
+    bus.endTransmission();
 }
 
 // Unity invokes setUp() before every RUN_TEST. Re-initialising here keeps
@@ -236,7 +237,6 @@ void test_wsen_hids_enableHeater_drives_ctrl2_bit_1() {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_wsen_hids_begin);

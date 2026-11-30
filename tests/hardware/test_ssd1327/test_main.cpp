@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiSSD1327.h>
-#include <Wire.h>
 #include <unity.h>
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-WS_OLED_128X128_I2C display(internalI2C);
+WS_OLED_128X128_I2C display(Steami.wire());
 
 void setUp(void) {
     display.begin();
@@ -55,7 +54,6 @@ void test_ssd1327_rotate_does_not_crash(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_ssd1327_begin);

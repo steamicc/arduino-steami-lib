@@ -11,23 +11,24 @@
 
 #include <Arduino.h>
 #include <SteamiBME280.h>
+#include <SteamiBoard.h>
 #include <Wire.h>
 #include <math.h>
 #include <unity.h>
 
 #include "driver_checks.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiBME280 sensor(internalI2C);
+SteamiBME280 sensor(Steami.wire());
 
 // Direct register read straight off the wire — bypasses the driver so tests
 // assert what is actually present in the chip.
 static uint8_t readRawRegister(uint8_t reg) {
-    internalI2C.beginTransmission(BME280_DEFAULT_ADDRESS);
-    internalI2C.write(reg);
-    internalI2C.endTransmission(false);
-    internalI2C.requestFrom(static_cast<uint8_t>(BME280_DEFAULT_ADDRESS), static_cast<uint8_t>(1));
-    return internalI2C.available() ? static_cast<uint8_t>(internalI2C.read()) : 0;
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(BME280_DEFAULT_ADDRESS);
+    bus.write(reg);
+    bus.endTransmission(false);
+    bus.requestFrom(static_cast<uint8_t>(BME280_DEFAULT_ADDRESS), static_cast<uint8_t>(1));
+    return bus.available() ? static_cast<uint8_t>(bus.read()) : 0;
 }
 
 static void checkPlausible(const SteamiBME280::ReadResult& r) {
@@ -162,7 +163,6 @@ void test_bme280_soft_reset_keeps_chip_functional() {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_bme280_begin);

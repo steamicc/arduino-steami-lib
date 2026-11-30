@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <Wire.h>
 #include <unity.h>
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-
 static bool deviceResponds(uint8_t address) {
-    internalI2C.beginTransmission(address);
-    return internalI2C.endTransmission() == 0;
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(address);
+    return bus.endTransmission() == 0;
 }
 
 void test_expected_i2c_devices_respond() {
@@ -61,7 +61,7 @@ void test_no_unexpected_i2c_devices() {
 void setup() {
     delay(2000);
 
-    internalI2C.begin();
+    Steami.wire();  // begins the internal I2C bus
 
     UNITY_BEGIN();
     RUN_TEST(test_expected_i2c_devices_respond);

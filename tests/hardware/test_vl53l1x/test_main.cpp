@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiVL53L1X.h>
-#include <Wire.h>
 #include <unity.h>
 
 #include "driver_checks.h"
 
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
-SteamiVL53L1X sensor(internalI2C);
+SteamiVL53L1X sensor(Steami.wire());
 
 void setUp(void) {
     sensor.begin();
@@ -30,7 +29,6 @@ void test_vl53l1x_read_plausible_distance(void) {
 
 void setup() {
     delay(2000);
-    internalI2C.begin();
 
     UNITY_BEGIN();
     RUN_TEST(test_vl53l1x_begin);
