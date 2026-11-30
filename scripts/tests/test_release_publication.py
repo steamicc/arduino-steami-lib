@@ -9,7 +9,7 @@ and retried on the fresh main, main only moves for the highest version, and
 Latest is given back to the highest published version after each edit.
 
 release.yml runs one semantic-release at a time. Every App token is created
-by actions/create-github-app-token pinned to v3.3.0, with an explicit owner,
+by actions/create-github-app-token pinned to v3.4.0, with an explicit owner,
 repositories and the minimal permissions of the steps that use it.
 """
 
@@ -32,8 +32,8 @@ RELEASE = "release.yml"
 PUBLISH = "publish-arduino-package.yml"
 ARCHIVE = "examples-archive.yml"
 
-TOKEN_ACTION = "actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510"
-TOKEN_VERSION = "# v3.3.0"
+TOKEN_ACTION = "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"
+TOKEN_VERSION = "# v3.4.0"
 DIST_REPO = "steamicc/arduino-steami"
 
 PUSH_STEP = "Push the package to the distribution repository"
