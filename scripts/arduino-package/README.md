@@ -17,11 +17,40 @@ In the Boards Manager, install the STM32 MCU based boards package, then select
 
 ## Usage
 
-The sensors are on the internal I²C bus:
+`#include <STeaMi.h>` brings every class of the library.
+
+The function classes (`SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`,
+`SteamiDistance`, …) find the sensor of the board release by themselves (V1a,
+V1b or V1c):
 
 ```cpp
-TwoWire internalI2C(I2C_INT_SDA, I2C_INT_SCL);
+#include <STeaMi.h>
+
+SteamiTemperature temperature;
+
+void setup() {{
+    Serial.begin(115200);
+    temperature.begin();
+}}
+
+void loop() {{
+    Serial.println(temperature.read());
+    delay(1000);
+}}
 ```
+
+The sensors, the D-PAD and the battery gauge share the board's single internal
+I²C bus. A driver built by hand takes `Steami.wire()`, which starts that bus on
+first use:
+
+```cpp
+SteamiBME280 sensor(Steami.wire());  // BME280 of a V1c, on the internal bus
+```
+
+Never create a second `TwoWire` on `I2C_INT_SDA` / `I2C_INT_SCL`: two `TwoWire`
+objects on the same bus break each other, and the transfers of one of them fail
+without any error. The global `Wire` sits on other pins and does not reach the
+on-board sensors.
 
 Examples are available in *File > Examples > STeaMi*.
 
