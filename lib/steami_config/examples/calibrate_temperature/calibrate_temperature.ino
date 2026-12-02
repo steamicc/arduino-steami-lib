@@ -40,8 +40,7 @@ SteamiDaplinkBridge bridge(Steami.wire());  // the board's internal I2C bus
 SteamiConfig storedConfig(bridge);
 
 // Loads the config zone; nullptr, after a message, when it cannot be used. The
-// sketch reads the zone itself: Steami.config() stays empty when the release
-// is forced.
+// sketch reads the zone itself, with the SteamiConfig it saves.
 SteamiConfig* openConfig() {
     if (!bridge.begin()) {
         Serial.println("DAPLink bridge not detected.");
@@ -65,7 +64,7 @@ SteamiConfig* openConfig() {
             return &storedConfig;
         }
     }
-    // Still empty: refuse when the board found settings in the zone at startup.
+    // Still empty: refuse when the board config (read at startup or now, on demand) holds settings.
     const SteamiConfig* boardConfig = Steami.config();
     if (boardConfig != nullptr && !boardConfig->isEmpty()) {
         Serial.println(

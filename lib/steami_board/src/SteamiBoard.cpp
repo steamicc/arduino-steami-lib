@@ -341,7 +341,7 @@ void SteamiBoard::detect() {
     logBanner();
 }
 
-SteamiConfig* SteamiBoard::loadConfig() {
+SteamiConfig* SteamiBoard::config() {
     return ensureConfig() ? _config.get() : nullptr;
 }
 

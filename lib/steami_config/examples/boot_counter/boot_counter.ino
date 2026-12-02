@@ -55,7 +55,7 @@ SteamiConfig* openConfig() {
             return &storedConfig;
         }
     }
-    // Still empty: refuse when the board found settings in the zone at startup.
+    // Still empty: refuse when the board config (read at startup or now, on demand) holds settings.
     const SteamiConfig* boardConfig = Steami.config();
     if (boardConfig != nullptr && !boardConfig->isEmpty()) {
         Serial.println(

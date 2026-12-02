@@ -99,15 +99,18 @@ class SteamiBoard {
     /// True when a chip on this release serves the function; detects the release first.
     bool has(SteamiFunction f);
 
-    /// The board config as loaded so far: non-null only once it was loaded, during detection or
-    /// on demand by calibrate() or loadConfig(). Never reads the zone itself.
-    SteamiConfig* config() { return _config.get(); }
+    /// The board config, loaded on the first call (the result is kept until end()), the same
+    /// pointer afterwards; detection may already have loaded it. Works after a forced release
+    /// too. nullptr when there is no config zone (older DAPLink firmware, no bridge, unreadable
+    /// zone); no config command is sent to a firmware that predates it. Twin of MicroPython
+    /// `Steami.config()`.
+    SteamiConfig* config();
 
-    /// Loads the board config on demand (once; the result is kept until end()) and returns it,
-    /// the same pointer as config() afterwards. Works after a forced release too. nullptr when
-    /// there is no config zone (older DAPLink firmware, no bridge, unreadable zone); no config
-    /// command is sent to a firmware that predates it. Twin of MicroPython `Steami.config()`.
-    SteamiConfig* loadConfig();
+    /// Former name of config(), kept for one release.
+    [[deprecated("use Steami.config(), which now loads the config on demand")]]
+    SteamiConfig* loadConfig() {
+        return config();
+    }
 
     /// Builds the driver of a chip on the first call and begins it once; the result is cached.
     /// OK or NOT_RESPONDING for the nine I2C chips, NOT_STARTED for the displays and NONE.
