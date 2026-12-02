@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.55.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.54.0...v0.55.0) (2026-12-02)
+
+
+### Features
+
+* **bq27441:** Add the tamagotchi example. ([#434](https://github.com/steamicc/arduino-steami-lib/issues/434)) ([e41518a](https://github.com/steamicc/arduino-steami-lib/commit/e41518a96c9c299cd3c9ad401710f613cd2b40d3))
+
 # [0.54.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.53.0...v0.54.0) (2026-12-02)
 
 
