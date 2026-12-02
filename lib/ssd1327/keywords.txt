@@ -32,6 +32,8 @@ height	KEYWORD2
 contrast	KEYWORD2
 invert	KEYWORD2
 rotate	KEYWORD2
+lookup	KEYWORD2
+linearLookup	KEYWORD2
 
 #######################################
 # Public constants

@@ -3,6 +3,7 @@
 #include <unity.h>
 
 #include <cstdio>
+#include <vector>
 
 #include "SteamiSSD1327.h"
 #include "Wire.h"
@@ -179,6 +180,38 @@ void test_ssd1327_i2c_power_on_sends_correct_cmds(void) {
     TEST_ASSERT_TRUE(foundAF);
 }
 
+// Commands go out as [REG_CMD, cmd] frames: the mock records them under
+// register REG_CMD, data bytes land from REG_DATA upwards.
+static std::vector<uint8_t> sentCommands() {
+    std::vector<uint8_t> cmds;
+    for (const auto& w : Wire.getWrites()) {
+        if (w.reg == REG_CMD) {
+            cmds.push_back(w.value);
+        }
+    }
+    return cmds;
+}
+
+void test_ssd1327_i2c_lookup_sends_table_command_then_15_values(void) {
+    const uint8_t table[15] = {0, 2, 3, 4, 5, 6, 7, 8, 10, 13, 16, 19, 22, 25, 28};
+    Wire.clearWrites();
+    display->lookup(table);
+    auto cmds = sentCommands();
+    TEST_ASSERT_EQUAL_size_t(16, cmds.size());
+    TEST_ASSERT_EQUAL_HEX8(SET_GRAYSCALE_TABLE, cmds[0]);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(table, cmds.data() + 1, 15);
+    TEST_ASSERT_EQUAL_size_t(cmds.size(), Wire.getWrites().size());
+}
+
+void test_ssd1327_i2c_linear_lookup_sends_linear_table_command(void) {
+    Wire.clearWrites();
+    display->linearLookup();
+    auto cmds = sentCommands();
+    TEST_ASSERT_EQUAL_size_t(1, cmds.size());
+    TEST_ASSERT_EQUAL_HEX8(SET_GRAYSCALE_LINEAR, cmds[0]);
+    TEST_ASSERT_EQUAL_size_t(cmds.size(), Wire.getWrites().size());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_ssd1327_i2c_begin_sends_init_sequence);
@@ -193,5 +226,7 @@ int main() {
     RUN_TEST(test_ssd1327_i2c_rotate_sends_correct_offset_and_remap);
     RUN_TEST(test_ssd1327_i2c_power_off_sends_correct_cmds);
     RUN_TEST(test_ssd1327_i2c_power_on_sends_correct_cmds);
+    RUN_TEST(test_ssd1327_i2c_lookup_sends_table_command_then_15_values);
+    RUN_TEST(test_ssd1327_i2c_linear_lookup_sends_linear_table_command);
     return UNITY_END();
 }
