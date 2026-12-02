@@ -341,7 +341,11 @@ void SteamiBoard::detect() {
     logBanner();
 }
 
-bool SteamiBoard::loadConfig() {
+SteamiConfig* SteamiBoard::loadConfig() {
+    return ensureConfig() ? _config.get() : nullptr;
+}
+
+bool SteamiBoard::ensureConfig() {
     if (_configTried) {
         return _config.built();
     }
@@ -360,7 +364,7 @@ bool SteamiBoard::loadConfig() {
 }
 
 bool SteamiBoard::detectFromConfig() {
-    if (!loadConfig()) {
+    if (!ensureConfig()) {
         return false;
     }
     SteamiConfig& cfg = *_config.get();
@@ -549,7 +553,7 @@ bool SteamiBoard::calibrate(SteamiChip c) {
         c != SteamiChip::ISM330DL && c != SteamiChip::LIS2MDL) {
         return false;
     }
-    if (!loadConfig()) {
+    if (!ensureConfig()) {
         return false;
     }
     const SteamiConfig& cfg = *_config.get();
@@ -606,7 +610,7 @@ bool SteamiBoard::calibrateMicrophone() {
         return calibrated(SteamiChip::IMP34DT05);
     }
     _calibrationTried |= bit;  // before any bus traffic: a failing config read is not retried
-    if (!loadConfig()) {
+    if (!ensureConfig()) {
         return false;
     }
     MicrophoneCalibration cal;

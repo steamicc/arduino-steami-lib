@@ -852,6 +852,33 @@ static void test_calibrate_forced_loads_config_on_demand(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 23.08f, board.bme280()->temperature());
 }
 
+static void test_load_config_forced_loads_on_demand(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    TEST_ASSERT_NULL(board.config());
+    SteamiConfig* cfg = board.loadConfig();
+    TEST_ASSERT_NOT_NULL(cfg);
+    TEST_ASSERT_TRUE(cfg == board.config());
+    TEST_ASSERT_TRUE(cfg == board.loadConfig());  // loaded once, same pointer
+}
+
+static void test_load_config_without_zone_is_null(void) {
+    attachFirmware();
+    fw.legacyFirmware = true;
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    TEST_ASSERT_NULL(board.loadConfig());
+    TEST_ASSERT_NULL(board.config());
+    TEST_ASSERT_EQUAL_UINT32(0, fw.configCommandsOnLegacy);
+    TEST_ASSERT_FALSE(fw.hung);
+}
+
+static void test_load_config_without_bridge_is_null(void) {
+    Wire.setAbsent(DAPLINK_BRIDGE_DEFAULT_ADDR);
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    TEST_ASSERT_NULL(board.loadConfig());
+}
+
 static void test_calibrate_forced_legacy_no_config_command(void) {
     attachFirmware();
     fw.legacyFirmware = true;
@@ -1127,6 +1154,9 @@ int main(void) {
     RUN_TEST(test_calibrate_applies_cm);
     RUN_TEST(test_calibrate_motion_without_keys_changes_nothing);
     RUN_TEST(test_print_info_marks_ca_and_cm);
+    RUN_TEST(test_load_config_forced_loads_on_demand);
+    RUN_TEST(test_load_config_without_zone_is_null);
+    RUN_TEST(test_load_config_without_bridge_is_null);
     RUN_TEST(test_report_keeps_twenty_pairs);
     RUN_TEST(test_registrar_value_and_conflict);  // last: the registrar value cannot be cleared
     return UNITY_END();
