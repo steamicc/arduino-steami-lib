@@ -2527,9 +2527,55 @@ static void test_dpad_level_read_error_in_begin_is_retried_then_quick_taps(void)
     TEST_ASSERT_EQUAL_HEX8(0xF0, expander->watched());
 }
 
+// After the fourth GPINTEN write (the D-PAD set up again after a reset()), the next GPIO read, the
+// one that gives the level of the D-PAD, fails once. Returns the number of GPINTEN writes seen.
+static int* failDpadLevelReadOnce() {
+    static int gpintenWrites = 0;
+    gpintenWrites = 0;
+    expanderChip.onWriteHook = [](uint8_t reg, uint8_t) {
+        if (reg == MCP23009_GPINTEN && ++gpintenWrites == 4) {
+            expanderChip.failReadRegs = 1u << MCP23009_GPIO;
+            expanderChip.failReadRegsOnce = true;
+        }
+    };
+    return &gpintenWrites;
+}
+
 // UP is held. After a reset() of the expander, the call that sets the D-PAD up again meets a bus
-// error on the level read: UP stays pressed, with no release, and the next call reads the level
-// again (micropython-steami-lib test_mock_buttons_dpad_level_read_error_after_a_reset_is_retried).
+// error on the level read: UP stays pressed, with no release (micropython-steami-lib
+// test_mock_buttons_dpad_level_read_error_after_a_reset_keeps_a_held_button).
+static void test_dpad_level_read_error_after_a_reset_keeps_a_held_button(void) {
+    steamiFakeBme280(Wire);
+    attachFreshExpander();
+    releaseMcuButtons();
+    expanderChip.press(MCP23009_BTN_UP);
+    SteamiButtons buttons(board);
+    TEST_ASSERT_TRUE(buttons.isPressed(SteamiButton::UP));
+    SteamiMCP23009E* expander = board.mcp23009e();
+    TEST_ASSERT_NOT_NULL(expander);
+    expander->reset();
+    const int* gpintenWrites = failDpadLevelReadOnce();
+    for (int k = 0; k < 5; k++) {
+        delay(30);
+        TEST_ASSERT_TRUE(buttons.isPressed(SteamiButton::UP));
+    }
+    expanderChip.onWriteHook = nullptr;
+    TEST_ASSERT_EQUAL_INT(4, *gpintenWrites);
+    TEST_ASSERT_FALSE(expanderChip.failReadRegsOnce);  // the read failed
+    TEST_ASSERT_FALSE(buttons.wasReleased(SteamiButton::UP));
+    TEST_ASSERT_FALSE(buttons.wasPressed(SteamiButton::UP));
+    expanderChip.release(MCP23009_BTN_UP);
+    delay(30);
+    buttons.isPressed(SteamiButton::UP);
+    delay(30);
+    TEST_ASSERT_FALSE(buttons.isPressed(SteamiButton::UP));
+    TEST_ASSERT_TRUE(buttons.wasReleased(SteamiButton::UP));
+}
+
+// UP is held, then released while the expander is reset. The call that sets the D-PAD up again
+// meets a bus error on the level read: the watch took UP released as its last known level and
+// gives no event for it. Only the read of the level at the next call finds the release
+// (micropython-steami-lib test_mock_buttons_dpad_level_read_error_after_a_reset_is_retried).
 static void test_dpad_level_read_error_after_a_reset_is_retried(void) {
     steamiFakeBme280(Wire);
     attachFreshExpander();
@@ -2540,35 +2586,52 @@ static void test_dpad_level_read_error_after_a_reset_is_retried(void) {
     SteamiMCP23009E* expander = board.mcp23009e();
     TEST_ASSERT_NOT_NULL(expander);
     expander->reset();
-    int gpintenWrites = 0;  // one per enabled pin; the level read comes after the fourth
-    bool failed = false;
-    expanderChip.onWriteHook = [&gpintenWrites](uint8_t reg, uint8_t) {
-        if (reg == MCP23009_GPINTEN && ++gpintenWrites == 4) {
-            expanderChip.failReadRegs = 1u << MCP23009_GPIO;
-        }
-    };
-    expanderChip.onReadHook = [&failed](uint8_t reg) {
-        if (reg == MCP23009_INTF && expanderChip.failReadRegs != 0) {
-            expanderChip.failReadRegs = 0;  // the next read after the failed one works
-            failed = true;
-        }
-    };
-    for (int k = 0; k < 5; k++) {
+    expanderChip.release(MCP23009_BTN_UP);
+    const int* gpintenWrites = failDpadLevelReadOnce();
+    bool held[4] = {};
+    for (bool& h : held) {
         delay(30);
-        TEST_ASSERT_TRUE(buttons.isPressed(SteamiButton::UP));
+        h = buttons.isPressed(SteamiButton::UP);
     }
     expanderChip.onWriteHook = nullptr;
-    expanderChip.onReadHook = nullptr;
-    TEST_ASSERT_EQUAL_INT(4, gpintenWrites);
-    TEST_ASSERT_TRUE(failed);
-    TEST_ASSERT_FALSE(buttons.wasReleased(SteamiButton::UP));
-    TEST_ASSERT_FALSE(buttons.wasPressed(SteamiButton::UP));
-    expanderChip.release(MCP23009_BTN_UP);
-    delay(30);
-    buttons.isPressed(SteamiButton::UP);
-    delay(30);
-    TEST_ASSERT_FALSE(buttons.isPressed(SteamiButton::UP));
+    TEST_ASSERT_EQUAL_INT(4, *gpintenWrites);
+    TEST_ASSERT_FALSE(expanderChip.failReadRegsOnce);  // the read failed
+    TEST_ASSERT_TRUE(held[0]);
+    TEST_ASSERT_FALSE(held[1]);
+    TEST_ASSERT_FALSE(held[2]);
+    TEST_ASSERT_FALSE(held[3]);
     TEST_ASSERT_TRUE(buttons.wasReleased(SteamiButton::UP));
+    TEST_ASSERT_FALSE(buttons.wasPressed(SteamiButton::UP));
+}
+
+// After a reset() of the expander, the read of the D-PAD level fails once. DOWN is tapped before
+// the next call, which reads the level again: the latch is read first (reading GPIO clears it),
+// and the tap is counted (micropython-steami-lib
+// test_mock_buttons_dpad_tap_before_the_retried_level_read_is_counted).
+static void test_dpad_tap_before_the_retried_level_read_is_counted(void) {
+    steamiFakeBme280(Wire);
+    attachFreshExpander();
+    releaseMcuButtons();
+    SteamiButtons buttons(board);
+    TEST_ASSERT_FALSE(buttons.isPressed(SteamiButton::DOWN));
+    SteamiMCP23009E* expander = board.mcp23009e();
+    TEST_ASSERT_NOT_NULL(expander);
+    expander->reset();
+    const int* gpintenWrites = failDpadLevelReadOnce();
+    delay(30);
+    TEST_ASSERT_FALSE(buttons.isPressed(SteamiButton::DOWN));
+    expanderChip.onWriteHook = nullptr;
+    TEST_ASSERT_EQUAL_INT(4, *gpintenWrites);
+    TEST_ASSERT_FALSE(expanderChip.failReadRegsOnce);  // the read failed
+    delay(30);
+    expanderChip.press(MCP23009_BTN_DOWN);
+    delay(60);
+    expanderChip.release(MCP23009_BTN_DOWN);
+    delay(60);
+    TEST_ASSERT_EQUAL_UINT8(1, buttons.getPresses(SteamiButton::DOWN));
+    TEST_ASSERT_TRUE(buttons.wasPressed(SteamiButton::DOWN));
+    TEST_ASSERT_TRUE(buttons.wasReleased(SteamiButton::DOWN));
+    TEST_ASSERT_FALSE(buttons.isPressed(SteamiButton::DOWN));
 }
 
 // --- Every class together ---
@@ -2735,7 +2798,9 @@ int main(void) {
     RUN_TEST(test_dpad_held_through_a_registration_bus_error_then_quick_taps);
     RUN_TEST(test_dpad_quick_taps_all_counted_beside_a_sketch_callback_and_a_reset);
     RUN_TEST(test_dpad_level_read_error_in_begin_is_retried_then_quick_taps);
+    RUN_TEST(test_dpad_level_read_error_after_a_reset_keeps_a_held_button);
     RUN_TEST(test_dpad_level_read_error_after_a_reset_is_retried);
+    RUN_TEST(test_dpad_tap_before_the_retried_level_read_is_counted);
     RUN_TEST(test_all_classes_on_v1c_print_only_e20);
     return UNITY_END();
 }

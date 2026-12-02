@@ -76,8 +76,8 @@ bool SteamiButtons::begin() {
 // Sets the D-PAD buttons of `mask` (bit d for kDpadBits[d]) up on the expander, follows the four
 // pins with watchChanges() (the callbacks of the sketch do not replace it) and reads the level of
 // the buttons of `mask`, which the registration takes as the last known one: it gives no event.
-// Returns the buttons of `mask` a bus error left unfollowed (all of `mask` when the level read
-// fails, their level then left as it was), for the next sample().
+// Returns the buttons of `mask` a bus error left unfollowed (all of `mask` when the read of the
+// latch or of the level fails, their level then left as it was), for the next sample().
 uint8_t SteamiButtons::watchDpad(SteamiMCP23009E& expander, uint8_t mask) {
     for (uint8_t d = 0; d < 4; d++) {
         if ((mask & (1U << d)) != 0) {
@@ -92,8 +92,10 @@ uint8_t SteamiButtons::watchDpad(SteamiMCP23009E& expander, uint8_t mask) {
             done |= 1U << d;
         }
     }
+    // The latch first, then the level: reading GPIO clears the interrupt, and a tap the latch kept
+    // would be lost. interruptEvent() gives that tap to dpadChange().
     uint8_t port = 0xFF;
-    if (done != 0 && !expander.gpio(port)) {
+    if (done != 0 && (!expander.interruptEvent() || !expander.gpio(port))) {
         return mask;
     }
     for (uint8_t d = 0; d < 4; d++) {
