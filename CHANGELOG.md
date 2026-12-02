@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.51.0...v0.52.0) (2026-12-02)
+
+
+### Features
+
+* **vl53l1x:** Add a radar screen example. ([#428](https://github.com/steamicc/arduino-steami-lib/issues/428)) ([0180388](https://github.com/steamicc/arduino-steami-lib/commit/01803883f87a975289db9e7c2551b864c45f63b1))
+
 # [0.51.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.50.4...v0.51.0) (2026-12-02)
 
 
