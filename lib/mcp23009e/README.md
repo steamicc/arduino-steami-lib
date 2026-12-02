@@ -64,8 +64,14 @@ already started (`nullptr` when it does not answer).
 | [`ReactionTimer`](examples/ReactionTimer/) | Reaction-time trainer. After a random delay, the red LED lights up and the player must press the UP button as quickly as possible. The measured reaction time is printed in milliseconds. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e#reactiontimer) |
 | [`MusicPlayer`](examples/MusicPlayer/) | Turn the D-PAD into a mini jukebox. Each direction plays a different 8-bit melody on the on-board speaker (Tetris, Mario, Zelda, or Pokémon). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e#musicplayer) |
 | [`MorseCode`](examples/MorseCode/) | Enter Morse code using the D-PAD. Short and long presses on the UP button generate dots and dashes, while the DOWN button decodes the current sequence and prints the matching letter. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e#morsecode) |
+| [`DpadCounter`](examples/DpadCounter/) | A counter on the serial monitor: UP adds one, DOWN takes one away, LEFT resets it and RIGHT prints it. | — |
+| [`BinaryCounter`](examples/BinaryCounter/) | The same D-PAD counter on 4 bits (0 to 15), also set on the expander outputs GP0..GP3 (pads P28, P29, P24, P25). The outputs are open-drain: an LED from 3V3 to a pad lights for a bit at 0. | — |
+| [`CombinationLock`](examples/CombinationLock/) | A combination lock: enter UP UP DOWN LEFT RIGHT on the D-PAD to print `UNLOCKED`; a wrong button prints `WRONG` and starts again. | — |
+| [`DpadPiano`](examples/DpadPiano/) | A four-note piano on the `SPEAKER`: each D-PAD button plays C, D, E or F while held, two buttons play one octave higher, MENU stops it. | — |
+| [`MenuNavigation`](examples/MenuNavigation/) | A three-item menu on the screen, moved with UP and DOWN; RIGHT opens an item and shows its sample value, LEFT goes back (`SteamiScreen`; V1a, V1b and V1c). | — |
+| [`I2cScan`](examples/I2cScan/) | Reset the expander, then scan the internal and external I2C buses and print each address that answers; 0x20 is marked as the MCP23009E. | — |
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e).
+The examples with a ▶ Try it link are explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e).
 
 ### Building an example
 
