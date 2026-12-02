@@ -60,7 +60,6 @@ isPrototype	KEYWORD2
 schematicIndex	KEYWORD2
 has	KEYWORD2
 config	KEYWORD2
-loadConfig	KEYWORD2
 claim	KEYWORD2
 built	KEYWORD2
 printInfo	KEYWORD2

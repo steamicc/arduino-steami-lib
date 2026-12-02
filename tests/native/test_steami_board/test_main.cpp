@@ -875,18 +875,6 @@ static void test_config_after_detection_reuses_loaded_zone(void) {
     TEST_ASSERT_EQUAL_UINT32(reads, fw.readConfigCommands);  // detection already loaded it
 }
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-static void test_load_config_is_an_alias_of_config(void) {
-    attachFirmware();
-    fw.store(kBmeOffsetConfig);
-    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
-    SteamiConfig* cfg = board.loadConfig();
-    TEST_ASSERT_NOT_NULL(cfg);
-    TEST_ASSERT_TRUE(cfg == board.config());
-}
-#pragma GCC diagnostic pop
-
 static void test_config_without_zone_is_null(void) {
     attachFirmware();
     fw.legacyFirmware = true;
@@ -1180,7 +1168,6 @@ int main(void) {
     RUN_TEST(test_print_info_marks_ca_and_cm);
     RUN_TEST(test_config_forced_loads_on_demand);
     RUN_TEST(test_config_after_detection_reuses_loaded_zone);
-    RUN_TEST(test_load_config_is_an_alias_of_config);
     RUN_TEST(test_config_without_zone_is_null);
     RUN_TEST(test_config_without_bridge_is_null);
     RUN_TEST(test_report_keeps_twenty_pairs);
