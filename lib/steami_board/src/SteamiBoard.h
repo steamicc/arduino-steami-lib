@@ -99,9 +99,15 @@ class SteamiBoard {
     /// True when a chip on this release serves the function; detects the release first.
     bool has(SteamiFunction f);
 
-    /// The board config, non-null only once it was loaded: during detection, or on demand by
-    /// calibrate() when the release is forced.
+    /// The board config as loaded so far: non-null only once it was loaded, during detection or
+    /// on demand by calibrate() or loadConfig(). Never reads the zone itself.
     SteamiConfig* config() { return _config.get(); }
+
+    /// Loads the board config on demand (once; the result is kept until end()) and returns it,
+    /// the same pointer as config() afterwards. Works after a forced release too. nullptr when
+    /// there is no config zone (older DAPLink firmware, no bridge, unreadable zone); no config
+    /// command is sent to a firmware that predates it. Twin of MicroPython `Steami.config()`.
+    SteamiConfig* loadConfig();
 
     /// Builds the driver of a chip on the first call and begins it once; the result is cached.
     /// OK or NOT_RESPONDING for the nine I2C chips, NOT_STARTED for the displays and NONE.
@@ -202,7 +208,7 @@ class SteamiBoard {
 
     void detect();
     bool detectFromConfig();
-    bool loadConfig();
+    bool ensureConfig();
     bool calibrateMicrophone();
     bool detectByProbe();
     bool readId(uint8_t address, uint8_t reg, uint8_t& id);
@@ -240,7 +246,7 @@ class SteamiBoard {
     SteamiChip _probedChip = SteamiChip::NONE;
     SteamiLazy<SteamiDaplinkBridge> _bridge;
     SteamiLazy<SteamiConfig> _config;
-    bool _configTried = false;         // loadConfig() ran since begin()/end()
+    bool _configTried = false;         // ensureConfig() ran since begin()/end()
     uint16_t _calibrationTried = 0;    // bit per chip, set before the config is read
     uint16_t _calibrationApplied = 0;  // bit per chip
     static_assert(static_cast<unsigned>(SteamiChip::COUNT) <= 16,
