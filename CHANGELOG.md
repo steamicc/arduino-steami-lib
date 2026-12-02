@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.54.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.53.0...v0.54.0) (2026-12-02)
+
+
+### Features
+
+* **wsen-pads:** Port the MicroPython-only examples to Arduino. ([#432](https://github.com/steamicc/arduino-steami-lib/issues/432)) ([388ce43](https://github.com/steamicc/arduino-steami-lib/commit/388ce4303255bc771e3ff6973f6d71d37e77998b))
+
 # [0.53.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.52.0...v0.53.0) (2026-12-02)
 
 
