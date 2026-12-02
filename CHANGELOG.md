@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.59.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.3...v0.59.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* **wsen-hids:** Take a new sample after an unread one or a previous sketch. ([#453](https://github.com/steamicc/arduino-steami-lib/issues/453)) ([dca04fe](https://github.com/steamicc/arduino-steami-lib/commit/dca04fee1140f0239bffb9e50152c1eb7762a0c3)), closes [micropython-steami-lib#508](https://github.com/micropython-steami-lib/issues/508)
+
 ## [0.59.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.2...v0.59.3) (2026-12-02)
 
 
