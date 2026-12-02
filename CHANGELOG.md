@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.60.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.6...v0.60.0) (2026-12-02)
+
+
+### Features
+
+* **board:** Add Steami.loadConfig() for API parity with MicroPython. ([#463](https://github.com/steamicc/arduino-steami-lib/issues/463)) ([2aa742a](https://github.com/steamicc/arduino-steami-lib/commit/2aa742a31234a181efe9b714cfc220bc2f983d8f))
+
 ## [0.59.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.5...v0.59.6) (2026-12-02)
 
 
