@@ -142,6 +142,14 @@ PACKAGE_VERSION := $(shell git describe --tags --abbrev=0 2>/dev/null | sed 's/^
 package: ## Build the Arduino Library Manager package into build/arduino-package
 	@python3 scripts/build-arduino-package.py --version "$(or $(PACKAGE_VERSION),0.0.0)" --out build/arduino-package
 
+# lib/steami/src/STeaMi.h is versioned so that PlatformIO finds the umbrella
+# header in this repository. The package build fails when it differs from the
+# header generated from lib/*/src: run this target after adding, renaming or
+# removing a driver header, then commit the file.
+.PHONY: umbrella
+umbrella: ## Regenerate the umbrella header lib/steami/src/STeaMi.h
+	@python3 scripts/build-arduino-package.py --write-umbrella
+
 # Discovered once at parse time. Each entry is "<driver>/<example>" and
 # becomes a `flash-<driver>/<example>` phony target via the foreach+eval
 # block below. Listed via $(shell) so adding an example only requires a

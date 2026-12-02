@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
 import unittest
@@ -58,6 +60,9 @@ class BuildPackageTest(unittest.TestCase):
         write(self.lib / "bbb" / "src" / "BBB.h")
 
     def build(self, version: str = "1.2.3", **kwargs) -> None:
+        # The versioned umbrella header is regenerated first, as `make
+        # umbrella` does; the freshness tests call build_package directly.
+        self.mod.write_umbrella(self.root, **kwargs)
         self.mod.build_package(self.root, self.out, version, **kwargs)
 
     def test_flattens_driver_sources(self) -> None:
@@ -165,10 +170,93 @@ class BuildPackageTest(unittest.TestCase):
         self.assertTrue(any((self.out / "examples").iterdir()))
 
     def test_umbrella_name_is_reserved(self) -> None:
+        # Only lib/steami/src may hold the umbrella header, whatever the case.
+        self.mod.write_umbrella(self.root)
         write(self.lib / "aaa" / "src" / "Steami.h")
         with self.assertRaises(self.mod.PackageError) as ctx:
-            self.build()
+            self.mod.build_package(self.root, self.out, "1.2.3")
         self.assertIn("STeaMi.h", str(ctx.exception))
+        self.assertIn("aaa", str(ctx.exception))
+
+    def test_versioned_umbrella_is_the_package_header(self) -> None:
+        self.build()
+        versioned = self.lib / "steami" / "src" / "STeaMi.h"
+        self.assertEqual(self.mod.umbrella_path(self.root), versioned)
+        packaged = (self.out / "src" / "STeaMi.h").read_text(encoding="utf-8")
+        self.assertEqual(packaged, versioned.read_text(encoding="utf-8"))
+        # lib/steami is not a driver: it is neither copied nor included.
+        self.assertNotIn("STeaMi.h", [x for x in packaged.splitlines() if "#include" in x])
+        self.assertFalse((self.out / "examples" / "STEAMI").exists())
+
+    def test_umbrella_text_lists_the_headers(self) -> None:
+        text = self.mod.umbrella_text(["B.h", "A.cpp", "A.h", "A_const.h"])
+        self.assertEqual(
+            text,
+            "// SPDX-License-Identifier: GPL-3.0-or-later\n"
+            "#pragma once\n"
+            "\n"
+            "// Umbrella header: includes every STeaMi driver.\n"
+            '#include "A.h"\n'
+            '#include "B.h"\n',
+        )
+
+    def test_stale_umbrella_rejected(self) -> None:
+        self.mod.write_umbrella(self.root)
+        write(self.lib / "ccc" / "src" / "CCC.h")
+        with self.assertRaises(self.mod.PackageError) as ctx:
+            self.mod.build_package(self.root, self.out, "1.2.3")
+        self.assertIn("lib/steami/src/STeaMi.h differs", str(ctx.exception))
+        self.assertIn("make umbrella", str(ctx.exception))
+        self.assertFalse(self.out.exists())
+
+    def test_missing_umbrella_rejected(self) -> None:
+        with self.assertRaises(self.mod.PackageError) as ctx:
+            self.mod.build_package(self.root, self.out, "1.2.3")
+        self.assertIn("lib/steami/src/STeaMi.h is missing", str(ctx.exception))
+
+    def test_stray_file_next_to_umbrella_rejected(self) -> None:
+        # A source put in lib/steami would be silently left out of the package.
+        self.mod.write_umbrella(self.root)
+        write(self.lib / "steami" / "src" / "Extra.h")
+        with self.assertRaises(self.mod.PackageError) as ctx:
+            self.mod.build_package(self.root, self.out, "1.2.3")
+        self.assertIn("src/Extra.h", str(ctx.exception))
+
+    def test_write_mode_regenerates_the_umbrella(self) -> None:
+        write(self.lib / "steami" / "src" / "STeaMi.h", "stale\n")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = self.mod.main(["--write-umbrella", "--root", str(self.root)])
+        self.assertEqual(code, 0)
+        self.assertIn("STeaMi.h", out.getvalue())
+        self.assertEqual(
+            (self.lib / "steami" / "src" / "STeaMi.h").read_text(encoding="utf-8"),
+            self.mod.generate_umbrella(self.root),
+        )
+        self.mod.build_package(self.root, self.out, "1.2.3")
+
+    def test_write_mode_takes_no_package_option(self) -> None:
+        for argv in (
+            ["--write-umbrella", "--version", "1.2.3"],
+            ["--write-umbrella", "--out", str(self.out)],
+            ["--version", "1.2.3"],
+            [],
+        ):
+            with (
+                self.subTest(argv=argv),
+                self.assertRaises(SystemExit) as ctx,
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                self.mod.main([*argv, "--root", str(self.root)])
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_real_tree_umbrella_is_up_to_date(self) -> None:
+        # The versioned header PlatformIO compiles in this repository is the
+        # one the package ships: after a driver header change, run `make umbrella`.
+        self.assertEqual(
+            self.mod.umbrella_path(REAL_ROOT).read_text(encoding="utf-8"),
+            self.mod.generate_umbrella(REAL_ROOT),
+            "lib/steami/src/STeaMi.h is out of date: run `make umbrella`",
+        )
 
     def test_umbrella_includes_display_headers(self) -> None:
         real_root = Path(__file__).resolve().parent.parent.parent
