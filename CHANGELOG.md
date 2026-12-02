@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.61.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.60.0...v0.61.0) (2026-12-02)
+
+
+### Features
+
+* **board:** Make SteamiScreen::u() public for API parity with MicroPython. ([#467](https://github.com/steamicc/arduino-steami-lib/issues/467)) ([a7fbcbb](https://github.com/steamicc/arduino-steami-lib/commit/a7fbcbb16659f1ad5c297d09bf0eabf30f01caa3))
+
 # [0.60.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.6...v0.60.0) (2026-12-02)
 
 
