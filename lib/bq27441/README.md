@@ -50,6 +50,7 @@ void loop() {
 | [`low_battery_alert`](examples/low_battery_alert/) | Blink the red LED below 20 % charge and sound the on-board `SPEAKER` below 5 %. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/bq27441#low_battery_alert) |
 | [`battery_logger`](examples/battery_logger/) | Log voltage, charge, current and remaining capacity every minute to `BATTERY.CSV` on the STeaMi USB drive (DAPLink flash), to measure how long a charge lasts. | — |
 | [`charging_monitor`](examples/charging_monitor/) | Tell charging from discharging by the sign of the current, and show the charge, a progress bar, the current and the time to full or to empty on the screen (V1a, V1b and V1c). | — |
+| [`tamagotchi`](examples/tamagotchi/) | A game: a creature on the screen grows as the battery drains and asks to be fed or played with; answer with the D-PAD, hear the result on the `SPEAKER`. Game over below 10 % (V1a, V1b and V1c). | — |
 
 Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/bq27441).
 
