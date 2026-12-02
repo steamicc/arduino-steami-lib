@@ -41,6 +41,7 @@ record = {
     "build_path": str(build) if build else None,
     "sketch": str(sketch),
     "files": sorted(p.name for p in sketch.iterdir()),
+    "tree": sorted(p.relative_to(sketch).as_posix() for p in sketch.rglob("*") if p.is_file()),
     "build_empty": build is None or not build.exists() or not any(build.iterdir()),
     "example": source.split("\\n", 1)[0].removeprefix("// example "),
 }
@@ -82,6 +83,9 @@ class CompilePackageExamplesTest(unittest.TestCase):
         self.pkg = self.tmp / "pkg"
         (self.pkg / "library.properties").parent.mkdir()
         (self.pkg / "library.properties").write_text("name=STeaMi\n", encoding="utf-8")
+        (self.pkg / "src").mkdir()
+        for header in ("Alpha.h", "Zeta.h"):
+            (self.pkg / "src" / header).write_text("", encoding="utf-8")
         self.add_example("A", "x")
         self.add_example("WSEN-HIDS", "y")
 
@@ -90,7 +94,12 @@ class CompilePackageExamplesTest(unittest.TestCase):
         sketch.mkdir(parents=True)
         (sketch / f"{example}.ino").write_text(self.source(component, example, body), "utf-8")
         for name in extra:
+            (sketch / name).parent.mkdir(parents=True, exist_ok=True)
             (sketch / name).write_text("", encoding="utf-8")
+
+    def set_body(self, component, example, body):
+        sketch = self.pkg / "examples" / component / example
+        (sketch / f"{example}.ino").write_text(self.source(component, example, body), "utf-8")
 
     @staticmethod
     def source(component, example, body=""):
@@ -130,10 +139,99 @@ class CompilePackageExamplesTest(unittest.TestCase):
         self.assertEqual(appels, ["WSEN-HIDS/y"])
 
     def test_sans_only_compile_tout(self):
+        # Sorted by the library headers included, then by name: A/x includes
+        # a header of the package, WSEN-HIDS/y and B/z none.
+        self.set_body("A", "x", "#include <Zeta.h>\n")
+        self.add_example("B", "z")
         result, appels = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Total: 2 | Passed: 2 | Failed: 0", result.stdout)
-        self.assertEqual(appels, ["A/x", "WSEN-HIDS/y"])
+        self.assertIn("Total: 3 | Passed: 3 | Failed: 0", result.stdout)
+        self.assertEqual(appels, ["B/z", "WSEN-HIDS/y", "A/x"])
+
+    def test_tri_par_suite_d_en_tetes(self):
+        self.set_body("A", "x", "#include <Zeta.h>\n#include <Alpha.h>\n")
+        self.set_body("WSEN-HIDS", "y", "#include <Zeta.h>\n")
+        self.add_example("B", "z", "#include <Alpha.h>\n#include <Zeta.h>\n")
+        self.add_example("C", "local", '#include "config.h"\n#include <Zeta.h>\n', ["config.h"])
+        result, appels = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(appels, ["B/z", "C/local", "WSEN-HIDS/y", "A/x"])
+
+    def test_bibliotheques_utilisateur_comptent(self):
+        other = self.user / "libraries" / "Other" / "src"
+        other.mkdir(parents=True)
+        (other / "Other.h").write_text("", encoding="utf-8")
+        legacy = self.user / "libraries" / "Legacy"
+        legacy.mkdir(parents=True)
+        (legacy / "Legacy.h").write_text("", encoding="utf-8")
+        self.set_body("A", "x", "#include <Other.h>\n")
+        self.add_example("B", "z", "#include <Legacy.h>\n")
+        result, appels = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(appels, ["WSEN-HIDS/y", "B/z", "A/x"])
+
+    def test_only_est_trie(self):
+        self.add_example("B", "z")
+        self.add_example("C", "a", "#include <Alpha.h>\n")
+        result, appels = self.run_script(
+            only_lines=["lib/c/examples/a", "lib/wsen-hids/examples/y", "lib/b/examples/z"]
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(appels, ["B/z", "WSEN-HIDS/y", "C/a"])
+
+    def test_only_doublons_conserves(self):
+        result, appels = self.run_script(
+            only_lines=["lib/wsen-hids/examples/y", "lib/a/examples/x", "lib/wsen-hids/examples/y"]
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Total: 3 | Passed: 3 | Failed: 0", result.stdout)
+        self.assertEqual(appels, ["A/x", "WSEN-HIDS/y", "WSEN-HIDS/y"])
+
+    def test_nom_avec_espace_et_accent(self):
+        self.add_example("A", "mon exemple é", "#include <Alpha.h>\n")
+        result, appels = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(appels, ["A/x", "WSEN-HIDS/y", "A/mon exemple é"])
+        self.assertIn("PASS A/mon exemple é", result.stdout)
+
+    def test_echec_du_tri_code_2(self):
+        (self.pkg / "src" / "Alpha.h").unlink()
+        (self.pkg / "src" / "Zeta.h").unlink()
+        (self.pkg / "src").rmdir()
+        result, appels = self.run_script()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("src", result.stderr)
+        self.assertEqual(appels, [])
+
+    def test_fichiers_non_compiles_non_copies(self):
+        self.add_example(
+            "A",
+            "docs",
+            extra=[
+                "README.md",
+                "notes.adoc",
+                "data.json",
+                "src/extra.cpp",
+                "src/doc.md",
+                "extra.h",
+            ],
+        )
+        result, _ = self.run_script(only_lines=["lib/a/examples/docs"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (record,) = self.records()
+        self.assertEqual(record["tree"], ["extra.h", "sketch.ino", "src/extra.cpp"])
+
+    def test_recapitulatif_echecs_trie(self):
+        self.set_body("A", "x", "#include <Zeta.h>\nFAIL\n")
+        self.set_body("WSEN-HIDS", "y", "FAIL\n")
+        self.add_example("B", "ok")
+        result, appels = self.run_script()
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(appels, ["B/ok", "WSEN-HIDS/y", "A/x"])
+        self.assertIn("Total: 3 | Passed: 1 | Failed: 2", result.stdout)
+        self.assertTrue(
+            result.stdout.endswith("Failed examples:\n  A/x\n  WSEN-HIDS/y\n"), result.stdout
+        )
 
     def test_only_refuse_un_exemple_absent(self):
         result, appels = self.run_script(only_lines=["lib/a/examples/absent"])
@@ -198,12 +296,12 @@ class CompilePackageExamplesTest(unittest.TestCase):
         self.assertEqual((out / "WSEN-HIDS" / "y.bin").read_text(), self.source("WSEN-HIDS", "y"))
 
     def test_dossier_croquis_recree(self):
-        (self.pkg / "examples" / "A" / "x" / "notes.txt").write_text("", encoding="utf-8")
+        (self.pkg / "examples" / "A" / "x" / "notes.h").write_text("", encoding="utf-8")
         result, appels = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         first, second = self.records()
         self.assertEqual(first["sketch"], second["sketch"])
-        self.assertEqual(first["files"], ["notes.txt", "sketch.ino"])
+        self.assertEqual(first["files"], ["notes.h", "sketch.ino"])
         self.assertEqual(second["files"], ["sketch.ino"])
 
     def test_build_opt_isole(self):

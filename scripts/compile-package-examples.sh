@@ -11,13 +11,21 @@
 # The examples are compiled one after the other in one shared build path,
 # so the objects of the libraries and of the core are reused while
 # consecutive examples use the same libraries (arduino-cli rebuilds every
-# library when the list or the order of the detected libraries changes). Each
-# example is copied to the same sketch folder under a fixed name
-# (sketch/sketch.ino, with its other files), recreated empty for every
-# example; the sketch objects and the binary of the previous example are
-# removed before each compilation. An example with a build_opt.h (options
-# that the dependency check of arduino-cli does not see) gets a fresh build
-# path of its own. Paths into the sketch folder are shown as
+# library when the list or the order of the detected libraries changes, and
+# replays its trace of the library detection only up to the first include
+# that differs from the previous sketch). So the examples are compiled in the
+# order of scripts/trier_exemples.py: sorted by the library headers they
+# include, in order, then by name; a failure summary at the end lists the
+# failed examples by name. Each example is copied to the same sketch folder
+# under a fixed name (sketch/sketch.ino, with its other source files),
+# recreated empty for every example; the sketch objects and the binary of the
+# previous example are removed before each compilation. Only the files
+# arduino-cli compiles are copied (sources and headers, subfolders included):
+# one more file in the sketch, a README.md for instance, changes the
+# "additionalFiles" of the build options, and arduino-cli then wipes the whole
+# build path without a message. An example with a build_opt.h (options that
+# the dependency check of arduino-cli does not see) gets a fresh build path of
+# its own. Paths into the sketch folder are shown as
 # examples/<COMPONENT>/<name>/... in the log of a failure.
 #
 # With --output-dir, the compiled binary of each example is also copied to
@@ -101,12 +109,35 @@ fi
 user_dir="$(arduino-cli config get directories.user)"
 lib_dir="$user_dir/libraries/STeaMi"
 mkdir -p "$user_dir/libraries"
+
+# Compile the examples in the order of the library headers they include (see
+# above). The headers of the package and of the other installed libraries
+# count: their src/ folder, or the library folder itself (flat layout).
+if [ "${#names[@]}" -gt 0 ]; then
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    src_args=(--src-dir "$pkg_dir/src")
+    for other in "$user_dir"/libraries/*/; do
+        other="${other%/}"
+        [ -d "$other" ] && [ "${other##*/}" != "STeaMi" ] || continue
+        if [ -d "$other/src" ]; then
+            src_args+=(--src-dir "$other/src")
+        else
+            src_args+=(--src-dir "$other")
+        fi
+    done
+    sorted="$(printf '%s\n' "${names[@]}" |
+        python3 "$script_dir/trier_exemples.py" --examples-dir "$pkg_dir/examples" \
+            "${src_args[@]}")" || exit 2
+    mapfile -t names <<<"$sorted"
+fi
+
 rm -rf "$lib_dir"
 cp -r "$pkg_dir" "$lib_dir"
 
 total=0
 passed=0
 failed=0
+failed_names=()
 work="$(mktemp -d)"
 work="$(cd "$work" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
@@ -121,6 +152,26 @@ cpu_model="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>
     head -n 1 || true)"
 echo "Build host: $cpus CPU, ${cpu_model:-unknown model}"
 
+# The files of a sketch that arduino-cli compiles (find expression); every
+# other file stays out of the sketch folder (see above).
+compiled_files=(
+    -name '*.ino' -o -name '*.pde'
+    -o -name '*.h' -o -name '*.hh' -o -name '*.hpp' -o -name '*.hxx'
+    -o -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.cxx'
+    -o -name '*.S' -o -name '*.s' -o -name '*.tpp' -o -name '*.ipp'
+)
+
+# Copy the compiled files of the folder $1 to the folder $2, subfolders
+# included.
+copy_sources() {
+    local from="$1" to="$2" file files
+    files="$(cd "$from" && find . -type f \( "${compiled_files[@]}" \) -print)" || return 1
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        mkdir -p "$to/$(dirname "$file")" && cp "$from/$file" "$to/$file" || return 1
+    done <<<"$files"
+}
+
 # Compile one example (name = COMPONENT/example). With --output-dir, keep
 # its binary as $out_dir/COMPONENT/example.bin.
 compile_example() {
@@ -131,7 +182,7 @@ compile_example() {
     {
         rm -rf "$sketch_dir" &&
             mkdir -p "$sketch_dir" &&
-            cp -R "$lib_dir/examples/$name/." "$sketch_dir/" &&
+            copy_sources "$lib_dir/examples/$name" "$sketch_dir" &&
             mv "$sketch_dir/$example.ino" "$sketch_dir/sketch.ino"
     } >"$log" 2>&1 || return 1
     if [ -f "$sketch_dir/build_opt.h" ]; then
@@ -174,6 +225,7 @@ for name in ${names[@]+"${names[@]}"}; do
         echo "PASS $name"
     else
         failed=$((failed + 1))
+        failed_names+=("$name")
         echo "FAIL $name"
         show_log "$name"
     fi
@@ -183,5 +235,9 @@ echo "Total: $total | Passed: $passed | Failed: $failed"
 if [ -n "$out_dir" ] && [ "$total" -eq 0 ]; then
     echo "error: no example found in $pkg_dir/examples, nothing to archive" >&2
     exit 1
+fi
+if [ "$failed" -gt 0 ]; then
+    echo "Failed examples:"
+    printf '  %s\n' "${failed_names[@]}" | LC_ALL=C sort
 fi
 [ "$failed" -eq 0 ]
