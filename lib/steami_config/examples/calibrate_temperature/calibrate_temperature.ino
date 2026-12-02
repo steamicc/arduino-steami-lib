@@ -9,10 +9,23 @@
 // reference. The offsets are stored under the keys that both the Arduino and
 // the MicroPython libraries read ("bme", or "hid" and "pad", plus "mag" and
 // "ism") and survive power cycles. The legacy "hts" entry of older tools is
-// removed, never written. Same steps as calibrate_temperature.py in the
-// MicroPython steami_config library. Same checks and messages as the
-// MicroPython example of the same name. A sensor that answered at startup but
-// whose reading then fails stops the sketch: nothing is saved.
+// removed, never written.
+//
+// Same steps, checks and messages as calibrate_temperature.py, the example of
+// the same name in the MicroPython steami_config library, with these
+// differences:
+// - the call quoted for an unknown release (Steami.begin(SteamiRelease::V1C)
+//   here, Steami.begin("V1c") in MicroPython) and the word "sketch"
+//   ("example" in MicroPython);
+// - a bus error while the config zone is read: the bridge returns what it
+//   could read, which this sketch takes for an empty zone or for a zone that
+//   does not hold valid JSON. The MicroPython example gets an OSError: it
+//   stops on the traceback when it opens the zone, before anything is
+//   written, and prints "The config zone could not be read back." at the
+//   verification.
+//
+// A sensor that answered at startup but whose reading then fails stops the
+// sketch: nothing is saved.
 //
 // Leave the board a few minutes at a stable room temperature, away from any
 // heat source, before running it.
@@ -210,7 +223,8 @@ bool detected(const char* name) {
     return false;
 }
 
-// "  bme280    :  23.41 C", padded like the MicroPython example.
+// "  bme280    : " before "23.41 C": the name padded to 10 characters, like
+// the MicroPython example.
 void printName(const char* name) {
     Serial.print("  ");
     Serial.print(name);
