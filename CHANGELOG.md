@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.62.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.61.1...v0.62.0) (2026-12-02)
+
+
+### Features
+
+* **mcp23009e:** Port the six MicroPython-only examples to Arduino. ([#471](https://github.com/steamicc/arduino-steami-lib/issues/471)) ([dc674f0](https://github.com/steamicc/arduino-steami-lib/commit/dc674f06b85251c457c5b900ebaed4325c032014))
+
 ## [0.61.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.61.0...v0.61.1) (2026-12-02)
 
 # [0.61.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.60.0...v0.61.0) (2026-12-02)
