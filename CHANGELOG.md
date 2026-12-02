@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.50.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.50.3...v0.50.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ble:** Make BleBeacon work on a V1c and advertise Beacon_M1..M3. ([#421](https://github.com/steamicc/arduino-steami-lib/issues/421)) ([e1f570c](https://github.com/steamicc/arduino-steami-lib/commit/e1f570cc801c2af8f4d89303ec88d215ab98e5dd))
+
 ## [0.50.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.50.2...v0.50.3) (2026-12-02)
 
 
