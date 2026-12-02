@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.64.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.63.0...v0.64.0) (2026-12-02)
+
+
+### Features
+
+* **ism330dl:** Add a generic FallingBlocks game example. ([#477](https://github.com/steamicc/arduino-steami-lib/issues/477)) ([d990e2e](https://github.com/steamicc/arduino-steami-lib/commit/d990e2ec5c9ec53a8e811ca5a1d1fb15ea070bd2))
+
 # [0.63.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.62.0...v0.63.0) (2026-12-02)
 
 
