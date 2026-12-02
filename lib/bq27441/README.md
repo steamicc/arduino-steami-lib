@@ -174,6 +174,16 @@ exercise the driver against the `TwoWire` mock from
 make test-native/bq27441
 ```
 
+The hardware suite under
+[`tests/hardware/test_bq27441/`](../../tests/hardware/test_bq27441/) reads
+the real gauge: `begin()`, `deviceId()`, voltage, state of charge and of
+health, capacities and battery temperature. It runs on every release and
+needs a battery connected to the board:
+
+```bash
+make test-hardware/bq27441
+```
+
 ## References
 
 * Datasheet: [TI BQ27441-G1](https://www.ti.com/lit/ds/symlink/bq27441-g1.pdf).

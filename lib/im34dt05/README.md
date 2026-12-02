@@ -277,9 +277,14 @@ frequencies, 54 level lines through `processBlock()` and `dbfsToDbSpl()`),
 so a change on either side fails its own CI, and drives `begin()` and
 `isAlive()` through a host stand-in for SAI1 (`SteamiPdmSai::hostSetPresent()`
 and `hostFeed()`, built only for the native tests).
-The hardware suite in `tests/hardware/test_im34dt05/` needs a STeaMi: it
-also prints the CPU share of the conversion (and fails above 30 %) and
-checks that the microphone hears the buzzer from 2 to 4 kHz.
+The hardware suite in
+[`tests/hardware/test_im34dt05/`](../../tests/hardware/test_im34dt05/) runs
+on every release: it also prints the CPU share of the conversion (and fails
+above 30 %) and checks that the microphone hears the buzzer from 2 to 4 kHz.
+
+```bash
+make test-hardware/im34dt05
+```
 
 ## References
 

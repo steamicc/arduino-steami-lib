@@ -249,7 +249,8 @@ Run the native unit tests:
 make test-native/apds9960
 ```
 
-Run the hardware validation suite on a connected STeaMi:
+Run the hardware validation suite on a connected STeaMi V1a or V1b (the
+V1c has no APDS-9960, and the suite is ignored there):
 
 ```bash
 make test-hardware/apds9960

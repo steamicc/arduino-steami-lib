@@ -181,7 +181,9 @@ make test-native/ssd1327
 ```
 
 Hardware validation tests under [`tests/hardware/test_ssd1327/`](../../tests/hardware/test_ssd1327/)
-verify that drawing calls complete without crashing on real silicon:
+verify that drawing calls complete without crashing on real silicon. They
+need a STeaMi V1a or V1b (the V1c has a GC9A01 round screen instead, and the
+suite is ignored there):
 
 ```bash
 make test-hardware/ssd1327
