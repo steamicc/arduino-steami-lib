@@ -42,8 +42,9 @@
 /// powerOff(), the next call sets the D-PAD up again (while the expander is off, the D-PAD reads
 /// released). On STM32duino 3.1, detachInterrupt() on any pin of EXTI lines 5 to 9
 /// (P1, P2, P7, P10, P12, the Jacdac pins) also turns off the interrupts of A (line 7) and B (line
-/// 8) until the next attachInterrupt(). Only one SteamiButtons object gets the interrupts: the one
-/// started or called last.
+/// 8) until the next attachInterrupt(). Only one SteamiButtons object gets the interrupts and the
+/// taps made between two calls: the one started or called last; every object follows the levels
+/// of all the buttons.
 class SteamiButtons {
    public:
     /// Stores the address of the board only; touches no hardware.
@@ -72,9 +73,10 @@ class SteamiButtons {
     bool wasPressed(SteamiButton button);
     bool wasReleased(SteamiButton button);
 
-    /// The debounced presses of `button` since the last getPresses() for that button (or since
-    /// begin()), and sets that count to zero, like get_presses() on the micro:bit. It stops at 255
-    /// and does not depend on wasPressed() or waitForPress(); 0 for NONE.
+    /// The debounced presses of `button` since the last getPresses() for that button (or since the
+    /// first call after begin(): a tap made before it is not counted), and sets that count to zero,
+    /// like get_presses() on the micro:bit. It stops at 255 and does not depend on wasPressed() or
+    /// waitForPress(); 0 for NONE.
     uint8_t getPresses(SteamiButton button);
 
     /// Waits for a new debounced press and returns that button; NONE after `timeoutMs`, and 0
@@ -95,7 +97,7 @@ class SteamiButtons {
     void edge(uint8_t i);
     void dpadEvent(uint8_t d, uint8_t level);
     static void dpadChange(uint8_t gpx, uint8_t level);
-    uint8_t watchDpad(SteamiMCP23009E& expander, uint8_t mask);
+    static uint8_t watchDpad(SteamiMCP23009E& expander, uint8_t mask);
     bool readDpad(uint8_t& level, uint8_t& down, uint8_t& up);
     void settleDpad(uint32_t since, uint8_t tapped);
     static void waitSince(uint32_t since, uint32_t ms);
@@ -112,12 +114,10 @@ class SteamiButtons {
     uint8_t _released = 0;
     uint8_t _presses[COUNT] = {};  // presses since getPresses(), up to 255
     bool _primed = false;
-    // D-PAD, bit d for kDpadBits[d], set by the expander callbacks: the level of the last event
-    // (set: pressed), and a pressed or a released level seen since the last read.
-    uint8_t _dpadLevel = 0;
+    // D-PAD, bit d for kDpadBits[d], set by the expander callbacks while this object is active: a
+    // pressed or a released level seen since the last read. The level itself is shared by every
+    // object (SteamiButtons.cpp).
     uint8_t _dpadDown = 0;
     uint8_t _dpadUp = 0;
-    // Directions a bus error left unfollowed or unread, set up again by sample().
-    uint8_t _dpadUnregistered = 0;
     bool _pinsReady = false;
 };
