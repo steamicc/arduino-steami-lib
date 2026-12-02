@@ -105,7 +105,7 @@ in method names when they carry ambiguity, no `read` / `get` prefix.
 | `void powerOff()` | Switch to idle mode (low power). |
 | `bool isIdle()` | Returns `true` if `MD1..0 == 0b11`. |
 | `const char* getMode()` | Returns `"continuous"`, `"single"`, or `"idle"`. |
-| `void setMode(const char* mode)` | Write the `MD` bits of `CFG_REG_A`: `"single"`, `"powerdown"` (idle), anything else selects continuous mode. |
+| `void setMode(const char* mode)` | Write the `MD` bits of `CFG_REG_A`: `"continuous"`, `"single"` or `"idle"` (as in MicroPython and `getMode()`); `"powerdown"` is a synonym of `"idle"`, anything else selects continuous mode. |
 
 ### Reading
 
@@ -212,7 +212,7 @@ if (imu.accelerationG(a)) {
 |--------|-------------|
 | `void setLowPower(bool enabled)` | Toggle low-power mode (LP bit in `CFG_REG_A`). |
 | `void setLowPass(bool enabled)` | Toggle low-pass filter (LPF bit in `CFG_REG_B`). |
-| `void setOffsetCancellation(bool enabled, bool oneShot = false)` | Toggle hardware offset cancellation. |
+| `void setOffsetCancellation(bool enabled, bool oneShot = false)` | Toggle hardware offset cancellation (`OFF_CANC`, bit 1 of `CFG_REG_B`); `oneShot` sets `OFF_CANC_ONE_SHOT` (bit 4) for single mode. |
 | `void setBdu(bool enabled = true)` | Toggle block data update (BDU bit in `CFG_REG_C`). |
 | `void setEndianness(bool bigEndian)` | Toggle byte order (BLE bit in `CFG_REG_C`). |
 | `void useSpi4wire(bool enable)` | Toggle 4-wire SPI mode. |

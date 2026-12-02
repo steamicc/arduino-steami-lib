@@ -54,6 +54,8 @@ class SteamiLIS2MDL {
                   bool tempComp = true, bool lowPower = false, bool drdyEnable = false);
 
     bool begin();
+    // "continuous", "single" or "idle" ("powerdown" is a synonym of "idle"); any other string
+    // selects continuous mode.
     void setMode(const char* mode);
     void setOdr(int hz);
     void setContinuous(uint8_t hz = 10);
