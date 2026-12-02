@@ -158,6 +158,7 @@ compass	KEYWORD2
 watch	KEYWORD2
 face	KEYWORD2
 maxChars	KEYWORD2
+u	KEYWORD2
 format	KEYWORD2
 show	KEYWORD2
 rotate	KEYWORD2
