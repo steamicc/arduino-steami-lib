@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.59.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.5...v0.59.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **board:** Read the microphone calibration before its stream starts. ([#459](https://github.com/steamicc/arduino-steami-lib/issues/459)) ([1998585](https://github.com/steamicc/arduino-steami-lib/commit/19985852f0040fa170e9aa1f3bd39ef94965aced)), closes [#458](https://github.com/steamicc/arduino-steami-lib/issues/458)
+
 ## [0.59.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.4...v0.59.5) (2026-12-02)
 
 
