@@ -636,6 +636,57 @@ void test_level_window_measures_rms_and_peak(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, r.dbSpl - 3.0f, mic.levelDbSpl());
 }
 
+void test_volume_change_drops_the_window_in_progress(void) {
+    SteamiIMP34DT05 mic;
+    TEST_ASSERT_TRUE(mic.setVolume(5));
+    mic.setLevelWindowMs(20);
+    std::vector<uint8_t> frames = saiFrames(pdmSine(1000.0f, 0.1f, 16000), 0);
+    size_t position = 0;
+    feedBlocks(mic, frames, STARTUP_BLOCKS + 20, position);
+    TEST_ASSERT_TRUE(mic.levelReady());
+    const float before = mic.levelDbSpl();
+    feedBlocks(mic, frames, 10, position);  // half of the next window
+
+    TEST_ASSERT_TRUE(mic.setVolume(1));
+    // The last window keeps the volume it was measured at.
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, before, mic.levelDbSpl());
+    // The window in progress started again: 10 blocks no longer complete it.
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_FALSE(mic.levelReady());
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.levelReady());
+    // Measured at volume 1 only: the same sound level.
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, before, mic.levelDbSpl());
+
+    // The same volume again drops nothing; out of range changes nothing.
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.setVolume(1));
+    TEST_ASSERT_FALSE(mic.setVolume(7));
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.levelReady());
+}
+
+void test_slot_change_drops_the_window_in_progress(void) {
+    SteamiIMP34DT05 mic;
+    mic.setLevelWindowMs(20);
+    std::vector<uint8_t> frames = saiFrames(pdmSine(1000.0f, 0.1f, 16000), 0);
+    size_t position = 0;
+    feedBlocks(mic, frames, STARTUP_BLOCKS + 20, position);
+    (void)mic.level();
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.setSlot(0));  // the same slot: nothing restarts
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.levelReady());
+    (void)mic.level();
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.setSlot(1));
+    // Settling blocks, then 10 blocks that would have completed the window of slot 0.
+    feedBlocks(mic, frames, IMP34DT05_SETTLE_BLOCKS + 10, position);
+    TEST_ASSERT_FALSE(mic.levelReady());
+    feedBlocks(mic, frames, 10, position);
+    TEST_ASSERT_TRUE(mic.levelReady());
+}
+
 void test_level_window_is_clamped(void) {
     SteamiIMP34DT05 mic;
     mic.setLevelWindowMs(0);
@@ -1031,6 +1082,8 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_buffer_overrun_is_counted);
     RUN_TEST(test_callback_receives_each_block);
     RUN_TEST(test_level_window_measures_rms_and_peak);
+    RUN_TEST(test_volume_change_drops_the_window_in_progress);
+    RUN_TEST(test_slot_change_drops_the_window_in_progress);
     RUN_TEST(test_level_window_is_clamped);
     RUN_TEST(test_level_db_spl_is_nan_at_volume_zero);
     RUN_TEST(test_end_to_end_frequency_from_pdm);

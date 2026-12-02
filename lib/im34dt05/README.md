@@ -132,7 +132,7 @@ callback.
 
 | Method | Description |
 |--------|-------------|
-| `bool setVolume(uint8_t volume)` | Digital gain of the FIR stage, `0` (mute) to `6`: the signal is multiplied by `2 * volume`. Default `5` (x10, +20 dB) as in ST's examples. Returns `false` when out of range. |
+| `bool setVolume(uint8_t volume)` | Digital gain of the FIR stage, `0` (mute) to `6`: the signal is multiplied by `2 * volume`. Default `5` (x10, +20 dB) as in ST's examples. Returns `false` when out of range. While running, a new volume drops the level window in progress (no window mixes two gains); the last completed window keeps the volume it was measured at. The same volume again changes nothing. |
 | `uint8_t volume()` | Current volume. |
 
 At volume 5 a 94 dB SPL tone reads about -6 dBFS and the output clips above
@@ -153,7 +153,7 @@ first one.
 | `float rms()` | RMS amplitude, PCM units (0 to 32768). |
 | `uint16_t peak()` | Largest absolute sample of the window. |
 | `float levelDbfs()` | `20 * log10(rms * sqrt(2) / 32768)`: 0 dBFS for a full-scale sine (AES17 convention, the one of the datasheet sensitivity). Never below -120. |
-| `float levelDbSpl()` | Estimate in dB SPL: `levelDbfs() - 20 * log10(2 * volume) + 26 + 94 + offset`. **Uncalibrated** (sensitivity tolerance, no A-weighting): compare with a sound level meter. `NAN` at volume 0. |
+| `float levelDbSpl()` | Estimate in dB SPL: `levelDbfs() - 20 * log10(2 * volume) + 26 + 94 + offset`, with the volume the window was measured at. **Uncalibrated** (sensitivity tolerance, no A-weighting): compare with a sound level meter. `NAN` at volume 0. |
 | `LevelResult level()` | `{rms, peak, dbfs, dbSpl}` of the same window, at once. |
 | `void setLevelOffset(float offsetDb)` | Additive correction applied by `levelDbSpl()`. |
 | `float levelOffset()` | Current correction, `0` by default. |
@@ -185,7 +185,7 @@ are heard within 0.1 %.
 | Method | Description |
 |--------|-------------|
 | `uint8_t slot()` | SAI slot (0 or 1) found by `begin()`. |
-| `bool setSlot(uint8_t slot)` | Force slot 0 or 1 at once (skips the detection), or `IMP34DT05_SLOT_AUTO` to detect again at the next `begin()` or `powerOn()`. |
+| `bool setSlot(uint8_t slot)` | Force slot 0 or 1 at once (skips the detection; a new slot drops the level window in progress), or `IMP34DT05_SLOT_AUTO` to detect again at the next `begin()` or `powerOn()`. |
 
 The SAI samples the data line on both clock edges: one slot carries the
 microphone, the other reads the line while nothing drives it (PA10 has no pull

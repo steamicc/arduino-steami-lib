@@ -24,26 +24,38 @@ SteamiIMP34DT05& driver() {
     return gMicrophone.emplace();
 }
 
-// The hooks of SteamiBoard: end() stops the stream, the calibration sets the driver offset.
+// Set when a start of the shared driver found no PDM stream: the accessor, the reads and the
+// objects not started give up at once instead of probing again (up to 200 ms each time), as
+// MicroPython keeps the failure in Steami. Cleared by end() of an object, Steami.end() and an
+// explicit begin().
+bool gFailed = false;
+
+// The hooks of SteamiBoard: end() stops the stream (and forgets a failure), the calibration
+// sets the driver offset.
 void stopMicrophone() {
     SteamiIMP34DT05* mic = gMicrophone.get();
     if (mic != nullptr) {
         mic->end();
     }
+    gFailed = false;
 }
 
 void setMicrophoneOffset(float db) {
     driver().setLevelOffset(db);
 }
 
-// Starts the shared driver when it is not running and registers the hooks on `board`. True when
-// the driver runs.
+// Registers the hooks on `board`, then starts the shared driver when it is not running, unless
+// it already failed. True when the driver runs.
 bool microphoneProbe(SteamiBoard& board) {
-    SteamiIMP34DT05& mic = driver();
-    if (!mic.isRunning() && !mic.begin()) {
+    board.attachMicrophone(&stopMicrophone, &setMicrophoneOffset);  // end() forgets a failure
+    if (gFailed) {
         return false;
     }
-    board.attachMicrophone(&stopMicrophone, &setMicrophoneOffset);
+    SteamiIMP34DT05& mic = driver();
+    if (!mic.isRunning() && !mic.begin()) {
+        gFailed = true;
+        return false;
+    }
     return true;
 }
 
@@ -74,10 +86,19 @@ SteamiMicrophone::SteamiMicrophone(SteamiBoard& board) : _handle(board, kInfo) {
 
 bool SteamiMicrophone::begin() {
     SteamiIMP34DT05* mic = gMicrophone.get();
-    if (_handle.status() == SteamiStatus::OK && (mic == nullptr || !mic->isRunning())) {
-        // Stopped since (end(), Steami.end(), the accessor): probe again.
+    const bool running = mic != nullptr && mic->isRunning();
+    if (!running) {
+        gFailed = false;  // an explicit begin() probes a microphone that did not answer again
+    }
+    if (_handle.status() != SteamiStatus::NOT_STARTED &&
+        (_handle.status() != SteamiStatus::OK || !running)) {
+        // Stopped since (end(), Steami.end(), the accessor), or no answer: start again.
         _handle = SteamiHandle(_handle.board(), kInfo);
     }
+    return start();
+}
+
+bool SteamiMicrophone::start() {
     const bool ok = _handle.begin();
     _waitFirst = ok;
     return ok;
@@ -91,7 +112,7 @@ void SteamiMicrophone::end() {
 
 SteamiIMP34DT05* SteamiMicrophone::liveDriver() {
     if (_handle.status() == SteamiStatus::NOT_STARTED) {
-        begin();
+        start();  // first use: no new probe of a microphone that failed
     }
     SteamiIMP34DT05* mic = gMicrophone.get();
     if (!_handle.isAvailable() || mic == nullptr || !mic->isRunning()) {
@@ -147,12 +168,17 @@ bool SteamiMicrophone::isLoud(float thresholdDb) {
 }
 
 bool SteamiMicrophone::levelReady() {
+    if (_handle.status() == SteamiStatus::NOT_STARTED) {
+        start();  // as read(): the first use starts the microphone
+    }
     SteamiIMP34DT05* mic = gMicrophone.get();
     return _handle.isAvailable() && mic != nullptr && mic->isRunning() && mic->levelReady();
 }
 
 void SteamiMicrophone::setWindow(uint16_t ms) {
-    driver().setLevelWindowMs(ms);
+    if (!gFailed) {
+        driver().setLevelWindowMs(ms);
+    }
 }
 
 uint16_t SteamiMicrophone::window() const {
@@ -161,7 +187,7 @@ uint16_t SteamiMicrophone::window() const {
 }
 
 bool SteamiMicrophone::setVolume(uint8_t v) {
-    return driver().setVolume(v);
+    return !gFailed && driver().setVolume(v);
 }
 
 uint8_t SteamiMicrophone::volume() const {

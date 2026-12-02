@@ -7,6 +7,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -484,6 +485,180 @@ void test_level_ready_shared(void) {
     TEST_ASSERT_FALSE(b.levelReady());
 }
 
+void test_level_ready_starts_the_microphone(void) {
+    // As read(), and as MicroPython level_ready(): the README loop works without begin().
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    mic.setWindow(200);
+    assertStatus(SteamiStatus::NOT_STARTED, mic.status());
+    TEST_ASSERT_FALSE(mic.levelReady());
+    assertStatus(SteamiStatus::OK, mic.status());
+    delay(210);
+    TEST_ASSERT_TRUE(mic.levelReady());
+    TEST_ASSERT_FALSE(isnan(mic.read()));
+
+    // After end(), the next levelReady() starts it again.
+    mic.end();
+    TEST_ASSERT_FALSE(mic.levelReady());
+    assertStatus(SteamiStatus::OK, mic.status());
+    delay(210);
+    TEST_ASSERT_TRUE(mic.levelReady());
+}
+
+void test_settings_do_not_start_the_microphone(void) {
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    // A start takes 46 ms: the settings take none.
+    TEST_ASSERT_EQUAL_UINT32(0, elapsed([&] {
+                                 mic.setWindow(150);
+                                 TEST_ASSERT_TRUE(mic.setVolume(3));
+                             }));
+    TEST_ASSERT_EQUAL_UINT16(150, mic.window());
+    TEST_ASSERT_EQUAL_UINT8(3, mic.volume());
+    assertStatus(SteamiStatus::NOT_STARTED, mic.status());
+    // The first reading starts it with them.
+    TEST_ASSERT_FALSE(mic.levelReady());
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    TEST_ASSERT_EQUAL_UINT16(150, driver->levelWindowMs());
+    TEST_ASSERT_EQUAL_UINT8(3, driver->volume());
+}
+
+void test_settings_without_microphone(void) {
+    // As MicroPython: false and nothing changed once the microphone did not answer.
+    SteamiMicrophone mic(board);         // the SAI runs, but no block arrives
+    TEST_ASSERT_TRUE(mic.setVolume(5));  // not tried yet: kept for the start
+    TEST_ASSERT_FALSE(mic.begin());
+    TEST_ASSERT_FALSE(mic.setVolume(3));
+    TEST_ASSERT_EQUAL_UINT8(5, mic.volume());
+    mic.setWindow(300);
+    TEST_ASSERT_EQUAL_UINT16(100, mic.window());
+    SteamiMicrophone other(board);
+    TEST_ASSERT_FALSE(other.setVolume(3));
+}
+
+void test_volume_change_keeps_the_last_window(void) {
+    // The last window was measured at volume 5: a new volume does not rescale it.
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    const float before = mic.read();
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 99.853f, before);
+    TEST_ASSERT_TRUE(mic.setVolume(1));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, before, mic.read());
+    // The next window, all at volume 1, reads the same sound level.
+    delay(110);
+    TEST_ASSERT_TRUE(mic.levelReady());
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, before, mic.read());
+}
+
+void test_window_survives_steami_end(void) {
+    // The shared driver keeps its settings; MicroPython does the same.
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    mic.setWindow(1000);
+    TEST_ASSERT_TRUE(mic.begin());
+    board.end();
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    TEST_ASSERT_TRUE(mic.begin());
+    TEST_ASSERT_EQUAL_UINT16(1000, mic.window());
+    SteamiMicrophone other(board);
+    TEST_ASSERT_EQUAL_UINT16(1000, other.window());
+    float spl = NAN;
+    const uint32_t waited = elapsed([&] { spl = mic.read(); });
+    TEST_ASSERT_FALSE(isnan(spl));
+    TEST_ASSERT_TRUE(waited >= 1000U && waited <= 1020U);
+}
+
+void test_failure_kept_until_end_or_begin(void) {
+    // A microphone that did not answer is not probed again (up to 200 ms each time) by the other
+    // objects nor by the accessor, as MicroPython.
+    SteamiMicrophone mic(board);  // the SAI runs, but no block arrives
+    TEST_ASSERT_FALSE(mic.begin());
+    feedFromStart();  // it would answer now
+    SteamiMicrophone other(board);
+    TEST_ASSERT_EQUAL_UINT32(0, elapsed([&] { TEST_ASSERT_TRUE(isnan(other.read())); }));
+    assertStatus(SteamiStatus::NOT_RESPONDING, other.status());
+    TEST_ASSERT_EQUAL_UINT32(0, elapsed([&] { TEST_ASSERT_FALSE(other.levelReady()); }));
+    TEST_ASSERT_EQUAL_UINT32(0, elapsed([&] { TEST_ASSERT_NULL(steamiImp34dt05()); }));
+    // An explicit begin() probes again.
+    TEST_ASSERT_TRUE(other.begin());
+    TEST_ASSERT_NOT_NULL(steamiImp34dt05());
+    TEST_ASSERT_FALSE(isnan(other.read()));
+}
+
+void test_end_forgets_the_failure(void) {
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_FALSE(mic.begin());
+    mic.end();
+    feedFromStart();
+    SteamiMicrophone other(board);
+    TEST_ASSERT_FALSE(isnan(other.read()));
+}
+
+void test_board_end_forgets_the_failure(void) {
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_FALSE(mic.begin());
+    board.end();
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    feedFromStart();
+    SteamiMicrophone other(board);
+    TEST_ASSERT_FALSE(isnan(other.read()));
+}
+
+void test_read_into_drops_the_waiting_samples(void) {
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    delay(30);  // 480 samples waiting
+    TEST_ASSERT_TRUE(driver->available() >= 160);
+    int16_t samples[160] = {};
+    size_t count = 0;
+    const uint32_t blocked = elapsed([&] { count = mic.readInto(samples, 160); });
+    TEST_ASSERT_EQUAL_UINT32(160, count);
+    TEST_ASSERT_TRUE(blocked >= 10 && blocked <= 12);  // new samples, not the waiting ones
+    TEST_ASSERT_TRUE(driver->available() <= IMP34DT05_SAMPLES_PER_BLOCK);
+}
+
+void test_frequency_drops_the_waiting_samples(void) {
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    delay(40);  // 640 samples waiting, more than the 512 of the FFT
+    TEST_ASSERT_TRUE(driver->available() >= IMP34DT05_FFT_SIZE);
+    float hz = NAN;
+    const uint32_t blocked = elapsed([&] { hz = mic.frequency(); });
+    TEST_ASSERT_FLOAT_WITHIN(5.0f, 1000.0f, hz);
+    TEST_ASSERT_TRUE(blocked >= 32 && blocked <= 40);
+    TEST_ASSERT_TRUE(driver->available() <= IMP34DT05_SAMPLES_PER_BLOCK);
+}
+
+void test_read_into_gives_up_when_the_stream_stalls(void) {
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    // The DMA stops 5 ms into the recording. It comes back 1 s later only so that a readInto()
+    // without its deadline fails this test instead of blocking it.
+    const uint32_t stallAt = millis() + 5;
+    const uint32_t resumeAt = stallAt + 1000;
+    const std::function<void()> feed = clockHook();
+    clockHook() = [feed, stallAt, resumeAt] {
+        feeding = millis() < stallAt || millis() >= resumeAt;
+        feed();
+    };
+    int16_t samples[160] = {};
+    size_t count = 0;
+    const uint32_t blocked = elapsed([&] { count = mic.readInto(samples, 160); });
+    TEST_ASSERT_TRUE(count < 160);
+    TEST_ASSERT_TRUE(count >= 4 * IMP34DT05_SAMPLES_PER_BLOCK);
+    // count / 16 ms plus the 100 ms margin of a recording.
+    TEST_ASSERT_TRUE(blocked >= 160 / 16 + 100 && blocked <= 160 / 16 + 100 + 2);
+}
+
 // --- Restarts ----------------------------------------------------------------
 
 void test_no_relaunch_after_power_off(void) {
@@ -703,6 +878,17 @@ void test_accessor_applies_calibration(void) {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, driver->levelOffset());
 }
 
+void test_frequency_threshold_includes_the_stored_offset(void) {
+    storeConfig("{\"mi\":{\"o\":1.0}}");
+    feedFromStart();
+    SteamiMicrophone mic(board);
+    TEST_ASSERT_TRUE(mic.begin());
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::IMP34DT05));
+    // The input reads about 99.85 dB SPL, 100.85 with the stored offset.
+    TEST_ASSERT_FLOAT_WITHIN(5.0f, 1000.0f, mic.frequency(100.0f));
+    TEST_ASSERT_TRUE(isnan(mic.frequency(101.0f)));
+}
+
 int main(int /* argc */, char** /* argv */) {
     UNITY_BEGIN();
     RUN_TEST(test_route_all_releases);
@@ -722,6 +908,17 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_read_into_records_new_samples);
     RUN_TEST(test_settings);
     RUN_TEST(test_level_ready_shared);
+    RUN_TEST(test_level_ready_starts_the_microphone);
+    RUN_TEST(test_settings_do_not_start_the_microphone);
+    RUN_TEST(test_settings_without_microphone);
+    RUN_TEST(test_volume_change_keeps_the_last_window);
+    RUN_TEST(test_window_survives_steami_end);
+    RUN_TEST(test_failure_kept_until_end_or_begin);
+    RUN_TEST(test_end_forgets_the_failure);
+    RUN_TEST(test_board_end_forgets_the_failure);
+    RUN_TEST(test_read_into_drops_the_waiting_samples);
+    RUN_TEST(test_frequency_drops_the_waiting_samples);
+    RUN_TEST(test_read_into_gives_up_when_the_stream_stalls);
     RUN_TEST(test_no_relaunch_after_power_off);
     RUN_TEST(test_relaunch_when_not_alive);
     RUN_TEST(test_steami_end_stops_microphone);
@@ -732,5 +929,6 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_calibrate_malformed_entry_leaves_offset_zero);
     RUN_TEST(test_calibrate_before_probe_is_retried);
     RUN_TEST(test_accessor_applies_calibration);
+    RUN_TEST(test_frequency_threshold_includes_the_stored_offset);
     return UNITY_END();
 }
