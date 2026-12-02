@@ -11,7 +11,8 @@
 // "ism") and survive power cycles. The legacy "hts" entry of older tools is
 // removed, never written. Same steps as calibrate_temperature.py in the
 // MicroPython steami_config library. Same checks and messages as the
-// MicroPython example of the same name.
+// MicroPython example of the same name. A sensor that answered at startup but
+// whose reading then fails stops the sketch: nothing is saved.
 //
 // Leave the board a few minutes at a stable room temperature, away from any
 // heat source, before running it.
@@ -189,6 +190,26 @@ float measure(const char* name, const SteamiConfig* config) {
     return NAN;
 }
 
+// True when the board found the sensor stored under the config name `name`.
+bool detected(const char* name) {
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_BME280) == 0) {
+        return Steami.bme280() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_WSEN_HIDS) == 0) {
+        return Steami.wsenHids() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_WSEN_PADS) == 0) {
+        return Steami.wsenPads() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_LIS2MDL) == 0) {
+        return Steami.lis2mdl() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_ISM330DL) == 0) {
+        return Steami.ism330dl() != nullptr;
+    }
+    return false;
+}
+
 // "  bme280    :  23.41 C", padded like the MicroPython example.
 void printName(const char* name) {
     Serial.print("  ");
@@ -251,10 +272,16 @@ void setup() {
 
     for (size_t i = 1; i < count; i++) {
         printName(sensors[i]);
-        const float raw = measure(sensors[i], nullptr);
-        if (isnan(raw)) {
+        if (!detected(sensors[i])) {
             Serial.println("does not answer, skipped");
             continue;
+        }
+        const float raw = measure(sensors[i], nullptr);
+        if (isnan(raw)) {
+            // It answered at startup: stop rather than save the others alone, which would hide
+            // the failure.
+            Serial.println("read failed, nothing saved.");
+            return;
         }
         const float offset = referenceTemperature - raw;
         config->setTemperatureCalibration(sensors[i], 1.0f, offset);
