@@ -9,6 +9,14 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Bug Fixes
 
 * **im34dt05:** Fix the microphone review findings and align both libraries. ([#447](https://github.com/steamicc/arduino-steami-lib/issues/447)) ([2a455bb](https://github.com/steamicc/arduino-steami-lib/commit/2a455bb7e78cd018b45ec5c5a209e62651b8697b)), closes [#446](https://github.com/steamicc/arduino-steami-lib/issues/446)
+* **lis2mdl:** Align offset cancellation one-shot bit and idle mode with MPY. ([#451](https://github.com/steamicc/arduino-steami-lib/issues/451)) ([0e31740](https://github.com/steamicc/arduino-steami-lib/commit/0e317401c3f832bd1d52418378561c69389b083c)), closes [#443](https://github.com/steamicc/arduino-steami-lib/issues/443)
+
+## [0.59.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.2...v0.59.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **im34dt05:** Fix the microphone review findings and align both libraries. ([#447](https://github.com/steamicc/arduino-steami-lib/issues/447)) ([2a455bb](https://github.com/steamicc/arduino-steami-lib/commit/2a455bb7e78cd018b45ec5c5a209e62651b8697b)), closes [#446](https://github.com/steamicc/arduino-steami-lib/issues/446)
 
 ## [0.59.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.1...v0.59.2) (2026-12-02)
 
