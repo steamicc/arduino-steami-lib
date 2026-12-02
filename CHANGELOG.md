@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.59.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.4...v0.59.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **board:** Share the D-PAD level between every SteamiButtons object. ([#423](https://github.com/steamicc/arduino-steami-lib/issues/423)) ([828a1c7](https://github.com/steamicc/arduino-steami-lib/commit/828a1c75bf8d00b781d279e6732a40ac9f09c2d3)), closes [#422](https://github.com/steamicc/arduino-steami-lib/issues/422) [#422](https://github.com/steamicc/arduino-steami-lib/issues/422)
+
 ## [0.59.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.3...v0.59.4) (2026-12-02)
 
 
