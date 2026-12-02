@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.65.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.64.0...v0.65.0) (2026-12-02)
+
+
+### Features
+
+* **board:** Load the board config on demand in Steami.config(). ([#481](https://github.com/steamicc/arduino-steami-lib/issues/481)) ([f39c12b](https://github.com/steamicc/arduino-steami-lib/commit/f39c12bc5a8108306ae302d7897b6d0733d25ae0))
+
 # [0.64.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.63.0...v0.64.0) (2026-12-02)
 
 
