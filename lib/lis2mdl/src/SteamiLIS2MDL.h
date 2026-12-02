@@ -81,6 +81,7 @@ class SteamiLIS2MDL {
     bool dataReady();
     uint8_t readIntSource();
     int16_t readTemperatureRaw();
+    // Temperature in °C; NAN on a bus error or a data-ready timeout.
     float temperature();
     void setTemperatureOffset(float offset);
     // Former name of setTemperatureOffset() (#56), kept for the whole 1.x

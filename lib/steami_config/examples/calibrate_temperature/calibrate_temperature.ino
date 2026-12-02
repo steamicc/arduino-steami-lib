@@ -9,9 +9,23 @@
 // reference. The offsets are stored under the keys that both the Arduino and
 // the MicroPython libraries read ("bme", or "hid" and "pad", plus "mag" and
 // "ism") and survive power cycles. The legacy "hts" entry of older tools is
-// removed, never written. Same steps as calibrate_temperature.py in the
-// MicroPython steami_config library. Same checks and messages as the
-// MicroPython example of the same name.
+// removed, never written.
+//
+// Same steps, checks and messages as calibrate_temperature.py, the example of
+// the same name in the MicroPython steami_config library, with these
+// differences:
+// - the call quoted for an unknown release (Steami.begin(SteamiRelease::V1C)
+//   here, Steami.begin("V1c") in MicroPython) and the word "sketch"
+//   ("example" in MicroPython);
+// - a bus error while the config zone is read: the bridge returns what it
+//   could read, which this sketch takes for an empty zone or for a zone that
+//   does not hold valid JSON. The MicroPython example gets an OSError: it
+//   stops on the traceback when it opens the zone, before anything is
+//   written, and prints "The config zone could not be read back." at the
+//   verification.
+//
+// A sensor that answered at startup but whose reading then fails stops the
+// sketch: nothing is saved.
 //
 // Leave the board a few minutes at a stable room temperature, away from any
 // heat source, before running it.
@@ -189,7 +203,28 @@ float measure(const char* name, const SteamiConfig* config) {
     return NAN;
 }
 
-// "  bme280    :  23.41 C", padded like the MicroPython example.
+// True when the board found the sensor stored under the config name `name`.
+bool detected(const char* name) {
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_BME280) == 0) {
+        return Steami.bme280() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_WSEN_HIDS) == 0) {
+        return Steami.wsenHids() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_WSEN_PADS) == 0) {
+        return Steami.wsenPads() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_LIS2MDL) == 0) {
+        return Steami.lis2mdl() != nullptr;
+    }
+    if (strcmp(name, STEAMI_CONFIG_SENSOR_ISM330DL) == 0) {
+        return Steami.ism330dl() != nullptr;
+    }
+    return false;
+}
+
+// "  bme280    : " before "23.41 C": the name padded to 10 characters, like
+// the MicroPython example.
 void printName(const char* name) {
     Serial.print("  ");
     Serial.print(name);
@@ -251,10 +286,16 @@ void setup() {
 
     for (size_t i = 1; i < count; i++) {
         printName(sensors[i]);
-        const float raw = measure(sensors[i], nullptr);
-        if (isnan(raw)) {
+        if (!detected(sensors[i])) {
             Serial.println("does not answer, skipped");
             continue;
+        }
+        const float raw = measure(sensors[i], nullptr);
+        if (isnan(raw)) {
+            // It answered at startup: stop rather than save the others alone, which would hide
+            // the failure.
+            Serial.println("read failed, nothing saved.");
+            return;
         }
         const float offset = referenceTemperature - raw;
         config->setTemperatureCalibration(sensors[i], 1.0f, offset);

@@ -364,8 +364,15 @@ float SteamiLIS2MDL::temperature() {
         PR #35912).  Use ``setTemperatureOffset()`` or ``calibrateTemperature()``
         to calibrate against a reference thermometer.
         */
-    float factory =
-        _tempBaseOffset + static_cast<float>(readTemperatureRaw()) / LIS2MDL_TEMP_SENSITIVITY;
+    // TEMP_OUT_L and TEMP_OUT_H in one burst: a bus error or a data-ready timeout gives NAN, as
+    // the other temperature drivers do, instead of the 25 C base of a register read as 0. The
+    // MicroPython driver raises OSError.
+    uint8_t buf[2];
+    if (!ensureData() || !readBytes(LIS2MDL_TEMP_OUT_L_REG, buf, sizeof(buf))) {
+        return NAN;
+    }
+    const int16_t raw = toInt16(buf[0] | ((uint16_t)buf[1] << 8));
+    float factory = _tempBaseOffset + static_cast<float>(raw) / LIS2MDL_TEMP_SENSITIVITY;
     return _tempGain * factory + _tempOffset;
 }
 

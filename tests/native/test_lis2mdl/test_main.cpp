@@ -427,6 +427,53 @@ void test_temperature_raw_is_signed(void) {
     TEST_ASSERT_EQUAL_INT16(0x1234, tempRaw);
 }
 
+void test_temperature_reads_both_bytes_in_one_burst(void) {
+    sensor.begin();
+    Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_L_REG, 0x10);  // 16 LSB: 2 C above the 25 C base
+    Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_H_REG, 0x00);
+    const size_t before = Wire.transactions(ADDR);
+    const float tempC = sensor.temperature();
+    // CFG_REG_A for the idle check, then TEMP_OUT_L and TEMP_OUT_H: one address write and one
+    // read each.
+    TEST_ASSERT_EQUAL_UINT32(4, Wire.transactions(ADDR) - before);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 27.0f, tempC);
+}
+
+void test_temperature_is_signed_below_25_c(void) {
+    // A room at 20 C reads (20 - 25) * 8 = -40 LSB, 0xFFD8: the burst read must keep the sign
+    // (an unsigned value would give about 8212 C, and a wrong "mag" offset).
+    sensor.begin();
+    Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_L_REG, 0xD8);
+    Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_H_REG, 0xFF);
+    const float tempC = sensor.temperature();
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 20.0f, tempC);
+    TEST_ASSERT_EQUAL_INT16(-40, sensor.readTemperatureRaw());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.0f + sensor.readTemperatureRaw() / 8.0f, tempC);
+}
+
+void test_temperature_is_nan_on_bus_error(void) {
+    // A failed read used to give the 25 C base (readReg() returns 0), and
+    // calibrate_temperature.ino saved an offset from it (#424).
+    sensor.begin();
+    Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_L_REG, 0x10);
+    Wire.setAbsent(ADDR);
+    TEST_ASSERT_TRUE(isnan(sensor.temperature()));
+}
+
+void test_temperature_is_nan_on_failed_address_write(void) {
+    sensor.begin();
+    Wire.setEndTransmissionResult(4);
+    TEST_ASSERT_TRUE(isnan(sensor.temperature()));
+}
+
+void test_temperature_is_nan_on_data_ready_timeout(void) {
+    sensor.begin();
+    sensor.setMode("powerdown");
+    Wire.setRegister(ADDR, LIS2MDL_STATUS_REG, 0b0000);
+    Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_L_REG, 0x10);  // stale value: never returned
+    TEST_ASSERT_TRUE(isnan(sensor.temperature()));
+}
+
 void test_set_temp_offset_shifts_reading(void) {
     sensor.begin();
     Wire.setRegister(ADDR, LIS2MDL_TEMP_OUT_L_REG, 0x00);
@@ -984,6 +1031,11 @@ int main(void) {
     RUN_TEST(test_calibrate_minmax_2d_keeps_calibration_when_a_sample_fails);
     RUN_TEST(test_calibrate_minmax_with_zero_samples_keeps_calibration);
     RUN_TEST(test_temperature_raw_is_signed);
+    RUN_TEST(test_temperature_reads_both_bytes_in_one_burst);
+    RUN_TEST(test_temperature_is_signed_below_25_c);
+    RUN_TEST(test_temperature_is_nan_on_bus_error);
+    RUN_TEST(test_temperature_is_nan_on_failed_address_write);
+    RUN_TEST(test_temperature_is_nan_on_data_ready_timeout);
     RUN_TEST(test_set_temp_offset_shifts_reading);
     RUN_TEST(test_set_temperature_offset_shifts_reading);
     RUN_TEST(test_set_temperature_offset_resets_two_point_gain);

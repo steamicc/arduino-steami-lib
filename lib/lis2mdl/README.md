@@ -145,7 +145,7 @@ correction: `setTemperatureOffset()` resets the gain to 1.0.
 
 | Method | Description |
 |--------|-------------|
-| `float temperature()` | Silicon temperature in °C (empirical, not ambient). |
+| `float temperature()` | Silicon temperature in °C (empirical, not ambient). `NAN` on a bus error or a data-ready timeout. |
 | `int16_t readTemperatureRaw()` | Raw temperature LSB (8 LSB/°C). |
 | `void setTemperatureOffset(float offset)` | Additive offset in °C (resets gain to 1.0). |
 | `void setTempOffset(float offset)` | Deprecated former name of `setTemperatureOffset()`, kept for the whole 1.x series and removed in 2.0.0. |
