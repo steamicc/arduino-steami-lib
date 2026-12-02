@@ -4,6 +4,7 @@
 // The computed offsets/scales are printed and can be stored in steami_config later.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

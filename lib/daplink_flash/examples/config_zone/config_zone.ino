@@ -26,6 +26,7 @@
  * longer than that.
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

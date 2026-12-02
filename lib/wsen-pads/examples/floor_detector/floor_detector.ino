@@ -10,6 +10,7 @@
 // 2.7–3.0 m; offices closer to 3.5–4.0 m.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiWsenPads.h>
 #include <math.h>

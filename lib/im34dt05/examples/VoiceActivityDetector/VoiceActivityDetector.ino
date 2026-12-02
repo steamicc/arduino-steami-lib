@@ -21,6 +21,7 @@
 // Flash and open the serial monitor at 115200 baud.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiIMP34DT05.h>
 
 SteamiIMP34DT05 mic;

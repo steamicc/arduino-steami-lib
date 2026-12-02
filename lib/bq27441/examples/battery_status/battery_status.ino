@@ -8,6 +8,7 @@
 // Open the serial monitor at 115200 baud to see the live readings.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBQ27441.h>
 #include <SteamiBoard.h>
 

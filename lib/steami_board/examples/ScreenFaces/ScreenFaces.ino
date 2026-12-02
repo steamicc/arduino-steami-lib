@@ -19,6 +19,7 @@
 // If the sensor does not answer, read() gives -1: the mood shows SURPRISED.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiButtons.h>
 #include <SteamiDistance.h>
 #include <SteamiScreen.h>

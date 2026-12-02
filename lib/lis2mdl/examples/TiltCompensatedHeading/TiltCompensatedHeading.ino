@@ -9,6 +9,7 @@
 // tilt compensation needs the Z axis calibrated too.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>

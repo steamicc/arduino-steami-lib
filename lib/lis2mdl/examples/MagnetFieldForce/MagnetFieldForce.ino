@@ -7,6 +7,7 @@
 // calibration step to do first.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

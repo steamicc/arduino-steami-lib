@@ -11,6 +11,7 @@
 // SteamiGesture.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiColor.h>
 
 SteamiColor color;

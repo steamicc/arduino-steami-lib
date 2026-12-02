@@ -14,6 +14,7 @@
 // or less often.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBME280.h>
 #include <SteamiBoard.h>
 

@@ -7,6 +7,7 @@
 // flickering at the limit. Each change carries the time since the baseline, t+...s.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

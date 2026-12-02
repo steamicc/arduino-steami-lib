@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Draw the MicroPython logo (69x69 pixels), centered, with filled rectangles.
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiSSD1327.h>
 
 #ifndef DATA_COMMAND_DISPLAY

@@ -18,6 +18,7 @@
 // the latest reading, and no sensor name.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLight.h>
 #include <SteamiPressure.h>

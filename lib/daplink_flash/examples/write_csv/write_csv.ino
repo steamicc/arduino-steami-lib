@@ -12,6 +12,7 @@
  * of the DAPLink chip, is not touched.
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

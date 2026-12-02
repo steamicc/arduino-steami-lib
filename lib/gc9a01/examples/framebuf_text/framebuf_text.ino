@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiGC9A01.h>
 #include <string.h>
 

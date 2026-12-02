@@ -19,6 +19,7 @@
 //
 // Open the serial monitor at 115200 baud.
 
+#include <STeaMi.h>
 #include <SteamiAPDS9960.h>
 #include <SteamiBoard.h>
 #include <SteamiScreen.h>

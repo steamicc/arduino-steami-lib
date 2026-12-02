@@ -8,6 +8,7 @@
 // uses the board's bus, Steami.wire().
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiConfig.h>
 #include <SteamiDaplinkBridge.h>

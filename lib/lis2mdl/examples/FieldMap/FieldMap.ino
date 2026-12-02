@@ -5,6 +5,7 @@
 // changes and how much of it you have explored.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

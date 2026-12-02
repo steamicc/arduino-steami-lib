@@ -24,6 +24,7 @@
 // If the ISM330DL does not answer, the screen says so and the sketch stops.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiButtons.h>
 #include <SteamiISM330DL.h>

@@ -21,6 +21,7 @@
 // If the VL53L1X does not answer, the screen says so and the sketch stops.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiScreen.h>
 #include <SteamiVL53L1X.h>

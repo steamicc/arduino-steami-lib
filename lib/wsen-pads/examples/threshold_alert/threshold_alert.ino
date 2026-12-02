@@ -11,6 +11,7 @@
 // see the alert, for instance by carrying the board up a few floors.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiWsenPads.h>
 

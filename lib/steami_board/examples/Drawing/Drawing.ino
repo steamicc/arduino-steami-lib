@@ -13,6 +13,7 @@
 // The Serial monitor (115200 baud) shows how long show() takes.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiDisplay.h>
 
 SteamiDisplay screen;

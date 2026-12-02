@@ -17,6 +17,7 @@
 // "--".
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiMicrophone.h>
 #include <SteamiScreen.h>
 

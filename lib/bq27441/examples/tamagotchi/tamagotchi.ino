@@ -35,6 +35,7 @@
 // (115200 baud) say so and the sketch stops.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBQ27441.h>
 #include <SteamiBoard.h>
 #include <SteamiMCP23009E.h>

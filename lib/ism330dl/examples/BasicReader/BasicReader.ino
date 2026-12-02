@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiISM330DL.h>
 

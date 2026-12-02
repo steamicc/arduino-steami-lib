@@ -8,6 +8,7 @@
 // drive: on V1c, read the heading on the serial monitor (115200 baud).
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 #include <SteamiSSD1327.h>

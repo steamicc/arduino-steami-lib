@@ -10,6 +10,7 @@
 // while it tracks a hand the light and colour readings freeze.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiGesture.h>
 
 SteamiGesture gesture;

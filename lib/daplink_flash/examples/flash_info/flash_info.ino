@@ -12,6 +12,7 @@
  * looked for in the first SCAN_SECTORS sectors.
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

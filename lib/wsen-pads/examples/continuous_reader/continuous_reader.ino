@@ -9,6 +9,7 @@
 // one_shot_reader example, where each reading starts a new conversion.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiWsenPads.h>
 

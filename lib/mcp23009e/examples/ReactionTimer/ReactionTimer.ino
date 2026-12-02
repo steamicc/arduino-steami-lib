@@ -9,6 +9,7 @@
 // Open the serial monitor at 115200 baud to see your results.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiMCP23009E.h>
 

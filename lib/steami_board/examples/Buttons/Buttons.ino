@@ -12,6 +12,7 @@
 // held at start is not reported as a press.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiButtons.h>
 
 SteamiButtons buttons;

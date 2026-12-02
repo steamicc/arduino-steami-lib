@@ -11,6 +11,7 @@
 // the serial monitor at 115200 baud.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBME280.h>
 #include <SteamiBoard.h>
 

@@ -13,6 +13,7 @@
  * command, and the driver never sends one to them.
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 

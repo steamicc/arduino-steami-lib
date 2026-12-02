@@ -14,6 +14,7 @@
 // average reading is not that of a board flat and screen up (about (0, 0, -1 g)).
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiConfig.h>
 #include <SteamiDaplinkBridge.h>

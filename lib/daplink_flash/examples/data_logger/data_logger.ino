@@ -10,6 +10,7 @@
  * The file is never erased here. To start over, call flash.clearFlash().
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

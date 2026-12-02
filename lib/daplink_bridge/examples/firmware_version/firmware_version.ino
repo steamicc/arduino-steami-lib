@@ -10,6 +10,7 @@
  * driver sends them nothing they would not understand.
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 

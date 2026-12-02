@@ -3,6 +3,7 @@
 // Calibrate a local magnetic baseline, then buzz when the field magnitude changes.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

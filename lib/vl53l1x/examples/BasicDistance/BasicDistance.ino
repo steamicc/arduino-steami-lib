@@ -3,6 +3,7 @@
 // Print the distance measured by the VL53L1X time-of-flight sensor, in millimetres.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiVL53L1X.h>
 

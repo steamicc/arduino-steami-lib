@@ -14,6 +14,7 @@
 // If the sensor does not answer, the screen shows "--" in place of the value and no sensor name.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiScreen.h>
 #include <SteamiTemperature.h>
 
