@@ -232,6 +232,19 @@ OpenOCD is recent:
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Funding
+
+The development of this project was funded as part of the I-NOVMICRO #2 project.
+
+> Opération soutenue par l'État dans le cadre de l'AMI Compétences et Métiers d'Avenir du Programme France 2030, opéré par la Caisse des Dépôts.
+
+_Operation supported by the French State under the AMI Compétences et Métiers d'Avenir (Skills and Jobs of the Future) call of the France 2030 programme, operated by the Caisse des Dépôts._
+
+<p>
+  <img src="https://raw.githubusercontent.com/steamicc/assets/main/financeurs/france-2030.png" alt="France 2030" height="80">
+  <img src="https://raw.githubusercontent.com/steamicc/assets/main/financeurs/banque-des-territoires-caisse-des-depots.png" alt="Banque des Territoires – Caisse des Dépôts" height="80">
+</p>
+
 ## License
 
 This project is licensed under the [GPL v3](LICENSE) License, except the PDM to PCM filter and the SAI capture of the microphone driver (`lib/im34dt05/src/SteamiPdmFilter.*` and `SteamiPdmSai.*`), adapted from STMicroelectronics' [X-NUCLEO-IKS02A1-Audio](https://github.com/stm32duino/X-NUCLEO-IKS02A1-Audio) library and kept under its BSD-3-Clause licence (notice in each file).
