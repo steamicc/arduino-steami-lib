@@ -58,6 +58,19 @@ Examples are available in *File > Examples > STeaMi*.
 
 See the wiki: <https://wiki.steami.cc>.
 
+## Funding
+
+The development of this project was funded as part of the I-NOVMICRO #2 project.
+
+> Opération soutenue par l'État dans le cadre de l'AMI Compétences et Métiers d'Avenir du Programme France 2030, opéré par la Caisse des Dépôts.
+
+_Operation supported by the French State under the AMI Compétences et Métiers d'Avenir (Skills and Jobs of the Future) call of the France 2030 programme, operated by the Caisse des Dépôts._
+
+<p>
+  <img src="https://raw.githubusercontent.com/steamicc/assets/main/financeurs/france-2030.png" alt="France 2030" height="80">
+  <img src="https://raw.githubusercontent.com/steamicc/assets/main/financeurs/banque-des-territoires-caisse-des-depots.png" alt="Banque des Territoires – Caisse des Dépôts" height="80">
+</p>
+
 ## License
 
 GPL-3.0-or-later, with third-party fonts:
