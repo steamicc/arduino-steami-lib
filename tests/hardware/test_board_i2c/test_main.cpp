@@ -88,6 +88,9 @@ bool devicesFor(SteamiRelease release, ReleaseDevices& out) {
         case SteamiRelease::V1AB:
             // A probed V1a or V1b: the V1b lists are within the V1a ones, so the devices required
             // on both releases are the V1a required ones, and any other one is a V1a optional one.
+            // This checks less than the previous fixed list and than board_i2c_scan of
+            // micropython-steami-lib, which require 0x39, 0x3B, 0x5D and 0x5F on V1a/V1b
+            // (steamicc/micropython-steami-lib#600): force STEAMI_BOARD_V1B to check a V1b fully.
             out = {listOf(kV1aRequired), listOf(kV1aOptional)};
             return true;
         case SteamiRelease::V1B:
