@@ -59,6 +59,8 @@ the other stored settings are lost.
 | [`calibrate_magnetometer`](examples/calibrate_magnetometer/) | Press MENU, turn the board for 12 s, save the LIS2MDL hard and soft iron (`cm`) and check the heading. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_magnetometer) |
 | [`calibrate_microphone`](examples/calibrate_microphone/) | Average the IMP34DT05 level for 5 s against a steady sound measured by a reference sound level meter (`REFERENCE_DB_SPL`, 70 dB SPL to edit) and save the dB offset (`mi`). | — |
 | [`erase_config`](examples/erase_config/) | Erase the whole config zone after a press on A (B, or no press for 10 s, cancels); the way out of a zone that does not hold valid JSON. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#erase_config) |
+| [`boot_counter`](examples/boot_counter/) | Add one to the boot counter (`bc`) at each start, save the zone and print the count. Rewrites the whole zone at every start: do not leave it on the board. | — |
+| [`populate_demo_config`](examples/populate_demo_config/) | Replace the whole config zone with fictitious demo values (revision 131, name, calibrations, boot count 42) after a press on A (B, or no press for 10 s, cancels). Test boards only. | — |
 
 The four `calibrate_*` examples write the config zone. When the zone is read,
 they keep the other stored settings (they `load()` the zone before saving). An
@@ -81,6 +83,19 @@ may be empty and must be saved again.
 `erase_config` is the way out of a zone that does not hold valid JSON, which the
 `calibrate_*` examples refuse: it erases the zone after a press on A (B, or no
 press for 10 s, cancels), and the next `calibrate_*` run writes a new one.
+
+`boot_counter` and `populate_demo_config` write the config zone without
+calibrating anything, with the same checks before the write as the
+`calibrate_*` examples (a zone that does not hold valid JSON is refused, an
+empty read is tried again, a failed `save()` is retried and explained).
+`boot_counter` keeps the other stored settings, but erases and rewrites the
+zone at every start, and the flash of the STM32F103 only stands a limited
+number of erases. `populate_demo_config` loses every stored setting (the
+microphone offset too): the board then applies the demo calibrations and
+reads revision 131 (V1c) from the zone, so run `show_config` first and note
+what it prints. They mirror `boot_counter.py` and `populate_demo_config.py`
+of the MicroPython `steami_config` library; the MicroPython examples do not
+have these checks, and `populate_demo_config.py` writes without asking.
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config).
 
