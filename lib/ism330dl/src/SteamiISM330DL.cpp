@@ -4,6 +4,16 @@
 
 #include <math.h>
 
+namespace {
+
+// The output registers survive an MCU restart and SW_RESET: until the sensor takes its first
+// sample at the new configuration (one period, about 10 ms at 104 Hz), they hold the last sample
+// of the previous sketch, which may have used another range (+-8 g read at +-2 g gives 0.25 g).
+// begin() waits two periods at 104 Hz.
+constexpr uint32_t kBeginSettleMs = 20;
+
+}  // namespace
+
 SteamiISM330DL::SteamiISM330DL(TwoWire& wire, uint8_t address) : _wire(wire), _address(address) {}
 
 bool SteamiISM330DL::begin() {
@@ -13,8 +23,12 @@ bool SteamiISM330DL::begin() {
     if (!softReset()) {
         return false;
     }
-    return configureAccel(AccelOdr::HZ_104, AccelScale::G_2) &&
-           configureGyro(GyroOdr::HZ_104, GyroScale::DPS_250);
+    if (!configureAccel(AccelOdr::HZ_104, AccelScale::G_2) ||
+        !configureGyro(GyroOdr::HZ_104, GyroScale::DPS_250)) {
+        return false;
+    }
+    delay(kBeginSettleMs);
+    return true;
 }
 
 uint8_t SteamiISM330DL::deviceId() {

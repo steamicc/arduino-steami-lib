@@ -109,7 +109,7 @@ The driver follows the common STeaMi API conventions.
 | Method | Description |
 |---------|-------------|
 | `SteamiISM330DL(TwoWire&, uint8_t)` | Construct the driver. |
-| `bool begin()` | Initialize the sensor and verify `WHO_AM_I`. |
+| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait 20 ms for the first sample. |
 | `uint8_t deviceId()` | Read the `WHO_AM_I` register. |
 | `bool isConnected()` | Return true if the sensor responds correctly. |
 | `bool softReset()` | Reset the device and reload configuration. |
@@ -142,6 +142,10 @@ Supported full scales
 - ±4 g
 - ±8 g
 - ±16 g
+
+After a change of full scale, the output registers keep the previous sample for one period
+(about 10 ms at 104 Hz), and a read in that window applies the new sensitivity to it. Wait
+two periods before the first read.
 
 ---
 

@@ -8,6 +8,7 @@
 
 #include "SteamiISM330DL.h"
 #include "Wire.h"
+#include "steami_fake_ism330dl.h"
 
 constexpr uint8_t ADDR = ISM330DL_DEFAULT_ADDRESS;
 
@@ -58,7 +59,9 @@ void setUp(void) {
     preloadDefaultMeasurement();
 }
 
-void tearDown(void) {}
+void tearDown(void) {
+    clockHook() = nullptr;
+}
 
 void test_device_id_returns_who_am_i(void) {
     TEST_ASSERT_EQUAL_HEX8(ISM330DL_WHO_AM_I_VALUE, sensor.deviceId());
@@ -76,6 +79,42 @@ void test_is_connected_rejects_wrong_who_am_i(void) {
 void test_begin_rejects_wrong_who_am_i(void) {
     preloadWhoAmI(false);
     TEST_ASSERT_FALSE(sensor.begin());
+}
+
+// The chip keeps its output registers when the MCU restarts and across SW_RESET: a sketch that
+// left it at +-8 g (SteamiAccelerometer, the MicroPython steami layer) leaves a +-8 g sample in
+// OUTX_L_XL..OUTZ_H_XL. The sensor takes its first +-2 g sample one period after begin() turns
+// it on (about 10 ms at 104 Hz). A read before then converts the +-8 g sample with the +-2 g
+// sensitivity: 4096 LSB * 0.061 mg = 0.25 g instead of 1 g, as tests/hardware/test_ism330dl
+// measured on a V1c lying flat.
+void test_begin_waits_for_a_sample_at_the_default_scale(void) {
+    SteamiFakeIsm330dl imu;
+    imu.registers[ISM330DL_REG_CTRL1_XL] = 0x4C;  // 104 Hz, +-8 g, set by the previous sketch
+    imu.setAccelRaw(0, 0, 4096);                  // 1 g at +-8 g
+    Wire.attachDevice(ADDR, &imu);
+
+    // One sample period after the accelerometer is turned on at +-2 g, the sensor replaces the
+    // output registers with a +-2 g sample (16393 LSB is 1 g).
+    constexpr uint32_t samplePeriodMs = 10;
+    bool turnedOn = false;
+    uint32_t turnedOnAt = 0;
+    clockHook() = [&]() {
+        const uint8_t ctrl1 = imu.registers[ISM330DL_REG_CTRL1_XL];
+        if (!turnedOn && ctrl1 == 0x40) {
+            turnedOn = true;
+            turnedOnAt = millis();
+        }
+        if (turnedOn && millis() - turnedOnAt >= samplePeriodMs) {
+            imu.setAccelRaw(0, 0, 16393);
+        }
+    };
+
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_EQUAL_HEX8(0x40, imu.registers[ISM330DL_REG_CTRL1_XL]);
+
+    SteamiISM330DL::Vector3 accel{};
+    TEST_ASSERT_TRUE(sensor.accelerationG(accel));
+    TEST_ASSERT_FLOAT_WITHIN(0.01F, 1.0F, accel.z);
 }
 
 void test_configure_accel_writes_expected_register(void) {
@@ -418,6 +457,7 @@ int main(void) {
     RUN_TEST(test_is_connected_accepts_expected_who_am_i);
     RUN_TEST(test_is_connected_rejects_wrong_who_am_i);
     RUN_TEST(test_begin_rejects_wrong_who_am_i);
+    RUN_TEST(test_begin_waits_for_a_sample_at_the_default_scale);
 
     RUN_TEST(test_configure_accel_writes_expected_register);
     RUN_TEST(test_configure_accel_supports_all_scales);
