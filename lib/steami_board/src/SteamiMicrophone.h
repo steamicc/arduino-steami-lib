@@ -37,7 +37,8 @@ class SteamiMicrophone {
 
     /// Estimated dB SPL of the last completed window, offsets included; NAN when unavailable or
     /// at volume 0. The first call after begin() waits for the first window (at most window() +
-    /// 20 ms), later calls never wait. Calls begin() on first use.
+    /// 20 ms), later calls never wait. Starts the microphone on first use (without probing again a
+    /// microphone that did not answer: only an explicit begin() does).
     float read();
 
     /// dBFS of the same window, never below -120; NAN when unavailable.
@@ -47,8 +48,8 @@ class SteamiMicrophone {
     uint16_t peak();
 
     /// True when a window completed since the last level reading (read(), dbfs(), peak() or
-    /// isLoud(), by any object or through steamiImp34dt05()). Does not consume it. Calls begin() on
-    /// first use, as read().
+    /// isLoud(), by any object or through steamiImp34dt05()). Does not consume it. Starts the
+    /// microphone on first use, as read() (without probing again a microphone that did not answer).
     bool levelReady();
 
     /// Length of the level window, 1 to 4000 ms (100 by default). Does not start the microphone:

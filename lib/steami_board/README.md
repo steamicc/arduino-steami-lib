@@ -439,7 +439,8 @@ their "unavailable" value without any bus traffic and without printing again.
     `nullptr` at once, and `setVolume()` gives `false`, until `end()`,
     `Steami.end()` or an explicit `begin()`, which probes it again.
 * A function that failed is not tried again until the board resets (or
-  `Steami.end()`). After plugging in a battery, reset the board.
+  `Steami.end()`), except the microphone: `end()` of an object or an explicit
+  `begin()` probes it again. After plugging in a battery, reset the board.
 
 ### Heading convention
 
