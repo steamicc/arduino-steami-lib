@@ -106,12 +106,6 @@ class SteamiBoard {
     /// `Steami.config()`.
     SteamiConfig* config();
 
-    /// Former name of config(), kept for one release.
-    [[deprecated("use Steami.config(), which now loads the config on demand")]]
-    SteamiConfig* loadConfig() {
-        return config();
-    }
-
     /// Builds the driver of a chip on the first call and begins it once; the result is cached.
     /// OK or NOT_RESPONDING for the nine I2C chips, NOT_STARTED for the displays and NONE.
     /// Detects the release first when that has not happened.
