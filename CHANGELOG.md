@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.56.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.55.0...v0.56.0) (2026-12-02)
+
+
+### Features
+
+* **daplink_flash:** Add write_csv, sensor_log and config_zone examples. ([#436](https://github.com/steamicc/arduino-steami-lib/issues/436)) ([c534518](https://github.com/steamicc/arduino-steami-lib/commit/c53451810305bbd2cc23ef0ddcc1746b49181311))
+
 # [0.55.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.54.0...v0.55.0) (2026-12-02)
 
 
