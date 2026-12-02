@@ -2,7 +2,10 @@
 //
 // BleTrilateration — estimate 2D position using RSSI trilateration.
 //
-// 3 STeaMi boards run BleBeacon at known positions (cm).
+// 3 STeaMi boards run BleBeacon at known positions (cm). In BleBeacon, set
+// BEACON_NAME to "Beacon_M1", "Beacon_M2" and "Beacon_M3" (one name per
+// board) before uploading: this sketch only looks for those names, not the
+// default "STeaMi-Beacon".
 // This mobile board scans all 3, converts RSSI to distance using the
 // log-distance path loss model, then trilaterates a 2D position.
 //

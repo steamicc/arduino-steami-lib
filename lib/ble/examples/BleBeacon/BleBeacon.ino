@@ -2,19 +2,34 @@
 //
 // BleBeacon — advertise the board name and a live temperature reading.
 //
-// The WSEN-HIDS temperature is encoded as int16 x100 in the manufacturer-
-// specific data field (company ID 0x0059). The beacon is visible from
-// any BLE scanner app (nRF Connect, LightBlue, etc.).
+// The temperature is encoded as int16 x100 in the manufacturer-specific
+// data field (company ID 0x0059). The beacon is visible from any BLE
+// scanner app (nRF Connect, LightBlue, etc.).
 //
-// Wiring: no external hookup needed. The WSEN-HIDS sits on the STeaMi
-// internal I2C bus. Flash and open the serial monitor at 115200 baud.
+// Works on every release: SteamiTemperature reads the BME280 on a V1c and
+// the WSEN-HIDS (then the WSEN-PADS) on a V1a or V1b.
+//
+// Beacon name: BEACON_NAME below sets the advertised name.
+//   - Keep "STeaMi-Beacon" for BleRssiProximity, which looks for that name.
+//   - For BleRssiMapper, BleTrilateration and BleIndoorMap, flash three
+//     boards, changing BEACON_NAME before each upload: "Beacon_M1" on the
+//     first board, "Beacon_M2" on the second, "Beacon_M3" on the third.
+//   - Keep any other name to 29 characters at most: STM32duinoBLE sends it
+//     in the 31-byte scan response and cuts a longer name, which the
+//     receivers would then no longer match.
+//
+// Wiring: no external hookup needed. Flash and open the serial monitor at
+// 115200 baud.
 
 #include <Arduino.h>
 #include <STM32duinoBLE.h>
-#include <SteamiBoard.h>
-#include <SteamiWsenHids.h>
+#include <SteamiTemperature.h>
+#include <math.h>
 
-SteamiWsenHids sensor(Steami.wire());  // the board's internal I2C bus
+// === Configuration ===
+static const char* BEACON_NAME = "STeaMi-Beacon";
+
+SteamiTemperature temperature;
 
 void setup() {
     Serial.begin(115200);
@@ -22,13 +37,14 @@ void setup() {
         ;
 
     // Init sensor
-    if (!sensor.begin()) {
-        Serial.println("WSEN-HIDS not detected — check wiring.");
+    if (!temperature.begin()) {
+        Serial.print("No temperature sensor: ");
+        Serial.println(temperature.error());
         while (true)
             ;
     }
-    sensor.setContinuous(WSEN_HIDS_ODR_1_HZ);
-    Serial.println("WSEN-HIDS ready.");
+    Serial.print("Temperature sensor: ");
+    Serial.println(temperature.chip());
 
     // Init BLE
     if (!BLE.begin()) {
@@ -37,17 +53,24 @@ void setup() {
             ;
     }
 
-    BLE.setLocalName("STeaMi-Beacon");
-    BLE.setDeviceName("STeaMi-Beacon");
+    BLE.setLocalName(BEACON_NAME);
+    BLE.setDeviceName(BEACON_NAME);
     BLE.setAdvertisingInterval(160);  // 100 ms
     BLE.setConnectable(false);
 
-    Serial.println("BLE Beacon ready.");
+    Serial.print("BLE Beacon ready: ");
+    Serial.println(BEACON_NAME);
 }
 
 void loop() {
     // Read temperature and encode as int16 x100
-    float temp = sensor.temperature();
+    float temp = temperature.read();
+    if (isnan(temp)) {
+        Serial.println("Temperature read failed, advertising not updated.");
+        BLE.poll();
+        delay(1000);
+        return;
+    }
     int16_t tempRaw = (int16_t)(temp * 100);
     uint8_t data[2] = {
         (uint8_t)(tempRaw >> 8),    // MSB
