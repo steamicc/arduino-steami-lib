@@ -2,7 +2,11 @@
 //
 // BleRssiMapper — record RSSI measurements at different positions in a room.
 //
-// Place 2-3 STeaMi boards running BleBeacon at known positions.
+// Place 2-3 STeaMi boards running BleBeacon at known positions. In
+// BleBeacon, set BEACON_NAME to "Beacon_M1", "Beacon_M2" (and "Beacon_M3"
+// with a third board), one name per board, before uploading: this sketch
+// only looks for those names (BEACON_NAMES below), not the default
+// "STeaMi-Beacon".
 // Move around the room with this board and send 'r' via Serial to record
 // the current RSSI of all visible beacons as a CSV row.
 // Send 's' to stop and print the full CSV.

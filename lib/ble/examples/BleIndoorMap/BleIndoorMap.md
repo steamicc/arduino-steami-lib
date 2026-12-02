@@ -111,7 +111,8 @@ static const float PATH_LOSS_N[BEACON_COUNT] = { 3.99f,  4.32f,  2.66f};
 
 ### Flashing the Beacons
 
-Each beacon must run the `BleBeacon` firmware with its unique name:
+Each beacon must run the `BleBeacon` example with its unique name. Before
+each upload, set `BEACON_NAME` at the top of `BleBeacon.ino`:
 
 ```
 Beacon_M1 → STeaMi board #1

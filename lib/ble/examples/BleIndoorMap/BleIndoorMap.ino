@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // BleIndoorMap — real-time indoor position display using BLE trilateration.
+//
+// 3 STeaMi boards run BleBeacon at known positions (cm). In BleBeacon, set
+// BEACON_NAME to "Beacon_M1", "Beacon_M2" and "Beacon_M3" (one name per
+// board) before uploading: this sketch only looks for those names, not the
+// default "STeaMi-Beacon". See BleIndoorMap.md for the full activity.
+//
+// Open the serial monitor at 115200 baud.
 
 #include <Arduino.h>
 #include <STM32duinoBLE.h>

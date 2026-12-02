@@ -15,7 +15,7 @@ is not a driver: it only holds example sketches built on the
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`BleBeacon`](examples/BleBeacon/) | Advertise the board name and a live temperature reading, on every release. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blebeacon) |
+| [`BleBeacon`](examples/BleBeacon/) | Advertise the board name and a live temperature reading, on every release. Set `BEACON_NAME` to `Beacon_M1`..`Beacon_M3` for the mapping and trilateration examples. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blebeacon) |
 | [`BleHotCold`](examples/BleHotCold/) | BLE treasure hunt game based on the received signal strength. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blehotcold) |
 | [`BleRssiProximity`](examples/BleRssiProximity/) | Scan for a named BLE beacon and show a proximity gauge on the serial monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blerssiproximity) |
 | [`BleRssiMapper`](examples/BleRssiMapper/) | Record RSSI measurements at different positions in a room. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blerssimapper) |
