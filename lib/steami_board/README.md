@@ -539,7 +539,10 @@ same names as in the MicroPython `steami_config`:
 | `mi` | `o` offset in dB | the IMP34DT05 (microphone): `setLevelOffset()` of the shared driver |
 
 The microphone calibration is applied when the driver starts, by
-`SteamiMicrophone::begin()` or `steamiImp34dt05()`: `Steami.calibrate(SteamiChip::IMP34DT05)`
+`SteamiMicrophone::begin()` or `steamiImp34dt05()`, before the stream starts:
+the config zone takes about half a second to read through the DAPLink bridge,
+longer than the 64 ms buffer of the driver, so a sketch starts with an empty
+buffer and `overruns()` at 0. `Steami.calibrate(SteamiChip::IMP34DT05)`
 called before returns `false` and is tried again then. `setOffset()` of a
 `SteamiMicrophone` adds on top of it. `Steami.end()` sets the driver offset
 back to 0. A `mi` entry without a numeric `o` is ignored. The

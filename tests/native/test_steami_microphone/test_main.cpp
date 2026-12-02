@@ -878,6 +878,35 @@ void test_accessor_applies_calibration(void) {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, driver->levelOffset());
 }
 
+// The stored calibration comes from the config zone through the DAPLink bridge, which takes far
+// longer than the ring holds (64 ms): read before the stream starts, a sketch gets an empty ring
+// and no lost sample.
+void test_accessor_starts_with_an_empty_ring(void) {
+    storeConfig("{\"rev\":131,\"mi\":{\"o\":2.5}}");
+    feedFromStart();
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    TEST_ASSERT_TRUE(Steami.calibrated(SteamiChip::IMP34DT05));
+    TEST_ASSERT_EQUAL_FLOAT(2.5f, driver->levelOffset());
+    TEST_ASSERT_EQUAL_UINT32(0, driver->overruns());
+    TEST_ASSERT_EQUAL_UINT32(0, driver->available());
+}
+
+void test_begin_starts_with_an_empty_ring(void) {
+    storeConfig("{\"rev\":131,\"mi\":{\"o\":2.5}}");
+    feedFromStart();
+    // A forced release reads no config to detect the board: begin() reads it for the calibration.
+    TEST_ASSERT_TRUE(Steami.begin(SteamiRelease::V1C));
+    SteamiMicrophone mic;  // on Steami, as the accessor that gives the driver back
+    TEST_ASSERT_TRUE(mic.begin());
+    TEST_ASSERT_TRUE(Steami.calibrated(SteamiChip::IMP34DT05));
+    SteamiIMP34DT05* driver = steamiImp34dt05();
+    TEST_ASSERT_NOT_NULL(driver);
+    TEST_ASSERT_EQUAL_FLOAT(2.5f, driver->levelOffset());
+    TEST_ASSERT_EQUAL_UINT32(0, driver->overruns());
+    TEST_ASSERT_EQUAL_UINT32(0, driver->available());
+}
+
 void test_frequency_threshold_includes_the_stored_offset(void) {
     storeConfig("{\"mi\":{\"o\":1.0}}");
     feedFromStart();
@@ -929,6 +958,8 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_calibrate_malformed_entry_leaves_offset_zero);
     RUN_TEST(test_calibrate_before_probe_is_retried);
     RUN_TEST(test_accessor_applies_calibration);
+    RUN_TEST(test_accessor_starts_with_an_empty_ring);
+    RUN_TEST(test_begin_starts_with_an_empty_ring);
     RUN_TEST(test_frequency_threshold_includes_the_stored_offset);
     return UNITY_END();
 }
