@@ -39,6 +39,12 @@ SteamiWsenHids sensor;
 // output registers when STATUS is polled, so output registers that were
 // not refreshed by a conversion hold stale data. With `dead` set, no
 // conversion ever completes. Every write is logged, in order.
+//
+// With `keepsUnreadFlags` set, the model follows the datasheet more
+// closely: H_DA and T_DA stay at 1 until H_OUT_H and T_OUT_H are read,
+// also in power-down, and a conversion completes every third STATUS read
+// only. An unread sample then looks ready to a driver that does not read
+// the outputs first (micropython-steami-lib#508).
 class LatchedHids : public I2CDevice {
    public:
     struct Write {
@@ -49,6 +55,7 @@ class LatchedHids : public I2CDevice {
     std::map<uint8_t, uint8_t> regs;
     std::vector<Write> writes;
     bool dead = false;
+    bool keepsUnreadFlags = false;
 
     // Start from the WHO_AM_I and calibration preloaded in the Wire
     // register map, with stale (zero) output registers and STATUS.
@@ -120,6 +127,12 @@ class LatchedHids : public I2CDevice {
                 convertIfRunning();
             }
             out.push_back(regs[reg]);
+            if (keepsUnreadFlags && reg == WSEN_HIDS_REG_HUMIDITY_OUT_L + 1) {
+                regs[WSEN_HIDS_REG_STATUS] &= static_cast<uint8_t>(~WSEN_HIDS_STATUS_H_DA);
+            }
+            if (keepsUnreadFlags && reg == WSEN_HIDS_REG_TEMP_OUT_L + 1) {
+                regs[WSEN_HIDS_REG_STATUS] &= static_cast<uint8_t>(~WSEN_HIDS_STATUS_T_DA);
+            }
         }
         return out;
     }
@@ -127,9 +140,15 @@ class LatchedHids : public I2CDevice {
    private:
     void convertIfRunning() {
         if (dead || !continuous()) {
-            regs[WSEN_HIDS_REG_STATUS] = 0;
+            if (!keepsUnreadFlags) {
+                regs[WSEN_HIDS_REG_STATUS] = 0;
+            }
             return;
         }
+        if (keepsUnreadFlags && ++_polls < 3) {
+            return;
+        }
+        _polls = 0;
         regs[WSEN_HIDS_REG_HUMIDITY_OUT_L] = _humRaw & 0xFF;
         regs[WSEN_HIDS_REG_HUMIDITY_OUT_L + 1] = (_humRaw >> 8) & 0xFF;
         regs[WSEN_HIDS_REG_TEMP_OUT_L] = _tempRaw & 0xFF;
@@ -138,6 +157,7 @@ class LatchedHids : public I2CDevice {
     }
 
     uint8_t _pointer = 0;
+    int _polls = 0;
     int16_t _tempRaw = 0;
     int16_t _humRaw = 0;
 };
@@ -152,6 +172,25 @@ static void beginOnLatchedChip(float tempC = 23.0f, float humidityPct = 40.0f) {
     Wire.attachDevice(ADDR, &chip);
     TEST_ASSERT_TRUE(sensor.begin());
     chip.writes.clear();
+}
+
+// begin() on the stricter chip model, then leave one sample at tempC
+// unread and power the chip down, as a sketch that stops reading after
+// setContinuous() and then calls powerOff() would.
+static void leaveUnreadSample(float tempC) {
+    chip = LatchedHids();
+    chip.loadFrom(Wire);
+    chip.keepsUnreadFlags = true;
+    chip.stage(tempC, 40.0f);
+    Wire.attachDevice(ADDR, &chip);
+    TEST_ASSERT_TRUE(sensor.begin());
+    sensor.setContinuous(WSEN_HIDS_ODR_1_HZ);
+    bool ready = false;
+    for (int i = 0; i < 3 && !ready; ++i) {
+        ready = sensor.dataReady();
+    }
+    TEST_ASSERT_TRUE(ready);
+    sensor.powerOff();
 }
 
 void setUp(void) {
@@ -595,6 +634,54 @@ void test_read_takes_new_sample_after_power_on(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 40.0f, r.humidity);
 }
 
+// A sample left unread keeps H_DA and T_DA at 1. readOneShot() must not
+// take it as new: it reads the outputs first to clear the flags, as
+// _acquire() in the MicroPython driver (micropython-steami-lib#508).
+void test_read_one_shot_after_unread_sample(void) {
+    leaveUnreadSample(20.0f);
+    chip.stage(30.0f, 40.0f);
+
+    auto r = sensor.readOneShot();
+
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 30.0f, r.temperature);
+}
+
+// Same for read() when no conversion is running.
+void test_read_after_unread_sample(void) {
+    leaveUnreadSample(20.0f);
+    chip.stage(30.0f, 40.0f);
+
+    auto r = sensor.read();
+
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 30.0f, r.temperature);
+}
+
+// An MCU reset does not power-cycle the chip: begin() must not keep the
+// continuous ODR of the previous sketch, as MicroPython writes CTRL_1 = 0.
+void test_begin_clears_ctrl1_odr(void) {
+    Wire.setRegister(ADDR, WSEN_HIDS_REG_CTRL1,
+                     WSEN_HIDS_CTRL1_PD | WSEN_HIDS_CTRL1_BDU | WSEN_HIDS_ODR_1_HZ);
+
+    sensor.begin();
+
+    TEST_ASSERT_EQUAL_HEX8(WSEN_HIDS_CTRL1_BDU, Wire.getRegister(ADDR, WSEN_HIDS_REG_CTRL1));
+}
+
+// Previous sketch left the chip in continuous mode at 1 Hz with a sample
+// unread: begin(), powerOn() then read() must still take a new sample.
+void test_read_after_begin_ignores_previous_sketch(void) {
+    leaveUnreadSample(20.0f);
+    sensor.setContinuous(WSEN_HIDS_ODR_1_HZ);
+    chip.stage(30.0f, 40.0f);
+    sensor = SteamiWsenHids();
+
+    TEST_ASSERT_TRUE(sensor.begin());
+    sensor.powerOn();
+    auto r = sensor.read();
+
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 30.0f, r.temperature);
+}
+
 // enable_heater() of the MicroPython driver: CTRL2 bit 1, other bits kept.
 void test_enable_heater_drives_ctrl2_bit_1(void) {
     sensor.begin();
@@ -672,6 +759,10 @@ int main(void) {
     RUN_TEST(test_read_one_shot_keeps_heater);
     RUN_TEST(test_read_takes_new_sample_in_one_shot_mode);
     RUN_TEST(test_read_takes_new_sample_after_power_on);
+    RUN_TEST(test_read_one_shot_after_unread_sample);
+    RUN_TEST(test_read_after_unread_sample);
+    RUN_TEST(test_begin_clears_ctrl1_odr);
+    RUN_TEST(test_read_after_begin_ignores_previous_sketch);
     RUN_TEST(test_enable_heater_drives_ctrl2_bit_1);
     RUN_TEST(test_enable_heater_defaults_to_on_and_keeps_other_bits);
     RUN_TEST(test_trigger_one_shot_keeps_heater);

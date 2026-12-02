@@ -11,16 +11,18 @@ bool SteamiWsenHids::begin() {
         return false;
     }
     // The chip lives on its own VDD rail on the STeaMi — an MCU reset
-    // does NOT power-cycle it. Force AV_CONF and CTRL2 to defaults so
-    // we don't inherit max-averaging or a latched ONE_SHOT bit from
-    // whatever sketch ran previously.
+    // does NOT power-cycle it. Force AV_CONF, CTRL2 and CTRL1 to defaults
+    // so we don't inherit max-averaging, a latched ONE_SHOT bit, the
+    // heater or a running continuous mode from whatever sketch ran
+    // previously. CTRL1 leaves the part in power-down with ODR = 00 (only
+    // BDU as configured), as the MicroPython driver writes CTRL_1 = 0.
+    // Measurement methods auto-trigger on demand; users that want
+    // streaming call setContinuous().
     writeReg(WSEN_HIDS_REG_AV_CONF, WSEN_HIDS_AV_CONF_DEFAULT);
     writeReg(WSEN_HIDS_REG_CTRL2, 0x00);
+    writeReg(WSEN_HIDS_REG_CTRL1, _bdu);
 
     loadCalibration();
-    // Leave the part powered down after detection. Measurement methods
-    // auto-trigger on demand; users that want streaming call setContinuous().
-    powerOff();
     return true;
 }
 
@@ -84,6 +86,9 @@ SteamiWsenHids::ReadResult SteamiWsenHids::read() {
         // nothing on the STeaMi V1a/V1b (steamicc/micropython-steami-lib#425).
         // 12.5 Hz keeps the first-sample latency under ~80 ms, and the
         // chip stays awake so the next reads are immediate.
+        // Reading the outputs first clears H_DA and T_DA: a sample left
+        // unread (continuous mode, then powerOff()) is not taken as new.
+        readOutputs();
         setContinuous(WSEN_HIDS_ODR_12_5_HZ);
         if (!waitForDataReady()) {
             // Device never reported fresh data — bus issue or missing
@@ -147,6 +152,9 @@ SteamiWsenHids::ReadResult SteamiWsenHids::readOneShot() {
     // used: it converts nothing on the STeaMi V1a/V1b (#425). Same flow as
     // read_one_shot() in the MicroPython driver.
     uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
+    // Reading the outputs clears H_DA and T_DA: a sample left unread
+    // (continuous mode, triggerOneShot()) is not taken as new.
+    readOutputs();
     setContinuous(WSEN_HIDS_ODR_12_5_HZ);
     ReadResult result = {NAN, NAN};
     if (waitForDataReady()) {
