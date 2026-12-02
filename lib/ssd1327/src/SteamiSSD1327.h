@@ -28,6 +28,10 @@ class SSD1327 {
     void contrast(uint8_t contrast);
     void rotate(bool rotate);
     void invert(bool invert);
+    // Load a custom grayscale table: the pulse widths of levels 1 to 15, in
+    // increasing order (level 0 has none). linearLookup() restores the default.
+    void lookup(const uint8_t table[15]);
+    void linearLookup();
     void powerOff();
     void powerOn();
 

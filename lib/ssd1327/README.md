@@ -157,6 +157,8 @@ Colors are 4-bit grayscale values: `0` = black, `15` = white.
 | `void contrast(uint8_t contrast)` | Set display contrast from `0` to `255`. |
 | `void invert(bool invert)` | Use SSD1327 normal or inverse display mode. `true` = inverted, `false` = normal. |
 | `void rotate(bool rotate)` | Rotate display orientation. `true` = 180°, `false` = normal. |
+| `void lookup(const uint8_t table[15])` | Load a custom grayscale table (command `0xB8`): the pulse widths of gray levels 1 to 15, in increasing order. Level 0 has none. The framebuffer is unchanged: the new table applies to what is already on screen. |
+| `void linearLookup()` | Go back to the default linear grayscale table (command `0xB9`). |
 
 ## Register constants
 

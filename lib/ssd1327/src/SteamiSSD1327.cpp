@@ -137,6 +137,19 @@ void SSD1327::invert(bool invert) {
     writeCmd(invert ? SET_DISP_MODE_INVERSE : SET_DISP_MODE_NORMAL);
 }
 
+void SSD1327::lookup(const uint8_t table[15]) {
+    // The 15 values are parameters of the command: they go out in command
+    // mode, like every SSD1327 command parameter.
+    writeCmd(SET_GRAYSCALE_TABLE);
+    for (uint8_t i = 0; i < 15; i++) {
+        writeCmd(table[i]);
+    }
+}
+
+void SSD1327::linearLookup() {
+    writeCmd(SET_GRAYSCALE_LINEAR);
+}
+
 void SSD1327::show() {
     writeCmd(SET_COL_ADDR);
     writeCmd(_colAddr[0]);
