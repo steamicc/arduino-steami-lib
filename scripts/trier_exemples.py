@@ -40,7 +40,8 @@ import re
 import sys
 from pathlib import Path
 
-# The extensions arduino-cli compiles in a sketch (and the headers they use).
+# The source and header files of a sketch (the same list as the copy filter of
+# compile-package-examples.sh; arduino-cli 1.6.0 itself ignores .hxx and .s).
 SOURCE_SUFFIXES = frozenset(
     {".ino", ".pde", ".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".S", ".s"}
     | {".tpp", ".ipp"}

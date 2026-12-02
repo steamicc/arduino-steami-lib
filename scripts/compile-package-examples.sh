@@ -152,8 +152,10 @@ cpu_model="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>
     head -n 1 || true)"
 echo "Build host: $cpus CPU, ${cpu_model:-unknown model}"
 
-# The files of a sketch that arduino-cli compiles (find expression); every
-# other file stays out of the sketch folder (see above).
+# The source and header files of a sketch (find expression); every other
+# file stays out of the sketch folder (see above). The list is a little wider
+# than what arduino-cli 1.6.0 compiles: it ignores .hxx and .s, so they never
+# reach its additionalFiles and copying them changes no binary.
 compiled_files=(
     -name '*.ino' -o -name '*.pde'
     -o -name '*.h' -o -name '*.hh' -o -name '*.hpp' -o -name '*.hxx'

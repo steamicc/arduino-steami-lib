@@ -87,7 +87,8 @@ class TrierExemplesTest(unittest.TestCase):
         self.assertEqual(trier.include_key(sketch, headers), ("A.h",))
 
     def test_cle_sans_doublon_et_sources_annexes(self):
-        headers = self.headers("A.h", "B.h")
+        # C.h is a library header: only skipping notes.md keeps it out of the key.
+        headers = self.headers("A.h", "B.h", "C.h")
         sketch = self.sketch(
             "A/x",
             "#include <A.h>\n",
