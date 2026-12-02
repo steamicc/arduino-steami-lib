@@ -102,10 +102,10 @@ make capture-steami_board/BoardInfo DURATION=30
 | `SteamiRelease release()` | The release (`UNKNOWN`, `V1A`, `V1B`, `V1AB`, `V1C`); detects it on the first call. |
 | `const char* releaseName()` | `"V1a"`, `"V1b"`, `"V1a/V1b"`, `"V1c"` or `"unknown"`. |
 | `bool isV1c()` / `bool isV1ab()` | Release tests. `isV1ab()` is true for V1a, V1b and V1a/V1b. |
-| `SteamiOrigin origin()` | Where the release comes from. |
-| `int32_t revision()` | Revision code read from the config zone, `-1` when none. |
-| `bool isPrototype()` | Valid revision with schematic index 0. |
-| `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none. |
+| `SteamiOrigin origin()` | Where the release comes from; detects it on the first call. |
+| `int32_t revision()` | Revision code read from the config zone, even when it is not valid; `-1` when none was read (no config zone, no revision in it, release forced before any detection). Detects the release on the first call. |
+| `bool isPrototype()` | Valid revision with schematic index 0; detects the release on the first call. |
+| `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none; detects the release on the first call. |
 | `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `BATTERY`, `BUTTONS`, `SCREEN`). |
 | `SteamiConfig* config()` | The board config, non-null only after it was loaded during detection. |
 | `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |

@@ -316,6 +316,41 @@ static void test_config_130_is_a_prototype(void) {
     TEST_ASSERT_EQUAL_UINT8(0, board.schematicIndex());
 }
 
+// As MicroPython: each of the four revision accessors detects the release when it is the first
+// call, instead of returning the values of an undetected board.
+static void test_revision_accessors_detect_on_first_call(void) {
+    attachFirmware();
+    fw.store("{\"rev\":131}");
+    TEST_ASSERT_EQUAL_UINT8(1, board.schematicIndex());
+    TEST_ASSERT_TRUE(board.origin() == SteamiOrigin::CONFIG);
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("revision 131)"));
+
+    restart();
+    attachFirmware();
+    fw.store("{\"rev\":130}");
+    TEST_ASSERT_TRUE(board.isPrototype());
+
+    restart();
+    attachFirmware();
+    fw.store("{\"rev\":131}");
+    TEST_ASSERT_EQUAL_INT32(131, board.revision());
+
+    restart();
+    attachFirmware();
+    fw.store("{\"rev\":131}");
+    TEST_ASSERT_TRUE(board.origin() == SteamiOrigin::CONFIG);
+    TEST_ASSERT_EQUAL_INT32(131, board.revision());
+
+    // A release forced before any detection reads no config: no revision.
+    restart();
+    attachFirmware();
+    fw.store("{\"rev\":131}");
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    TEST_ASSERT_EQUAL_INT32(-1, board.revision());
+    TEST_ASSERT_EQUAL_UINT8(0xFF, board.schematicIndex());
+    TEST_ASSERT_TRUE(board.origin() == SteamiOrigin::FORCED_RUNTIME);
+}
+
 static void test_invalid_revision_reports_e02_and_probes(void) {
     attachFirmware();
     fw.store("{\"rev\":3}");
@@ -325,6 +360,8 @@ static void test_invalid_revision_reports_e02_and_probes(void) {
     TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E02)"));
     TEST_ASSERT_FALSE(board.isPrototype());
     TEST_ASSERT_EQUAL_UINT8(0xFF, board.schematicIndex());
+    // revision() is the code read, valid or not; schematicIndex() tells an invalid one.
+    TEST_ASSERT_EQUAL_INT32(3, board.revision());
 
     restart();
     attachFirmware();
@@ -1041,6 +1078,7 @@ int main(void) {
     RUN_TEST(test_lazy_slot_builds_once_and_resets);
     RUN_TEST(test_config_131_gives_v1c_without_probing);
     RUN_TEST(test_config_130_is_a_prototype);
+    RUN_TEST(test_revision_accessors_detect_on_first_call);
     RUN_TEST(test_invalid_revision_reports_e02_and_probes);
     RUN_TEST(test_missing_revision_probes_silently);
     RUN_TEST(test_legacy_firmware_never_gets_a_config_command);
