@@ -66,10 +66,12 @@ bool SteamiLIS2MDL::begin() {
 //--------------------------------------------------------
 
 void SteamiLIS2MDL::setMode(const char* mode) {
+    // "idle" is the name getMode() returns and MicroPython set_mode() takes; "powerdown" is
+    // its former Arduino spelling, kept as a synonym.
     uint8_t md = 0b00;
     if (strcmp(mode, "single") == 0) {
         md = 0b01;
-    } else if (strcmp(mode, "powerdown") == 0) {
+    } else if (strcmp(mode, "idle") == 0 || strcmp(mode, "powerdown") == 0) {
         md = 0b11;
     }
 
@@ -143,6 +145,7 @@ void SteamiLIS2MDL::setLowPass(bool enabled) {
 }
 
 void SteamiLIS2MDL::setOffsetCancellation(bool enabled, bool oneShot) {
+    // OFF_CANC (bit1), OFF_CANC_ONE_SHOT (bit4)
     uint8_t reg = readReg(LIS2MDL_CFG_REG_B);
     if (enabled) {
         reg |= 1 << 1;
@@ -150,9 +153,9 @@ void SteamiLIS2MDL::setOffsetCancellation(bool enabled, bool oneShot) {
         reg &= ~(1 << 1);
     }
     if (oneShot) {
-        reg |= 1 << 2;
+        reg |= 1 << 4;
     } else {
-        reg &= ~(1 << 2);
+        reg &= ~(1 << 4);
     }
     writeReg(LIS2MDL_CFG_REG_B, reg);
 }

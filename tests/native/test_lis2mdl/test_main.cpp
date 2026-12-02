@@ -292,6 +292,7 @@ void test_float_readings_are_nan_on_bus_error(void) {
     const CalibratedField cal = sensor.calibratedField();
     TEST_ASSERT_TRUE(isnan(cal.x) && isnan(cal.y) && isnan(cal.z));
     TEST_ASSERT_TRUE(isnan(sensor.magnitudeUt()));
+    TEST_ASSERT_TRUE(isnan(sensor.readAll().tempC));
 }
 
 void test_heading_flat_only_is_nan_on_bus_error(void) {
@@ -585,14 +586,16 @@ void test_set_low_pass_sets_bit0_cfg_reg_b(void) {
 }
 
 void test_set_offset_cancellation_sets_bits_cfg_reg_b(void) {
+    // CFG_REG_B: OFF_CANC is bit 1, OFF_CANC_ONE_SHOT bit 4; bit 2 (Set_FREQ) is not set.
     sensor.begin();
     sensor.setOffsetCancellation(true, false);
-    uint8_t cfgB = Wire.getRegister(ADDR, LIS2MDL_CFG_REG_B);
-    TEST_ASSERT_EQUAL_HEX8(0b10, cfgB & 0b110);
+    TEST_ASSERT_EQUAL_HEX8(0x02, Wire.getRegister(ADDR, LIS2MDL_CFG_REG_B));
 
     sensor.setOffsetCancellation(true, true);
-    cfgB = Wire.getRegister(ADDR, LIS2MDL_CFG_REG_B);
-    TEST_ASSERT_EQUAL_HEX8(0b110, cfgB & 0b110);
+    TEST_ASSERT_EQUAL_HEX8(0x12, Wire.getRegister(ADDR, LIS2MDL_CFG_REG_B));
+
+    sensor.setOffsetCancellation(false, false);
+    TEST_ASSERT_EQUAL_HEX8(0x00, Wire.getRegister(ADDR, LIS2MDL_CFG_REG_B));
 }
 
 void test_set_bdu_sets_bit4_cfg_reg_c(void) {
@@ -998,6 +1001,16 @@ void test_is_idle_returns_true_when_md_bits_are_11(void) {
     TEST_ASSERT_TRUE(sensor.isIdle());
 }
 
+void test_set_mode_idle_matches_get_mode(void) {
+    // "idle" is the name getMode() returns and the one MicroPython set_mode() takes.
+    sensor.begin();
+    sensor.setMode("idle");
+    TEST_ASSERT_EQUAL_HEX8(0b11, Wire.getRegister(ADDR, LIS2MDL_CFG_REG_A) & 0b11);
+    TEST_ASSERT_TRUE(sensor.isIdle());
+    sensor.setMode(sensor.getMode());
+    TEST_ASSERT_EQUAL_STRING("idle", sensor.getMode());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -1073,5 +1086,6 @@ int main(void) {
     RUN_TEST(test_reboot_writes_bit6_cfg_reg_a);
     RUN_TEST(test_get_mode_returns_correct_string);
     RUN_TEST(test_is_idle_returns_true_when_md_bits_are_11);
+    RUN_TEST(test_set_mode_idle_matches_get_mode);
     return UNITY_END();
 }
