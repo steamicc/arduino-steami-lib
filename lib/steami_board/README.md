@@ -386,9 +386,14 @@ their "unavailable" value without any bus traffic and without printing again.
   made before the call, the latched taps included, and returns `NONE` after
   the timeout.
 * `SteamiMicrophone`: every object shares one `SteamiIMP34DT05` driver, which
-  `steamiImp34dt05()` returns too (started; `nullptr` when the microphone sends
-  no sound). The microphone is not on the I2C bus: `printInfo()` does not list
-  it and `Steami.claim()` does not serve it.
+  `steamiImp34dt05()` returns too (started, or started again when it was
+  stopped; `nullptr` when the microphone sends no sound). The microphone is not
+  on the I2C bus: `printInfo()` does not list it and `Steami.claim()` does not
+  serve it. `begin()`, or the first reading (`read()`, `dbfs()`, `peak()`,
+  `isLoud()`, `levelReady()`, `frequency()`, `readInto()`), starts the driver;
+  the settings (`setWindow()`, `setVolume()`, `window()`, `volume()`) never
+  do: they are kept and applied at each start, also after `end()` and
+  `Steami.end()`.
   * `read()` estimates dB SPL from the datasheet sensitivity (-26 dBFS at
     94 dB SPL) and the volume: `dbfs() - 20 * log10(2 * volume) + 26 + 94`,
     plus the driver offset and `setOffset()`. The driver offset is the `mi`
@@ -410,6 +415,11 @@ their "unavailable" value without any bus traffic and without printing again.
     not.
   * `setOffset(db)` adds to the `read()` of this object only; the window and
     the volume are settings of the shared driver.
+  * A new volume applies from the next window: `setVolume()` drops the window
+    in progress, so that no window mixes two gains, and the last completed
+    window keeps the volume it was measured at (`read()` right after
+    `setVolume()` gives the same value as before it). Setting the same volume
+    again changes nothing.
   * `frequency(minDb = 50.0f)` records 512 new samples (it blocks about
     35 ms) and returns the strongest frequency, about 1 % accurate (the clock
     is the internal HSI oscillator), or `NAN` when those samples read below
@@ -422,9 +432,15 @@ their "unavailable" value without any bus traffic and without printing again.
     `NOT_RESPONDING`. After `powerOff()` or `end()` made
     through `steamiImp34dt05()`, the readings give `NAN`, `0` or `false`
     without restarting it, until the next `begin()`. `Steami.end()` stops the
-    microphone too, and `begin()` starts it again.
+    microphone too, and `begin()` starts it again. After `end()` of an
+    object, its next reading starts it again.
+  * A microphone that did not answer (`E10`) is not probed again by the other
+    objects nor by `steamiImp34dt05()`: they give `NOT_RESPONDING` and
+    `nullptr` at once, and `setVolume()` gives `false`, until `end()`,
+    `Steami.end()` or an explicit `begin()`, which probes it again.
 * A function that failed is not tried again until the board resets (or
-  `Steami.end()`). After plugging in a battery, reset the board.
+  `Steami.end()`), except the microphone: `end()` of an object or an explicit
+  `begin()` probes it again. After plugging in a battery, reset the board.
 
 ### Heading convention
 

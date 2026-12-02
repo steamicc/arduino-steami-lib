@@ -91,6 +91,10 @@ class SteamiIMP34DT05 {
     // Digital gain: 0 mutes, v multiplies the signal by 2 * v
     // (IMP34DT05_VOLUME_MAX = 6). Default IMP34DT05_VOLUME_DEFAULT (5,
     // +20 dB), as in ST's examples. Returns false when out of range.
+    // While running, a new volume drops the level window in progress (no
+    // window mixes two gains); the last completed window keeps the volume
+    // it was measured at, which levelDbSpl() uses. The same volume again
+    // changes nothing.
     bool setVolume(uint8_t volume);
     uint8_t volume() const;
 
@@ -116,9 +120,9 @@ class SteamiIMP34DT05 {
     float levelDbfs();
 
     // Sound pressure level estimated from the datasheet sensitivity
-    // (-26 dBFS at 94 dB SPL) and the volume, plus setLevelOffset().
-    // Uncalibrated: compare with a sound level meter and set the offset.
-    // NAN at volume 0.
+    // (-26 dBFS at 94 dB SPL) and the volume the window was measured at,
+    // plus setLevelOffset(). Uncalibrated: compare with a sound level
+    // meter and set the offset. NAN at volume 0.
     float levelDbSpl();
 
     // The four values above from the same window, at once.
@@ -143,8 +147,9 @@ class SteamiIMP34DT05 {
     // of the slots whose data line toggles, the one with the lowest
     // filtered energy (the other edge reads an undriven line, which gives
     // either a copy of the stream or noise far louder than a microphone).
-    // setSlot(0 or 1) forces a slot at once; setSlot(IMP34DT05_SLOT_AUTO)
-    // makes the next begin() or powerOn() detect the slot again.
+    // setSlot(0 or 1) forces a slot at once (a new slot drops the level
+    // window in progress); setSlot(IMP34DT05_SLOT_AUTO) makes the next
+    // begin() or powerOn() detect the slot again.
     bool setSlot(uint8_t slot);
     uint8_t slot() const;
 
@@ -224,10 +229,12 @@ class SteamiIMP34DT05 {
     uint64_t _accSquares = 0;
     uint32_t _accCount = 0;
     uint16_t _accPeak = 0;
+    uint8_t _accVolume = IMP34DT05_VOLUME_DEFAULT;  // volume of the window in progress
 
     // Last completed window.
     volatile float _meanSquare = 0.0f;
     volatile uint16_t _windowPeak = 0;
+    volatile uint8_t _windowVolume = IMP34DT05_VOLUME_DEFAULT;  // volume it was measured at
     volatile bool _levelValid = false;
     volatile bool _levelReady = false;
     float _levelOffset = 0.0f;
@@ -241,6 +248,7 @@ class SteamiIMP34DT05 {
     void detectSlot(const uint8_t* data, size_t perSlot, uint32_t detectBlock);
     void resetStream();
     void resetLevel();
+    void abandonWindow();
     void publish(const int16_t* samples, size_t count);
-    float dbSplFromDbfs(float dbfs) const;
+    float dbSplFromDbfs(float dbfs, uint8_t volume) const;
 };

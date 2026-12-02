@@ -335,6 +335,7 @@ void SteamiIMP34DT05::publish(const int16_t* samples, size_t count) {
         if (++accCount >= windowSamples) {
             _meanSquare = static_cast<float>(accSquares) / static_cast<float>(accCount);
             _windowPeak = accPeak;
+            _windowVolume = _accVolume;
             _levelValid = true;
             _levelReady = true;
             accSquares = 0;
@@ -398,7 +399,15 @@ void SteamiIMP34DT05::resetStream() {
 
 bool SteamiIMP34DT05::setVolume(uint8_t volume) {
     IrqGuard guard;
-    return _filter.setVolume(volume);
+    if (!_filter.setVolume(volume)) {
+        return false;
+    }
+    if (volume != _accVolume) {
+        // The samples of the window in progress were filtered at the old gain.
+        _accVolume = volume;
+        abandonWindow();
+    }
+    return true;
 }
 
 uint8_t SteamiIMP34DT05::volume() const {
@@ -416,6 +425,12 @@ void SteamiIMP34DT05::setLevelWindowMs(uint16_t windowMs) {
     IrqGuard guard;
     _windowMs = windowMs;
     _windowSamples = static_cast<uint32_t>(windowMs) * (IMP34DT05_SAMPLE_RATE_16K / 1000);
+    abandonWindow();
+}
+
+// Drops the window in progress; the last completed window is kept. Called with the interrupt
+// masked.
+void SteamiIMP34DT05::abandonWindow() {
     _accSquares = 0;
     _accCount = 0;
     _accPeak = 0;
@@ -427,9 +442,8 @@ uint16_t SteamiIMP34DT05::levelWindowMs() const {
 
 void SteamiIMP34DT05::resetLevel() {
     IrqGuard guard;
-    _accSquares = 0;
-    _accCount = 0;
-    _accPeak = 0;
+    abandonWindow();
+    _accVolume = _filter.volume();
     _meanSquare = 0.0f;
     _windowPeak = 0;
     _levelValid = false;
@@ -443,11 +457,13 @@ bool SteamiIMP34DT05::levelReady() const {
 SteamiIMP34DT05::LevelResult SteamiIMP34DT05::level() {
     float meanSquare;
     uint16_t peak;
+    uint8_t volume;
     bool valid;
     {
         IrqGuard guard;
         meanSquare = _meanSquare;
         peak = _windowPeak;
+        volume = _windowVolume;
         valid = _levelValid;
         _levelReady = false;
     }
@@ -463,7 +479,7 @@ SteamiIMP34DT05::LevelResult SteamiIMP34DT05::level() {
     result.rms = sqrtf(meanSquare);
     result.peak = peak;
     result.dbfs = rmsToDbfs(result.rms);
-    result.dbSpl = dbSplFromDbfs(result.dbfs);
+    result.dbSpl = dbSplFromDbfs(result.dbfs, volume);
     return result;
 }
 
@@ -491,8 +507,8 @@ float SteamiIMP34DT05::levelOffset() const {
     return _levelOffset;
 }
 
-float SteamiIMP34DT05::dbSplFromDbfs(float dbfs) const {
-    return dbfsToDbSpl(dbfs, _filter.volume()) + _levelOffset;
+float SteamiIMP34DT05::dbSplFromDbfs(float dbfs, uint8_t volume) const {
+    return dbfsToDbSpl(dbfs, volume) + _levelOffset;
 }
 
 // --- Frequency ---------------------------------------------------------------
@@ -539,6 +555,7 @@ bool SteamiIMP34DT05::setSlot(uint8_t slot) {
         _slot = slot;
         _filter.reset();
         _settleBlocks = IMP34DT05_SETTLE_BLOCKS;
+        abandonWindow();  // no window mixes the samples of two slots
     }
     _slotLocked = true;
     _streamAlive = true;
