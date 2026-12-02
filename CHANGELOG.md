@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.57.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.56.0...v0.57.0) (2026-12-02)
+
+
+### Features
+
+* **ssd1327:** Add lookup() and port the five MicroPython-only examples. ([#438](https://github.com/steamicc/arduino-steami-lib/issues/438)) ([b5f1763](https://github.com/steamicc/arduino-steami-lib/commit/b5f1763f59ac3ad7babd34b87187fc524b30d758))
+
 # [0.56.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.55.0...v0.56.0) (2026-12-02)
 
 
