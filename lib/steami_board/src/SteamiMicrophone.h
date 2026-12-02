@@ -92,5 +92,7 @@ class SteamiMicrophone {
 
 /// The shared driver, started (and calibrated) on first use, and started again when it was stopped;
 /// nullptr when no PDM stream comes back from the microphone, then without a new probe until
-/// end(), Steami.end() or an explicit begin(). The same driver as every SteamiMicrophone.
+/// end(), Steami.end() or an explicit begin(). The same driver as every SteamiMicrophone. The
+/// calibration is read before the stream starts: a driver it starts has an empty buffer and
+/// overruns() at 0.
 SteamiIMP34DT05* steamiImp34dt05();

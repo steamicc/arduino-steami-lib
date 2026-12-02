@@ -44,13 +44,18 @@ void setMicrophoneOffset(float db) {
     driver().setLevelOffset(db);
 }
 
-// Registers the hooks on `board`, then starts the shared driver when it is not running, unless
-// it already failed. True when the driver runs.
+// Registers the hooks on `board`, applies the stored calibration, then starts the shared driver
+// when it is not running, unless it already failed. True when the driver runs.
 bool microphoneProbe(SteamiBoard& board) {
     board.attachMicrophone(&stopMicrophone, &setMicrophoneOffset);  // end() forgets a failure
     if (gFailed) {
         return false;
     }
+    // The calibration first: the config zone comes through the DAPLink bridge (about 0.5 s on a
+    // board whose zone is written), far longer than the ring holds (64 ms). Read while the stream
+    // runs, it would hand the sketch a full ring and thousands of overruns(). Done once per board:
+    // the next probes, and SteamiHandle::begin() after this one, find it applied.
+    board.calibrate(SteamiChip::IMP34DT05);
     SteamiIMP34DT05& mic = driver();
     if (!mic.isRunning() && !mic.begin()) {
         gFailed = true;
@@ -246,9 +251,6 @@ size_t SteamiMicrophone::readInto(int16_t* samples, size_t count) {
 }
 
 SteamiIMP34DT05* steamiImp34dt05() {
-    if (!microphoneProbe(Steami)) {
-        return nullptr;
-    }
-    Steami.calibrate(SteamiChip::IMP34DT05);
-    return gMicrophone.get();
+    // The probe applies the calibration before it starts the stream.
+    return microphoneProbe(Steami) ? gMicrophone.get() : nullptr;
 }
