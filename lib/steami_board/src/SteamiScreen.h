@@ -29,6 +29,10 @@ class SteamiScreen : public SteamiDisplay {
     /// on the 240 px one; 0 without a screen.
     uint8_t maxChars();
 
+    /// A length in 128-px units on this panel: v * width() / 128, truncated toward zero (u(10) is
+    /// 10 on the 128 px screen, 18 on the 240 px one). The twin of MicroPython's `screen.u()`.
+    int32_t u(int32_t v128);
+
     /// Digits after the '.' of float values, 1 by default, at most STEAMI_VALUE_MAX_DECIMALS.
     void setDecimals(uint8_t d);
 
@@ -180,9 +184,6 @@ class SteamiScreen : public SteamiDisplay {
     /// face: off a Spleen panel 8f (6f for LABEL); on one 4f for TEXT and VALUE, 6 (f / 2) for
     /// LABEL. A VALUE '.' or ':' advances half of it.
     int32_t glyphAdvance(Ink ink, uint8_t f);
-
-    /// A length in 128-px units on this panel: v * width() / 128, truncated toward zero.
-    int32_t u(int32_t v128);
 
     /// Glyph factor and stroke width of the panel: (width() + 64) / 128, at least 1.
     uint8_t k();

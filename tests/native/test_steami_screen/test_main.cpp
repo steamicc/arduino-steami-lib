@@ -297,6 +297,21 @@ static void expectPoint(const TestScreen::Point& p, int32_t x, int32_t y, const 
     TEST_ASSERT_EQUAL_INT32_MESSAGE(y, p.y, at);
 }
 
+// u() is public, the twin of MicroPython's screen.u(): called here on a plain SteamiScreen.
+static void test_u_is_public(void) {
+    for (int16_t size : {128, 240}) {
+        board.end();
+        board.setLogger(&capture);
+        SteamiMemoryBackend mem(size, size, true);
+        board.setDisplayBackend(mem);
+        SteamiScreen s(board);
+        s.clear();
+        TEST_ASSERT_EQUAL_INT32(size == 128 ? 10 : 18, s.u(10));
+        TEST_ASSERT_EQUAL_INT32(size == 128 ? -10 : -18, s.u(-10));
+        board.end();
+    }
+}
+
 // Values printed by golden_layout.py.
 static void test_scale_quantities(void) {
     onPanel(128, true, [](SteamiMemoryBackend&, TestScreen& s) {
@@ -4492,6 +4507,7 @@ int main(int, char**) {
     RUN_TEST(test_format_text_keeps_whole_code_points);
     RUN_TEST(test_value_overloads_compile_and_format);
     RUN_TEST(test_memory_backend_counts_outside_circle);
+    RUN_TEST(test_u_is_public);
     RUN_TEST(test_scale_quantities);
     RUN_TEST(test_chord_convention);
     RUN_TEST(test_ink_rows_and_widths);
