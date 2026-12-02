@@ -191,6 +191,19 @@ class ExemplesConcernesTest(unittest.TestCase):
                 r = self.sel(["lib/d/src/SteamiD.h"])
                 self.assertEqual(r["exemples"], ["lib/c/examples/C2"])
 
+    def test_parapluie_versionne_couvre_chaque_pilote(self):
+        # lib/steami/src/STeaMi.h (scripts/build-arduino-package.py) includes
+        # every driver header: an example that includes it depends on them all.
+        write(
+            self.racine,
+            "lib/steami/src/STeaMi.h",
+            "".join(f'#include "Steami{p}.h"\n' for p in "ABCD"),
+        )
+        write(self.racine, "lib/c/examples/C2/C2.ino", "#include <STeaMi.h>\n")
+        for chemin in ("lib/a/src/SteamiA.h", "lib/d/src/SteamiD.cpp", "lib/steami/src/STeaMi.h"):
+            with self.subTest(chemin):
+                self.assertIn("lib/c/examples/C2", self.sel([chemin])["exemples"])
+
     def test_inclusion_ancree_en_debut_de_ligne(self):
         # Une chaine ou un commentaire qui cite #include ne cree pas de dependance.
         write(
@@ -333,6 +346,12 @@ class ArbreReelTest(unittest.TestCase):
                 self.fail(f"{pilote} inclut {q} absent de depends=")
             for q in sorted(declares - inclus):
                 self.fail(f"{pilote} declare {q} dans depends= sans l'inclure")
+
+    def test_parapluie_versionne_depend_de_tous_les_pilotes(self):
+        table = self.mod.table_en_tetes(ROOT)
+        self.assertEqual(table["STeaMi.h"], "steami")
+        attendus = set(self.mod.pilotes_avec_src(ROOT)) - {"steami"}
+        self.assertEqual(self.mod.dependances_directes(ROOT)["steami"], attendus)
 
     def test_inclusions_steami_connues(self):
         table = self.mod.table_en_tetes(ROOT)

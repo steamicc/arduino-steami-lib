@@ -55,6 +55,7 @@ All the drivers are published as one Arduino library named **STeaMi**, built fro
 * Otherwise, for an offline installation, download the "Source code (zip)" of a release from [steamicc/arduino-steami](https://github.com/steamicc/arduino-steami/releases) and use **Sketch > Include Library > Add .ZIP Library...**.
 * Select the STeaMi board from the "STM32 MCU based boards" package, then open the examples under **File > Examples > STeaMi**.
 * Contributors can build the package locally with `make package` (output in `build/arduino-package`).
+* The umbrella header `STeaMi.h` is generated from the driver headers and versioned in `lib/steami/src/STeaMi.h`, so that PlatformIO also finds it in this repository. After adding, renaming or removing a driver header, run `make umbrella` and commit the file: the package build fails while it is out of date.
 
 Each on-board component is driven by a `Steami<Chip>` class declared in `Steami<Chip>.h`, so the headers never clash with homonymous libraries of the Library Manager:
 
