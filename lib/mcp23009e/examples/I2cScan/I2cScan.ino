@@ -13,10 +13,9 @@
 // MCP23009_I2C_ADDR, is marked as the MCP23009E default address, and the
 // rest of 0x20-0x27 as a possible MCP23xxx.
 //
-// Port of the MicroPython example lib/mcp23009e/examples/i2c_scan.py, with
-// two fixes: the MicroPython script gives 0x40 as the MCP23009E default
-// address (it is 0x20) and scans I2C(0) and I2C(1), while the board buses
-// are I2C1 (internal) and I2C3 (external).
+// Port of the MicroPython example lib/mcp23009e/examples/i2c_scan.py: both
+// scan the board buses, I2C1 (internal) and I2C3 (external), and print the
+// same messages.
 //
 // Wiring: no external hookup needed. Open the serial monitor at 115200 baud.
 

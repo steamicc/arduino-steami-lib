@@ -21,7 +21,7 @@
 //   startup, since a failed read looks like an empty zone;
 // - the sketch says what it is going to do, then waits 10 s for a press: A
 //   writes the demo values, B (or any other button, or no press at all)
-//   cancels, and nothing is written (the MicroPython example writes at once);
+//   cancels, and nothing is written (the MicroPython example does the same);
 // - a failed save() is retried, then explained.
 
 #include <Arduino.h>
