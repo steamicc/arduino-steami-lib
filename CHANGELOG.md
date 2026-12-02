@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.50.4...v0.51.0) (2026-12-02)
+
+
+### Features
+
+* **apds9960:** Add the color_lamp example ported from MicroPython. ([#426](https://github.com/steamicc/arduino-steami-lib/issues/426)) ([e85f217](https://github.com/steamicc/arduino-steami-lib/commit/e85f2178ebbb7bb75a1c556a501c6b01465047e3))
+
 ## [0.50.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.50.3...v0.50.4) (2026-12-02)
 
 
