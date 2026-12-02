@@ -26,6 +26,13 @@ constexpr uint8_t kDpadMask = (1U << MCP23009_BTN_UP) | (1U << MCP23009_BTN_DOWN
 // dangle.
 SteamiButtons* gActive = nullptr;
 
+// The D-PAD as the expander events left it, shared by every object since it is the hardware: bit d
+// for kDpadBits[d] set while pressed. The events update it whichever object is active.
+uint8_t gDpadLevel = 0;
+// The D-PAD directions a bus error left unfollowed or unread, set up again by the next sample() of
+// any object.
+uint8_t gDpadUnregistered = 0;
+
 }  // namespace
 
 SteamiButtons::SteamiButtons(SteamiBoard& board) : _handle(board, kInfo) {}
@@ -60,8 +67,7 @@ bool SteamiButtons::begin() {
     if (ok && !wasStarted) {
         SteamiMCP23009E* expander = _handle.board().mcp23009e();
         if (expander != nullptr) {
-            _dpadLevel = 0;
-            _dpadUnregistered = watchDpad(*expander, 0x0F);
+            gDpadUnregistered = watchDpad(*expander, 0x0F);
         }
     }
     return ok;
@@ -70,8 +76,8 @@ bool SteamiButtons::begin() {
 // Sets the D-PAD buttons of `mask` (bit d for kDpadBits[d]) up on the expander, follows the four
 // pins with watchChanges() (the callbacks of the sketch do not replace it) and reads the level of
 // the buttons of `mask`, which the registration takes as the last known one: it gives no event.
-// Returns the buttons of `mask` a bus error left unfollowed (all of `mask` when the level read
-// fails), for the next sample().
+// Returns the buttons of `mask` a bus error left unfollowed (all of `mask` when the read of the
+// latch or of the level fails, their level then left as it was), for the next sample().
 uint8_t SteamiButtons::watchDpad(SteamiMCP23009E& expander, uint8_t mask) {
     for (uint8_t d = 0; d < 4; d++) {
         if ((mask & (1U << d)) != 0) {
@@ -86,8 +92,10 @@ uint8_t SteamiButtons::watchDpad(SteamiMCP23009E& expander, uint8_t mask) {
             done |= 1U << d;
         }
     }
+    // The latch first, then the level: reading GPIO clears the interrupt, and a tap the latch kept
+    // would be lost. interruptEvent() gives that tap to dpadChange().
     uint8_t port = 0xFF;
-    if (done != 0 && !expander.gpio(port)) {
+    if (done != 0 && (!expander.interruptEvent() || !expander.gpio(port))) {
         return mask;
     }
     for (uint8_t d = 0; d < 4; d++) {
@@ -96,9 +104,9 @@ uint8_t SteamiButtons::watchDpad(SteamiMCP23009E& expander, uint8_t mask) {
             continue;
         }
         if ((port & (1U << kDpadBits[d])) == 0) {
-            _dpadLevel |= bit;
+            gDpadLevel |= bit;
         } else {
-            _dpadLevel = static_cast<uint8_t>(_dpadLevel & ~bit);
+            gDpadLevel = static_cast<uint8_t>(gDpadLevel & ~bit);
         }
     }
     return static_cast<uint8_t>(mask & ~done);
@@ -154,9 +162,20 @@ void SteamiButtons::edgeMenu() {
 
 // D-PAD watch, run by SteamiMCP23009E::interruptEvent() (from sample() or from a poll() of the
 // sketch), once per event in order: the level captured at the interrupt, then the current one.
+// The shared level follows every event; the pressed and released levels seen go to the active
+// object only.
 void SteamiButtons::dpadChange(uint8_t gpx, uint8_t level) {
     for (uint8_t d = 0; d < 4; d++) {
-        if (kDpadBits[d] == gpx && gActive != nullptr) {
+        if (kDpadBits[d] != gpx) {
+            continue;
+        }
+        const uint8_t bit = 1U << d;
+        if (level == MCP23009_LOGIC_LOW) {
+            gDpadLevel |= bit;
+        } else {
+            gDpadLevel = static_cast<uint8_t>(gDpadLevel & ~bit);
+        }
+        if (gActive != nullptr) {
             gActive->dpadEvent(d, level);
         }
     }
@@ -166,10 +185,8 @@ void SteamiButtons::dpadEvent(uint8_t d, uint8_t level) {
     const uint8_t bit = 1U << d;
     if (level == MCP23009_LOGIC_LOW) {
         _dpadDown |= bit;
-        _dpadLevel |= bit;
     } else {
         _dpadUp |= bit;
-        _dpadLevel = static_cast<uint8_t>(_dpadLevel & ~bit);
     }
 }
 
@@ -182,7 +199,7 @@ bool SteamiButtons::readDpad(uint8_t& level, uint8_t& down, uint8_t& up) {
         SteamiMCP23009E* expander = _handle.board().mcp23009e();
         ok = expander != nullptr && expander->interruptEvent();
     }
-    level = ok ? _dpadLevel : 0;
+    level = ok ? gDpadLevel : 0;
     down = _dpadDown;
     up = _dpadUp;
     _dpadDown = 0;
@@ -265,7 +282,7 @@ void SteamiButtons::sample() {
         if (expander != nullptr) {
             // A bus error at the registration, or a reset() or powerOff() of the expander by the
             // sketch, which removed the watch: a held direction is then a press.
-            uint8_t lost = _dpadUnregistered;
+            uint8_t lost = gDpadUnregistered;
             const uint8_t watched = expander->watched();
             for (uint8_t d = 0; d < 4; d++) {
                 if ((watched & (1U << kDpadBits[d])) == 0) {
@@ -273,7 +290,7 @@ void SteamiButtons::sample() {
                 }
             }
             if (lost != 0) {
-                _dpadUnregistered = watchDpad(*expander, lost);
+                gDpadUnregistered = watchDpad(*expander, lost);
             }
         }
     }

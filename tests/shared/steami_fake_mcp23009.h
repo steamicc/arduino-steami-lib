@@ -42,6 +42,8 @@ class FakeMCP23009 : public I2CDevice {
     // Registers whose reads fail (one bit per register address), on top of
     // failReads.
     uint16_t failReadRegs = 0;
+    // The first read that failReadRegs fails clears it: the later ones work.
+    bool failReadRegsOnce = false;
     // Held in reset (powerOff()): every transaction is NACKed.
     bool held = false;
     uint32_t readUs = 0;
@@ -60,6 +62,7 @@ class FakeMCP23009 : public I2CDevice {
         reference = kReleased;
         failReads = false;
         failReadRegs = 0;
+        failReadRegsOnce = false;
         held = false;
         readUs = 0;
         busUs_ = 0;
@@ -102,7 +105,14 @@ class FakeMCP23009 : public I2CDevice {
     }
 
     std::vector<uint8_t> onRead(size_t /*quantity*/) override {
-        if (failReads || held || (failReadRegs & (1u << pointer_)) != 0) {
+        if (failReads || held) {
+            return {};
+        }
+        if ((failReadRegs & (1u << pointer_)) != 0) {
+            if (failReadRegsOnce) {
+                failReadRegs = 0;
+                failReadRegsOnce = false;
+            }
             return {};
         }
         busUs_ += readUs;
