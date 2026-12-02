@@ -78,17 +78,20 @@ class SteamiBoard {
     /// True for V1A, V1B and V1AB.
     bool isV1ab();
 
-    /// Where the release comes from (NONE when UNKNOWN or not detected yet).
-    SteamiOrigin origin() const { return _origin; }
+    /// Where the release comes from (NONE when UNKNOWN); detects the release first.
+    SteamiOrigin origin();
 
-    /// The revision code read from the board config, -1 when none was read.
-    int32_t revision() const { return _revision; }
+    /// The revision code read from the board config, valid or not; -1 when none was read (no
+    /// config zone, no revision in it, release forced before any detection). Detects the
+    /// release first.
+    int32_t revision();
 
-    /// True when the revision is valid and its schematic index is 0.
-    bool isPrototype() const;
+    /// True when the revision is valid and its schematic index is 0; detects the release first.
+    bool isPrototype();
 
-    /// Units digit of a valid revision (0 = prototype), 0xFF when there is no valid revision.
-    uint8_t schematicIndex() const;
+    /// Units digit of a valid revision (0 = prototype), 0xFF when there is no valid revision;
+    /// detects the release first.
+    uint8_t schematicIndex();
 
     /// "V1a", "V1b", "V1a/V1b", "V1c" or "unknown"; detects the release on the first call.
     const char* releaseName();

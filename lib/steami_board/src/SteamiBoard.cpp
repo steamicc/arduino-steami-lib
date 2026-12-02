@@ -293,12 +293,24 @@ bool SteamiBoard::isV1ab() {
     return r == SteamiRelease::V1A || r == SteamiRelease::V1B || r == SteamiRelease::V1AB;
 }
 
-bool SteamiBoard::isPrototype() const {
+SteamiOrigin SteamiBoard::origin() {
+    begin();
+    return _origin;
+}
+
+int32_t SteamiBoard::revision() {
+    begin();
+    return _revision;
+}
+
+bool SteamiBoard::isPrototype() {
+    begin();
     const SteamiRevisionInfo info = steamiDecodeRevision(_revision);
     return info.valid && info.prototype;
 }
 
-uint8_t SteamiBoard::schematicIndex() const {
+uint8_t SteamiBoard::schematicIndex() {
+    begin();
     const SteamiRevisionInfo info = steamiDecodeRevision(_revision);
     return info.valid ? info.index : 0xFF;
 }
@@ -412,7 +424,8 @@ void SteamiBoard::formatBanner(char* line, size_t size) const {
             break;
         case SteamiOrigin::CONFIG:
             snprintf(line, size, "[STeaMi] Board %s (read from the board config, revision %ld%s)",
-                     name, static_cast<long>(_revision), isPrototype() ? ", prototype" : "");
+                     name, static_cast<long>(_revision),
+                     steamiDecodeRevision(_revision).prototype ? ", prototype" : "");
             break;
         case SteamiOrigin::PROBE:
             snprintf(line, size, "[STeaMi] Board %s (detected: %s at 0x%02X)", name,
