@@ -59,8 +59,9 @@ void loop() {
 | [`ParkingSensor`](examples/ParkingSensor/) | Beep faster as an object gets closer, like a car parking sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x#parkingsensor) |
 | [`ObjectCounter`](examples/ObjectCounter/) | Measure the background distance, then count each object passing in front of the sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x#objectcounter) |
 | [`GestureDetection`](examples/GestureDetection/) | Toggle the LED when a hand waves quickly in front of the sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x#gesturedetection) |
+| [`RadarScreen`](examples/RadarScreen/) | Show how close an object is on a round gauge on the screen, longer and brighter as it gets closer, like a car parking sensor (VL53L1X, `SteamiScreen`; V1a, V1b and V1c). | — |
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x).
 
 ### Building an example
 
