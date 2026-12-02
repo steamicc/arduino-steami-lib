@@ -27,6 +27,7 @@
 // bus; the drivers use the board's bus, Steami.wire().
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBQ27441.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>

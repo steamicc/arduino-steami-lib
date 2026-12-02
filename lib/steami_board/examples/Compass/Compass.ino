@@ -16,6 +16,7 @@
 // the library also logs one message with its code.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiButtons.h>
 #include <SteamiCompass.h>
 #include <math.h>

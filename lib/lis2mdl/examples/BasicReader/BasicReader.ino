@@ -3,6 +3,7 @@
 // Read LIS2MDL magnetic field XYZ and temperature, then print to Serial.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

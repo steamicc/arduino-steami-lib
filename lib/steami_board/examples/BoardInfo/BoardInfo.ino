@@ -24,6 +24,7 @@
 // #define STEAMI_BOARD_V1C
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 
 void setup() {

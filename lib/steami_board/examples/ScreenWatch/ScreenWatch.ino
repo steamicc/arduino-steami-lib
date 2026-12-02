@@ -15,6 +15,7 @@
 // it is easiest to get while the heap is still empty.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiScreen.h>
 
 SteamiScreen screen;

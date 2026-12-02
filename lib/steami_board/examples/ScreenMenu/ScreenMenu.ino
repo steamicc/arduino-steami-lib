@@ -18,6 +18,7 @@
 // If the D-pad does not answer, its buttons read as released: the menu stays on its first item.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiButtons.h>
 #include <SteamiScreen.h>
 

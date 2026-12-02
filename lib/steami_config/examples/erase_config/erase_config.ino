@@ -18,6 +18,7 @@
 // erase_config.py in the MicroPython steami_config library.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiButtons.h>
 #include <SteamiDaplinkBridge.h>

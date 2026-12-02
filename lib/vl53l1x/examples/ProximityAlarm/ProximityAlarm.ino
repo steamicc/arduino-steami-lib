@@ -3,6 +3,7 @@
 // Sound the buzzer while an object is closer than a configurable threshold.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiVL53L1X.h>
 

@@ -31,6 +31,7 @@
 // heat source, before running it.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiConfig.h>
 #include <SteamiDaplinkBridge.h>

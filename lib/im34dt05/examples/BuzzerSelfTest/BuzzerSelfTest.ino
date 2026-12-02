@@ -21,6 +21,7 @@
 // Press RESET to run the test again. Open the serial monitor at 115200 baud.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiIMP34DT05.h>
 #include <math.h>
 

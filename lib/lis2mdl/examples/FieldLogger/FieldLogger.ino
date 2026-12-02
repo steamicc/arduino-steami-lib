@@ -13,6 +13,7 @@
 // The LIS2MDL and the DAPLink chip both sit on the board's internal I2C bus, Steami.wire().
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

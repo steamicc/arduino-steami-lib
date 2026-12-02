@@ -6,6 +6,7 @@
 // Press DOWN to decode the current Morse sequence.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiMCP23009E.h>
 

@@ -3,6 +3,7 @@
 // Beep faster as an object gets closer, like a car parking sensor.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiVL53L1X.h>
 

@@ -15,6 +15,7 @@
 // an empty bar and "--" in place of the voltage.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBattery.h>
 #include <SteamiScreen.h>
 

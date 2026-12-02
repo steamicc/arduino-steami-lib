@@ -16,6 +16,7 @@
 // no sensor name.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiHumidity.h>
 #include <SteamiScreen.h>
 #include <SteamiTemperature.h>

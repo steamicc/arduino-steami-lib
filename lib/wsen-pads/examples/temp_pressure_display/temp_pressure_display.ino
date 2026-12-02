@@ -13,6 +13,7 @@
 // one after the other.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiWsenPads.h>
 #include <math.h>

@@ -28,6 +28,7 @@
 // curve leaves a gap, and the compass draws its rose with no needle.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiButtons.h>
 #include <SteamiCompass.h>

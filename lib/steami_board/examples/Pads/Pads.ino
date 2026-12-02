@@ -16,6 +16,7 @@
 // is grounded, and the buzzer beeps once (100 ms) each time the contact is made.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 
 SteamiMCP23009E* expander = nullptr;

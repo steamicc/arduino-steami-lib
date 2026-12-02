@@ -14,6 +14,7 @@
  * on the STeaMi USB drive.
  */
 
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

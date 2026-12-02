@@ -8,6 +8,7 @@
 // LIS2MDL, 0.15 uT/LSB. It returns {0, 0, 0} when the measurement does not come in time.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

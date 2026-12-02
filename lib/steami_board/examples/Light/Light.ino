@@ -10,6 +10,7 @@
 // lux value). The reading freezes while a hand is tracked by SteamiGesture.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiLight.h>
 
 SteamiLight light;

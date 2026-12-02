@@ -11,6 +11,7 @@
 // the library also logs one message with its code.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiDistance.h>
 
 SteamiDistance distance;

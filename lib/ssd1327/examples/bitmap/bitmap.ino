@@ -7,6 +7,7 @@
 // sketch unpacks the bitmap into the framebuffer with pixel(), then sends
 // the whole picture with show().
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiSSD1327.h>
 
 #ifndef DATA_COMMAND_DISPLAY

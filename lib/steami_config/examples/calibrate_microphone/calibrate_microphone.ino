@@ -17,6 +17,7 @@
 // run the sketch without changing the sound.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiConfig.h>
 #include <SteamiDaplinkBridge.h>

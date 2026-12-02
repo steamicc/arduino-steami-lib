@@ -5,6 +5,7 @@
 // within WAVE_MAX_MS. A hand that stays in front of the sensor does nothing.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiVL53L1X.h>
 

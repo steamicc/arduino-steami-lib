@@ -14,6 +14,7 @@
 // Press MENU, then turn the board slowly in every direction for 12 s.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiButtons.h>
 #include <SteamiConfig.h>

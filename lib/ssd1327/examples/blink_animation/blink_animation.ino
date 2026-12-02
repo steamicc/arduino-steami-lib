@@ -7,6 +7,7 @@
 // row, the leftmost pixel in the most significant bit. Each pixel set to 1
 // becomes a 6x6 filled square.
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiSSD1327.h>
 
 #ifndef DATA_COMMAND_DISPLAY

@@ -20,6 +20,7 @@
 // If the sensor does not answer, heading() gives NAN: the screen shows the rose with no needle.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiCompass.h>
 #include <SteamiScreen.h>
 

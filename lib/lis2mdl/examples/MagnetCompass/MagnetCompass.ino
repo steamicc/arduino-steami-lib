@@ -4,6 +4,7 @@
 // (N, NE, E, ...) every 100 ms. Keep the board flat while reading the heading.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiLIS2MDL.h>
 

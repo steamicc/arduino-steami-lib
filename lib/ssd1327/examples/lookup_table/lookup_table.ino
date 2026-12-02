@@ -7,6 +7,7 @@
 // A table gives the pulse widths of gray levels 1 to 15, in increasing
 // order (level 0 has none).
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiSSD1327.h>
 
 #ifndef DATA_COMMAND_DISPLAY

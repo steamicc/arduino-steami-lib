@@ -18,6 +18,7 @@
 // "-1 mm".
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiDistance.h>
 #include <SteamiScreen.h>
 

@@ -9,6 +9,7 @@
 // Compare with the continuous_reader example.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiWsenPads.h>
 #include <math.h>

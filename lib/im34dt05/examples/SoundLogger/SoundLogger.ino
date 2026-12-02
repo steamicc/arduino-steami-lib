@@ -28,6 +28,7 @@
 // Flash and open the serial monitor at 115200 baud to follow the lines.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiDaplinkBridge.h>
 #include <SteamiDaplinkFlash.h>

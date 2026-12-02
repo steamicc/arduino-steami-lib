@@ -10,6 +10,7 @@
 // the library also logs one message with its code.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBattery.h>
 
 SteamiBattery battery;

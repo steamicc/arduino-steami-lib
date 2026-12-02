@@ -5,6 +5,7 @@
 // background distance, then counts each passage that comes clearly closer.
 
 #include <Arduino.h>
+#include <STeaMi.h>
 #include <SteamiBoard.h>
 #include <SteamiVL53L1X.h>
 

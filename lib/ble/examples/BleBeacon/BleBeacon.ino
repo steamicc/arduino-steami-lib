@@ -23,6 +23,7 @@
 
 #include <Arduino.h>
 #include <STM32duinoBLE.h>
+#include <STeaMi.h>
 #include <SteamiTemperature.h>
 #include <math.h>
 
