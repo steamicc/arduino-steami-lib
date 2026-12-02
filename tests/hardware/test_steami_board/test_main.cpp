@@ -31,7 +31,7 @@ void test_detects_a_known_release(void) {
     TEST_ASSERT_TRUE(Steami.begin());
 
     const SteamiRelease release = Steami.release();
-    TEST_ASSERT_TRUE(release == SteamiRelease::V1C || release == SteamiRelease::V1AB);
+    TEST_ASSERT_TRUE(release != SteamiRelease::UNKNOWN);
 
     Steami.printInfo(Serial);
 }

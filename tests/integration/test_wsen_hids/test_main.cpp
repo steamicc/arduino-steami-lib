@@ -16,6 +16,11 @@
 #include <math.h>
 #include <unity.h>
 
+#include "release_checks.h"
+
+// On a V1a or a V1b only: the V1c has a BME280 instead.
+constexpr SteamiRelease kRelease = SteamiRelease::V1AB;
+
 SteamiWsenHids sensor(Steami.wire());
 
 static constexpr int SAMPLE_COUNT = 10;
@@ -41,6 +46,12 @@ void wait_for_data_ready() {
         delay(5);
     }
 }
+
+void setUp(void) {
+    ignoreTestUnlessRelease(kRelease);
+}
+
+void tearDown(void) {}
 
 void test_wsen_hids_continuous_runtime_behavior() {
     TEST_ASSERT_TRUE(sensor.begin());

@@ -18,6 +18,10 @@
 #include <unity.h>
 
 #include "driver_checks.h"
+#include "release_checks.h"
+
+// On a V1a or a V1b only: the V1c has a BME280 instead.
+constexpr SteamiRelease kRelease = SteamiRelease::V1AB;
 
 SteamiWsenHids sensor(Steami.wire());
 
@@ -51,6 +55,9 @@ static void writeRawRegister(uint8_t reg, uint8_t value) {
 // `test_wsen_hids_read_auto_bringup_without_set_continuous` test below
 // covers the path where the caller skips this explicit setContinuous.
 void setUp(void) {
+    if (!ignoreTestUnlessRelease(kRelease)) {
+        return;
+    }
     sensor.begin();
     sensor.setContinuous(WSEN_HIDS_ODR_1_HZ);
 }
