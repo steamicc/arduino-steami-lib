@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.59.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.58.0...v0.59.0) (2026-12-02)
+
+
+### Features
+
+* **board:** Add the ScreenHelloWorld example from MicroPython. ([#442](https://github.com/steamicc/arduino-steami-lib/issues/442)) ([4808ad3](https://github.com/steamicc/arduino-steami-lib/commit/4808ad3e0c363e24011a167d8872012ba1d161ef))
+
 # [0.58.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.57.0...v0.58.0) (2026-12-02)
 
 
