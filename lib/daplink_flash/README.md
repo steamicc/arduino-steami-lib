@@ -63,6 +63,9 @@ only erases the file in the external flash: the name and the config zone
 | [`flash_info`](examples/flash_info/flash_info.ino) | Print WHO_AM_I, the busy flag, the error register, the config zone support, the file name and its length. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#flash_info) |
 | [`read_back`](examples/read_back/read_back.ino) | Print the file, then append each line typed in the serial monitor and read it back from the flash to check it. Never erases. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#read_back) |
 | [`gated_clear_flash`](examples/gated_clear_flash/gated_clear_flash.ino) | Print the file name and length, then erase the file only once `ERASE` is typed in the serial monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#gated_clear_flash) |
+| [`write_csv`](examples/write_csv/write_csv.ino) | Name the file `DATA.CSV`, erase it, write a header and three fixed rows, then print the file. Erases the file at every start-up. | — |
+| [`sensor_log`](examples/sensor_log/sensor_log.ino) | Write 200 rows of simulated temperature, humidity and pressure to `SENSORS.CSV`, read them back and print the min, average and max of each column. Erases the file at every start-up. | — |
+| [`config_zone`](examples/config_zone/config_zone.ino) | Test suite of the config zone with the raw bridge commands: clear, write at several offsets, read back, survive `CLEAR_FLASH`. Destructive: erases the config zone (calibration included) and the file. | — |
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash).
 
