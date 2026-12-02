@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.63.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.62.0...v0.63.0) (2026-12-02)
+
+
+### Features
+
+* **steami_config:** Port the boot_counter and populate_demo_config examples. ([#473](https://github.com/steamicc/arduino-steami-lib/issues/473)) ([f1640d1](https://github.com/steamicc/arduino-steami-lib/commit/f1640d1a9d88fe316c9d5090bd6fb45215fbfa54))
+
 # [0.62.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.61.1...v0.62.0) (2026-12-02)
 
 
