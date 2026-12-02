@@ -98,7 +98,7 @@ redundant `read` / `get` prefixes.
 | Method | Description |
 |--------|-------------|
 | `SteamiWsenHids(TwoWire& wire = Wire, uint8_t address = WSEN_HIDS_DEFAULT_ADDRESS)` | Construct. Defaults to the global `Wire` and address `0x5F`. |
-| `bool begin()` | Probe `WHO_AM_I`, load factory calibration, leave the part powered down. Returns `false` if the sensor is not detected. |
+| `bool begin()` | Probe `WHO_AM_I`, reset `AV_CONF`, `CTRL2` and `CTRL1` (power-down, ODR = 00), load factory calibration. The chip is not power-cycled by an MCU reset, so nothing is inherited from the previous sketch, as in MicroPython. Returns `false` if the sensor is not detected. |
 | `uint8_t deviceId()` | Reads `WHO_AM_I` (always `0xBC`). |
 | `void softReset()` / `void reboot()` | Reload factory trimming via `CTRL2.BOOT`. |
 | `void powerOn()` / `void powerOff()` | Toggle `CTRL1.PD`. |
@@ -109,7 +109,8 @@ If the part is not in continuous mode when a read is requested (powered
 down, or active with ODR = one-shot after `powerOn()` or
 `setOneShotMode()`), the driver switches it to continuous mode at
 12.5 Hz, polls `dataReady()` for 200 ms at most, and returns the first
-sample (`NaN` on timeout). The caller doesn't have to manage modes
+sample (`NaN` on timeout). The output registers are read once before the
+bring-up, so a sample left unread earlier is not returned as new. The caller doesn't have to manage modes
 manually — but be aware that the chip stays powered on in continuous
 mode afterwards (call `powerOff()` if you want it back in low-power
 sleep, or use `readOneShot()`). The MicroPython `read()` puts the chip
