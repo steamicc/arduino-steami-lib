@@ -930,6 +930,20 @@ make build
 make lint
 ```
 
+The hardware suites run on every release and change a few checks with it
+(the V1c-only checks are ignored on a V1a or V1b). Keep the board still and
+flat, screen up, away from magnets, and leave the buttons alone:
+
+```bash
+make test-hardware/steami_board       # detection, logger, factory revision
+make test-hardware/steami_functions   # temperature, humidity, pressure, distance, battery
+make test-hardware/steami_motion      # motion, light, colour, gesture, buttons
+```
+
+`test_steami_board` writes the DAPLink config zone only on a V1c found by
+probing whose config has no revision yet, and writes the saved zone back
+before any assertion.
+
 ## References
 
 * STeaMi wiki: [Board revisions](https://wiki.steami.cc/docs/hardware/revisions).

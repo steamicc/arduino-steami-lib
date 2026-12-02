@@ -181,8 +181,14 @@ make lint
 
 The native suite checks the compensation formulas against reference vectors
 (the Bosch example calibration, with values computed from a Python port of
-the MicroPython driver). The hardware suite in `tests/hardware/test_bme280/`
-needs a STeaMi V1c.
+the MicroPython driver). The hardware suite in
+[`tests/hardware/test_bme280/`](../../tests/hardware/test_bme280/) needs a
+STeaMi V1c. As the MicroPython scenario, it is ignored on a V1a or V1b, whose
+WSEN-HIDS and WSEN-PADS measure the same quantities:
+
+```bash
+make test-hardware/bme280
+```
 
 ## References
 

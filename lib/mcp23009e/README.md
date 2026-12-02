@@ -278,6 +278,16 @@ exercise the driver against the `TwoWire` mock from
 make test-native/mcp23009e
 ```
 
+The hardware suite under
+[`tests/hardware/test_mcp23009e/`](../../tests/hardware/test_mcp23009e/)
+checks the real expander: `begin()`, register round-trips, the D-PAD
+pull-ups and levels. It runs on every release; leave the buttons alone
+during the run:
+
+```bash
+make test-hardware/mcp23009e
+```
+
 ## References
 
 * Datasheet: [Microchip MCP23009](https://ww1.microchip.com/downloads/en/DeviceDoc/20002121C.pdf).

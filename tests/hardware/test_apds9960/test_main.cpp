@@ -6,6 +6,11 @@
 #include <Wire.h>
 #include <unity.h>
 
+#include "release_checks.h"
+
+// On a V1a or a V1b only: the V1c has no light, colour or gesture sensor.
+constexpr SteamiRelease kRelease = SteamiRelease::V1AB;
+
 SteamiAPDS9960 sensor(Steami.wire());
 
 static bool i2cDevicePresent(uint8_t address) {
@@ -19,11 +24,17 @@ static bool supportedDeviceId(uint8_t id) {
 }
 
 void setUp(void) {
+    if (!ignoreTestUnlessRelease(kRelease)) {
+        return;
+    }
     sensor.powerOff();
     TEST_ASSERT_TRUE_MESSAGE(sensor.begin(), "APDS9960 initialization failed");
 }
 
 void tearDown(void) {
+    if (!boardIsRelease(kRelease)) {
+        return;
+    }
     sensor.disableGestureSensor();
     sensor.disableProximitySensor();
     sensor.disableLightSensor();

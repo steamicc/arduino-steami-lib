@@ -17,6 +17,11 @@
 #include <unity.h>
 
 #include "driver_checks.h"
+#include "release_checks.h"
+
+// On a V1c only, as the MicroPython scenario: the V1a and the V1b measure with the WSEN-HIDS
+// and the WSEN-PADS.
+constexpr SteamiRelease kRelease = SteamiRelease::V1C;
 
 SteamiBME280 sensor(Steami.wire());
 
@@ -46,6 +51,9 @@ static void checkPlausible(const SteamiBME280::ReadResult& r) {
 // begin() restores the default configuration, so every test starts from
 // sleep mode, oversampling x1, filter off.
 void setUp(void) {
+    if (!ignoreTestUnlessRelease(kRelease)) {
+        return;
+    }
     sensor.begin();
 }
 

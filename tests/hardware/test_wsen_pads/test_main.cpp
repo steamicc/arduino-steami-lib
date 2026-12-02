@@ -8,8 +8,12 @@
 #include "SteamiWsenPads.h"
 #include "SteamiWsenPads_const.h"
 #include "driver_checks.h"
+#include "release_checks.h"
 
 namespace {
+
+// On a V1a or a V1b only: the V1c has a BME280 instead.
+constexpr SteamiRelease kRelease = SteamiRelease::V1AB;
 
 constexpr uint32_t DATA_READY_TIMEOUT_MS = 2000;
 
@@ -52,11 +56,16 @@ void assertPlausibleReading(const SteamiWsenPads::ReadResult& reading) {
 }  // namespace
 
 void setUp(void) {
+    if (!ignoreTestUnlessRelease(kRelease)) {
+        return;
+    }
     sensor.begin();
 }
 
 void tearDown(void) {
-    sensor.powerOff();
+    if (boardIsRelease(kRelease)) {
+        sensor.powerOff();
+    }
 }
 
 void test_wsen_pads_begin() {

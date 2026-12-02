@@ -66,7 +66,7 @@ discoverable test target across the three tiers plus the composite.
 
 ```bash
 make test-native              # all native suites
-make test-native/wsen-hids       # one suite — auto-discovered from tests/native/test_wsen_hids/
+make test-native/wsen_hids       # one suite — auto-discovered from tests/native/test_wsen_hids/
 make test-native/led
 make test-native/wire
 ```
@@ -77,7 +77,7 @@ No hardware required. CI-friendly.
 
 ```bash
 make test-hardware            # all hardware suites
-make test-hardware/wsen-hids     # one suite — auto-discovered from tests/hardware/test_wsen_hids/
+make test-hardware/wsen_hids     # one suite — auto-discovered from tests/hardware/test_wsen_hids/
 make test-hardware/led
 ```
 
@@ -85,11 +85,15 @@ Requires a connected STeaMi over CMSIS-DAP. If no board is detected the recipe
 prints `STeaMi not detected — skipping hardware tests.` and exits 0, so a CI
 script that calls these without a board attached doesn't fail.
 
+The suites of a chip that only some releases carry are ignored on the other
+releases (see [Board release of a suite](#board-release-of-a-suite)), so
+`make test-hardware` runs on a V1c as well as on a V1a or V1b.
+
 ### Integration tests (real board, longer scenarios)
 
 ```bash
 make test-integration         # all integration suites
-make test-integration/wsen-hids  # one suite — auto-discovered from tests/integration/test_wsen_hids/
+make test-integration/wsen_hids  # one suite — auto-discovered from tests/integration/test_wsen_hids/
 ```
 
 Requires a board (same skip behaviour as hardware unit tests). Integration
@@ -150,7 +154,7 @@ Example validation requires no connected STeaMi board and runs as part of make c
 `make test/<suite>` chains whichever tiers exist for that suite:
 
 ```bash
-make test/wsen-hids              # native + hardware-unit + integration
+make test/wsen_hids              # native + hardware-unit + integration
 make test/led                 # native + hardware-unit
 make test/wire                # native only
 ```
@@ -339,6 +343,61 @@ allowing each tier to use assertion ranges appropriate to its execution model.
 Integration tests intentionally do **not** use these helpers, because they
 validate multi-step runtime behaviour rather than single-call contracts. See
 `tests/integration/test_wsen_hids/` for the reference shape.
+
+---
+
+## Board release of a suite
+
+Some chips are not on every STeaMi release. Their hardware and integration
+suites declare the release they need and call the guard of
+`tests/shared/release_checks.h` first in `setUp()`:
+
+| Suites | Release |
+| --- | --- |
+| `wsen_hids`, `wsen_pads` (hardware and integration), `apds9960`, `ssd1327` | V1a or V1b |
+| `bme280`, `gc9a01` | V1c |
+
+```cpp
+#include "release_checks.h"
+
+// On a V1a or a V1b only: the V1c has a BME280 instead.
+constexpr SteamiRelease kRelease = SteamiRelease::V1AB;
+
+void setUp(void) {
+    if (!ignoreTestUnlessRelease(kRelease)) {
+        return;
+    }
+    sensor.begin();
+}
+
+void tearDown(void) {
+    if (boardIsRelease(kRelease)) {
+        sensor.powerOff();
+    }
+}
+```
+
+On another release, Unity reports each test as ignored with the reason, for
+example `needs a STeaMi V1a or V1b, this board is a V1c`, and the test body
+does not run. The release comes from `Steami.release()`: a `STEAMI_BOARD_V1x`
+define, then the revision of the board config, then the chips probed on the
+bus. Probing cannot tell a V1a from a V1b, so a board found as `V1a/V1b` runs
+only the `V1AB` suites, the chips common to both, as in micropython-steami-lib
+and `board_i2c`. A suite of `V1A` or of `V1B` alone runs when the board config
+gives that release, or when the release is forced at build time. When the
+release stays unknown, the guarded suites are ignored: force the release at
+build time to run them.
+
+```bash
+PLATFORMIO_BUILD_FLAGS=-DSTEAMI_BOARD_V1B make test-hardware/wsen_hids
+```
+
+The suites that run on every release and only change a few checks with it
+(`steami_board`, `steami_functions`, `steami_motion`, `board_i2c`) test
+`Steami.isV1c()` or `Steami.release()` in the test itself. The lists follow the `releases` field
+of the scenarios of
+[micropython-steami-lib](https://github.com/steamicc/micropython-steami-lib/blob/main/tests/TESTING.md),
+and `tests/native/test_release_checks/` checks the guard.
 
 ---
 

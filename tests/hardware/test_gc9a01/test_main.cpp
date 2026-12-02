@@ -3,14 +3,20 @@
 // STeaMi V1c only: the GC9A01 round TFT replaces the V1b SSD1327 OLED.
 
 #include <Arduino.h>
+#include <SteamiBoard.h>
 #include <SteamiGC9A01.h>
 #include <unity.h>
 
 #include "driver_checks.h"
+#include "release_checks.h"
+
+constexpr SteamiRelease kRelease = SteamiRelease::V1C;
 
 SteamiGC9A01 display;
 
-void setUp(void) {}
+void setUp(void) {
+    ignoreTestUnlessRelease(kRelease);
+}
 
 void tearDown(void) {}
 

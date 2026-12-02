@@ -158,6 +158,19 @@ without hardware with:
 make test-native/wsen_pads
 ```
 
+The hardware suite under
+[`tests/hardware/test_wsen_pads/`](../../tests/hardware/test_wsen_pads/)
+checks the real sensor: `begin()`, `deviceId()`, plausible pressure and
+temperature, and a power cycle. The integration suite under
+[`tests/integration/test_wsen_pads/`](../../tests/integration/test_wsen_pads/)
+checks repeated measurements. Both need a STeaMi V1a or V1b (the V1c has a
+BME280 instead, and the suites are ignored there):
+
+```bash
+make test-hardware/wsen_pads
+make test-integration/wsen_pads
+```
+
 ## References
 
 * Product page and datasheet: [Würth Elektronik WSEN-PADS 2511020213301](https://www.we-online.com/en/components/products/WSEN-PADS_1).

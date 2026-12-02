@@ -5,9 +5,17 @@
 #include <SteamiSSD1327.h>
 #include <unity.h>
 
+#include "release_checks.h"
+
+// On a V1a or a V1b only: the V1c has a GC9A01 round screen instead.
+constexpr SteamiRelease kRelease = SteamiRelease::V1AB;
+
 WS_OLED_128X128_I2C display(Steami.wire());
 
 void setUp(void) {
+    if (!ignoreTestUnlessRelease(kRelease)) {
+        return;
+    }
     display.begin();
 }
 
