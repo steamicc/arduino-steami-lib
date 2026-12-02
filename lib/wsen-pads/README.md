@@ -105,7 +105,7 @@ check with `isnan()`.
 |--------|-------------|
 | `float pressureHpa()` | Pressure in hPa. |
 | `float pressurePa()` / `float pressureKpa()` | Same reading in Pa / kPa. |
-| `float temperature()` | Temperature in °C, with two-point calibration and additive offset applied. |
+| `float temperature()` | Temperature in °C, with the user calibration (gain and offset) applied. |
 | `ReadResult read()` | Both channels — `{pressure, temperature}`. |
 | `bool dataReady()` | Both `P_DA` and `T_DA` set in `STATUS`. |
 | `bool pressureReady()` / `bool temperatureReady()` | Per-channel readiness. |
