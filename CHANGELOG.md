@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.59.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.59.0...v0.59.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **lis2mdl:** Return NAN from a failed temperature reading, save nothing. ([#443](https://github.com/steamicc/arduino-steami-lib/issues/443)) ([d2889cc](https://github.com/steamicc/arduino-steami-lib/commit/d2889cc0b960b28d400e5509ede16b68f5fc2572)), closes [#424](https://github.com/steamicc/arduino-steami-lib/issues/424) [#424](https://github.com/steamicc/arduino-steami-lib/issues/424)
+
 # [0.59.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.58.0...v0.59.0) (2026-12-02)
 
 
