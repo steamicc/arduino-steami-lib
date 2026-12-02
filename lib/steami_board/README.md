@@ -74,7 +74,7 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenmenu) |
 | [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
-| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 through the MCP23009E expander: an LED on P28 lights and the buzzer beeps while P24 is grounded. | — |
+| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 through the MCP23009E expander: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
 
 Each example but `Pads`, `Microphone` and `ScreenSoundLevel` (their wiki pages are not written
 yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
@@ -357,10 +357,15 @@ their "unavailable" value without any bus traffic and without printing again.
     `SteamiMCP23009E::watchChanges()`, a callback the sketch does not replace:
     the pad callbacks a sketch registers on `Steami.mcp23009e()`, on the
     D-PAD pins too, still run, and `disableInterrupt()` on a D-PAD pin stops
-    only the callbacks of the sketch. After a `reset()` of the expander, or
+    only the callbacks of the sketch. Such a callback gets every raw edge of
+    the expander, without the debounce of `SteamiButtons`: it can see more
+    presses than `getPresses()` when a contact bounces. Use `SteamiButtons` to
+    count presses. After a `reset()` of the expander, or
     after `powerOn()` following a `powerOff()`, the next call sets the D-PAD
     up again, calls made while the expander was off included (the D-PAD then
-    reads released).
+    reads released). When a bus error stops that call from reading the level
+    of the D-PAD, the next call reads it again: a held direction is not taken
+    as released meanwhile.
   * The D-PAD is one lever: released from one direction, it can touch the
     opposite one for a moment. A press found in the read that releases another
     direction counts only if it is still there 20 ms later.
@@ -371,7 +376,9 @@ their "unavailable" value without any bus traffic and without printing again.
     `get_presses()` on the micro:bit (it stops at 255 and does not depend on
     `wasPressed()`): use it to count taps with a slow loop. Two D-PAD taps made
     between two reads of the expander still give one press: the chip latches
-    only the first change.
+    only the first change. With several `SteamiButtons` objects, the taps made
+    between two calls go to the one started or called last; every object
+    follows the levels of all the buttons.
   * The board leaves EXTI line 0 to MENU: `INT_EXPANDER` (PB0) shares it with
     `MENU_BUTTON` (PA0, `USER_BTN`), so the expander is used without its
     interrupt pin. An interrupt the sketch attaches to `A_BUTTON`,
@@ -381,7 +388,8 @@ their "unavailable" value without any bus traffic and without printing again.
     5 to 9 (P1, P2, P7, P10, P12, the Jacdac pins) also turns off the
     interrupts of A (line 7) and B (line 8), until the next `attachInterrupt()`.
 
-  A button held at start is not a press. `waitForPress()` drops the presses
+  A button held at the first call is not a press, and a tap made between
+  `begin()` and the first call is not counted. `waitForPress()` drops the presses
   made before the call, the latched taps included, and returns `NONE` after
   the timeout.
 * `SteamiMicrophone`: every object shares one `SteamiIMP34DT05` driver, which
