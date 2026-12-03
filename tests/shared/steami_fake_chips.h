@@ -325,14 +325,6 @@ inline void steamiFakeApds9960(TwoWire& wire, uint16_t clear, uint16_t red, uint
     wire.setRegister(addr, APDS9960_REG_BDATAH, (blue >> 8) & 0xFF);
 }
 
-/// PDATA (0 to 255, higher when closer), with PVALID set next to the bits already in STATUS.
-inline void steamiFakeApds9960Proximity(TwoWire& wire, uint8_t proximity) {
-    const uint8_t addr = APDS9960_DEFAULT_ADDRESS;
-    wire.setRegister(addr, APDS9960_REG_STATUS,
-                     wire.getRegister(addr, APDS9960_REG_STATUS) | APDS9960_STATUS_PVALID);
-    wire.setRegister(addr, APDS9960_REG_PDATA, proximity);
-}
-
 #endif
 
 #if __has_include(<SteamiMCP23009E.h>)

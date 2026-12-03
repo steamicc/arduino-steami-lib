@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - print the proximity measured by the APDS-9960 five times
-// per second (115200 baud). Bring a hand slowly over the sensor.
+// STeaMi Board - print the proximity measured by the VL53L1X five times per
+// second (115200 baud), and say when something is near. Bring a hand slowly
+// over the sensor.
 //
-// V1a and V1b only. A V1c has no proximity sensor: begin() returns false and
-// the library logs one message ending in (E20).
+// Works on every release (V1a, V1b and V1c). read() gives 255 minus the
+// distance in millimetres: higher when closer, 0 at 255 mm and beyond or when
+// there is no target. isNear() is true below 100 mm; isNear(50) uses another
+// threshold. SteamiDistance gives the distance itself, from the same sensor.
 //
-// read() is the raw count of the reflected infrared light, from 0 to 255,
-// higher when an object comes closer (not a distance: use SteamiDistance for
-// millimetres). The reading pauses while a hand is tracked by SteamiGesture.
+// If the sensor does not answer, begin() returns false and error() says why;
+// the library also logs one message with its code.
 
 #include <Arduino.h>
 #include <STeaMi.h>
@@ -33,6 +35,10 @@ void setup() {
 
 void loop() {
     Serial.print("proximity ");
-    Serial.println(proximity.read());
+    Serial.print(proximity.read());
+    if (proximity.isNear()) {
+        Serial.print(" near");
+    }
+    Serial.println();
     delay(200);
 }
