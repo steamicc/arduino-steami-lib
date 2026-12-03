@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MagneticCalibration.ino
-// Guided hard-iron calibration. Rotate the board in all directions.
-// The computed offsets/scales are printed and can be stored in steami_config later.
+// Interactive 2D hard-iron calibration. Slowly rotate the board flat on a table.
+// Uses calibrateMinmax2d() to compute the offsets, then shows the heading quality before and
+// after the calibration with calibrateQuality(), and a live heading preview.
+// Demonstrates the full calibration workflow.
 
 #include <Arduino.h>
 #include <STeaMi.h>
@@ -10,43 +12,42 @@
 
 SteamiLIS2MDL magnetometer(Steami.wire());  // the board's internal I2C bus
 
-static void printCalibration() {
-    Serial.println("Calibration values:");
-    Serial.print("xOff=");
-    Serial.println(magnetometer.xOff, 6);
-    Serial.print("yOff=");
-    Serial.println(magnetometer.yOff, 6);
-    Serial.print("zOff=");
-    Serial.println(magnetometer.zOff, 6);
-    Serial.print("xScale=");
-    Serial.println(magnetometer.xScale, 6);
-    Serial.print("yScale=");
-    Serial.println(magnetometer.yScale, 6);
-    Serial.print("zScale=");
-    Serial.println(magnetometer.zScale, 6);
-}
-
-static void printQuality() {
-    CalibrationQuality quality = magnetometer.calibrateQuality(200, 20);
-    Serial.println("Calibration quality:");
-    Serial.print("center=(");
+static void printQuality(const char* title, const CalibrationQuality& quality) {
+    Serial.println(title);
+    Serial.print("  mean_xy       = (");
     Serial.print(quality.meanX, 3);
     Serial.print(", ");
     Serial.print(quality.meanY, 3);
-    Serial.print(", ");
-    Serial.print(quality.meanZ, 3);
     Serial.println(")");
-    Serial.print("XY radius mean=");
-    Serial.print(quality.rMeanXY, 3);
-    Serial.print(" std=");
-    Serial.print(quality.rStdXY, 3);
-    Serial.print(" anisotropy=");
+    Serial.print("  mean_z        = ");
+    Serial.println(quality.meanZ, 3);
+    Serial.print("  std_xy        = (");
+    Serial.print(quality.stdX, 3);
+    Serial.print(", ");
+    Serial.print(quality.stdY, 3);
+    Serial.println(")");
+    Serial.print("  std_z         = ");
+    Serial.println(quality.stdZ, 3);
+    Serial.print("  r_mean_xy     = ");
+    Serial.println(quality.rMeanXY, 3);
+    Serial.print("  r_std_xy      = ");
+    Serial.println(quality.rStdXY, 3);
+    Serial.print("  anisotropy_xy = ");
     Serial.println(quality.anisotropyXY, 3);
+    Serial.println();
+}
+
+// With the default C library (Newlib Nano), snprintf() does not print floats: dtostrf()
+// formats them, right-aligned on 7 characters.
+static void printAngle(float value) {
+    char text[16];
+    dtostrf(value, 7, 2, text);
+    Serial.print(text);
 }
 
 void setup() {
     Serial.begin(115200);
-    while (!Serial && millis() < 4000) {
+    while (!Serial && millis() < 2000) {
     }
 
     if (!magnetometer.begin()) {
@@ -56,49 +57,48 @@ void setup() {
         }
     }
 
-    magnetometer.setContinuous(50);
+    Serial.println("2D hard-iron calibration example");
+    Serial.println("Keep the board flat on a table.");
+    Serial.println("Slowly rotate it through full circles.");
+    Serial.println();
 
-    Serial.println("Hard-iron calibration");
-    Serial.println("Rotate the board slowly in every direction until the countdown ends.");
-    for (int second = 5; second > 0; --second) {
-        Serial.print("Starting in ");
-        Serial.println(second);
-        delay(1000);
-    }
+    Serial.println("Checking heading quality before calibration...");
+    printQuality("Before calibration:", magnetometer.calibrateQuality(120, 15));
 
-    Serial.println("Calibrating for about 12 seconds...");
-    if (!magnetometer.calibrateMinmax3d(600, 20)) {
+    Serial.println("Starting 2D calibration now...");
+    if (!magnetometer.calibrateMinmax2d(300, 20)) {
         Serial.println("Read error: calibration not changed.");
-    } else if (magnetometer.unturnedAxis() != '\0') {
+    } else if (magnetometer.unturnedAxis(true) != '\0') {
         Serial.println("An axis was not turned enough: reset the board and try again.");
     } else {
-        Serial.println("Done.");
+        Serial.println("Calibration done.");
     }
 
-    printCalibration();
-    printQuality();
-
+    Serial.println("Calibration values:");
+    Serial.print("  x_off=");
+    Serial.print(magnetometer.xOff, 2);
+    Serial.print("  y_off=");
+    Serial.print(magnetometer.yOff, 2);
+    Serial.print("  x_scale=");
+    Serial.print(magnetometer.xScale, 2);
+    Serial.print("  y_scale=");
+    Serial.println(magnetometer.yScale, 2);
     Serial.println();
-    Serial.println("TODO steami_config: save these six values in the board configuration zone.");
-    Serial.println(
-        "Paste them into your sketch or persist them once the steami_config API is available.");
+
+    Serial.println("Checking heading quality after calibration...");
+    printQuality("After calibration:", magnetometer.calibrateQuality(120, 15));
+
+    Serial.println("Live heading preview after calibration");
+    Serial.println();
 }
 
 void loop() {
     float heading = magnetometer.headingFlatOnly();
-    MagneticFieldUt field = magnetometer.magneticFieldUt();
 
-    Serial.print("heading=");
-    Serial.print(heading, 1);
-    Serial.print(" deg direction=");
-    Serial.print(magnetometer.directionLabel(heading));
-    Serial.print(" field_uT=(");
-    Serial.print(field.x, 1);
-    Serial.print(", ");
-    Serial.print(field.y, 1);
-    Serial.print(", ");
-    Serial.print(field.z, 1);
-    Serial.println(")");
+    Serial.print("Heading: ");
+    printAngle(heading);
+    Serial.print(" deg  Direction: ");
+    Serial.println(magnetometer.directionLabel(heading));
 
-    delay(500);
+    delay(200);
 }

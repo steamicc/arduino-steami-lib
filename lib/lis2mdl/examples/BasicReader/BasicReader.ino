@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // BasicReader.ino
-// Read LIS2MDL magnetic field XYZ and temperature, then print to Serial.
+// Read the raw magnetic field (X, Y, Z), its strength |B| in uT and the temperature every
+// 500 ms, then print them to Serial. Simplest possible example, a good entry point.
 
 #include <Arduino.h>
 #include <STeaMi.h>
@@ -21,31 +22,26 @@ void setup() {
         }
     }
 
-    magnetometer.setContinuous(10);
-
-    Serial.println("LIS2MDL Basic Reader");
-    Serial.println("X_uT,Y_uT,Z_uT,temperature_C,magnitude_uT");
+    Serial.println("LIS2MDL basic read example");
+    Serial.println();
 }
 
 void loop() {
-    if (!magnetometer.dataReady()) {
-        delay(10);
-        return;
-    }
-
     MagneticFieldUt field = magnetometer.magneticFieldUt();
     float temperatureC = magnetometer.temperature();
     float magnitude = magnetometer.magnitudeUt();
 
+    Serial.print("Magnetic field: X=");
     Serial.print(field.x, 2);
-    Serial.print(',');
+    Serial.print(" uT  Y=");
     Serial.print(field.y, 2);
-    Serial.print(',');
+    Serial.print(" uT  Z=");
     Serial.print(field.z, 2);
-    Serial.print(',');
+    Serial.print(" uT  |B|=");
+    Serial.print(magnitude, 2);
+    Serial.print(" uT  Temp=");
     Serial.print(temperatureC, 2);
-    Serial.print(',');
-    Serial.println(magnitude, 2);
+    Serial.println(" C");
 
-    delay(100);
+    delay(500);
 }
