@@ -5,9 +5,10 @@
 //
 // Works on every release: the BME280 on a V1c, the WSEN-HIDS on a V1a or
 // V1b. The dew point is the temperature at which the air would start to
-// condense (fog on a cold window): the Magnus formula on the temperature and
-// the humidity of the same sensor. The closer it gets to the temperature,
-// the more humid the air feels.
+// condense (fog on a cold window): the Magnus formula on the humidity and
+// the board temperature, the one of SteamiTemperature (its calibration
+// included). The closer it gets to the temperature, the more humid the air
+// feels.
 //
 // If no sensor answers, begin() returns false and error() says why; the
 // library also logs one message with its code.

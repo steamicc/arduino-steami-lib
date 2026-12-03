@@ -3236,12 +3236,40 @@ static void test_humidity_dew_point_on_v1ab(void) {
     TEST_ASSERT_EQUAL_STRING("WSEN-HIDS", humidity.chip());
 }
 
+// The dew point uses the temperature of SteamiTemperature: the config calibration (-2 C) is
+// applied, the offset of another SteamiTemperature object is not.
+static void test_humidity_dew_point_follows_the_temperature_calibration(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);  // 25.08 C raw, 23.08 C calibrated, 55.35 %RH
+    SteamiTemperature other(board);
+    other.setOffset(5.0f);
+    SteamiHumidity humidity(board);
+    const float expected = SteamiBME280::dewPointFrom(23.08f, 55.35f);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, expected, humidity.dewPoint());
+    TEST_ASSERT_TRUE(fabsf(humidity.dewPoint() - SteamiBME280::dewPointFrom(25.08f, 55.35f)) >
+                     1.0f);
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::BME280));
+}
+
+static void test_humidity_dew_point_on_v1ab_calibrated(void) {
+    attachFirmware();
+    fw.store("{\"tc\":{\"hid\":{\"g\":1.0,\"o\":0.5}}}");
+    steamiFakeWsenHids(Wire, 21.5f, 40.0f);
+    SteamiHumidity humidity(board);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, SteamiBME280::dewPointFrom(22.0f, 40.0f), humidity.dewPoint());
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::WSEN_HIDS));
+}
+
 static void test_humidity_dew_point_absent(void) {
     TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
     Wire.setAbsent(0x76);
     SteamiHumidity humidity(board);
     TEST_ASSERT_TRUE(isnan(humidity.dewPoint()));
     assertStatus(SteamiStatus::NOT_RESPONDING, humidity.status());
+    // The humidity is read first: one message, from SteamiHumidity only.
+    TEST_ASSERT_EQUAL_UINT32(1, countContaining("SteamiHumidity"));
+    TEST_ASSERT_EQUAL_UINT32(0, countContaining("SteamiTemperature"));
     const uint32_t traffic = Wire.totalTransactions();
     TEST_ASSERT_TRUE(isnan(humidity.dewPoint()));
     TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
@@ -3602,6 +3630,8 @@ int main(void) {
     RUN_TEST(test_accelerometer_absent_orientation_and_fall);
     RUN_TEST(test_humidity_dew_point_on_v1c);
     RUN_TEST(test_humidity_dew_point_on_v1ab);
+    RUN_TEST(test_humidity_dew_point_follows_the_temperature_calibration);
+    RUN_TEST(test_humidity_dew_point_on_v1ab_calibrated);
     RUN_TEST(test_humidity_dew_point_absent);
     RUN_TEST(test_battery_health_temperature_and_minutes_left);
     RUN_TEST(test_battery_minutes_left_only_while_discharging);

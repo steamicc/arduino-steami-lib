@@ -335,8 +335,12 @@ their "unavailable" value without any bus traffic and without printing again.
   full, no battery) or when unavailable: an estimate at the present average
   current.
 * `SteamiHumidity`: `dewPoint()` is the Magnus formula of
-  `SteamiBME280::dewPointFrom()` on the temperature and the humidity of the
-  same chip (BME280 or WSEN-HIDS), read together.
+  `SteamiBME280::dewPointFrom()` on `read()` and the board temperature, the
+  value of `SteamiTemperature::read()` (the temperature calibration of the
+  board config included, the offset of another object not), as `dew_point()`
+  in MicroPython. It reads the humidity first, then the temperature, through
+  the shared drivers; `NAN` when either is unavailable, and a missing
+  temperature sensor is reported under the `SteamiTemperature` name.
 * `SteamiAccelerometer`: `begin()` sets the shared ISM330DL to +-8 g, so a
   sketch that reads the chip itself through `Steami.ism330dl()` sees that
   range once the class began. `strength()` is the norm of the three axes.
