@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.67.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.0...v0.67.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **board:** Base SteamiProximity on the VL53L1X ToF sensor. ([#494](https://github.com/steamicc/arduino-steami-lib/issues/494)) ([dc1eb66](https://github.com/steamicc/arduino-steami-lib/commit/dc1eb66092fd93cc4f3422f2be3e1fd701441627)), closes [#493](https://github.com/steamicc/arduino-steami-lib/issues/493)
+
 # [0.67.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.66.0...v0.67.0) (2026-12-03)
 
 
