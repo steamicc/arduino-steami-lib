@@ -23,10 +23,12 @@ void setup() {
     }
 
     Serial.println("Calibrate the magnetometer by moving it in a figure-eight pattern.");
-    if (magnetometer.calibrateMinmax3d()) {
-        Serial.println("Calibration complete.");
-    } else {
+    if (!magnetometer.calibrateMinmax3d()) {
         Serial.println("Read error: calibration not changed.");
+    } else if (magnetometer.unturnedAxis() != '\0') {
+        Serial.println("An axis was not turned enough: reset the board and try again.");
+    } else {
+        Serial.println("Calibration complete.");
     }
 }
 

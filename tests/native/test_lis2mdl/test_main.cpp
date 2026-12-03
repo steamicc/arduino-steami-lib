@@ -375,6 +375,8 @@ void test_calibrate_minmax_3d_uses_every_sample(void) {
     TEST_ASSERT_TRUE(sensor.begin());
     TEST_ASSERT_TRUE(sensor.calibrateMinmax3d(3, 0));
     assertCalibration(200.0f, 50.0f, 30.0f, 100.0f, 100.0f, 60.0f);
+    // X and Y span 200 LSB, Z only 120: Z was not turned enough.
+    TEST_ASSERT_EQUAL_CHAR('Z', sensor.unturnedAxis());
 }
 
 void test_calibrate_minmax_2d_uses_every_sample_and_keeps_z(void) {
@@ -386,6 +388,7 @@ void test_calibrate_minmax_2d_uses_every_sample_and_keeps_z(void) {
     TEST_ASSERT_TRUE(sensor.calibrateMinmax2d(2, 0));
     // X range 200, Y range 300: both scales take the mean half-range, 125.
     assertCalibration(200.0f, 100.0f, 30.0f, 125.0f, 125.0f, 4.0f);
+    TEST_ASSERT_EQUAL_CHAR('\0', sensor.unturnedAxis(true));
 }
 
 void test_calibrate_minmax_3d_keeps_calibration_when_a_sample_fails(void) {
@@ -417,6 +420,37 @@ void test_calibrate_minmax_with_zero_samples_keeps_calibration(void) {
     TEST_ASSERT_FALSE(sensor.calibrateMinmax3d(0, 0));
     TEST_ASSERT_FALSE(sensor.calibrateMinmax2d(0, 0));
     assertCalibration(10.0f, 20.0f, 30.0f, 2.0f, 3.0f, 4.0f);
+}
+
+// unturnedAxis(): the same 200 LSB range (2 x scale) as SteamiConfig::unturnedMagnetometerAxis().
+void test_unturned_axis_names_the_first_axis_under_the_range(void) {
+    sensor.setCalibrateStep(0.0f, 0.0f, 0.0f, 100.0f, 100.0f, 100.0f);
+    TEST_ASSERT_EQUAL_CHAR('\0', sensor.unturnedAxis());
+    sensor.setCalibrateStep(0.0f, 0.0f, 0.0f, 99.0f, 100.0f, 100.0f);
+    TEST_ASSERT_EQUAL_CHAR('X', sensor.unturnedAxis());
+    sensor.setCalibrateStep(0.0f, 0.0f, 0.0f, 300.0f, 5.0f, 2.0f);
+    TEST_ASSERT_EQUAL_CHAR('Y', sensor.unturnedAxis());
+    sensor.setCalibrateStep(0.0f, 0.0f, 0.0f, 300.0f, 300.0f, NAN);
+    TEST_ASSERT_EQUAL_CHAR('Z', sensor.unturnedAxis());
+}
+
+void test_unturned_axis_flat_ignores_z(void) {
+    sensor.setCalibrateStep(0.0f, 0.0f, 0.0f, 150.0f, 150.0f, 1.0f);
+    TEST_ASSERT_EQUAL_CHAR('Z', sensor.unturnedAxis());
+    TEST_ASSERT_EQUAL_CHAR('\0', sensor.unturnedAxis(true));
+    sensor.setCalibrateStep(0.0f, 0.0f, 0.0f, 150.0f, 50.0f, 1.0f);
+    TEST_ASSERT_EQUAL_CHAR('Y', sensor.unturnedAxis(true));
+}
+
+void test_unturned_axis_after_an_unturned_calibration(void) {
+    // A board left still: every sample is the same field, every range is 0 and the
+    // scales fall back to 1.
+    sensor.begin();
+    setField(400, -300, 200);
+    TEST_ASSERT_TRUE(sensor.calibrateMinmax3d(5, 0));
+    TEST_ASSERT_EQUAL_CHAR('X', sensor.unturnedAxis());
+    TEST_ASSERT_TRUE(sensor.calibrateMinmax2d(5, 0));
+    TEST_ASSERT_EQUAL_CHAR('X', sensor.unturnedAxis(true));
 }
 
 void test_temperature_raw_is_signed(void) {
@@ -1043,6 +1077,9 @@ int main(void) {
     RUN_TEST(test_calibrate_minmax_3d_keeps_calibration_when_a_sample_fails);
     RUN_TEST(test_calibrate_minmax_2d_keeps_calibration_when_a_sample_fails);
     RUN_TEST(test_calibrate_minmax_with_zero_samples_keeps_calibration);
+    RUN_TEST(test_unturned_axis_names_the_first_axis_under_the_range);
+    RUN_TEST(test_unturned_axis_flat_ignores_z);
+    RUN_TEST(test_unturned_axis_after_an_unturned_calibration);
     RUN_TEST(test_temperature_raw_is_signed);
     RUN_TEST(test_temperature_reads_both_bytes_in_one_burst);
     RUN_TEST(test_temperature_is_signed_below_25_c);

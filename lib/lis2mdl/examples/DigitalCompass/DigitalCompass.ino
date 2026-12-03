@@ -68,8 +68,13 @@ void setup() {
         display.text("rotate flat", 20, 64, 12);
         display.show();
     }
-    magnetometer.calibrateMinmax2d(1000, 20);
-    Serial.println("Calibration done.");
+    if (!magnetometer.calibrateMinmax2d(1000, 20)) {
+        Serial.println("Read error: calibration not changed.");
+    } else if (magnetometer.unturnedAxis(true) != '\0') {
+        Serial.println("An axis was not turned enough: reset the board and try again.");
+    } else {
+        Serial.println("Calibration done.");
+    }
 
     Serial.println("Rotate the board flat in a full circle for best results.");
     Serial.println("heading_deg,direction");

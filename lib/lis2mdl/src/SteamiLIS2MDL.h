@@ -108,6 +108,16 @@ class SteamiLIS2MDL {
     // Current offsets and scales, as read_calibration() in MicroPython.
     MagCalibration readCalibration() const;
     bool calibrateStep();
+    // Smallest plausible range (max - min, i.e. 2 x scale) of one axis after a min/max
+    // calibration, in LSB: about 30 uT at 1.5 mG/LSB. The Earth field spans about 2 x 300 LSB
+    // per axis on a board turned in every direction; an unturned board only spans the noise.
+    // Same threshold as SteamiConfig::MIN_MAGNETOMETER_RANGE_LSB.
+    static constexpr float MIN_CALIBRATION_RANGE_LSB = 200.0f;
+    // The first axis ('X', 'Y' or 'Z') whose range (2 x scale) is under
+    // MIN_CALIBRATION_RANGE_LSB, or NaN: the board was not turned enough on it during the
+    // calibration. '\0' when every axis is plausible. flat = true checks X and Y only, after
+    // calibrateMinmax2d(), which leaves Z unchanged.
+    char unturnedAxis(bool flat = false) const;
 
     void setHeadingFilter(float alpha);
     float headingFromVectors(float x, float y, float z, bool calibrated = true);
