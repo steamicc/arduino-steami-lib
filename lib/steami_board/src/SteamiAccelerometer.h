@@ -33,6 +33,15 @@ class SteamiAccelerometer {
     /// True when strength() is above `g`.
     bool isShaken(float g = 2.0f) { return strength() > g; }
 
+    /// True while the board falls freely: strength() below `thresholdG` (about 0 g in free fall,
+    /// 1 g at rest). Computed from one reading, like isShaken(); false when unavailable.
+    bool isFalling(float thresholdG = 0.3f) { return strength() < thresholdG; }
+
+    /// The face or edge that points down, from SteamiISM330DL::orientation(): "SCREEN_UP",
+    /// "SCREEN_DOWN", "TOP_EDGE_DOWN", "BOTTOM_EDGE_DOWN", "LEFT_EDGE_DOWN", "RIGHT_EDGE_DOWN", or
+    /// "MOVING" when no axis reads more than 0.75 g. "" when unavailable or when the read fails.
+    const char* orientation();
+
    private:
     SteamiHandle _handle;
 };

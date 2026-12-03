@@ -3108,6 +3108,57 @@ static void test_usb_file_shares_the_bridge_of_the_config(void) {
     TEST_ASSERT_EQUAL_STRING("a\nb\n", usbFileText().c_str());
 }
 
+// --- Orientation and free fall ---
+
+static void test_accelerometer_orientation(void) {
+    steamiFakeBme280(Wire);
+    attachImu();
+    SteamiAccelerometer accelerometer(board);
+    imu.setAccelRaw(0, 0, static_cast<int16_t>(-kOneG));
+    TEST_ASSERT_EQUAL_STRING("SCREEN_UP", accelerometer.orientation());  // begins at +-8 g
+    TEST_ASSERT_EQUAL_UINT8(3, (imu.registers[ISM330DL_REG_CTRL1_XL] >> 2) & 0x03);
+    imu.setAccelRaw(0, 0, kOneG);
+    TEST_ASSERT_EQUAL_STRING("SCREEN_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(kOneG, 0, 0);
+    TEST_ASSERT_EQUAL_STRING("TOP_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(static_cast<int16_t>(-kOneG), 0, 0);
+    TEST_ASSERT_EQUAL_STRING("BOTTOM_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(0, kOneG, 0);
+    TEST_ASSERT_EQUAL_STRING("RIGHT_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(0, static_cast<int16_t>(-kOneG), 0);
+    TEST_ASSERT_EQUAL_STRING("LEFT_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(kOneG / 2, kOneG / 2, static_cast<int16_t>(-kOneG / 2));
+    TEST_ASSERT_EQUAL_STRING("MOVING", accelerometer.orientation());
+}
+
+static void test_accelerometer_is_falling(void) {
+    steamiFakeBme280(Wire);
+    attachImu();
+    SteamiAccelerometer accelerometer(board);
+    imu.setAccelRaw(0, 0, static_cast<int16_t>(-kOneG));  // at rest: 1 g
+    TEST_ASSERT_FALSE(accelerometer.isFalling());
+    imu.setAccelRaw(400, 0, 400);  // about 0.14 g: falling
+    TEST_ASSERT_TRUE(accelerometer.isFalling());
+    TEST_ASSERT_FALSE(accelerometer.isFalling(0.1f));
+    imu.setAccelRaw(0, 0, 0);
+    TEST_ASSERT_TRUE(accelerometer.isFalling(0.01f));
+}
+
+static void test_accelerometer_absent_orientation_and_fall(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(0x6B);
+    SteamiAccelerometer accelerometer(board);
+    TEST_ASSERT_EQUAL_STRING("", accelerometer.orientation());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
+    const uint32_t traffic = Wire.totalTransactions();
+    const size_t lines = g_lines.size();
+    TEST_ASSERT_FALSE(accelerometer.isFalling());
+    TEST_ASSERT_FALSE(accelerometer.isFalling(100.0f));
+    TEST_ASSERT_EQUAL_STRING("", accelerometer.orientation());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+    TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_temperature_on_v1c_reads_bme280);
@@ -3259,5 +3310,8 @@ int main(void) {
     RUN_TEST(test_usb_file_failed_write_is_false);
     RUN_TEST(test_usb_file_without_bridge);
     RUN_TEST(test_usb_file_shares_the_bridge_of_the_config);
+    RUN_TEST(test_accelerometer_orientation);
+    RUN_TEST(test_accelerometer_is_falling);
+    RUN_TEST(test_accelerometer_absent_orientation_and_fall);
     return UNITY_END();
 }

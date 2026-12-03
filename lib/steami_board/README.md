@@ -76,10 +76,12 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
 | [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`Orientation`](examples/Orientation/) | Print the face or the edge of the board that points down (`SCREEN_UP`, `TOP_EDGE_DOWN`...) each time it changes. | — |
+| [`FreeFall`](examples/FreeFall/) | Beep and count each free fall of the board with `isFalling()`. | — |
 | [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | — |
 | [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | — |
 
-Each example but `Pads`, `Led`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
+Each example but `Pads`, `Led`, `Orientation`, `FreeFall`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
 pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
@@ -306,7 +308,7 @@ their "unavailable" value without any bus traffic and without printing again.
 | `SteamiPressure` | `read()` in hPa, `altitude(seaLevelHpa = 1013.25f)` in metres | `NAN` |
 | `SteamiDistance` | `read()` in mm, `cm()` | `-1` (`NAN` for `cm()`) |
 | `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh | `0`, `NAN`, `0`, `false`, `0`, `0` |
-| `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)` | `NAN` (all three axes and `strength()`), `false` |
+| `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)`, `isFalling(thresholdG = 0.3f)`, `orientation()` | `NAN` (all three axes and `strength()`), `false`, `false`, `""` |
 | `SteamiGyroscope` | `read()` as a `SteamiVector` in degrees per second, `x()`, `y()`, `z()` | `NAN` |
 | `SteamiMagnetometer` | `read()` as a `SteamiVector` in uT, `x()`, `y()`, `z()`, `strength()`, `calibrate(seconds = 12)` | `NAN` |
 | `SteamiCompass` | `heading()` in degrees, `headingTiltCompensated()`, `direction()`, `setDeclination(deg)`, `calibrate(seconds = 12)` | `NAN`, `""` |
@@ -327,6 +329,12 @@ their "unavailable" value without any bus traffic and without printing again.
 * `SteamiAccelerometer`: `begin()` sets the shared ISM330DL to +-8 g, so a
   sketch that reads the chip itself through `Steami.ism330dl()` sees that
   range once the class began. `strength()` is the norm of the three axes.
+  `isFalling()` is `strength()` below the threshold: about 0 g in free fall,
+  1 g at rest, from one reading like `isShaken()`. `orientation()` gives the
+  face or the edge that points down, from `SteamiISM330DL::orientation()`:
+  `"SCREEN_UP"`, `"SCREEN_DOWN"`, `"TOP_EDGE_DOWN"`, `"BOTTOM_EDGE_DOWN"`,
+  `"LEFT_EDGE_DOWN"`, `"RIGHT_EDGE_DOWN"`, or `"MOVING"` when no axis reads
+  more than 0.75 g.
 * `SteamiGyroscope` and `SteamiAccelerometer` share the ISM330DL;
   `SteamiMagnetometer` and `SteamiCompass` share the LIS2MDL. Each shared
   driver is built once.

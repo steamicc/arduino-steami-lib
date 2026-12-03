@@ -58,3 +58,18 @@ float SteamiAccelerometer::strength() {
     const SteamiVector v = read();
     return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
+
+const char* SteamiAccelerometer::orientation() {
+    if (_handle.status() == SteamiStatus::NOT_STARTED) {
+        begin();
+    }
+    if (!_handle.isAvailable() || _handle.chipId() != SteamiChip::ISM330DL) {
+        return "";
+    }
+    SteamiISM330DL* imu = _handle.board().ism330dl();
+    SteamiISM330DL::Orientation value{};
+    if (imu == nullptr || !imu->orientation(value)) {
+        return "";
+    }
+    return SteamiISM330DL::orientationToString(value);
+}
