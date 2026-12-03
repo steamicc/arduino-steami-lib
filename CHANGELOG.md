@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.67.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.1...v0.67.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **board:** Compute the dew point from the calibrated board temperature. ([#496](https://github.com/steamicc/arduino-steami-lib/issues/496)) ([82a72ff](https://github.com/steamicc/arduino-steami-lib/commit/82a72ffdecf12f3f34b62eba147d045ed7f8ccd4)), closes [#495](https://github.com/steamicc/arduino-steami-lib/issues/495) [#497](https://github.com/steamicc/arduino-steami-lib/issues/497)
+
 ## [0.67.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.0...v0.67.1) (2026-12-03)
 
 
