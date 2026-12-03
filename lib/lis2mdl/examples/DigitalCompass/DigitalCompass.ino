@@ -61,7 +61,8 @@ void setup() {
 
     delay(1000);
 
-    Serial.println("Rotate the board flat in a full circle for calibration for 30 seconds...");
+    Serial.println(
+        "Rotate the board flat in a full circle for calibration for about 25 seconds...");
     if (hasDisplay) {
         display.fill(0);
         display.text("Calibrating", 20, 48, 15);
