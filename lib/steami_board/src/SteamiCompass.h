@@ -5,6 +5,7 @@
 #include "SteamiAccelerometer.h"
 #include "SteamiBoard.h"
 #include "SteamiHandle.h"
+#include "SteamiMagnetometer.h"
 #include "SteamiTypes.h"
 
 /// Heading of the board held flat, or tilted with headingTiltCompensated(): LIS2MDL on every
@@ -38,8 +39,11 @@ class SteamiCompass {
     const char* direction();
 
     /// Min/max calibration over `seconds`: turn the board in every direction meanwhile. Does
-    /// nothing when unavailable or for 0.
-    void calibrate(uint16_t seconds = 12);
+    /// nothing when unavailable or for 0. With `save`, the calibration is then written to the
+    /// board config (`cm`) and applied again after a reset: see
+    /// steamiSaveMagnetometerCalibration(), which modifies the board. True when the calibration
+    /// was measured (and, with `save`, saved).
+    bool calibrate(uint16_t seconds = 12, bool save = false);
 
     /// Magnetic declination in degrees added to the heading. May be called before begin().
     void setDeclination(float deg);

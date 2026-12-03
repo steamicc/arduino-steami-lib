@@ -75,6 +75,11 @@ add	KEYWORD2
 size	KEYWORD2
 capacity	KEYWORD2
 fullCapacity	KEYWORD2
+temperature	KEYWORD2
+dewPoint	KEYWORD2
+health	KEYWORD2
+minutesLeft	KEYWORD2
+steamiSaveMagnetometerCalibration	KEYWORD2
 last	KEYWORD2
 report	KEYWORD2
 wire	KEYWORD2

@@ -50,7 +50,7 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`Humidity`](examples/Humidity/) | Print the relative humidity once per second: BME280 on a V1c, WSEN-HIDS on a V1a/V1b. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#humidity) |
 | [`Pressure`](examples/Pressure/) | Print the pressure in hPa and the altitude in metres once per second: BME280 on a V1c, WSEN-PADS on a V1a/V1b. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#pressure) |
 | [`Distance`](examples/Distance/) | Print the distance measured by the VL53L1X once per second, in millimetres. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#distance) |
-| [`Battery`](examples/Battery/) | Print the battery charge, voltage, current and capacity (left and full, in mAh) of the BQ27441 gauge once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#battery) |
+| [`Battery`](examples/Battery/) | Print the battery charge, voltage, current, capacity (left and full, in mAh), health, temperature and time left of the BQ27441 gauge once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#battery) |
 | [`Accelerometer`](examples/Accelerometer/) | Print the ISM330DL acceleration in g five times per second, with its norm and the shake flag. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#accelerometer) |
 | [`Gyroscope`](examples/Gyroscope/) | Print the ISM330DL angular speed in degrees per second five times per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gyroscope) |
 | [`Buttons`](examples/Buttons/) | Print each press and release of the seven buttons (A, B, MENU and the D-PAD). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#buttons) |
@@ -76,12 +76,14 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
 | [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`DewPoint`](examples/DewPoint/) | Print the relative humidity and the dew point once per second. | — |
+| [`CompassCalibration`](examples/CompassCalibration/) | Calibrate the compass on a press on A and save the calibration in the board config, so that it stays after a reset (B calibrates without saving). Modifies the board. | — |
 | [`Orientation`](examples/Orientation/) | Print the face or the edge of the board that points down (`SCREEN_UP`, `TOP_EDGE_DOWN`...) each time it changes. | — |
 | [`FreeFall`](examples/FreeFall/) | Beep and count each free fall of the board with `isFalling()`. | — |
 | [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | — |
 | [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | — |
 
-Each example but `Pads`, `Led`, `Orientation`, `FreeFall`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
+Each example but `Pads`, `Led`, `DewPoint`, `CompassCalibration`, `Orientation`, `FreeFall`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
 pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
@@ -304,14 +306,14 @@ their "unavailable" value without any bus traffic and without printing again.
 | Class | Reads | Value when unavailable |
 |-------|-------|------------------------|
 | `SteamiTemperature` | `read()` in degrees Celsius, `setOffset(c)` | `NAN` |
-| `SteamiHumidity` | `read()` in %RH | `NAN` |
+| `SteamiHumidity` | `read()` in %RH, `dewPoint()` in degrees Celsius | `NAN` |
 | `SteamiPressure` | `read()` in hPa, `altitude(seaLevelHpa = 1013.25f)` in metres | `NAN` |
 | `SteamiDistance` | `read()` in mm, `cm()` | `-1` (`NAN` for `cm()`) |
-| `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh | `0`, `NAN`, `0`, `false`, `0`, `0` |
+| `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh, `health()` in %, `temperature()` in degrees Celsius, `minutesLeft()` | `0`, `NAN`, `0`, `false`, `0`, `0`, `0`, `NAN`, `-1` |
 | `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)`, `isFalling(thresholdG = 0.3f)`, `orientation()` | `NAN` (all three axes and `strength()`), `false`, `false`, `""` |
 | `SteamiGyroscope` | `read()` as a `SteamiVector` in degrees per second, `x()`, `y()`, `z()` | `NAN` |
-| `SteamiMagnetometer` | `read()` as a `SteamiVector` in uT, `x()`, `y()`, `z()`, `strength()`, `calibrate(seconds = 12)` | `NAN` |
-| `SteamiCompass` | `heading()` in degrees, `headingTiltCompensated()`, `direction()`, `setDeclination(deg)`, `calibrate(seconds = 12)` | `NAN`, `""` |
+| `SteamiMagnetometer` | `read()` as a `SteamiVector` in uT, `x()`, `y()`, `z()`, `strength()`, `calibrate(seconds = 12, save = false)` | `NAN`, `false` for `calibrate()` |
+| `SteamiCompass` | `heading()` in degrees, `headingTiltCompensated()`, `direction()`, `setDeclination(deg)`, `calibrate(seconds = 12, save = false)` | `NAN`, `""`, `false` for `calibrate()` |
 | `SteamiLight` | `read()`, the raw clear count of the sensor | `0` |
 | `SteamiColor` | `read(r, g, b)` (raw counts, returns whether it worked), `red()`, `green()`, `blue()`, `rgb()` (hue of the object, largest channel 255) | `false`, `0`, `STEAMI_BLACK` |
 | `SteamiProximity` | `read()`, the raw proximity count from 0 to 255, higher when closer | `0` |
@@ -326,6 +328,15 @@ their "unavailable" value without any bus traffic and without printing again.
 * `SteamiBattery`: `isCharging()` is `current() > 0`. `capacity()` is the
   RemainingCapacity of the gauge and `fullCapacity()` its FullChargeCapacity,
   both in mAh: the gauge learns the second one over a few charge cycles.
+  `health()` is its StateOfHealth (the full capacity against the design
+  one, in %) and `temperature()` the battery temperature it measures.
+  `minutesLeft()` is `capacity()` / |`current()`| x 60 while the battery
+  discharges (`current()` < 0), up to 32767, and `-1` otherwise (charging,
+  full, no battery) or when unavailable: an estimate at the present average
+  current.
+* `SteamiHumidity`: `dewPoint()` is the Magnus formula of
+  `SteamiBME280::dewPointFrom()` on the temperature and the humidity of the
+  same chip (BME280 or WSEN-HIDS), read together.
 * `SteamiAccelerometer`: `begin()` sets the shared ISM330DL to +-8 g, so a
   sketch that reads the chip itself through `Steami.ism330dl()` sees that
   range once the class began. `strength()` is the norm of the three axes.
@@ -349,7 +360,16 @@ their "unavailable" value without any bus traffic and without printing again.
   `calibrate(seconds)` is a min/max calibration done in RAM: turn the board in
   every direction meanwhile. It is lost on reset; the `cm` key of the board
   config (see Calibration) is applied automatically. `calibrate(0)` does
-  nothing.
+  nothing. `calibrate(seconds, true)` also saves it as `cm` in the board
+  config, so that it is applied again after a reset
+  (`steamiSaveMagnetometerCalibration()`). That modifies the board: `save()`
+  erases and rewrites the whole config zone, so the zone is read again first
+  and its other settings are kept, and a zone that does not hold valid JSON is
+  left as it is. Nothing is saved when an axis was not turned enough
+  (`SteamiConfig::unturnedMagnetometerAxis()`). When a `save()` may have
+  erased the zone, it is saved again at once, and the next call saves the
+  settings kept in memory without reading the zone. `calibrate()` returns
+  `true` when the calibration was measured (and, with `save`, saved).
 * `SteamiCompass`: see Heading convention below. `calibrate()` is the same as
   the magnetometer one, `setDeclination(deg)` adds the magnetic declination
   and may be called before `begin()`.
@@ -622,7 +642,7 @@ same names as in the MicroPython `steami_config`:
 | Key | Fields | Goes to |
 |-----|--------|---------|
 | `ca` | `ox`, `oy`, `oz` offsets in g | the ISM330DL (accelerometer) |
-| `cm` | `hx`, `hy`, `hz` hard iron in LSB, `sx`, `sy`, `sz` scales | the LIS2MDL (magnetometer and compass) |
+| `cm` | `hx`, `hy`, `hz` hard iron in LSB, `sx`, `sy`, `sz` scales | the LIS2MDL (magnetometer and compass); `calibrate(seconds, true)` of `SteamiCompass` or `SteamiMagnetometer` writes it |
 | `mi` | `o` offset in dB | the IMP34DT05 (microphone): `setLevelOffset()` of the shared driver |
 
 The microphone calibration is applied when the driver starts, by

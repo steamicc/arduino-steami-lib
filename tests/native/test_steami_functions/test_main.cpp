@@ -3159,6 +3159,235 @@ static void test_accelerometer_absent_orientation_and_fall(void) {
     TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
 }
 
+// --- Dew point ---
+
+static void test_humidity_dew_point_on_v1c(void) {
+    steamiFakeBme280(Wire);  // 25.08 C, 55.35 %RH
+    SteamiHumidity humidity(board);
+    const float expected = SteamiBME280::dewPointFrom(25.08f, 55.35f);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, expected, humidity.dewPoint());
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 15.5f, humidity.dewPoint());
+    TEST_ASSERT_EQUAL_STRING("BME280", humidity.chip());
+}
+
+static void test_humidity_dew_point_on_v1ab(void) {
+    steamiFakeWsenHids(Wire, 21.5f, 40.0f);
+    SteamiHumidity humidity(board);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, SteamiBME280::dewPointFrom(21.5f, 40.0f), humidity.dewPoint());
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 7.3f, humidity.dewPoint());
+    TEST_ASSERT_EQUAL_STRING("WSEN-HIDS", humidity.chip());
+}
+
+static void test_humidity_dew_point_absent(void) {
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    Wire.setAbsent(0x76);
+    SteamiHumidity humidity(board);
+    TEST_ASSERT_TRUE(isnan(humidity.dewPoint()));
+    assertStatus(SteamiStatus::NOT_RESPONDING, humidity.status());
+    const uint32_t traffic = Wire.totalTransactions();
+    TEST_ASSERT_TRUE(isnan(humidity.dewPoint()));
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+}
+
+// --- Battery health, temperature and time left ---
+
+static void test_battery_health_temperature_and_minutes_left(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeBq27441(Wire);
+    steamiFakeBq27441Measurement(Wire, 3700, -200, 50);
+    steamiFakeBq27441Capacity(Wire, 400, 650);
+    steamiFakeBq27441Health(Wire, 92, 2982);  // 25.05 C
+    SteamiBattery battery(board);
+    TEST_ASSERT_EQUAL_UINT8(92, battery.health());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.05f, battery.temperature());
+    TEST_ASSERT_EQUAL_INT16(120, battery.minutesLeft());  // 400 mAh at 200 mA
+    steamiFakeBq27441Measurement(Wire, 3700, -300, 50);
+    TEST_ASSERT_EQUAL_INT16(80, battery.minutesLeft());
+}
+
+static void test_battery_minutes_left_only_while_discharging(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeBq27441(Wire);
+    steamiFakeBq27441Capacity(Wire, 400, 650);
+    SteamiBattery battery(board);
+    steamiFakeBq27441Measurement(Wire, 4100, 150, 80);  // charging
+    TEST_ASSERT_EQUAL_INT16(-1, battery.minutesLeft());
+    steamiFakeBq27441Measurement(Wire, 4200, 0, 100);  // full, or no battery
+    TEST_ASSERT_EQUAL_INT16(-1, battery.minutesLeft());
+    steamiFakeBq27441Capacity(Wire, 650, 650);
+    steamiFakeBq27441Measurement(Wire, 4100, -1, 100);  // 39000 min: capped
+    TEST_ASSERT_EQUAL_INT16(32767, battery.minutesLeft());
+}
+
+static void test_battery_temperature_zero_kelvin_is_nan(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeBq27441(Wire);
+    steamiFakeBq27441Health(Wire, 0, 0);
+    SteamiBattery battery(board);
+    TEST_ASSERT_TRUE(isnan(battery.temperature()));
+    TEST_ASSERT_EQUAL_UINT8(0, battery.health());
+}
+
+static void test_battery_absent_health_temperature_minutes(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(0x55);
+    SteamiBattery battery(board);
+    TEST_ASSERT_FALSE(battery.begin());
+    const uint32_t traffic = Wire.totalTransactions();
+    TEST_ASSERT_EQUAL_UINT8(0, battery.health());
+    TEST_ASSERT_TRUE(isnan(battery.temperature()));
+    TEST_ASSERT_EQUAL_INT16(-1, battery.minutesLeft());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+}
+
+// --- Saving the magnetometer calibration ---
+
+// A sweep from (500, 400, 300) to (-100, -200, -300) LSB: offsets (200, 100, 0), scales 300.
+static void startSweep(void) {
+    sweep = SteamiSweepLis2mdl();
+    sweep.before[0] = 500;
+    sweep.before[1] = 400;
+    sweep.before[2] = 300;
+    sweep.after[0] = -100;
+    sweep.after[1] = -200;
+    sweep.after[2] = -300;
+    Wire.attachDevice(LIS2MDL_I2C_ADDR, &sweep);
+}
+
+static std::string zoneText(void) {
+    auto end = std::find(fw.zone.begin(), fw.zone.end(), 0xFF);
+    return std::string(fw.zone.begin(), end);
+}
+
+static void test_compass_calibrate_and_save_keeps_the_zone(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(compass.calibrate(1, true));
+    TEST_ASSERT_TRUE(zoneText().find("\"cm\"") != std::string::npos);
+    // After a reset: the zone keeps the other settings and the calibration is applied again.
+    board.end();
+    SteamiConfig* config = board.config();
+    TEST_ASSERT_NOT_NULL(config);
+    int32_t revision = 0;
+    TEST_ASSERT_TRUE(config->boardRevision(revision));
+    TEST_ASSERT_EQUAL_INT32(131, revision);
+    TemperatureCalibration bme;
+    TEST_ASSERT_TRUE(config->getTemperatureCalibration(STEAMI_CONFIG_SENSOR_BME280, bme));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -2.0f, bme.offset);
+    MagnetometerCalibration cal;
+    TEST_ASSERT_TRUE(config->getMagnetometerCalibration(cal));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, cal.hardIronX);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, cal.hardIronY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 300.0f, cal.softIronZ);
+    SteamiCompass after(board);
+    TEST_ASSERT_TRUE(after.begin());
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::LIS2MDL));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 300.0f, board.lis2mdl()->yScale);
+}
+
+static void test_magnetometer_calibrate_and_save(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);  // empty zone: a new one is written
+    startSweep();
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_TRUE(magnetometer.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(magnetometer.calibrate(1, true));
+    board.end();
+    MagnetometerCalibration cal;
+    TEST_ASSERT_NOT_NULL(board.config());
+    TEST_ASSERT_TRUE(board.config()->getMagnetometerCalibration(cal));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, cal.hardIronX);
+}
+
+static void test_calibrate_without_save_leaves_the_zone(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(compass.calibrate(1));
+    TEST_ASSERT_TRUE(zone == fw.zone);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+}
+
+static void test_calibrate_save_refuses_an_unturned_axis(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    sweep.after[2] = 300;  // Z never moves
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_TRUE(zone == fw.zone);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);  // applied in RAM
+}
+
+static void test_calibrate_save_without_config_zone(void) {
+    steamiFakeBme280(Wire);  // no DAPLink bridge
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+}
+
+static void test_calibrate_save_leaves_an_invalid_zone(void) {
+    attachFirmware();
+    fw.store("{\"rev\":131,");  // not valid JSON
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_TRUE(zone == fw.zone);
+}
+
+static void test_calibrate_save_retries_a_failed_write(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    sweep.switchAt = millis() + 500;
+    fw.failConfigWrites = true;  // the zone is erased, then the write fails every time
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    fw.failConfigWrites = false;
+    TEST_ASSERT_TRUE(steamiSaveMagnetometerCalibration(board));  // the settings are in memory
+    board.end();
+    int32_t revision = 0;
+    TEST_ASSERT_NOT_NULL(board.config());
+    TEST_ASSERT_TRUE(board.config()->boardRevision(revision));
+    TEST_ASSERT_EQUAL_INT32(131, revision);
+}
+
+static void test_calibrate_unavailable_is_false(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(LIS2MDL_I2C_ADDR);
+    SteamiCompass compass(board);
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_FALSE(magnetometer.calibrate(1));
+    TEST_ASSERT_FALSE(compass.calibrate(0));
+    TEST_ASSERT_FALSE(steamiSaveMagnetometerCalibration(board));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_temperature_on_v1c_reads_bme280);
@@ -3313,5 +3542,20 @@ int main(void) {
     RUN_TEST(test_accelerometer_orientation);
     RUN_TEST(test_accelerometer_is_falling);
     RUN_TEST(test_accelerometer_absent_orientation_and_fall);
+    RUN_TEST(test_humidity_dew_point_on_v1c);
+    RUN_TEST(test_humidity_dew_point_on_v1ab);
+    RUN_TEST(test_humidity_dew_point_absent);
+    RUN_TEST(test_battery_health_temperature_and_minutes_left);
+    RUN_TEST(test_battery_minutes_left_only_while_discharging);
+    RUN_TEST(test_battery_temperature_zero_kelvin_is_nan);
+    RUN_TEST(test_battery_absent_health_temperature_minutes);
+    RUN_TEST(test_compass_calibrate_and_save_keeps_the_zone);
+    RUN_TEST(test_magnetometer_calibrate_and_save);
+    RUN_TEST(test_calibrate_without_save_leaves_the_zone);
+    RUN_TEST(test_calibrate_save_refuses_an_unturned_axis);
+    RUN_TEST(test_calibrate_save_without_config_zone);
+    RUN_TEST(test_calibrate_save_leaves_an_invalid_zone);
+    RUN_TEST(test_calibrate_save_retries_a_failed_write);
+    RUN_TEST(test_calibrate_unavailable_is_false);
     return UNITY_END();
 }
