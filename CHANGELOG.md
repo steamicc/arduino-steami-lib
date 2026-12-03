@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.67.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.66.0...v0.67.0) (2026-12-03)
+
+
+### Features
+
+* **board:** Add the LED, pads, USB file and more board functions. ([#492](https://github.com/steamicc/arduino-steami-lib/issues/492)) ([81dcfae](https://github.com/steamicc/arduino-steami-lib/commit/81dcfae1a27e6da01767cbf1e1eefc33ee3d35c0)), closes [#661](https://github.com/steamicc/arduino-steami-lib/issues/661)
+
 # [0.66.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.65.1...v0.66.0) (2026-12-03)
 
 
