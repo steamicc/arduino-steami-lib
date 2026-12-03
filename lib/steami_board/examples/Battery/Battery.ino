@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - print the battery charge, voltage and current once per
-// second (115200 baud).
+// STeaMi Board - print the battery charge, voltage, current and capacity once
+// per second (115200 baud).
 //
 // Works on every release (V1a, V1b and V1c): the BQ27441 gauge. The current
-// is positive while the battery charges.
+// is positive while the battery charges. The capacity is the charge left in
+// mAh, then the capacity of the full battery as learnt by the gauge.
 //
 // If the gauge does not answer, begin() returns false and error() says why;
 // the library also logs one message with its code.
@@ -37,7 +38,11 @@ void loop() {
         Serial.print(battery.voltage(), 2);
         Serial.print(" V, ");
         Serial.print(battery.current());
-        Serial.println(battery.isCharging() ? " mA (charging)" : " mA");
+        Serial.print(battery.isCharging() ? " mA (charging), " : " mA, ");
+        Serial.print(battery.capacity());
+        Serial.print(" / ");
+        Serial.print(battery.fullCapacity());
+        Serial.println(" mAh");
     }
     delay(1000);
 }

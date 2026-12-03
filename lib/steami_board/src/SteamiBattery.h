@@ -33,6 +33,12 @@ class SteamiBattery {
     /// True while the battery is charging (current() > 0).
     bool isCharging();
 
+    /// Remaining capacity in mAh; 0 when unavailable.
+    uint16_t capacity();
+
+    /// Capacity in mAh when fully charged, as learnt by the gauge; 0 when unavailable.
+    uint16_t fullCapacity();
+
    private:
     SteamiHandle _handle;
 };

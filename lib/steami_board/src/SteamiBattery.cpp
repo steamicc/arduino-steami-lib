@@ -45,3 +45,19 @@ int16_t SteamiBattery::current() {
 bool SteamiBattery::isCharging() {
     return current() > 0;
 }
+
+uint16_t SteamiBattery::capacity() {
+    if (!_handle.ready() || _handle.chipId() != SteamiChip::BQ27441) {
+        return 0;
+    }
+    SteamiBQ27441* gauge = _handle.board().bq27441();
+    return gauge == nullptr ? 0 : gauge->capacityRemaining();
+}
+
+uint16_t SteamiBattery::fullCapacity() {
+    if (!_handle.ready() || _handle.chipId() != SteamiChip::BQ27441) {
+        return 0;
+    }
+    SteamiBQ27441* gauge = _handle.board().bq27441();
+    return gauge == nullptr ? 0 : gauge->capacityFull();
+}

@@ -21,6 +21,7 @@
 #include <SteamiGyroscope.h>
 #include <SteamiLight.h>
 #include <SteamiMagnetometer.h>
+#include <SteamiProximity.h>
 #include <math.h>
 #include <string.h>
 #include <unity.h>
@@ -102,10 +103,12 @@ void test_apds_classes_follow_the_release(void) {
     SteamiLight light;
     SteamiColor color;
     SteamiGesture gesture;
+    SteamiProximity proximity;
     if (Steami.isV1c()) {
         TEST_ASSERT_FALSE(light.begin());
         TEST_ASSERT_FALSE(color.begin());
         TEST_ASSERT_FALSE(gesture.begin());
+        TEST_ASSERT_FALSE(proximity.begin());
         TEST_ASSERT_TRUE(light.status() == SteamiStatus::NOT_ON_THIS_BOARD);
         TEST_ASSERT_TRUE(endsWith(Steami.lastError(), "(E20)"));
         TEST_ASSERT_EQUAL_UINT16(0, light.read());
@@ -114,12 +117,14 @@ void test_apds_classes_follow_the_release(void) {
         uint16_t b = 7;
         TEST_ASSERT_FALSE(color.read(r, g, b));
         TEST_ASSERT_TRUE(gesture.read() == SteamiGesture::NONE);
+        TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
         return;
     }
-    // V1a or V1b: the APDS-9960 answers, so the three classes begin.
+    // V1a or V1b: the APDS-9960 answers, so the four classes begin.
     TEST_ASSERT_TRUE(light.begin());
     TEST_ASSERT_TRUE(color.begin());
     TEST_ASSERT_TRUE(gesture.begin());
+    TEST_ASSERT_TRUE(proximity.begin());
     TEST_ASSERT_EQUAL_STRING("APDS-9960", light.chip());
     uint16_t r = 0;
     uint16_t g = 0;

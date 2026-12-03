@@ -51,7 +51,7 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`Humidity`](examples/Humidity/) | Print the relative humidity once per second: BME280 on a V1c, WSEN-HIDS on a V1a/V1b. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#humidity) |
 | [`Pressure`](examples/Pressure/) | Print the pressure in hPa and the altitude in metres once per second: BME280 on a V1c, WSEN-PADS on a V1a/V1b. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#pressure) |
 | [`Distance`](examples/Distance/) | Print the distance measured by the VL53L1X once per second, in millimetres. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#distance) |
-| [`Battery`](examples/Battery/) | Print the battery charge, voltage and current of the BQ27441 gauge once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#battery) |
+| [`Battery`](examples/Battery/) | Print the battery charge, voltage, current and capacity (left and full, in mAh) of the BQ27441 gauge once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#battery) |
 | [`Accelerometer`](examples/Accelerometer/) | Print the ISM330DL acceleration in g five times per second, with its norm and the shake flag. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#accelerometer) |
 | [`Gyroscope`](examples/Gyroscope/) | Print the ISM330DL angular speed in degrees per second five times per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gyroscope) |
 | [`Buttons`](examples/Buttons/) | Print each press and release of the seven buttons (A, B, MENU and the D-PAD). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#buttons) |
@@ -60,6 +60,7 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`Compass`](examples/Compass/) | Print the LIS2MDL heading and direction twice per second, board flat and screen up. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#compass) |
 | [`Light`](examples/Light/) | Print the APDS-9960 light level twice per second (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#light) |
 | [`Color`](examples/Color/) | Print the colour measured by the APDS-9960 twice per second (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#color) |
+| [`Proximity`](examples/Proximity/) | Print the APDS-9960 proximity (0 to 255, higher when closer) five times per second (V1a/V1b; a V1c reports E20). | — |
 | [`Gesture`](examples/Gesture/) | Print each hand gesture seen by the APDS-9960 (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gesture) |
 | [`Drawing`](examples/Drawing/) | Draw the primitives gallery of `SteamiDisplay` on the screen: arcs, accented text, rectangles, a disc, a triangle and a line. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#drawing) |
 | [`ScreenHelloWorld`](examples/ScreenHelloWorld/) | The smallest screen example: a title, a counter going up once a second with its label, and two lines below. | — |
@@ -77,7 +78,7 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
 | [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 through the MCP23009E expander: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
 
-Each example but `Pads`, `Microphone`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
+Each example but `Pads`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
 pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
@@ -107,7 +108,7 @@ make capture-steami_board/BoardInfo DURATION=30
 | `int32_t revision()` | Revision code read from the config zone, even when it is not valid; `-1` when none was read (no config zone, no revision in it, release forced before any detection). Detects the release on the first call. |
 | `bool isPrototype()` | Valid revision with schematic index 0; detects the release on the first call. |
 | `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none; detects the release on the first call. |
-| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `BATTERY`, `BUTTONS`, `SCREEN`). |
+| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `SCREEN`, `MICROPHONE`). |
 | `SteamiConfig* config()` | Load the board config on demand (once; detection may already have loaded it) and return it, the same pointer afterwards; works after a forced release. `nullptr` without a config zone. MicroPython twin: `Steami.config()`. |
 | `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
 | `bool built(SteamiChip c)` | True when the driver of the chip is constructed. |
@@ -222,11 +223,11 @@ The default logger prints on `Serial` only once `Serial` is started
 
 ## Function classes
 
-Fourteen classes read a function without you choosing a chip:
+Fifteen classes read a function without you choosing a chip:
 `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiDistance`,
 `SteamiBattery`, `SteamiAccelerometer`, `SteamiGyroscope`,
 `SteamiMagnetometer`, `SteamiCompass`, `SteamiLight`, `SteamiColor`,
-`SteamiGesture`, `SteamiButtons` and `SteamiMicrophone`. They pick the chip of the release
+`SteamiGesture`, `SteamiProximity`, `SteamiButtons` and `SteamiMicrophone`. They pick the chip of the release
 (V1a/V1b or V1c) and share the driver the board already built. Each has a
 ready-to-run example in [`examples/`](examples/).
 
@@ -262,6 +263,7 @@ void loop() {
 | `SteamiLight` | APDS-9960 | none (`E20`) |
 | `SteamiColor` | APDS-9960 | none (`E20`) |
 | `SteamiGesture` | APDS-9960 | none (`E20`) |
+| `SteamiProximity` | APDS-9960 | none (`E20`) |
 | `SteamiButtons` | MCP23009E (D-PAD) and MCU pins (A, B, MENU) | same |
 | `SteamiMicrophone` | IMP34DT05 (PDM, not I2C) | IMP34DT05 (PDM, not I2C) |
 
@@ -291,13 +293,14 @@ their "unavailable" value without any bus traffic and without printing again.
 | `SteamiHumidity` | `read()` in %RH | `NAN` |
 | `SteamiPressure` | `read()` in hPa, `altitude(seaLevelHpa = 1013.25f)` in metres | `NAN` |
 | `SteamiDistance` | `read()` in mm, `cm()` | `-1` (`NAN` for `cm()`) |
-| `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()` | `0`, `NAN`, `0`, `false` |
+| `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh | `0`, `NAN`, `0`, `false`, `0`, `0` |
 | `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)` | `NAN` (all three axes and `strength()`), `false` |
 | `SteamiGyroscope` | `read()` as a `SteamiVector` in degrees per second, `x()`, `y()`, `z()` | `NAN` |
 | `SteamiMagnetometer` | `read()` as a `SteamiVector` in uT, `x()`, `y()`, `z()`, `strength()`, `calibrate(seconds = 12)` | `NAN` |
 | `SteamiCompass` | `heading()` in degrees, `headingTiltCompensated()`, `direction()`, `setDeclination(deg)`, `calibrate(seconds = 12)` | `NAN`, `""` |
 | `SteamiLight` | `read()`, the raw clear count of the sensor | `0` |
 | `SteamiColor` | `read(r, g, b)` (raw counts, returns whether it worked), `red()`, `green()`, `blue()`, `rgb()` (hue of the object, largest channel 255) | `false`, `0`, `STEAMI_BLACK` |
+| `SteamiProximity` | `read()`, the raw proximity count from 0 to 255, higher when closer | `0` |
 | `SteamiGesture` | `read(timeoutMs = 0)` gives `NONE`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `NEAR` or `FAR`; `SteamiGesture::name(d)` | `NONE` |
 | `SteamiButtons` | `isPressed(b)`, `wasPressed(b)`, `wasReleased(b)`, `getPresses(b)`, `waitForPress(timeoutMs = 0)` with `SteamiButton::A`, `B`, `MENU`, `UP`, `DOWN`, `LEFT`, `RIGHT` | `false`, `NONE` |
 | `SteamiMicrophone` | `read()` in dB SPL, `dbfs()`, `peak()` (0 to 32768), `levelReady()`, `isLoud(thresholdDb = 70.0f)`, `frequency(minDb = 50.0f)` in Hz, `readInto(samples, count)`; `setWindow(ms)`, `setVolume(v)`, `setOffset(db)` and their getters; `end()` | `NAN`, `NAN`, `0`, `false`, `false`, `NAN`, `0` |
@@ -305,7 +308,9 @@ their "unavailable" value without any bus traffic and without printing again.
 * `SteamiDistance`: `-1` means that the sensor timed out or is unavailable.
   The driver ignores the range status, so a target out of range is not told
   apart, and a true 0 mm reading reads as `-1` too.
-* `SteamiBattery`: `isCharging()` is `current() > 0`.
+* `SteamiBattery`: `isCharging()` is `current() > 0`. `capacity()` is the
+  RemainingCapacity of the gauge and `fullCapacity()` its FullChargeCapacity,
+  both in mAh: the gauge learns the second one over a few charge cycles.
 * `SteamiAccelerometer`: `begin()` sets the shared ISM330DL to +-8 g, so a
   sketch that reads the chip itself through `Steami.ism330dl()` sees that
   range once the class began. `strength()` is the norm of the three axes.
@@ -330,10 +335,14 @@ their "unavailable" value without any bus traffic and without printing again.
 * `SteamiLight` and `SteamiColor` give raw counts of the APDS-9960, not lux.
   `SteamiColor::rgb()` scales them so that the largest channel is 255: it gives
   the hue of the object, not its brightness (see Colours).
-* `SteamiLight`, `SteamiColor` and `SteamiGesture` interfere: `SteamiGesture`
-  `begin()` turns the gesture engine on, and the chip serves the gesture
-  first. While a hand is over the sensor, the light and colour readings pause
-  and resume afterwards.
+* `SteamiProximity` gives the raw proximity count of the APDS-9960 (reflected
+  infrared light), not a distance: use `SteamiDistance` for millimetres. Its
+  `begin()` turns the proximity engine on and leaves the other engines as they
+  are.
+* `SteamiLight`, `SteamiColor`, `SteamiProximity` and `SteamiGesture`
+  interfere: `SteamiGesture` `begin()` turns the gesture engine on, and the
+  chip serves the gesture first. While a hand is over the sensor, the light,
+  colour and proximity readings pause and resume afterwards.
 * `SteamiButtons`: A, B and MENU are read on MCU pins and always work. The four
   D-PAD arrows are on the MCP23009E: when it does not answer, `begin()` returns
   `false` with one message but A, B and MENU still work and the arrows read as
@@ -493,19 +502,20 @@ centred on its name: `"N"`, `"NE"`, `"E"`, `"SE"`, `"S"`, `"SW"`, `"W"` or
 | `E20` | `[STeaMi] SteamiLight: this STeaMi is a V1c, it has no light sensor (APDS-9960 is on V1a/V1b only). read() will return 0. (E20)` |
 | `E20` | `[STeaMi] SteamiColor: this STeaMi is a V1c, it has no colour sensor (APDS-9960 is on V1a/V1b only). read() will return false. (E20)` |
 | `E20` | `[STeaMi] SteamiGesture: this STeaMi is a V1c, it has no gesture sensor (APDS-9960 is on V1a/V1b only). read() will return NONE. (E20)` |
+| `E20` | `[STeaMi] SteamiProximity: this STeaMi is a V1c, it has no proximity sensor (APDS-9960 is on V1a/V1b only). read() will return 0. (E20)` |
 | `E20` | `[STeaMi] <Class>: this STeaMi is a <release>, it has no <noun> (<chip> is on <other release> only). <fallback> (E20)` |
 
 `E10` means that the chip of the release did not answer: with one candidate the
 text names the chip and its I2C address (its PDM pins for the microphone), with
 several it lists them. The text of the microphone is the same as in MicroPython. `E11`
 replaces it only for the sensors that differ between releases (temperature,
-humidity, pressure, light, colour and gesture) when the release was forced
+humidity, pressure, light, colour, gesture and proximity) when the release was forced
 (`Steami.begin(...)`, `#define`) or read from the board config: the text then
 tells you to check that setting. Distance, battery, accelerometer, gyroscope,
 magnetometer, compass, buttons and microphone are on every release, so they
 always use `E10`.
 `E20` means that the function does not exist on this release. Only
-`SteamiLight`, `SteamiColor` and `SteamiGesture` can print it, on a V1c (the
+`SteamiLight`, `SteamiColor`, `SteamiGesture` and `SteamiProximity` can print it, on a V1c (the
 APDS-9960 is on V1a/V1b only); the other classes exist on every release. The
 class name, the sensor and the end of the text change from one class to
 another; the code and the shape do not. The classes that share a chip with

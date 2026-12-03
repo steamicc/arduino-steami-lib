@@ -36,6 +36,7 @@
 #include "SteamiPdmFilter.h"
 #include "SteamiPdmSai.h"
 #include "SteamiPressure.h"
+#include "SteamiProximity.h"
 #include "SteamiRgb.h"
 #include "SteamiSSD1327.h"
 #include "SteamiScreen.h"

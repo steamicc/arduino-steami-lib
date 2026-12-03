@@ -88,6 +88,8 @@ static void test_routing_v1c_has_no_apds_and_uses_bme280(void) {
                      SteamiChip::NONE);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::GESTURE, 0) ==
                      SteamiChip::NONE);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::PROXIMITY, 0) ==
+                     SteamiChip::NONE);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::SCREEN, 0) ==
                      SteamiChip::GC9A01);
 }
@@ -97,6 +99,12 @@ static void test_routing_v1ab_and_unknown_candidates(void) {
                      SteamiChip::WSEN_PADS);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1B, SteamiFunction::SCREEN, 0) ==
                      SteamiChip::SSD1327);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1AB, SteamiFunction::PROXIMITY, 0) ==
+                     SteamiChip::APDS9960);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1AB, SteamiFunction::PROXIMITY, 1) ==
+                     SteamiChip::NONE);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::PROXIMITY, 0) ==
+                     SteamiChip::APDS9960);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::HUMIDITY, 0) ==
                      SteamiChip::BME280);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::HUMIDITY, 1) ==
@@ -480,6 +488,7 @@ static void test_runtime_override_before_begin_makes_no_traffic(void) {
 static void test_queries_before_begin_detect(void) {
     presentBme280();
     TEST_ASSERT_FALSE(board.has(SteamiFunction::GESTURE));
+    TEST_ASSERT_FALSE(board.has(SteamiFunction::PROXIMITY));
     TEST_ASSERT_TRUE(board.has(SteamiFunction::TEMPERATURE));
     TEST_ASSERT_EQUAL_STRING("V1c", board.releaseName());
 }
@@ -490,6 +499,7 @@ static void test_release_names(void) {
     TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1AB));
     TEST_ASSERT_EQUAL_STRING("V1a/V1b", board.releaseName());
     TEST_ASSERT_TRUE(board.has(SteamiFunction::GESTURE));
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::PROXIMITY));
 }
 
 static void test_banner_and_print_info(void) {
