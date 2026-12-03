@@ -42,7 +42,10 @@ class SteamiCompass {
     /// nothing when unavailable or for 0. With `save`, the calibration is then written to the
     /// board config (`cm`) and applied again after a reset: see
     /// steamiSaveMagnetometerCalibration(), which modifies the board. True when the calibration
-    /// was measured (and, with `save`, saved).
+    /// was measured with every axis turned enough (and, with `save`, saved); false when
+    /// unavailable, for 0, when a read failed, when an axis was not turned enough
+    /// (SteamiConfig::unturnedMagnetometerAxis(); the measure stays in the driver and nothing is
+    /// saved), or when the save was refused. With or without `save`.
     bool calibrate(uint16_t seconds = 12, bool save = false);
 
     /// Magnetic declination in degrees added to the heading. May be called before begin().

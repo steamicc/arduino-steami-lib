@@ -375,8 +375,11 @@ their "unavailable" value without any bus traffic and without printing again.
   although the board found settings in it (a failed read looks empty). When a
   `save()` may have erased the zone, it is saved again at once. Same checks as
   the `calibrate_magnetometer` example of `steami_config`. `calibrate()`
-  returns `true` when the calibration was measured (and, with `save`, written
-  to the config zone).
+  returns `true` only when the calibration was measured with every axis turned
+  enough (and, with `save`, written to the config zone), with or without
+  `save`: `false` for `0`, when unavailable, when a read failed, when an axis
+  was not turned enough (the measure stays in the driver, nothing is saved)
+  or when the save was refused, as `calibrate()` in MicroPython.
 * `SteamiCompass`: see Heading convention below. `calibrate()` is the same as
   the magnetometer one, `setDeclination(deg)` adds the magnetic declination
   and may be called before `begin()`.

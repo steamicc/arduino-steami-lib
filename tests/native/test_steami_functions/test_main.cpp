@@ -932,8 +932,8 @@ static void test_calibrate_zero_changes_nothing(void) {
     const float before = compass.heading();
     TEST_ASSERT_FLOAT_WITHIN(0.5f, 18.43f, before);
     const float x = magnetometer.x();
-    compass.calibrate(0);
-    magnetometer.calibrate(0);
+    TEST_ASSERT_FALSE(compass.calibrate(0));
+    TEST_ASSERT_FALSE(magnetometer.calibrate(0));
     const SteamiLIS2MDL* mag = board.lis2mdl();
     TEST_ASSERT_NOT_NULL(mag);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, mag->xOff);
@@ -3421,6 +3421,49 @@ static void test_calibrate_save_refuses_an_unturned_axis(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);  // applied in RAM
 }
 
+// Without save too, an axis that was not turned enough makes calibrate() false: the measure stays
+// in the driver and the zone is not touched.
+static void test_calibrate_without_save_refuses_an_unturned_axis(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    sweep.after[2] = 300;  // Z never moves
+    SteamiCompass compass(board);
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);  // applied in RAM
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(magnetometer.calibrate(1));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+    TEST_ASSERT_TRUE(zone == fw.zone);
+}
+
+static void test_magnetometer_calibrate_without_save_is_true_when_turned(void) {
+    steamiFakeBme280(Wire);  // no config zone: not needed without save
+    startSweep();
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_TRUE(magnetometer.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(magnetometer.calibrate(1));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, board.lis2mdl()->yOff);
+}
+
+static void test_calibrate_without_save_false_on_read_error(void) {
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    TEST_ASSERT_TRUE(magnetometer.begin());
+    Wire.setAbsent(LIS2MDL_I2C_ADDR);  // stops answering after begin()
+    TEST_ASSERT_FALSE(compass.calibrate(1));
+    TEST_ASSERT_FALSE(magnetometer.calibrate(1));
+}
+
 static void test_calibrate_save_without_config_zone(void) {
     steamiFakeBme280(Wire);  // no DAPLink bridge
     startSweep();
@@ -3641,6 +3684,9 @@ int main(void) {
     RUN_TEST(test_magnetometer_calibrate_and_save);
     RUN_TEST(test_calibrate_without_save_leaves_the_zone);
     RUN_TEST(test_calibrate_save_refuses_an_unturned_axis);
+    RUN_TEST(test_calibrate_without_save_refuses_an_unturned_axis);
+    RUN_TEST(test_magnetometer_calibrate_without_save_is_true_when_turned);
+    RUN_TEST(test_calibrate_without_save_false_on_read_error);
     RUN_TEST(test_calibrate_save_without_config_zone);
     RUN_TEST(test_calibrate_save_leaves_an_invalid_zone);
     RUN_TEST(test_calibrate_save_refuses_a_zone_emptied_by_a_failed_write);

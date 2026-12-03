@@ -34,8 +34,10 @@ class SteamiMagnetometer {
     /// direction meanwhile. Updates the shared driver; does nothing when unavailable or for 0.
     /// With `save`, the calibration is then written to the board config (`cm`), so that it is
     /// applied again after a reset: see steamiSaveMagnetometerCalibration(). True when the
-    /// calibration was measured (and, with `save`, saved); false when unavailable, for 0, when a
-    /// read failed during the calibration (nothing changed), or when the save was refused.
+    /// calibration was measured with every axis turned enough (and, with `save`, saved). False
+    /// when unavailable, for 0, when a read failed during the calibration (nothing changed), when
+    /// an axis was not turned enough (SteamiConfig::unturnedMagnetometerAxis(); the measure stays
+    /// in the driver and nothing is saved), or when the save was refused. With or without `save`.
     bool calibrate(uint16_t seconds = 12, bool save = false);
 
    private:
