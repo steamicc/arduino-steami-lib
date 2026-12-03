@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.67.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.4...v0.67.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* **lis2mdl:** Align the examples with their MicroPython twins. ([#503](https://github.com/steamicc/arduino-steami-lib/issues/503)) ([6eaf391](https://github.com/steamicc/arduino-steami-lib/commit/6eaf391edbd1387649a3f8724e86b5af34225a19)), closes [#502](https://github.com/steamicc/arduino-steami-lib/issues/502)
+
 ## [0.67.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.3...v0.67.4) (2026-12-03)
 
 
