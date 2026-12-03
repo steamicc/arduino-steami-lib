@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.67.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.3...v0.67.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **lis2mdl:** Say when an axis was not turned enough during a calibration. ([#501](https://github.com/steamicc/arduino-steami-lib/issues/501)) ([ef71ddc](https://github.com/steamicc/arduino-steami-lib/commit/ef71ddcafb61b14b83e5beeecdf9ac3975408fa5)), closes [#500](https://github.com/steamicc/arduino-steami-lib/issues/500)
+
 ## [0.67.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.2...v0.67.3) (2026-12-03)
 
 
