@@ -46,8 +46,11 @@ void loop() {
 
     if (buttons.wasPressed(SteamiButton::MENU)) {
         Serial.println("Calibrating: turn the board in every direction...");
-        magnetometer.calibrate(12);
-        Serial.println("Calibration done.");
+        if (magnetometer.calibrate(12)) {
+            Serial.println("Calibration done.");
+        } else {
+            Serial.println("An axis was not turned enough: press MENU to try again.");
+        }
         lastPrint = millis();
     }
 
