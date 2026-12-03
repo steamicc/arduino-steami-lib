@@ -106,6 +106,12 @@ class SteamiBoard {
     /// `Steami.config()`.
     SteamiConfig* config();
 
+    /// The DAPLink bridge the board shares (the one config() reads through), built on the first
+    /// call; nullptr when it does not answer, checked at each call. It is destroyed by end():
+    /// call this again rather than keeping the pointer. SteamiUsbFile writes the file of the USB
+    /// drive through it.
+    SteamiDaplinkBridge* daplinkBridge();
+
     /// Builds the driver of a chip on the first call and begins it once; the result is cached.
     /// OK or NOT_RESPONDING for the nine I2C chips, NOT_STARTED for the displays and NONE.
     /// Detects the release first when that has not happened.

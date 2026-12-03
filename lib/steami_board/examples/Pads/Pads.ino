@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - use the crocodile pads P24, P25, P28 and P29 of the MCP23009E
-// expander (115200 baud).
+// STeaMi Board - use the crocodile pads P24 and P28 of the MCP23009E expander
+// (115200 baud).
 //
-// These four pads are GPIO 0 to 3 of the expander, not pins of the MCU: they are
-// driven through the shared expander driver, Steami.mcp23009e(), with the
-// STEAMI_PAD_* numbers. Works on every release (V1a, V1b and V1c).
+// The four pads P24, P25, P28 and P29 are GPIO 0 to 3 of the expander, not
+// pins of the MCU: SteamiPad drives them through the expander driver the board
+// shares with SteamiButtons. Works on every release (V1a, V1b and V1c).
 //
 // The expander outputs are open-drain: they sink current to GND but cannot
 // source it, so the LED goes from 3V3 to the pad and lights when the pad is
-// driven LOW.
+// written LOW (false).
 //
 // Wiring: an LED with a 220 ohm resistor from 3V3 to P28 (anode on 3V3, cathode
 // on P28), and a crocodile wire that touches P24 to GND. The LED lights while P24
@@ -17,9 +17,10 @@
 
 #include <Arduino.h>
 #include <STeaMi.h>
-#include <SteamiBoard.h>
+#include <SteamiPad.h>
 
-SteamiMCP23009E* expander = nullptr;
+SteamiPad contact(STEAMI_PAD_P24);
+SteamiPad light(STEAMI_PAD_P28);
 int last = -1;
 
 void setup() {
@@ -28,23 +29,21 @@ void setup() {
         // Serial is ready as soon as Serial.begin() returns on the STeaMi.
     }
 
-    expander = Steami.mcp23009e();
-    if (expander == nullptr) {
-        Serial.println("The MCP23009E expander (I2C 0x20) did not answer.");
+    if (!contact.setInput(true)) {  // with the pull-up: an open pad reads 1
+        Serial.print("No pad expander: ");
+        Serial.println(contact.error());
         return;
     }
-    expander->setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT, MCP23009_PULLUP);
-    expander->setup(STEAMI_PAD_P28, MCP23009_DIR_OUTPUT);
-    expander->setLevel(STEAMI_PAD_P28, MCP23009_LOGIC_HIGH);  // released: LED off
+    light.write(true);  // released: LED off
 }
 
 void loop() {
-    if (expander == nullptr) {
+    if (!contact.isAvailable()) {
         return;
     }
-    int grounded = expander->getLevel(STEAMI_PAD_P24) == MCP23009_LOGIC_LOW ? 1 : 0;
+    const int grounded = contact.read() == 0 ? 1 : 0;
     if (grounded != last) {
-        expander->setLevel(STEAMI_PAD_P28, grounded ? MCP23009_LOGIC_LOW : MCP23009_LOGIC_HIGH);
+        light.write(grounded == 0);
         if (grounded) {
             tone(SPEAKER, 880, 100);
             Serial.println("P24 grounded: LED on");

@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <utility>
@@ -23,12 +24,15 @@
 #include "SteamiGyroscope.h"
 #include "SteamiHandle.h"
 #include "SteamiHumidity.h"
+#include "SteamiLed.h"
 #include "SteamiLight.h"
 #include "SteamiMagnetometer.h"
+#include "SteamiPad.h"
 #include "SteamiPressure.h"
 #include "SteamiProximity.h"
 #include "SteamiTemperature.h"
 #include "SteamiTypes.h"
+#include "SteamiUsbFile.h"
 #include "steami_fake_chips.h"
 #include "steami_fake_ism330dl.h"
 #include "steami_fake_mcp23009.h"
@@ -2838,6 +2842,574 @@ static void test_all_classes_on_v1c_print_only_e20(void) {
     TEST_ASSERT_EQUAL_UINT32(4, countLogged("(E20)"));
 }
 
+// --- LED ---
+
+static void resetLedPins(void) {
+    gpioPinState().clear();
+    gpioPinMode().clear();
+}
+
+static void test_led_on_off_and_toggle(void) {
+    resetLedPins();
+    SteamiLed led;
+    led.on(SteamiLed::RED);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, gpioPinMode()[LED_RED]);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, gpioPinMode()[LED_GREEN]);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, gpioPinMode()[LED_BLUE]);
+    TEST_ASSERT_EQUAL_INT(HIGH, gpioPinState()[LED_RED]);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_GREEN]);
+    led.toggle(SteamiLed::GREEN);
+    TEST_ASSERT_EQUAL_INT(HIGH, gpioPinState()[LED_GREEN]);
+    led.toggle(SteamiLed::GREEN);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_GREEN]);
+    led.off(SteamiLed::RED);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_RED]);
+    led.on(SteamiLed::Color::BLUE);
+    led.on(SteamiLed::GREEN);
+    led.off();
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_RED]);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_GREEN]);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_BLUE]);
+}
+
+static void test_led_objects_share_the_led_without_i2c(void) {
+    resetLedPins();
+    SteamiLed first;
+    first.on(SteamiLed::RED);
+    SteamiLed second;
+    second.on(SteamiLed::BLUE);
+    TEST_ASSERT_EQUAL_INT(HIGH, gpioPinState()[LED_RED]);  // not switched off by `second`
+    second.toggle(SteamiLed::RED);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_RED]);
+    first.toggle(SteamiLed::BLUE);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_BLUE]);
+    TEST_ASSERT_EQUAL_UINT32(0, Wire.totalTransactions());  // no detection: every release
+    TEST_ASSERT_EQUAL_UINT32(0, g_lines.size());
+}
+
+static void test_led_ignores_an_unknown_colour(void) {
+    resetLedPins();
+    SteamiLed led;
+    led.on(static_cast<SteamiLed::Color>(3));
+    led.toggle(static_cast<SteamiLed::Color>(3));
+    TEST_ASSERT_EQUAL_UINT32(0, gpioPinState().size());
+}
+
+// --- Pads ---
+
+static void test_pad_input_reads_the_level(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_TRUE(pad.setInput());
+    TEST_ASSERT_EQUAL_STRING("MCP23009E", pad.chip());
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P24)) != 0);
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_GPPU] & (1U << STEAMI_PAD_P24)) != 0);
+    expanderChip.release(STEAMI_PAD_P24);
+    TEST_ASSERT_EQUAL_INT(1, pad.read());
+    expanderChip.press(STEAMI_PAD_P24);  // grounded
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
+    TEST_ASSERT_TRUE(pad.setInput(false));
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_GPPU] & (1U << STEAMI_PAD_P24)) == 0);
+    // The D-PAD pins stay inputs.
+    TEST_ASSERT_EQUAL_UINT8(0xF0, expanderChip.regs[MCP23009_IODIR] & 0xF0);
+}
+
+static void test_pad_write_sets_the_latch_before_the_direction(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P28, board);
+    TEST_ASSERT_TRUE(pad.begin());
+    expanderChip.regs[MCP23009_OLAT] = 0xFF;
+    expanderChip.log.clear();
+    TEST_ASSERT_TRUE(pad.write(false));
+    TEST_ASSERT_EQUAL_UINT8(0xFF & ~(1U << STEAMI_PAD_P28), expanderChip.regs[MCP23009_OLAT]);
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P28)) == 0);
+    TEST_ASSERT_EQUAL_UINT8(0xF0, expanderChip.regs[MCP23009_IODIR] & 0xF0);
+    size_t olatAt = SIZE_MAX;
+    size_t iodirAt = SIZE_MAX;
+    for (size_t i = 0; i < expanderChip.log.size(); i++) {
+        if (expanderChip.log[i].first != 'w') {
+            continue;
+        }
+        if (expanderChip.log[i].second == MCP23009_OLAT && olatAt == SIZE_MAX) {
+            olatAt = i;
+        }
+        if (expanderChip.log[i].second == MCP23009_IODIR && iodirAt == SIZE_MAX) {
+            iodirAt = i;
+        }
+    }
+    TEST_ASSERT_TRUE(olatAt < iodirAt);
+    TEST_ASSERT_TRUE(pad.write(true));
+    TEST_ASSERT_EQUAL_UINT8(0xFF, expanderChip.regs[MCP23009_OLAT]);
+}
+
+static void test_pad_set_output_then_read_back(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad p29(STEAMI_PAD_P29, board);
+    SteamiPad p25(STEAMI_PAD_P25, board);
+    TEST_ASSERT_TRUE(p29.begin());
+    expanderChip.regs[MCP23009_OLAT] = 0x00;
+    expanderChip.log.clear();
+    TEST_ASSERT_TRUE(p29.setOutput());
+    // Released first: the latch is set to 1 before the pad becomes an output.
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_OLAT] & (1U << STEAMI_PAD_P29)) != 0);
+    TEST_ASSERT_TRUE(expanderChip.log.size() >= 2);
+    bool olatFirst = false;
+    for (const auto& entry : expanderChip.log) {
+        if (entry.first == 'w') {
+            olatFirst = entry.second == MCP23009_OLAT;
+            break;
+        }
+    }
+    TEST_ASSERT_TRUE(olatFirst);
+    TEST_ASSERT_TRUE(p25.setInput());
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P29)) == 0);
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P25)) != 0);
+    TEST_ASSERT_TRUE(p29.write(false));
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_OLAT] & (1U << STEAMI_PAD_P29)) == 0);
+}
+
+static void test_pad_unknown_number_makes_no_traffic(void) {
+    SteamiPad pad(7, board);  // a D-PAD pin, not a pad
+    TEST_ASSERT_FALSE(pad.setInput());
+    TEST_ASSERT_FALSE(pad.setOutput());
+    TEST_ASSERT_FALSE(pad.write(true));
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
+    TEST_ASSERT_EQUAL_UINT32(0, Wire.totalTransactions());
+}
+
+static void test_pad_absent_expander(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(MCP23009_I2C_ADDR);
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_FALSE(pad.begin());
+    assertStatus(SteamiStatus::NOT_RESPONDING, pad.status());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
+    TEST_ASSERT_TRUE(g_lines.back().rfind("[STeaMi] SteamiPad: ", 0) == 0);
+    const uint32_t traffic = Wire.totalTransactions();
+    const size_t lines = g_lines.size();
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
+    TEST_ASSERT_FALSE(pad.write(false));
+    TEST_ASSERT_FALSE(pad.setInput());
+    TEST_ASSERT_FALSE(pad.setOutput());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+    TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
+}
+
+static void test_pad_read_bus_error_gives_zero(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_TRUE(pad.setInput());
+    expanderChip.release(STEAMI_PAD_P24);
+    expanderChip.failReads = true;
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
+    expanderChip.failReads = false;
+    TEST_ASSERT_EQUAL_INT(1, pad.read());
+}
+
+static void test_pad_read_keeps_a_dpad_tap_for_the_buttons(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    releaseMcuButtons();
+    SteamiButtons buttons(board);
+    TEST_ASSERT_TRUE(buttons.begin());
+    TEST_ASSERT_FALSE(buttons.wasPressed(SteamiButton::UP));
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_TRUE(pad.setInput());
+    delay(150);
+    expanderChip.press(MCP23009_BTN_UP);  // a whole tap, latched by the expander
+    delay(100);
+    expanderChip.release(MCP23009_BTN_UP);
+    delay(50);
+    pad.read();  // reads GPIO, which clears the latch
+    TEST_ASSERT_TRUE(buttons.wasPressed(SteamiButton::UP));
+    TEST_ASSERT_TRUE(buttons.wasReleased(SteamiButton::UP));
+}
+
+static void test_pads_follow_the_release(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::PADS));
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1A));
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::PADS));
+    SteamiPad pad(STEAMI_PAD_P28, board);
+    TEST_ASSERT_TRUE(pad.begin());
+}
+
+// --- File of the USB drive (DAPLink external flash) ---
+
+static std::string usbFileText(void) {
+    const std::vector<uint8_t> bytes = fw.file();
+    return std::string(bytes.begin(), bytes.end());
+}
+
+static std::string usbFileName(void) {
+    return std::string(fw.filename.begin(), fw.filename.end());
+}
+
+static void test_usb_file_names_writes_and_clears(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    TEST_ASSERT_TRUE(file.begin());
+    TEST_ASSERT_EQUAL_STRING("DAPLink", file.chip());
+    TEST_ASSERT_TRUE(file.setName("data"));
+    TEST_ASSERT_EQUAL_STRING("DATA    CSV", usbFileName().c_str());
+    TEST_ASSERT_TRUE(file.setName("log", "txt"));
+    TEST_ASSERT_EQUAL_STRING("LOG     TXT", usbFileName().c_str());
+    TEST_ASSERT_TRUE(file.writeLine("t,h"));
+    TEST_ASSERT_TRUE(file.writeLine("21.5,40"));
+    TEST_ASSERT_EQUAL_STRING("t,h\n21.5,40\n", usbFileText().c_str());
+    TEST_ASSERT_TRUE(file.clear());
+    TEST_ASSERT_EQUAL_STRING("", usbFileText().c_str());
+    TEST_ASSERT_EQUAL_UINT32(1, fw.clearFlashCommands);
+    TEST_ASSERT_EQUAL_STRING("LOG     TXT", usbFileName().c_str());  // the name stays
+    TEST_ASSERT_TRUE(fw.zone == std::vector<uint8_t>(FakeDaplinkBridge::ZONE_SIZE, 0xFF));
+}
+
+static void test_usb_file_refuses_bad_names(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    TEST_ASSERT_FALSE(file.setName("a*b"));
+    TEST_ASSERT_FALSE(file.setName("toolongname"));
+    TEST_ASSERT_FALSE(file.setName(""));
+    TEST_ASSERT_FALSE(file.setName("data", "json"));
+    TEST_ASSERT_FALSE(file.writeLine(nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0xFF, fw.filename[0]);  // never written
+    TEST_ASSERT_EQUAL_STRING("", usbFileText().c_str());
+}
+
+static void test_usb_file_failed_write_is_false(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    fw.failWrites = true;  // checked by reading the name back
+    TEST_ASSERT_FALSE(file.setName("data"));
+    fw.failWrites = false;
+    std::fill(fw.flash.begin(), fw.flash.end(), 'x');  // a full file: the error stays set
+    TEST_ASSERT_FALSE(file.writeLine("lost"));
+    TEST_ASSERT_TRUE(file.clear());
+    TEST_ASSERT_TRUE(file.writeLine("kept"));
+    TEST_ASSERT_EQUAL_STRING("kept\n", usbFileText().c_str());
+}
+
+static void test_usb_file_without_bridge(void) {
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    TEST_ASSERT_FALSE(file.begin());
+    assertStatus(SteamiStatus::NOT_RESPONDING, file.status());
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] SteamiUsbFile: the DAPLink bridge (I2C 0x3B) did not answer. Check the board or "
+        "update its DAPLink firmware. (E10)",
+        g_lines.back().c_str());
+    const uint32_t traffic = Wire.totalTransactions();
+    TEST_ASSERT_FALSE(file.setName("data"));
+    TEST_ASSERT_FALSE(file.writeLine("x"));
+    TEST_ASSERT_FALSE(file.clear());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
+    TEST_ASSERT_NULL(board.daplinkBridge());
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::USB_FILE));
+}
+
+static void test_usb_file_shares_the_bridge_of_the_config(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    SteamiConfig* config = board.config();
+    TEST_ASSERT_NOT_NULL(config);
+    const size_t reads = fw.readConfigCommands;
+    SteamiUsbFile file(board);
+    TEST_ASSERT_TRUE(file.writeLine("a"));
+    TEST_ASSERT_TRUE(config == board.config());
+    TEST_ASSERT_EQUAL_UINT32(reads, fw.readConfigCommands);
+    // After end(), the next call uses the bridge built again.
+    board.end();
+    TEST_ASSERT_TRUE(file.writeLine("b"));
+    TEST_ASSERT_EQUAL_STRING("a\nb\n", usbFileText().c_str());
+}
+
+// --- Orientation and free fall ---
+
+static void test_accelerometer_orientation(void) {
+    steamiFakeBme280(Wire);
+    attachImu();
+    SteamiAccelerometer accelerometer(board);
+    imu.setAccelRaw(0, 0, static_cast<int16_t>(-kOneG));
+    TEST_ASSERT_EQUAL_STRING("SCREEN_UP", accelerometer.orientation());  // begins at +-8 g
+    TEST_ASSERT_EQUAL_UINT8(3, (imu.registers[ISM330DL_REG_CTRL1_XL] >> 2) & 0x03);
+    imu.setAccelRaw(0, 0, kOneG);
+    TEST_ASSERT_EQUAL_STRING("SCREEN_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(kOneG, 0, 0);
+    TEST_ASSERT_EQUAL_STRING("TOP_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(static_cast<int16_t>(-kOneG), 0, 0);
+    TEST_ASSERT_EQUAL_STRING("BOTTOM_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(0, kOneG, 0);
+    TEST_ASSERT_EQUAL_STRING("RIGHT_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(0, static_cast<int16_t>(-kOneG), 0);
+    TEST_ASSERT_EQUAL_STRING("LEFT_EDGE_DOWN", accelerometer.orientation());
+    imu.setAccelRaw(kOneG / 2, kOneG / 2, static_cast<int16_t>(-kOneG / 2));
+    TEST_ASSERT_EQUAL_STRING("MOVING", accelerometer.orientation());
+}
+
+static void test_accelerometer_is_falling(void) {
+    steamiFakeBme280(Wire);
+    attachImu();
+    SteamiAccelerometer accelerometer(board);
+    imu.setAccelRaw(0, 0, static_cast<int16_t>(-kOneG));  // at rest: 1 g
+    TEST_ASSERT_FALSE(accelerometer.isFalling());
+    imu.setAccelRaw(400, 0, 400);  // about 0.14 g: falling
+    TEST_ASSERT_TRUE(accelerometer.isFalling());
+    TEST_ASSERT_FALSE(accelerometer.isFalling(0.1f));
+    imu.setAccelRaw(0, 0, 0);
+    TEST_ASSERT_TRUE(accelerometer.isFalling(0.01f));
+}
+
+static void test_accelerometer_absent_orientation_and_fall(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(0x6B);
+    SteamiAccelerometer accelerometer(board);
+    TEST_ASSERT_EQUAL_STRING("", accelerometer.orientation());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
+    const uint32_t traffic = Wire.totalTransactions();
+    const size_t lines = g_lines.size();
+    TEST_ASSERT_FALSE(accelerometer.isFalling());
+    TEST_ASSERT_FALSE(accelerometer.isFalling(100.0f));
+    TEST_ASSERT_EQUAL_STRING("", accelerometer.orientation());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+    TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
+}
+
+// --- Dew point ---
+
+static void test_humidity_dew_point_on_v1c(void) {
+    steamiFakeBme280(Wire);  // 25.08 C, 55.35 %RH
+    SteamiHumidity humidity(board);
+    const float expected = SteamiBME280::dewPointFrom(25.08f, 55.35f);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, expected, humidity.dewPoint());
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 15.5f, humidity.dewPoint());
+    TEST_ASSERT_EQUAL_STRING("BME280", humidity.chip());
+}
+
+static void test_humidity_dew_point_on_v1ab(void) {
+    steamiFakeWsenHids(Wire, 21.5f, 40.0f);
+    SteamiHumidity humidity(board);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, SteamiBME280::dewPointFrom(21.5f, 40.0f), humidity.dewPoint());
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 7.3f, humidity.dewPoint());
+    TEST_ASSERT_EQUAL_STRING("WSEN-HIDS", humidity.chip());
+}
+
+static void test_humidity_dew_point_absent(void) {
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
+    Wire.setAbsent(0x76);
+    SteamiHumidity humidity(board);
+    TEST_ASSERT_TRUE(isnan(humidity.dewPoint()));
+    assertStatus(SteamiStatus::NOT_RESPONDING, humidity.status());
+    const uint32_t traffic = Wire.totalTransactions();
+    TEST_ASSERT_TRUE(isnan(humidity.dewPoint()));
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+}
+
+// --- Battery health, temperature and time left ---
+
+static void test_battery_health_temperature_and_minutes_left(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeBq27441(Wire);
+    steamiFakeBq27441Measurement(Wire, 3700, -200, 50);
+    steamiFakeBq27441Capacity(Wire, 400, 650);
+    steamiFakeBq27441Health(Wire, 92, 2982);  // 25.05 C
+    SteamiBattery battery(board);
+    TEST_ASSERT_EQUAL_UINT8(92, battery.health());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.05f, battery.temperature());
+    TEST_ASSERT_EQUAL_INT16(120, battery.minutesLeft());  // 400 mAh at 200 mA
+    steamiFakeBq27441Measurement(Wire, 3700, -300, 50);
+    TEST_ASSERT_EQUAL_INT16(80, battery.minutesLeft());
+}
+
+static void test_battery_minutes_left_only_while_discharging(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeBq27441(Wire);
+    steamiFakeBq27441Capacity(Wire, 400, 650);
+    SteamiBattery battery(board);
+    steamiFakeBq27441Measurement(Wire, 4100, 150, 80);  // charging
+    TEST_ASSERT_EQUAL_INT16(-1, battery.minutesLeft());
+    steamiFakeBq27441Measurement(Wire, 4200, 0, 100);  // full, or no battery
+    TEST_ASSERT_EQUAL_INT16(-1, battery.minutesLeft());
+    steamiFakeBq27441Capacity(Wire, 650, 650);
+    steamiFakeBq27441Measurement(Wire, 4100, -1, 100);  // 39000 min: capped
+    TEST_ASSERT_EQUAL_INT16(32767, battery.minutesLeft());
+}
+
+static void test_battery_temperature_zero_kelvin_is_nan(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeBq27441(Wire);
+    steamiFakeBq27441Health(Wire, 0, 0);
+    SteamiBattery battery(board);
+    TEST_ASSERT_TRUE(isnan(battery.temperature()));
+    TEST_ASSERT_EQUAL_UINT8(0, battery.health());
+}
+
+static void test_battery_absent_health_temperature_minutes(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(0x55);
+    SteamiBattery battery(board);
+    TEST_ASSERT_FALSE(battery.begin());
+    const uint32_t traffic = Wire.totalTransactions();
+    TEST_ASSERT_EQUAL_UINT8(0, battery.health());
+    TEST_ASSERT_TRUE(isnan(battery.temperature()));
+    TEST_ASSERT_EQUAL_INT16(-1, battery.minutesLeft());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+}
+
+// --- Saving the magnetometer calibration ---
+
+// A sweep from (500, 400, 300) to (-100, -200, -300) LSB: offsets (200, 100, 0), scales 300.
+static void startSweep(void) {
+    sweep = SteamiSweepLis2mdl();
+    sweep.before[0] = 500;
+    sweep.before[1] = 400;
+    sweep.before[2] = 300;
+    sweep.after[0] = -100;
+    sweep.after[1] = -200;
+    sweep.after[2] = -300;
+    Wire.attachDevice(LIS2MDL_I2C_ADDR, &sweep);
+}
+
+static std::string zoneText(void) {
+    auto end = std::find(fw.zone.begin(), fw.zone.end(), 0xFF);
+    return std::string(fw.zone.begin(), end);
+}
+
+static void test_compass_calibrate_and_save_keeps_the_zone(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(compass.calibrate(1, true));
+    TEST_ASSERT_TRUE(zoneText().find("\"cm\"") != std::string::npos);
+    // After a reset: the zone keeps the other settings and the calibration is applied again.
+    board.end();
+    SteamiConfig* config = board.config();
+    TEST_ASSERT_NOT_NULL(config);
+    int32_t revision = 0;
+    TEST_ASSERT_TRUE(config->boardRevision(revision));
+    TEST_ASSERT_EQUAL_INT32(131, revision);
+    TemperatureCalibration bme;
+    TEST_ASSERT_TRUE(config->getTemperatureCalibration(STEAMI_CONFIG_SENSOR_BME280, bme));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -2.0f, bme.offset);
+    MagnetometerCalibration cal;
+    TEST_ASSERT_TRUE(config->getMagnetometerCalibration(cal));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, cal.hardIronX);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, cal.hardIronY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 300.0f, cal.softIronZ);
+    SteamiCompass after(board);
+    TEST_ASSERT_TRUE(after.begin());
+    TEST_ASSERT_TRUE(board.calibrated(SteamiChip::LIS2MDL));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 300.0f, board.lis2mdl()->yScale);
+}
+
+static void test_magnetometer_calibrate_and_save(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);  // empty zone: a new one is written
+    startSweep();
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_TRUE(magnetometer.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(magnetometer.calibrate(1, true));
+    board.end();
+    MagnetometerCalibration cal;
+    TEST_ASSERT_NOT_NULL(board.config());
+    TEST_ASSERT_TRUE(board.config()->getMagnetometerCalibration(cal));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, cal.hardIronX);
+}
+
+static void test_calibrate_without_save_leaves_the_zone(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_TRUE(compass.calibrate(1));
+    TEST_ASSERT_TRUE(zone == fw.zone);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+}
+
+static void test_calibrate_save_refuses_an_unturned_axis(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    sweep.after[2] = 300;  // Z never moves
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_TRUE(zone == fw.zone);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);  // applied in RAM
+}
+
+static void test_calibrate_save_without_config_zone(void) {
+    steamiFakeBme280(Wire);  // no DAPLink bridge
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 200.0f, board.lis2mdl()->xOff);
+}
+
+static void test_calibrate_save_leaves_an_invalid_zone(void) {
+    attachFirmware();
+    fw.store("{\"rev\":131,");  // not valid JSON
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    const std::vector<uint8_t> zone = fw.zone;
+    sweep.switchAt = millis() + 500;
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_TRUE(zone == fw.zone);
+}
+
+static void test_calibrate_save_refuses_a_zone_emptied_by_a_failed_write(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    startSweep();
+    SteamiCompass compass(board);
+    TEST_ASSERT_TRUE(compass.begin());
+    sweep.switchAt = millis() + 500;
+    fw.failConfigWrites = true;  // the zone is erased, then the write fails every time
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    fw.failConfigWrites = false;
+    // The zone now reads empty while the board found settings in it: nothing is written.
+    TEST_ASSERT_FALSE(steamiSaveMagnetometerCalibration(board));
+    TEST_ASSERT_TRUE(fw.zone == std::vector<uint8_t>(FakeDaplinkBridge::ZONE_SIZE, 0xFF));
+}
+
+static void test_calibrate_unavailable_is_false(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(LIS2MDL_I2C_ADDR);
+    SteamiCompass compass(board);
+    SteamiMagnetometer magnetometer(board);
+    TEST_ASSERT_FALSE(compass.calibrate(1, true));
+    TEST_ASSERT_FALSE(magnetometer.calibrate(1));
+    TEST_ASSERT_FALSE(compass.calibrate(0));
+    TEST_ASSERT_FALSE(steamiSaveMagnetometerCalibration(board));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_temperature_on_v1c_reads_bme280);
@@ -2973,5 +3545,39 @@ int main(void) {
     RUN_TEST(test_dpad_tap_before_the_retried_level_read_is_counted);
     RUN_TEST(test_dpad_tap_before_the_retried_latch_read_is_counted);
     RUN_TEST(test_all_classes_on_v1c_print_only_e20);
+    RUN_TEST(test_led_on_off_and_toggle);
+    RUN_TEST(test_led_objects_share_the_led_without_i2c);
+    RUN_TEST(test_led_ignores_an_unknown_colour);
+    RUN_TEST(test_pad_input_reads_the_level);
+    RUN_TEST(test_pad_write_sets_the_latch_before_the_direction);
+    RUN_TEST(test_pad_set_output_then_read_back);
+    RUN_TEST(test_pad_unknown_number_makes_no_traffic);
+    RUN_TEST(test_pad_absent_expander);
+    RUN_TEST(test_pad_read_bus_error_gives_zero);
+    RUN_TEST(test_pad_read_keeps_a_dpad_tap_for_the_buttons);
+    RUN_TEST(test_pads_follow_the_release);
+    RUN_TEST(test_usb_file_names_writes_and_clears);
+    RUN_TEST(test_usb_file_refuses_bad_names);
+    RUN_TEST(test_usb_file_failed_write_is_false);
+    RUN_TEST(test_usb_file_without_bridge);
+    RUN_TEST(test_usb_file_shares_the_bridge_of_the_config);
+    RUN_TEST(test_accelerometer_orientation);
+    RUN_TEST(test_accelerometer_is_falling);
+    RUN_TEST(test_accelerometer_absent_orientation_and_fall);
+    RUN_TEST(test_humidity_dew_point_on_v1c);
+    RUN_TEST(test_humidity_dew_point_on_v1ab);
+    RUN_TEST(test_humidity_dew_point_absent);
+    RUN_TEST(test_battery_health_temperature_and_minutes_left);
+    RUN_TEST(test_battery_minutes_left_only_while_discharging);
+    RUN_TEST(test_battery_temperature_zero_kelvin_is_nan);
+    RUN_TEST(test_battery_absent_health_temperature_minutes);
+    RUN_TEST(test_compass_calibrate_and_save_keeps_the_zone);
+    RUN_TEST(test_magnetometer_calibrate_and_save);
+    RUN_TEST(test_calibrate_without_save_leaves_the_zone);
+    RUN_TEST(test_calibrate_save_refuses_an_unturned_axis);
+    RUN_TEST(test_calibrate_save_without_config_zone);
+    RUN_TEST(test_calibrate_save_leaves_an_invalid_zone);
+    RUN_TEST(test_calibrate_save_refuses_a_zone_emptied_by_a_failed_write);
+    RUN_TEST(test_calibrate_unavailable_is_false);
     return UNITY_END();
 }

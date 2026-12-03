@@ -41,9 +41,8 @@ each line shows whether the chip really answers, even on an unknown release.
 
 ## Examples
 
-The examples use the function classes and the screen, never a driver directly
-(except `Pads`, which drives the expander through `Steami.mcp23009e()`): the
-same sketch runs on a V1a, a V1b or a V1c.
+The examples use the function classes and the screen, never a driver directly:
+the same sketch runs on a V1a, a V1b or a V1c.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
@@ -51,7 +50,7 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`Humidity`](examples/Humidity/) | Print the relative humidity once per second: BME280 on a V1c, WSEN-HIDS on a V1a/V1b. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#humidity) |
 | [`Pressure`](examples/Pressure/) | Print the pressure in hPa and the altitude in metres once per second: BME280 on a V1c, WSEN-PADS on a V1a/V1b. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#pressure) |
 | [`Distance`](examples/Distance/) | Print the distance measured by the VL53L1X once per second, in millimetres. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#distance) |
-| [`Battery`](examples/Battery/) | Print the battery charge, voltage, current and capacity (left and full, in mAh) of the BQ27441 gauge once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#battery) |
+| [`Battery`](examples/Battery/) | Print the battery charge, voltage, current, capacity (left and full, in mAh), health, temperature and time left of the BQ27441 gauge once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#battery) |
 | [`Accelerometer`](examples/Accelerometer/) | Print the ISM330DL acceleration in g five times per second, with its norm and the shake flag. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#accelerometer) |
 | [`Gyroscope`](examples/Gyroscope/) | Print the ISM330DL angular speed in degrees per second five times per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gyroscope) |
 | [`Buttons`](examples/Buttons/) | Print each press and release of the seven buttons (A, B, MENU and the D-PAD). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#buttons) |
@@ -76,9 +75,15 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenmenu) |
 | [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
-| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 through the MCP23009E expander: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`DewPoint`](examples/DewPoint/) | Print the relative humidity and the dew point once per second. | — |
+| [`CompassCalibration`](examples/CompassCalibration/) | Calibrate the compass on a press on A and save the calibration in the board config, so that it stays after a reset (B calibrates without saving). Modifies the board. | — |
+| [`Orientation`](examples/Orientation/) | Print the face or the edge of the board that points down (`SCREEN_UP`, `TOP_EDGE_DOWN`...) each time it changes. | — |
+| [`FreeFall`](examples/FreeFall/) | Beep and count each free fall of the board with `isFalling()`. | — |
+| [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | — |
+| [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | — |
 
-Each example but `Pads`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
+Each example but `Pads`, `Led`, `DewPoint`, `CompassCalibration`, `Orientation`, `FreeFall`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
 pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
@@ -108,7 +113,8 @@ make capture-steami_board/BoardInfo DURATION=30
 | `int32_t revision()` | Revision code read from the config zone, even when it is not valid; `-1` when none was read (no config zone, no revision in it, release forced before any detection). Detects the release on the first call. |
 | `bool isPrototype()` | Valid revision with schematic index 0; detects the release on the first call. |
 | `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none; detects the release on the first call. |
-| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `SCREEN`, `MICROPHONE`). |
+| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `PADS`, `SCREEN`, `MICROPHONE`, `USB_FILE`). |
+| `SteamiDaplinkBridge* daplinkBridge()` | The DAPLink bridge the board shares (the one `config()` reads through), built on the first call; `nullptr` when it does not answer, checked at each call. `end()` destroys it: call this again rather than keeping the pointer. |
 | `SteamiConfig* config()` | Load the board config on demand (once; detection may already have loaded it) and return it, the same pointer afterwards; works after a forced release. `nullptr` without a config zone. MicroPython twin: `Steami.config()`. |
 | `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
 | `bool built(SteamiChip c)` | True when the driver of the chip is constructed. |
@@ -135,9 +141,18 @@ mechanism, do not call it).
 
 The crocodile pads P28, P29, P24 and P25 are GPIO 0 to 3 of the MCP23009E, not
 pins of the MCU. `STEAMI_PAD_P28`, `STEAMI_PAD_P29`, `STEAMI_PAD_P24` and
-`STEAMI_PAD_P25` (in `SteamiTypes.h`) give their GPIO number, for the shared
-expander driver. The [`Pads`](examples/Pads/) example reads one pad and drives
-another:
+`STEAMI_PAD_P25` (in `SteamiTypes.h`) give their GPIO number. `SteamiPad`
+drives one of them through the expander driver the board shares with
+`SteamiButtons` (see Function classes); the [`Pads`](examples/Pads/) example
+reads one pad and drives another:
+
+```cpp
+SteamiPad contact(STEAMI_PAD_P24);
+contact.setInput();  // with the pull-up
+contact.read();      // 0 when grounded, 1 when open, 0 when unavailable
+```
+
+The shared driver gives the same with the expander registers:
 
 ```cpp
 SteamiMCP23009E* expander = Steami.mcp23009e();  // nullptr when it does not answer
@@ -147,7 +162,7 @@ expander->getLevel(STEAMI_PAD_P24);  // MCP23009_LOGIC_LOW when grounded
 
 The expander outputs are open-drain: they sink current (25 mA at most per pin)
 but do not source it. Wire a load such as an LED from 3V3 to the pad and drive
-the pad `MCP23009_LOGIC_LOW` to turn it on.
+the pad `MCP23009_LOGIC_LOW` (`write(false)` with `SteamiPad`) to turn it on.
 
 The MicroPython names are `steami.PAD_P24`...
 
@@ -223,11 +238,11 @@ The default logger prints on `Serial` only once `Serial` is started
 
 ## Function classes
 
-Fifteen classes read a function without you choosing a chip:
+Sixteen classes read a function without you choosing a chip:
 `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiDistance`,
 `SteamiBattery`, `SteamiAccelerometer`, `SteamiGyroscope`,
 `SteamiMagnetometer`, `SteamiCompass`, `SteamiLight`, `SteamiColor`,
-`SteamiGesture`, `SteamiProximity`, `SteamiButtons` and `SteamiMicrophone`. They pick the chip of the release
+`SteamiGesture`, `SteamiProximity`, `SteamiButtons`, `SteamiPad` and `SteamiMicrophone`. They pick the chip of the release
 (V1a/V1b or V1c) and share the driver the board already built. Each has a
 ready-to-run example in [`examples/`](examples/).
 
@@ -265,6 +280,7 @@ void loop() {
 | `SteamiGesture` | APDS-9960 | none (`E20`) |
 | `SteamiProximity` | APDS-9960 | none (`E20`) |
 | `SteamiButtons` | MCP23009E (D-PAD) and MCU pins (A, B, MENU) | same |
+| `SteamiPad` | MCP23009E (pads P24, P25, P28, P29) | MCP23009E |
 | `SteamiMicrophone` | IMP34DT05 (PDM, not I2C) | IMP34DT05 (PDM, not I2C) |
 
 When the release is unknown, every candidate is tried (for the temperature:
@@ -290,19 +306,20 @@ their "unavailable" value without any bus traffic and without printing again.
 | Class | Reads | Value when unavailable |
 |-------|-------|------------------------|
 | `SteamiTemperature` | `read()` in degrees Celsius, `setOffset(c)` | `NAN` |
-| `SteamiHumidity` | `read()` in %RH | `NAN` |
+| `SteamiHumidity` | `read()` in %RH, `dewPoint()` in degrees Celsius | `NAN` |
 | `SteamiPressure` | `read()` in hPa, `altitude(seaLevelHpa = 1013.25f)` in metres | `NAN` |
 | `SteamiDistance` | `read()` in mm, `cm()` | `-1` (`NAN` for `cm()`) |
-| `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh | `0`, `NAN`, `0`, `false`, `0`, `0` |
-| `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)` | `NAN` (all three axes and `strength()`), `false` |
+| `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh, `health()` in %, `temperature()` in degrees Celsius, `minutesLeft()` | `0`, `NAN`, `0`, `false`, `0`, `0`, `0`, `NAN`, `-1` |
+| `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)`, `isFalling(thresholdG = 0.3f)`, `orientation()` | `NAN` (all three axes and `strength()`), `false`, `false`, `""` |
 | `SteamiGyroscope` | `read()` as a `SteamiVector` in degrees per second, `x()`, `y()`, `z()` | `NAN` |
-| `SteamiMagnetometer` | `read()` as a `SteamiVector` in uT, `x()`, `y()`, `z()`, `strength()`, `calibrate(seconds = 12)` | `NAN` |
-| `SteamiCompass` | `heading()` in degrees, `headingTiltCompensated()`, `direction()`, `setDeclination(deg)`, `calibrate(seconds = 12)` | `NAN`, `""` |
+| `SteamiMagnetometer` | `read()` as a `SteamiVector` in uT, `x()`, `y()`, `z()`, `strength()`, `calibrate(seconds = 12, save = false)` | `NAN`, `false` for `calibrate()` |
+| `SteamiCompass` | `heading()` in degrees, `headingTiltCompensated()`, `direction()`, `setDeclination(deg)`, `calibrate(seconds = 12, save = false)` | `NAN`, `""`, `false` for `calibrate()` |
 | `SteamiLight` | `read()`, the raw clear count of the sensor | `0` |
 | `SteamiColor` | `read(r, g, b)` (raw counts, returns whether it worked), `red()`, `green()`, `blue()`, `rgb()` (hue of the object, largest channel 255) | `false`, `0`, `STEAMI_BLACK` |
 | `SteamiProximity` | `read()`, the raw proximity count from 0 to 255, higher when closer | `0` |
 | `SteamiGesture` | `read(timeoutMs = 0)` gives `NONE`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `NEAR` or `FAR`; `SteamiGesture::name(d)` | `NONE` |
 | `SteamiButtons` | `isPressed(b)`, `wasPressed(b)`, `wasReleased(b)`, `getPresses(b)`, `waitForPress(timeoutMs = 0)` with `SteamiButton::A`, `B`, `MENU`, `UP`, `DOWN`, `LEFT`, `RIGHT` | `false`, `NONE` |
+| `SteamiPad` | `SteamiPad(pad)` with `STEAMI_PAD_P24`, `P25`, `P28` or `P29`; `setInput(pullup = true)`, `setOutput()`, `read()` (0 or 1), `write(value)` | `false`, `0` |
 | `SteamiMicrophone` | `read()` in dB SPL, `dbfs()`, `peak()` (0 to 32768), `levelReady()`, `isLoud(thresholdDb = 70.0f)`, `frequency(minDb = 50.0f)` in Hz, `readInto(samples, count)`; `setWindow(ms)`, `setVolume(v)`, `setOffset(db)` and their getters; `end()` | `NAN`, `NAN`, `0`, `false`, `false`, `NAN`, `0` |
 
 * `SteamiDistance`: `-1` means that the sensor timed out or is unavailable.
@@ -311,9 +328,24 @@ their "unavailable" value without any bus traffic and without printing again.
 * `SteamiBattery`: `isCharging()` is `current() > 0`. `capacity()` is the
   RemainingCapacity of the gauge and `fullCapacity()` its FullChargeCapacity,
   both in mAh: the gauge learns the second one over a few charge cycles.
+  `health()` is its StateOfHealth (the full capacity against the design
+  one, in %) and `temperature()` the battery temperature it measures.
+  `minutesLeft()` is `capacity()` / |`current()`| x 60 while the battery
+  discharges (`current()` < 0), up to 32767, and `-1` otherwise (charging,
+  full, no battery) or when unavailable: an estimate at the present average
+  current.
+* `SteamiHumidity`: `dewPoint()` is the Magnus formula of
+  `SteamiBME280::dewPointFrom()` on the temperature and the humidity of the
+  same chip (BME280 or WSEN-HIDS), read together.
 * `SteamiAccelerometer`: `begin()` sets the shared ISM330DL to +-8 g, so a
   sketch that reads the chip itself through `Steami.ism330dl()` sees that
   range once the class began. `strength()` is the norm of the three axes.
+  `isFalling()` is `strength()` below the threshold: about 0 g in free fall,
+  1 g at rest, from one reading like `isShaken()`. `orientation()` gives the
+  face or the edge that points down, from `SteamiISM330DL::orientation()`:
+  `"SCREEN_UP"`, `"SCREEN_DOWN"`, `"TOP_EDGE_DOWN"`, `"BOTTOM_EDGE_DOWN"`,
+  `"LEFT_EDGE_DOWN"`, `"RIGHT_EDGE_DOWN"`, or `"MOVING"` when no axis reads
+  more than 0.75 g.
 * `SteamiGyroscope` and `SteamiAccelerometer` share the ISM330DL;
   `SteamiMagnetometer` and `SteamiCompass` share the LIS2MDL. Each shared
   driver is built once.
@@ -328,7 +360,18 @@ their "unavailable" value without any bus traffic and without printing again.
   `calibrate(seconds)` is a min/max calibration done in RAM: turn the board in
   every direction meanwhile. It is lost on reset; the `cm` key of the board
   config (see Calibration) is applied automatically. `calibrate(0)` does
-  nothing.
+  nothing. `calibrate(seconds, true)` also saves it as `cm` in the board
+  config, so that it is applied again after a reset
+  (`steamiSaveMagnetometerCalibration()`). That modifies the board: `save()`
+  erases and rewrites the whole config zone, so the zone is read again first
+  and its other settings are kept, and a zone that does not hold valid JSON is
+  left as it is. Nothing is saved when an axis was not turned enough
+  (`SteamiConfig::unturnedMagnetometerAxis()`), nor when the zone reads empty
+  although the board found settings in it (a failed read looks empty). When a
+  `save()` may have erased the zone, it is saved again at once. Same checks as
+  the `calibrate_magnetometer` example of `steami_config`. `calibrate()`
+  returns `true` when the calibration was measured (and, with `save`, written
+  to the config zone).
 * `SteamiCompass`: see Heading convention below. `calibrate()` is the same as
   the magnetometer one, `setDeclination(deg)` adds the magnetic declination
   and may be called before `begin()`.
@@ -402,6 +445,16 @@ their "unavailable" value without any bus traffic and without printing again.
   `begin()` and the first call is not counted. `waitForPress()` drops the presses
   made before the call, the latched taps included, and returns `NONE` after
   the timeout.
+* `SteamiPad`: the pads are open-drain outputs: `write(false)` sinks the pad to
+  GND (25 mA at most), `write(true)` releases it. `setOutput()` sets the latch to 1 first: the pad
+  becomes a released output, with no pulse to GND. `write()` makes the pad an
+  output when this object has not, after setting its level, so the pad does
+  not glitch. `read()` gives the level on the pad (an output written `false`
+  reads 0; written `true`, it floats unless something pulls it). It reads the GPIO register of the expander, which clears its
+  interrupt latch, so it first delivers the D-PAD changes the latch holds
+  (`interruptEvent()`): `SteamiButtons` misses no tap. A number that is not
+  one of the four pads gives `false` and `0` without any bus traffic, as does
+  an expander that does not answer; a bus error makes `read()` give `0`.
 * `SteamiMicrophone`: every object shares one `SteamiIMP34DT05` driver, which
   `steamiImp34dt05()` returns too (started, or started again when it was
   stopped; `nullptr` when the microphone sends no sound). The microphone is not
@@ -458,6 +511,59 @@ their "unavailable" value without any bus traffic and without printing again.
 * A function that failed is not tried again until the board resets (or
   `Steami.end()`), except the microphone: `end()` of an object or an explicit
   `begin()` probes it again. After plugging in a battery, reset the board.
+
+### The RGB LED
+
+`SteamiLed` drives the RGB LED on three MCU pins (`LED_RED`, `LED_GREEN`,
+`LED_BLUE` of the variant), on every release. It has no chip, no `begin()` and
+no status: the first call sets the three pins as outputs.
+
+| Method | Description |
+|--------|-------------|
+| `SteamiLed()` | Touches no hardware. |
+| `void on(Color c)` | Turns `SteamiLed::RED`, `GREEN` or `BLUE` on; the other colours stay as they are (two together mix). |
+| `void off()` | Turns the three colours off. |
+| `void off(Color c)` | Turns one colour off. |
+| `void toggle(Color c)` | Turns one colour on when it is off, off when it is on. It reads the pin, so it follows another `SteamiLed` object or a `digitalWrite()`. |
+
+Each colour is on or off: no brightness.
+
+### The file of the USB drive
+
+`SteamiUsbFile` writes the file that the DAPLink chip keeps in its 8 MB
+external flash and shows on the STeaMi USB drive, on every release, through the
+bridge of the board (`Steami.daplinkBridge()`) and the
+[`daplink_flash`](../daplink_flash/README.md) driver.
+
+```cpp
+#include <SteamiUsbFile.h>
+
+SteamiUsbFile file;
+file.setName("TEMP");          // TEMP.CSV
+file.clear();                  // erases the content, the name stays
+file.writeLine("seconds,celsius");
+```
+
+| Method | Description |
+|--------|-------------|
+| `explicit SteamiUsbFile(SteamiBoard& board = Steami)` | Stores the address of the board only; touches no hardware. |
+| `bool begin()` | `false`, with one `E10` message, when the DAPLink bridge does not answer. Optional: the other methods call it on first use, and after a failure return `false` without bus traffic. `isAvailable()`, `status()`, `error()` and `chip()` (`"DAPLink"`) as in the function classes. |
+| `bool setName(const char* name, const char* ext = "CSV")` | Renames the file (the content stays): `name` 1 to 8 characters, `ext` 0 to 3, lower case turned into upper case. Reads the name back. `false` for a name the drive refuses or when the bridge does not answer. |
+| `bool writeLine(const char* text)` | Appends `text` and a newline. `false` when not all of it was written (file full, a `0xFF` byte, no bridge). |
+| `bool clear()` | Erases the content of the file and checks that it is empty: about 0.4 s for a small file, up to 20 s for a full one. |
+
+The `E10` line reads `[STeaMi] SteamiUsbFile: the DAPLink bridge (I2C 0x3B)
+did not answer. Check the board or update its DAPLink firmware. (E10)`.
+`SteamiFunction::USB_FILE` is routed to `SteamiChip::DAPLINK` (`"DAPLink"`,
+I2C `0x3B`) on every release; `printInfo()` does not list that chip.
+
+`setName()`, `writeLine()` and `clear()` modify the board: the file stays after a reset and after a new
+sketch. They do not touch the config zone (board name, calibrations). The USB
+drive lists the file as it was when the DAPLink chip started: unplug and replug
+the board (and the battery) to see what the sketch wrote. Appending is slow,
+about 6 ms per byte. A flash failure in the middle of a line is not reported by
+the DAPLink firmware: only a full file or a missing bridge make `writeLine()`
+return `false`.
 
 ### Heading convention
 
@@ -545,7 +651,7 @@ same names as in the MicroPython `steami_config`:
 | Key | Fields | Goes to |
 |-----|--------|---------|
 | `ca` | `ox`, `oy`, `oz` offsets in g | the ISM330DL (accelerometer) |
-| `cm` | `hx`, `hy`, `hz` hard iron in LSB, `sx`, `sy`, `sz` scales | the LIS2MDL (magnetometer and compass) |
+| `cm` | `hx`, `hy`, `hz` hard iron in LSB, `sx`, `sy`, `sz` scales | the LIS2MDL (magnetometer and compass); `calibrate(seconds, true)` of `SteamiCompass` or `SteamiMagnetometer` writes it |
 | `mi` | `o` offset in dB | the IMP34DT05 (microphone): `setLevelOffset()` of the shared driver |
 
 The microphone calibration is applied when the driver starts, by
@@ -837,7 +943,8 @@ Messages of the screen are those of the display, with `who` = `SteamiScreen`:
 
 ## Using your own drivers
 
-Some drivers are not shared by `Steami` yet. Build them on the board's bus:
+Some drivers are not shared by `Steami` yet. Build them on the board's bus
+(the DAPLink bridge is also shared, through `Steami.daplinkBridge()`):
 
 ```cpp
 #include <SteamiBoard.h>

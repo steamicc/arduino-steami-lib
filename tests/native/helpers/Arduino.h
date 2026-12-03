@@ -35,6 +35,9 @@
 #define SPI_INT_MOSI 209
 #define SPI_INT_MISO 210
 #define SPI_INT_SCK 211
+#define LED_RED 212
+#define LED_GREEN 213
+#define LED_BLUE 214
 
 #define FALLING 2
 #define RISING 3

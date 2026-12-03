@@ -31,6 +31,9 @@ SteamiColor	KEYWORD1
 SteamiRgb	KEYWORD1
 SteamiGesture	KEYWORD1
 SteamiProximity	KEYWORD1
+SteamiLed	KEYWORD1
+SteamiPad	KEYWORD1
+SteamiUsbFile	KEYWORD1
 SteamiButtons	KEYWORD1
 SteamiMicrophone	KEYWORD1
 SteamiVector	KEYWORD1
@@ -72,6 +75,11 @@ add	KEYWORD2
 size	KEYWORD2
 capacity	KEYWORD2
 fullCapacity	KEYWORD2
+temperature	KEYWORD2
+dewPoint	KEYWORD2
+health	KEYWORD2
+minutesLeft	KEYWORD2
+steamiSaveMagnetometerCalibration	KEYWORD2
 last	KEYWORD2
 report	KEYWORD2
 wire	KEYWORD2
@@ -109,6 +117,8 @@ y	KEYWORD2
 z	KEYWORD2
 strength	KEYWORD2
 isShaken	KEYWORD2
+isFalling	KEYWORD2
+orientation	KEYWORD2
 heading	KEYWORD2
 headingTiltCompensated	KEYWORD2
 direction	KEYWORD2
@@ -122,6 +132,16 @@ wasPressed	KEYWORD2
 wasReleased	KEYWORD2
 getPresses	KEYWORD2
 waitForPress	KEYWORD2
+on	KEYWORD2
+off	KEYWORD2
+toggle	KEYWORD2
+setInput	KEYWORD2
+setOutput	KEYWORD2
+write	KEYWORD2
+setName	KEYWORD2
+writeLine	KEYWORD2
+clear	KEYWORD2
+daplinkBridge	KEYWORD2
 rgb	KEYWORD2
 gray	KEYWORD2
 fromRgb565	KEYWORD2

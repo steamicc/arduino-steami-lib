@@ -15,7 +15,8 @@ constexpr uint8_t STEAMI_E_DISPLAY_UNKNOWN_BOARD = 30;
 constexpr uint8_t STEAMI_E_NO_MEMORY = 31;
 
 /// Crocodile pads on the MCP23009E expander: their GPIO number on the expander, not MCU pins.
-/// Use them with Steami.mcp23009e(), for example setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT).
+/// Use them with SteamiPad (SteamiPad pad(STEAMI_PAD_P24)), or with Steami.mcp23009e(), for
+/// example setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT).
 constexpr uint8_t STEAMI_PAD_P28 = 0;
 constexpr uint8_t STEAMI_PAD_P29 = 1;
 constexpr uint8_t STEAMI_PAD_P24 = 2;
@@ -48,6 +49,7 @@ enum class SteamiChip : uint8_t {
     SSD1327,
     GC9A01,
     IMP34DT05,
+    DAPLINK,  // the I2C bridge of the DAPLink chip: not listed by printInfo()
     COUNT
 };
 
@@ -68,6 +70,8 @@ enum class SteamiFunction : uint8_t {
     SCREEN,
     MICROPHONE,
     PROXIMITY,
+    PADS,
+    USB_FILE,
     COUNT
 };
 
@@ -159,6 +163,7 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
         case SteamiFunction::BATTERY:
             return pick(candidate, SteamiChip::BQ27441);
         case SteamiFunction::BUTTONS:
+        case SteamiFunction::PADS:
             return pick(candidate, SteamiChip::MCP23009E);
         case SteamiFunction::SCREEN:
             return unknown ? SteamiChip::NONE
@@ -166,6 +171,8 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
                            : pick(candidate, SteamiChip::SSD1327);
         case SteamiFunction::MICROPHONE:
             return pick(candidate, SteamiChip::IMP34DT05);
+        case SteamiFunction::USB_FILE:
+            return pick(candidate, SteamiChip::DAPLINK);
         default:
             return SteamiChip::NONE;
     }

@@ -39,6 +39,19 @@ class SteamiBattery {
     /// Capacity in mAh when fully charged, as learnt by the gauge; 0 when unavailable.
     uint16_t fullCapacity();
 
+    /// State of health in %: fullCapacity() against the design capacity, as estimated by the
+    /// gauge; 0 when unavailable.
+    uint8_t health();
+
+    /// Temperature of the battery in degrees Celsius, as measured by the gauge; NAN when
+    /// unavailable or when the gauge reads 0 K.
+    float temperature();
+
+    /// Minutes left before the battery is empty at the present average current:
+    /// capacity() / |current()| x 60, up to 32767. -1 when the battery is not discharging
+    /// (current() >= 0: charging, full or no battery) or when unavailable.
+    int16_t minutesLeft();
+
    private:
     SteamiHandle _handle;
 };

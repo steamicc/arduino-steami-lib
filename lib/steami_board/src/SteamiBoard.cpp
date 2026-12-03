@@ -129,6 +129,8 @@ const char* steamiChipName(SteamiChip c) {
             return "MCP23009E";
         case SteamiChip::SSD1327:
             return "SSD1327";
+        case SteamiChip::DAPLINK:
+            return "DAPLink";
         case SteamiChip::GC9A01:
             return "GC9A01";
         case SteamiChip::IMP34DT05:
@@ -158,6 +160,8 @@ uint8_t steamiChipAddress(SteamiChip c) {
             return 0x55;
         case SteamiChip::MCP23009E:
             return 0x20;
+        case SteamiChip::DAPLINK:
+            return 0x3B;
         default:
             return 0;  // the displays, the microphone (PDM, not I2C) and NONE
     }
@@ -339,6 +343,11 @@ void SteamiBoard::detect() {
         report(kWho, SteamiStatus::UNKNOWN_BOARD, kUnknownBoard, STEAMI_E_UNKNOWN_BOARD);
     }
     logBanner();
+}
+
+SteamiDaplinkBridge* SteamiBoard::daplinkBridge() {
+    SteamiDaplinkBridge& bridge = _bridge.emplace(wire());
+    return bridge.begin() ? &bridge : nullptr;
 }
 
 SteamiConfig* SteamiBoard::config() {

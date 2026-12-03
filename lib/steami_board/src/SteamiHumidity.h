@@ -22,6 +22,11 @@ class SteamiHumidity {
     /// Relative humidity in %; NAN when unavailable. Calls begin() on first use.
     float read();
 
+    /// Dew point in degrees Celsius: the Magnus formula (SteamiBME280::dewPointFrom()) on the
+    /// temperature and the humidity of the same chip, read together. NAN when unavailable or
+    /// when the read fails.
+    float dewPoint();
+
    private:
     SteamiHandle _handle;
 };

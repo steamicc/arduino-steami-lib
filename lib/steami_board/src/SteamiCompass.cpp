@@ -68,22 +68,25 @@ const char* SteamiCompass::direction() {
     return mag == nullptr ? "" : mag->directionLabel(angle);
 }
 
-void SteamiCompass::calibrate(uint16_t seconds) {
+bool SteamiCompass::calibrate(uint16_t seconds, bool save) {
     if (seconds == 0) {
-        return;  // no sample: min/max would wipe the offsets and scales
+        return false;  // no sample: min/max would wipe the offsets and scales
     }
     if (_handle.status() == SteamiStatus::NOT_STARTED) {
         begin();
     }
     SteamiLIS2MDL* mag = _handle.isAvailable() ? driver() : nullptr;
     if (mag == nullptr) {
-        return;
+        return false;
     }
     uint32_t samples = static_cast<uint32_t>(seconds) * 50U;
     if (samples > 65535U) {
         samples = 65535U;
     }
-    mag->calibrateMinmax3d(static_cast<uint16_t>(samples), 20);
+    if (!mag->calibrateMinmax3d(static_cast<uint16_t>(samples), 20)) {
+        return false;
+    }
+    return !save || steamiSaveMagnetometerCalibration(_handle.board());
 }
 
 void SteamiCompass::setDeclination(float deg) {

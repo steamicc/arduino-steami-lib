@@ -269,6 +269,16 @@ inline void steamiFakeBq27441Capacity(TwoWire& wire, uint16_t remainingMah, uint
     wire.setRegister(addr, BQ27441_COMMAND_FULL_CAPACITY + 1, (fullMah >> 8) & 0xFF);
 }
 
+/// StateOfHealth() (percent in the low byte, status 0x03, "good", in the high one) and
+/// Temperature() in 0.1 K.
+inline void steamiFakeBq27441Health(TwoWire& wire, uint8_t healthPct, uint16_t decikelvin) {
+    const uint8_t addr = BQ27441_I2C_ADDRESS;
+    wire.setRegister(addr, BQ27441_COMMAND_SOH, healthPct);
+    wire.setRegister(addr, BQ27441_COMMAND_SOH + 1, 0x03);
+    wire.setRegister(addr, BQ27441_COMMAND_TEMP, decikelvin & 0xFF);
+    wire.setRegister(addr, BQ27441_COMMAND_TEMP + 1, (decikelvin >> 8) & 0xFF);
+}
+
 #endif
 
 #if __has_include(<SteamiLIS2MDL.h>)
