@@ -2,43 +2,29 @@
 
 #include "SteamiProximity.h"
 
+#include "SteamiDistance.h"
+
 namespace {
 
 constexpr SteamiFunctionInfo kInfo = {SteamiFunction::PROXIMITY, "SteamiProximity",
                                       "proximity sensor", "Check the board or try another one.",
                                       "read() will return 0."};
 
+constexpr int kMaxValue = 255;
+
 }  // namespace
 
 SteamiProximity::SteamiProximity(SteamiBoard& board) : _handle(board, kInfo) {}
 
-bool SteamiProximity::begin() {
-    const bool wasStarted = _handle.status() != SteamiStatus::NOT_STARTED;
-    if (!_handle.begin()) {
-        return false;
+uint8_t SteamiProximity::read() {
+    const int mm = steamiReadDistanceMm(_handle);
+    if (mm < 0 || mm >= kMaxValue) {
+        return 0;
     }
-    if (!wasStarted) {
-        SteamiAPDS9960* apds = _handle.board().apds9960();
-        if (apds != nullptr) {
-            // Only the PON and PEN bits: the other engines and the interrupt settings stay.
-            apds->powerOn();
-            apds->setMode(SteamiAPDS9960::Mode::PROXIMITY, true);
-        }
-    }
-    return true;
+    return static_cast<uint8_t>(kMaxValue - mm);
 }
 
-uint8_t SteamiProximity::read() {
-    if (_handle.status() == SteamiStatus::NOT_STARTED) {
-        begin();
-    }
-    if (!_handle.isAvailable()) {
-        return 0;
-    }
-    SteamiAPDS9960* apds = _handle.board().apds9960();
-    if (apds == nullptr) {
-        return 0;
-    }
-    uint8_t value = 0;
-    return apds->proximity(value) ? value : 0;
+bool SteamiProximity::isNear(uint16_t thresholdMm) {
+    const int mm = steamiReadDistanceMm(_handle);
+    return mm >= 0 && mm < static_cast<int>(thresholdMm);
 }

@@ -28,3 +28,8 @@ class SteamiDistance {
    private:
     SteamiHandle _handle;
 };
+
+/// Distance in mm read through a handle routed to the VL53L1X (begins it on first use); -1 when
+/// unavailable or when the sensor gives no result. Shared by SteamiDistance and SteamiProximity,
+/// so both read the one driver of the board in the same way.
+int steamiReadDistanceMm(SteamiHandle& handle);

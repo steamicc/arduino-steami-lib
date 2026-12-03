@@ -2,7 +2,7 @@
 
 /*
  * Hardware unit tests for the function classes (temperature, humidity, pressure, distance,
- * battery) on a real STeaMi. Nothing is written to the board.
+ * proximity, battery) on a real STeaMi. Nothing is written to the board.
  *
  * The same file runs on every release: the checks that only hold on a V1c are ignored
  * elsewhere. The battery may be unplugged, so both outcomes of the battery test pass.
@@ -14,6 +14,7 @@
 #include <SteamiDistance.h>
 #include <SteamiHumidity.h>
 #include <SteamiPressure.h>
+#include <SteamiProximity.h>
 #include <SteamiTemperature.h>
 #include <math.h>
 #include <string.h>
@@ -106,6 +107,20 @@ void test_distance_is_unavailable_or_in_range(void) {
     TEST_ASSERT_TRUE(isnan(cm) || (cm >= 0.1f && cm <= 400.0f));
 }
 
+void test_proximity_shares_the_distance_sensor(void) {
+    SteamiDistance distance;
+    SteamiProximity proximity;
+    const bool available = distance.begin();
+    TEST_ASSERT_EQUAL(available, proximity.begin());
+    TEST_ASSERT_TRUE(Steami.has(SteamiFunction::PROXIMITY));
+    if (available) {
+        TEST_ASSERT_EQUAL_STRING("VL53L1X", proximity.chip());
+    } else {
+        TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
+        TEST_ASSERT_FALSE(proximity.isNear());
+    }
+}
+
 void test_battery_begins_or_reports_e10(void) {
     SteamiBattery battery;
     if (battery.begin()) {
@@ -140,6 +155,7 @@ void setup() {
     RUN_TEST(test_v1c_builds_the_bme280_only);
     RUN_TEST(test_calibration_follows_the_board_config);
     RUN_TEST(test_distance_is_unavailable_or_in_range);
+    RUN_TEST(test_proximity_shares_the_distance_sensor);
     RUN_TEST(test_battery_begins_or_reports_e10);
     UNITY_END();
 }

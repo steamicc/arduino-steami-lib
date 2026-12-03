@@ -102,6 +102,7 @@ read	KEYWORD2
 setOffset	KEYWORD2
 altitude	KEYWORD2
 cm	KEYWORD2
+isNear	KEYWORD2
 percent	KEYWORD2
 voltage	KEYWORD2
 current	KEYWORD2

@@ -1143,79 +1143,113 @@ static void test_apds_forced_v1ab_absent_is_e11(void) {
     TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
 }
 
-// --- Proximity (APDS-9960, V1a/V1b only) ---
+// --- Proximity (VL53L1X, every release) ---
 
-static void test_proximity_reads_pdata(void) {
-    steamiFakeApds9960(Wire, 10, 20, 30, 40);
-    steamiFakeApds9960Proximity(Wire, 187);
+static SteamiProximity beginProximityOnV1c(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
     SteamiProximity proximity(board);
     TEST_ASSERT_TRUE(proximity.begin());
-    TEST_ASSERT_EQUAL_STRING("APDS-9960", proximity.chip());
-    TEST_ASSERT_EQUAL_UINT8(187, proximity.read());
-    steamiFakeApds9960Proximity(Wire, 255);
-    TEST_ASSERT_EQUAL_UINT8(255, proximity.read());
+    return proximity;
+}
+
+static void test_proximity_read_from_the_distance(void) {
+    SteamiProximity proximity = beginProximityOnV1c();
+    TEST_ASSERT_EQUAL_STRING("VL53L1X", proximity.chip());
+    steamiFakeVl53l1xDistance(Wire, 1);
+    TEST_ASSERT_EQUAL_UINT8(254, proximity.read());
+    steamiFakeVl53l1xDistance(Wire, 100);
+    TEST_ASSERT_EQUAL_UINT8(155, proximity.read());
+    steamiFakeVl53l1xDistance(Wire, 254);
+    TEST_ASSERT_EQUAL_UINT8(1, proximity.read());
+    steamiFakeVl53l1xDistance(Wire, 255);
+    TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
+    steamiFakeVl53l1xDistance(Wire, 1200);
+    TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
+}
+
+static void test_proximity_no_target_reads_zero(void) {
+    SteamiProximity proximity = beginProximityOnV1c();
+    steamiFakeVl53l1xDistance(Wire, 0);
+    TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
+    TEST_ASSERT_FALSE(proximity.isNear());
+    TEST_ASSERT_FALSE(proximity.isNear(1000));
+}
+
+static void test_proximity_is_near_default_threshold(void) {
+    SteamiProximity proximity = beginProximityOnV1c();
+    steamiFakeVl53l1xDistance(Wire, 99);
+    TEST_ASSERT_TRUE(proximity.isNear());
+    steamiFakeVl53l1xDistance(Wire, 100);
+    TEST_ASSERT_FALSE(proximity.isNear());
+    steamiFakeVl53l1xDistance(Wire, 500);
+    TEST_ASSERT_FALSE(proximity.isNear());
+}
+
+static void test_proximity_is_near_custom_threshold(void) {
+    SteamiProximity proximity = beginProximityOnV1c();
+    steamiFakeVl53l1xDistance(Wire, 250);
+    TEST_ASSERT_TRUE(proximity.isNear(300));
+    TEST_ASSERT_FALSE(proximity.isNear(250));
+    TEST_ASSERT_FALSE(proximity.isNear(50));
+    steamiFakeVl53l1xDistance(Wire, 40);
+    TEST_ASSERT_TRUE(proximity.isNear(50));
 }
 
 static void test_proximity_read_before_begin_auto_begins(void) {
-    steamiFakeApds9960(Wire, 10, 20, 30, 40);
-    steamiFakeApds9960Proximity(Wire, 42);
-    SteamiProximity proximity(board);
-    TEST_ASSERT_EQUAL_UINT8(42, proximity.read());
-    assertStatus(SteamiStatus::OK, proximity.status());
-    const uint8_t enable = Wire.getRegister(0x39, 0x80);
-    TEST_ASSERT_EQUAL_UINT8(APDS9960_ENABLE_PON | APDS9960_ENABLE_PEN,
-                            enable & (APDS9960_ENABLE_PON | APDS9960_ENABLE_PEN));
-}
-
-static void test_proximity_begin_keeps_other_engines(void) {
-    steamiFakeApds9960(Wire, 10, 20, 30, 40);
-    steamiFakeApds9960Proximity(Wire, 0);
-    SteamiLight light(board);
-    SteamiGesture gesture(board);
-    SteamiProximity proximity(board);
-    TEST_ASSERT_EQUAL_UINT16(10, light.read());
-    TEST_ASSERT_TRUE(gesture.begin());
-    TEST_ASSERT_TRUE(proximity.begin());
-    const uint8_t engines =
-        APDS9960_ENABLE_PON | APDS9960_ENABLE_AEN | APDS9960_ENABLE_PEN | APDS9960_ENABLE_GEN;
-    TEST_ASSERT_EQUAL_UINT8(engines, Wire.getRegister(0x39, 0x80) & engines);
-    // Idempotent: a second begin() does not touch the chip again.
-    const uint32_t traffic = Wire.transactions(0x39);
-    TEST_ASSERT_TRUE(proximity.begin());
-    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.transactions(0x39));
-}
-
-static void test_proximity_e20_on_v1c(void) {
     steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
+    SteamiProximity proximity(board);
+    TEST_ASSERT_EQUAL_UINT8(0, proximity.read());  // auto-begin resets the result registers
+    assertStatus(SteamiStatus::OK, proximity.status());
+    steamiFakeVl53l1xDistance(Wire, 55);
+    TEST_ASSERT_EQUAL_UINT8(200, proximity.read());
+}
+
+static void test_proximity_shares_the_distance_driver(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
+    SteamiDistance distance(board);
+    SteamiProximity proximity(board);
+    TEST_ASSERT_TRUE(distance.begin());
+    const uint32_t traffic = Wire.transactions(0x29);
+    TEST_ASSERT_TRUE(proximity.begin());
+    // The driver is already built: the second class adds no init sequence on the bus.
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.transactions(0x29));
+    TEST_ASSERT_TRUE(board.built(SteamiChip::VL53L1X));
+    steamiFakeVl53l1xDistance(Wire, 80);
+    TEST_ASSERT_EQUAL_INT(80, distance.read());
+    steamiFakeVl53l1xDistance(Wire, 80);
+    TEST_ASSERT_EQUAL_UINT8(175, proximity.read());
+    TEST_ASSERT_TRUE(proximity.isNear());
+}
+
+static void test_proximity_on_every_release(void) {
+    const SteamiRelease releases[] = {SteamiRelease::V1A, SteamiRelease::V1B, SteamiRelease::V1C};
+    for (SteamiRelease release : releases) {
+        TEST_ASSERT_TRUE(board.begin(release));
+        TEST_ASSERT_TRUE(board.has(SteamiFunction::PROXIMITY));
+        TEST_ASSERT_TRUE(steamiRoute(release, SteamiFunction::PROXIMITY, 0) == SteamiChip::VL53L1X);
+        TEST_ASSERT_TRUE(steamiRoute(release, SteamiFunction::PROXIMITY, 1) == SteamiChip::NONE);
+    }
+}
+
+static void test_proximity_absent_reads_zero(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(0x29);
     SteamiProximity proximity(board);
     TEST_ASSERT_FALSE(proximity.begin());
-    assertStatus(SteamiStatus::NOT_ON_THIS_BOARD, proximity.status());
-    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E20)"));
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
     TEST_ASSERT_EQUAL_STRING(
-        "[STeaMi] SteamiProximity: this STeaMi is a V1c, it has no proximity sensor (APDS-9960 is "
-        "on V1a/V1b only). read() will return 0. (E20)",
+        "[STeaMi] SteamiProximity: the VL53L1X proximity sensor (I2C 0x29) did not answer. Check "
+        "the board or try another one. (E10)",
         g_lines.back().c_str());
+    const uint32_t traffic = Wire.totalTransactions();
     const size_t lines = g_lines.size();
     for (int i = 0; i < 10; i++) {
         TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
+        TEST_ASSERT_FALSE(proximity.isNear());
     }
-    TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
-    TEST_ASSERT_EQUAL_UINT32(0, Wire.transactions(0x39));
-    TEST_ASSERT_FALSE(board.has(SteamiFunction::PROXIMITY));
-}
-
-static void test_proximity_forced_v1ab_absent_is_e11(void) {
-    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1A));
-    Wire.setAbsent(0x39);
-    SteamiProximity proximity(board);
-    TEST_ASSERT_FALSE(proximity.begin());
-    TEST_ASSERT_TRUE(board.has(SteamiFunction::PROXIMITY));
-    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E11)"));
-    TEST_ASSERT_TRUE(g_lines.back().find("APDS-9960 proximity sensor (I2C 0x39)") !=
-                     std::string::npos);
-    const uint32_t traffic = Wire.totalTransactions();
-    const size_t lines = g_lines.size();
-    TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
     TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
     TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
 }
@@ -2831,15 +2865,14 @@ static void test_all_classes_on_v1c_print_only_e20(void) {
     TEST_ASSERT_FALSE(light.begin());
     TEST_ASSERT_FALSE(color.begin());
     TEST_ASSERT_FALSE(gesture.begin());
-    TEST_ASSERT_FALSE(proximity.begin());
+    TEST_ASSERT_TRUE(proximity.begin());
     TEST_ASSERT_TRUE(buttons.begin());
-    TEST_ASSERT_EQUAL_UINT32(5, g_lines.size());
+    TEST_ASSERT_EQUAL_UINT32(4, g_lines.size());
     TEST_ASSERT_EQUAL_STRING("[STeaMi] Board V1c (detected: BME280 at 0x76)", g_lines[0].c_str());
     TEST_ASSERT_TRUE(g_lines[1].rfind("[STeaMi] SteamiLight: ", 0) == 0);
     TEST_ASSERT_TRUE(g_lines[2].rfind("[STeaMi] SteamiColor: ", 0) == 0);
     TEST_ASSERT_TRUE(g_lines[3].rfind("[STeaMi] SteamiGesture: ", 0) == 0);
-    TEST_ASSERT_TRUE(g_lines[4].rfind("[STeaMi] SteamiProximity: ", 0) == 0);
-    TEST_ASSERT_EQUAL_UINT32(4, countLogged("(E20)"));
+    TEST_ASSERT_EQUAL_UINT32(3, countLogged("(E20)"));
 }
 
 // --- LED ---
@@ -3480,11 +3513,14 @@ int main(void) {
     RUN_TEST(test_gesture_names);
     RUN_TEST(test_apds_classes_e20_on_v1c);
     RUN_TEST(test_apds_forced_v1ab_absent_is_e11);
-    RUN_TEST(test_proximity_reads_pdata);
+    RUN_TEST(test_proximity_read_from_the_distance);
+    RUN_TEST(test_proximity_no_target_reads_zero);
+    RUN_TEST(test_proximity_is_near_default_threshold);
+    RUN_TEST(test_proximity_is_near_custom_threshold);
     RUN_TEST(test_proximity_read_before_begin_auto_begins);
-    RUN_TEST(test_proximity_begin_keeps_other_engines);
-    RUN_TEST(test_proximity_e20_on_v1c);
-    RUN_TEST(test_proximity_forced_v1ab_absent_is_e11);
+    RUN_TEST(test_proximity_shares_the_distance_driver);
+    RUN_TEST(test_proximity_on_every_release);
+    RUN_TEST(test_proximity_absent_reads_zero);
     RUN_TEST(test_buttons_read_a_and_dpad);
     RUN_TEST(test_was_pressed_once_per_press);
     RUN_TEST(test_was_released_after_release);

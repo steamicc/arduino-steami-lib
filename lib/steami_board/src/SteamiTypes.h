@@ -148,6 +148,7 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
                    : unknown ? pick(candidate, SteamiChip::BME280, SteamiChip::WSEN_PADS)
                              : pick(candidate, SteamiChip::WSEN_PADS);
         case SteamiFunction::DISTANCE:
+        case SteamiFunction::PROXIMITY:
             return pick(candidate, SteamiChip::VL53L1X);
         case SteamiFunction::ACCELEROMETER:
         case SteamiFunction::GYROSCOPE:
@@ -158,7 +159,6 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
         case SteamiFunction::LIGHT:
         case SteamiFunction::COLOR:
         case SteamiFunction::GESTURE:
-        case SteamiFunction::PROXIMITY:
             return v1c ? SteamiChip::NONE : pick(candidate, SteamiChip::APDS9960);
         case SteamiFunction::BATTERY:
             return pick(candidate, SteamiChip::BQ27441);
