@@ -30,6 +30,7 @@ SteamiLight	KEYWORD1
 SteamiColor	KEYWORD1
 SteamiRgb	KEYWORD1
 SteamiGesture	KEYWORD1
+SteamiProximity	KEYWORD1
 SteamiButtons	KEYWORD1
 SteamiMicrophone	KEYWORD1
 SteamiVector	KEYWORD1
@@ -70,6 +71,7 @@ menu	KEYWORD2
 add	KEYWORD2
 size	KEYWORD2
 capacity	KEYWORD2
+fullCapacity	KEYWORD2
 last	KEYWORD2
 report	KEYWORD2
 wire	KEYWORD2

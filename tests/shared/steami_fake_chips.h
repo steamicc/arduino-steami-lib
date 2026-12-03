@@ -260,6 +260,15 @@ inline void steamiFakeBq27441Measurement(TwoWire& wire, uint16_t mV, int16_t mA,
     wire.setRegister(addr, BQ27441_COMMAND_SOC + 1, 0x00);
 }
 
+/// RemainingCapacity() and FullChargeCapacity(), in mAh.
+inline void steamiFakeBq27441Capacity(TwoWire& wire, uint16_t remainingMah, uint16_t fullMah) {
+    const uint8_t addr = BQ27441_I2C_ADDRESS;
+    wire.setRegister(addr, BQ27441_COMMAND_REM_CAPACITY, remainingMah & 0xFF);
+    wire.setRegister(addr, BQ27441_COMMAND_REM_CAPACITY + 1, (remainingMah >> 8) & 0xFF);
+    wire.setRegister(addr, BQ27441_COMMAND_FULL_CAPACITY, fullMah & 0xFF);
+    wire.setRegister(addr, BQ27441_COMMAND_FULL_CAPACITY + 1, (fullMah >> 8) & 0xFF);
+}
+
 #endif
 
 #if __has_include(<SteamiLIS2MDL.h>)
@@ -304,6 +313,14 @@ inline void steamiFakeApds9960(TwoWire& wire, uint16_t clear, uint16_t red, uint
     wire.setRegister(addr, APDS9960_REG_GDATAH, (green >> 8) & 0xFF);
     wire.setRegister(addr, APDS9960_REG_BDATAL, blue & 0xFF);
     wire.setRegister(addr, APDS9960_REG_BDATAH, (blue >> 8) & 0xFF);
+}
+
+/// PDATA (0 to 255, higher when closer), with PVALID set next to the bits already in STATUS.
+inline void steamiFakeApds9960Proximity(TwoWire& wire, uint8_t proximity) {
+    const uint8_t addr = APDS9960_DEFAULT_ADDRESS;
+    wire.setRegister(addr, APDS9960_REG_STATUS,
+                     wire.getRegister(addr, APDS9960_REG_STATUS) | APDS9960_STATUS_PVALID);
+    wire.setRegister(addr, APDS9960_REG_PDATA, proximity);
 }
 
 #endif

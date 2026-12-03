@@ -67,6 +67,7 @@ enum class SteamiFunction : uint8_t {
     BUTTONS,
     SCREEN,
     MICROPHONE,
+    PROXIMITY,
     COUNT
 };
 
@@ -153,6 +154,7 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
         case SteamiFunction::LIGHT:
         case SteamiFunction::COLOR:
         case SteamiFunction::GESTURE:
+        case SteamiFunction::PROXIMITY:
             return v1c ? SteamiChip::NONE : pick(candidate, SteamiChip::APDS9960);
         case SteamiFunction::BATTERY:
             return pick(candidate, SteamiChip::BQ27441);
