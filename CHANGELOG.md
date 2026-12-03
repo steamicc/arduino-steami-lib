@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.66.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.65.1...v0.66.0) (2026-12-03)
+
+
+### Features
+
+* **board:** Add SteamiProximity and the battery capacities. ([#490](https://github.com/steamicc/arduino-steami-lib/issues/490)) ([a51a1c5](https://github.com/steamicc/arduino-steami-lib/commit/a51a1c5e7ee7ebd70c5abef2373b59c2e6aea52e))
+
 ## [0.65.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.65.0...v0.65.1) (2026-12-02)
 
 # [0.65.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.64.0...v0.65.0) (2026-12-02)
