@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.67.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.2...v0.67.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **board:** Check calibrate() in the Compass and Magnetometer examples. ([#499](https://github.com/steamicc/arduino-steami-lib/issues/499)) ([3bc9ee3](https://github.com/steamicc/arduino-steami-lib/commit/3bc9ee3a4cfd0f0e51590bf75373c0eaf8d25531))
+
 ## [0.67.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.1...v0.67.2) (2026-12-03)
 
 
