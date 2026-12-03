@@ -41,9 +41,8 @@ each line shows whether the chip really answers, even on an unknown release.
 
 ## Examples
 
-The examples use the function classes and the screen, never a driver directly
-(except `Pads`, which drives the expander through `Steami.mcp23009e()`): the
-same sketch runs on a V1a, a V1b or a V1c.
+The examples use the function classes and the screen, never a driver directly:
+the same sketch runs on a V1a, a V1b or a V1c.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
@@ -76,9 +75,10 @@ same sketch runs on a V1a, a V1b or a V1c.
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenmenu) |
 | [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
-| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 through the MCP23009E expander: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | — |
 
-Each example but `Pads`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
+Each example but `Pads`, `Led`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
 pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
@@ -108,7 +108,7 @@ make capture-steami_board/BoardInfo DURATION=30
 | `int32_t revision()` | Revision code read from the config zone, even when it is not valid; `-1` when none was read (no config zone, no revision in it, release forced before any detection). Detects the release on the first call. |
 | `bool isPrototype()` | Valid revision with schematic index 0; detects the release on the first call. |
 | `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none; detects the release on the first call. |
-| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `SCREEN`, `MICROPHONE`). |
+| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `PADS`, `SCREEN`, `MICROPHONE`). |
 | `SteamiConfig* config()` | Load the board config on demand (once; detection may already have loaded it) and return it, the same pointer afterwards; works after a forced release. `nullptr` without a config zone. MicroPython twin: `Steami.config()`. |
 | `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
 | `bool built(SteamiChip c)` | True when the driver of the chip is constructed. |
@@ -135,9 +135,18 @@ mechanism, do not call it).
 
 The crocodile pads P28, P29, P24 and P25 are GPIO 0 to 3 of the MCP23009E, not
 pins of the MCU. `STEAMI_PAD_P28`, `STEAMI_PAD_P29`, `STEAMI_PAD_P24` and
-`STEAMI_PAD_P25` (in `SteamiTypes.h`) give their GPIO number, for the shared
-expander driver. The [`Pads`](examples/Pads/) example reads one pad and drives
-another:
+`STEAMI_PAD_P25` (in `SteamiTypes.h`) give their GPIO number. `SteamiPad`
+drives one of them through the expander driver the board shares with
+`SteamiButtons` (see Function classes); the [`Pads`](examples/Pads/) example
+reads one pad and drives another:
+
+```cpp
+SteamiPad contact(STEAMI_PAD_P24);
+contact.setInput();  // with the pull-up
+contact.read();      // 0 when grounded, 1 when open, -1 when unavailable
+```
+
+The shared driver gives the same with the expander registers:
 
 ```cpp
 SteamiMCP23009E* expander = Steami.mcp23009e();  // nullptr when it does not answer
@@ -147,7 +156,7 @@ expander->getLevel(STEAMI_PAD_P24);  // MCP23009_LOGIC_LOW when grounded
 
 The expander outputs are open-drain: they sink current (25 mA at most per pin)
 but do not source it. Wire a load such as an LED from 3V3 to the pad and drive
-the pad `MCP23009_LOGIC_LOW` to turn it on.
+the pad `MCP23009_LOGIC_LOW` (`write(false)` with `SteamiPad`) to turn it on.
 
 The MicroPython names are `steami.PAD_P24`...
 
@@ -223,11 +232,11 @@ The default logger prints on `Serial` only once `Serial` is started
 
 ## Function classes
 
-Fifteen classes read a function without you choosing a chip:
+Sixteen classes read a function without you choosing a chip:
 `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiDistance`,
 `SteamiBattery`, `SteamiAccelerometer`, `SteamiGyroscope`,
 `SteamiMagnetometer`, `SteamiCompass`, `SteamiLight`, `SteamiColor`,
-`SteamiGesture`, `SteamiProximity`, `SteamiButtons` and `SteamiMicrophone`. They pick the chip of the release
+`SteamiGesture`, `SteamiProximity`, `SteamiButtons`, `SteamiPad` and `SteamiMicrophone`. They pick the chip of the release
 (V1a/V1b or V1c) and share the driver the board already built. Each has a
 ready-to-run example in [`examples/`](examples/).
 
@@ -265,6 +274,7 @@ void loop() {
 | `SteamiGesture` | APDS-9960 | none (`E20`) |
 | `SteamiProximity` | APDS-9960 | none (`E20`) |
 | `SteamiButtons` | MCP23009E (D-PAD) and MCU pins (A, B, MENU) | same |
+| `SteamiPad` | MCP23009E (pads P24, P25, P28, P29) | MCP23009E |
 | `SteamiMicrophone` | IMP34DT05 (PDM, not I2C) | IMP34DT05 (PDM, not I2C) |
 
 When the release is unknown, every candidate is tried (for the temperature:
@@ -303,6 +313,7 @@ their "unavailable" value without any bus traffic and without printing again.
 | `SteamiProximity` | `read()`, the raw proximity count from 0 to 255, higher when closer | `0` |
 | `SteamiGesture` | `read(timeoutMs = 0)` gives `NONE`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `NEAR` or `FAR`; `SteamiGesture::name(d)` | `NONE` |
 | `SteamiButtons` | `isPressed(b)`, `wasPressed(b)`, `wasReleased(b)`, `getPresses(b)`, `waitForPress(timeoutMs = 0)` with `SteamiButton::A`, `B`, `MENU`, `UP`, `DOWN`, `LEFT`, `RIGHT` | `false`, `NONE` |
+| `SteamiPad` | `SteamiPad(pad)` with `STEAMI_PAD_P24`, `P25`, `P28` or `P29`; `setInput(pullup = true)`, `setOutput()`, `read()` (0 or 1), `write(value)` | `false`, `-1` |
 | `SteamiMicrophone` | `read()` in dB SPL, `dbfs()`, `peak()` (0 to 32768), `levelReady()`, `isLoud(thresholdDb = 70.0f)`, `frequency(minDb = 50.0f)` in Hz, `readInto(samples, count)`; `setWindow(ms)`, `setVolume(v)`, `setOffset(db)` and their getters; `end()` | `NAN`, `NAN`, `0`, `false`, `false`, `NAN`, `0` |
 
 * `SteamiDistance`: `-1` means that the sensor timed out or is unavailable.
@@ -402,6 +413,14 @@ their "unavailable" value without any bus traffic and without printing again.
   `begin()` and the first call is not counted. `waitForPress()` drops the presses
   made before the call, the latched taps included, and returns `NONE` after
   the timeout.
+* `SteamiPad`: the pads are open-drain outputs: `write(false)` sinks the pad to
+  GND (25 mA at most), `write(true)` releases it. `write()` makes the pad an
+  output when this object has not, after setting its level, so the pad does
+  not glitch. `read()` gives the level on the pad (an output written `false`
+  reads 0; written `true`, it floats unless something pulls it). It reads the GPIO register of the expander, which clears its
+  interrupt latch, so it first delivers the D-PAD changes the latch holds
+  (`interruptEvent()`): `SteamiButtons` misses no tap. A number that is not
+  one of the four pads gives `false` and `-1` without any bus traffic.
 * `SteamiMicrophone`: every object shares one `SteamiIMP34DT05` driver, which
   `steamiImp34dt05()` returns too (started, or started again when it was
   stopped; `nullptr` when the microphone sends no sound). The microphone is not
@@ -458,6 +477,22 @@ their "unavailable" value without any bus traffic and without printing again.
 * A function that failed is not tried again until the board resets (or
   `Steami.end()`), except the microphone: `end()` of an object or an explicit
   `begin()` probes it again. After plugging in a battery, reset the board.
+
+### The RGB LED
+
+`SteamiLed` drives the RGB LED on three MCU pins (`LED_RED`, `LED_GREEN`,
+`LED_BLUE` of the variant), on every release. It has no chip, no `begin()` and
+no status: the first call sets the three pins as outputs.
+
+| Method | Description |
+|--------|-------------|
+| `SteamiLed()` | Touches no hardware. |
+| `void on(Color c)` | Turns `SteamiLed::RED`, `GREEN` or `BLUE` on; the other colours stay as they are (two together mix). |
+| `void off()` | Turns the three colours off. |
+| `void off(Color c)` | Turns one colour off. |
+| `void toggle(Color c)` | Turns one colour on when it is off, off when it is on. It reads the pin, so it follows another `SteamiLed` object or a `digitalWrite()`. |
+
+Each colour is on or off: no brightness.
 
 ### Heading convention
 

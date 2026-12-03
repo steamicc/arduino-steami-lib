@@ -31,6 +31,8 @@ SteamiColor	KEYWORD1
 SteamiRgb	KEYWORD1
 SteamiGesture	KEYWORD1
 SteamiProximity	KEYWORD1
+SteamiLed	KEYWORD1
+SteamiPad	KEYWORD1
 SteamiButtons	KEYWORD1
 SteamiMicrophone	KEYWORD1
 SteamiVector	KEYWORD1
@@ -122,6 +124,12 @@ wasPressed	KEYWORD2
 wasReleased	KEYWORD2
 getPresses	KEYWORD2
 waitForPress	KEYWORD2
+on	KEYWORD2
+off	KEYWORD2
+toggle	KEYWORD2
+setInput	KEYWORD2
+setOutput	KEYWORD2
+write	KEYWORD2
 rgb	KEYWORD2
 gray	KEYWORD2
 fromRgb565	KEYWORD2

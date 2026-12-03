@@ -15,7 +15,8 @@ constexpr uint8_t STEAMI_E_DISPLAY_UNKNOWN_BOARD = 30;
 constexpr uint8_t STEAMI_E_NO_MEMORY = 31;
 
 /// Crocodile pads on the MCP23009E expander: their GPIO number on the expander, not MCU pins.
-/// Use them with Steami.mcp23009e(), for example setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT).
+/// Use them with SteamiPad (SteamiPad pad(STEAMI_PAD_P24)), or with Steami.mcp23009e(), for
+/// example setup(STEAMI_PAD_P24, MCP23009_DIR_INPUT).
 constexpr uint8_t STEAMI_PAD_P28 = 0;
 constexpr uint8_t STEAMI_PAD_P29 = 1;
 constexpr uint8_t STEAMI_PAD_P24 = 2;
@@ -68,6 +69,7 @@ enum class SteamiFunction : uint8_t {
     SCREEN,
     MICROPHONE,
     PROXIMITY,
+    PADS,
     COUNT
 };
 
@@ -159,6 +161,7 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
         case SteamiFunction::BATTERY:
             return pick(candidate, SteamiChip::BQ27441);
         case SteamiFunction::BUTTONS:
+        case SteamiFunction::PADS:
             return pick(candidate, SteamiChip::MCP23009E);
         case SteamiFunction::SCREEN:
             return unknown ? SteamiChip::NONE

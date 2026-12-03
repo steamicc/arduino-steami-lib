@@ -23,8 +23,10 @@
 #include "SteamiGyroscope.h"
 #include "SteamiHandle.h"
 #include "SteamiHumidity.h"
+#include "SteamiLed.h"
 #include "SteamiLight.h"
 #include "SteamiMagnetometer.h"
+#include "SteamiPad.h"
 #include "SteamiPressure.h"
 #include "SteamiProximity.h"
 #include "SteamiTemperature.h"
@@ -2838,6 +2840,188 @@ static void test_all_classes_on_v1c_print_only_e20(void) {
     TEST_ASSERT_EQUAL_UINT32(4, countLogged("(E20)"));
 }
 
+// --- LED ---
+
+static void resetLedPins(void) {
+    gpioPinState().clear();
+    gpioPinMode().clear();
+}
+
+static void test_led_on_off_and_toggle(void) {
+    resetLedPins();
+    SteamiLed led;
+    led.on(SteamiLed::RED);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, gpioPinMode()[LED_RED]);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, gpioPinMode()[LED_GREEN]);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, gpioPinMode()[LED_BLUE]);
+    TEST_ASSERT_EQUAL_INT(HIGH, gpioPinState()[LED_RED]);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_GREEN]);
+    led.toggle(SteamiLed::GREEN);
+    TEST_ASSERT_EQUAL_INT(HIGH, gpioPinState()[LED_GREEN]);
+    led.toggle(SteamiLed::GREEN);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_GREEN]);
+    led.off(SteamiLed::RED);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_RED]);
+    led.on(SteamiLed::Color::BLUE);
+    led.on(SteamiLed::GREEN);
+    led.off();
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_RED]);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_GREEN]);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_BLUE]);
+}
+
+static void test_led_objects_share_the_led_without_i2c(void) {
+    resetLedPins();
+    SteamiLed first;
+    first.on(SteamiLed::RED);
+    SteamiLed second;
+    second.on(SteamiLed::BLUE);
+    TEST_ASSERT_EQUAL_INT(HIGH, gpioPinState()[LED_RED]);  // not switched off by `second`
+    second.toggle(SteamiLed::RED);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_RED]);
+    first.toggle(SteamiLed::BLUE);
+    TEST_ASSERT_EQUAL_INT(LOW, gpioPinState()[LED_BLUE]);
+    TEST_ASSERT_EQUAL_UINT32(0, Wire.totalTransactions());  // no detection: every release
+    TEST_ASSERT_EQUAL_UINT32(0, g_lines.size());
+}
+
+static void test_led_ignores_an_unknown_colour(void) {
+    resetLedPins();
+    SteamiLed led;
+    led.on(static_cast<SteamiLed::Color>(3));
+    led.toggle(static_cast<SteamiLed::Color>(3));
+    TEST_ASSERT_EQUAL_UINT32(0, gpioPinState().size());
+}
+
+// --- Pads ---
+
+static void test_pad_input_reads_the_level(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_TRUE(pad.setInput());
+    TEST_ASSERT_EQUAL_STRING("MCP23009E", pad.chip());
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P24)) != 0);
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_GPPU] & (1U << STEAMI_PAD_P24)) != 0);
+    expanderChip.release(STEAMI_PAD_P24);
+    TEST_ASSERT_EQUAL_INT(1, pad.read());
+    expanderChip.press(STEAMI_PAD_P24);  // grounded
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
+    TEST_ASSERT_TRUE(pad.setInput(false));
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_GPPU] & (1U << STEAMI_PAD_P24)) == 0);
+    // The D-PAD pins stay inputs.
+    TEST_ASSERT_EQUAL_UINT8(0xF0, expanderChip.regs[MCP23009_IODIR] & 0xF0);
+}
+
+static void test_pad_write_sets_the_latch_before_the_direction(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P28, board);
+    TEST_ASSERT_TRUE(pad.begin());
+    expanderChip.regs[MCP23009_OLAT] = 0xFF;
+    expanderChip.log.clear();
+    TEST_ASSERT_TRUE(pad.write(false));
+    TEST_ASSERT_EQUAL_UINT8(0xFF & ~(1U << STEAMI_PAD_P28), expanderChip.regs[MCP23009_OLAT]);
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P28)) == 0);
+    TEST_ASSERT_EQUAL_UINT8(0xF0, expanderChip.regs[MCP23009_IODIR] & 0xF0);
+    size_t olatAt = SIZE_MAX;
+    size_t iodirAt = SIZE_MAX;
+    for (size_t i = 0; i < expanderChip.log.size(); i++) {
+        if (expanderChip.log[i].first != 'w') {
+            continue;
+        }
+        if (expanderChip.log[i].second == MCP23009_OLAT && olatAt == SIZE_MAX) {
+            olatAt = i;
+        }
+        if (expanderChip.log[i].second == MCP23009_IODIR && iodirAt == SIZE_MAX) {
+            iodirAt = i;
+        }
+    }
+    TEST_ASSERT_TRUE(olatAt < iodirAt);
+    TEST_ASSERT_TRUE(pad.write(true));
+    TEST_ASSERT_EQUAL_UINT8(0xFF, expanderChip.regs[MCP23009_OLAT]);
+}
+
+static void test_pad_set_output_then_read_back(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad p29(STEAMI_PAD_P29, board);
+    SteamiPad p25(STEAMI_PAD_P25, board);
+    TEST_ASSERT_TRUE(p29.setOutput());
+    TEST_ASSERT_TRUE(p25.setInput());
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P29)) == 0);
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P25)) != 0);
+    TEST_ASSERT_TRUE(p29.write(false));
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_OLAT] & (1U << STEAMI_PAD_P29)) == 0);
+}
+
+static void test_pad_unknown_number_makes_no_traffic(void) {
+    SteamiPad pad(7, board);  // a D-PAD pin, not a pad
+    TEST_ASSERT_FALSE(pad.setInput());
+    TEST_ASSERT_FALSE(pad.setOutput());
+    TEST_ASSERT_FALSE(pad.write(true));
+    TEST_ASSERT_EQUAL_INT(-1, pad.read());
+    TEST_ASSERT_EQUAL_UINT32(0, Wire.totalTransactions());
+}
+
+static void test_pad_absent_expander(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(MCP23009_I2C_ADDR);
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_FALSE(pad.begin());
+    assertStatus(SteamiStatus::NOT_RESPONDING, pad.status());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
+    TEST_ASSERT_TRUE(g_lines.back().rfind("[STeaMi] SteamiPad: ", 0) == 0);
+    const uint32_t traffic = Wire.totalTransactions();
+    const size_t lines = g_lines.size();
+    TEST_ASSERT_EQUAL_INT(-1, pad.read());
+    TEST_ASSERT_FALSE(pad.write(false));
+    TEST_ASSERT_FALSE(pad.setInput());
+    TEST_ASSERT_FALSE(pad.setOutput());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+    TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
+}
+
+static void test_pad_read_bus_error_gives_minus_one(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_TRUE(pad.setInput());
+    expanderChip.failReads = true;
+    TEST_ASSERT_EQUAL_INT(-1, pad.read());
+    expanderChip.failReads = false;
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
+}
+
+static void test_pad_read_keeps_a_dpad_tap_for_the_buttons(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    releaseMcuButtons();
+    SteamiButtons buttons(board);
+    TEST_ASSERT_TRUE(buttons.begin());
+    TEST_ASSERT_FALSE(buttons.wasPressed(SteamiButton::UP));
+    SteamiPad pad(STEAMI_PAD_P24, board);
+    TEST_ASSERT_TRUE(pad.setInput());
+    delay(150);
+    expanderChip.press(MCP23009_BTN_UP);  // a whole tap, latched by the expander
+    delay(100);
+    expanderChip.release(MCP23009_BTN_UP);
+    delay(50);
+    TEST_ASSERT_NOT_EQUAL(-1, pad.read());  // reads GPIO, which clears the latch
+    TEST_ASSERT_TRUE(buttons.wasPressed(SteamiButton::UP));
+    TEST_ASSERT_TRUE(buttons.wasReleased(SteamiButton::UP));
+}
+
+static void test_pads_follow_the_release(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::PADS));
+    TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1A));
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::PADS));
+    SteamiPad pad(STEAMI_PAD_P28, board);
+    TEST_ASSERT_TRUE(pad.begin());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_temperature_on_v1c_reads_bme280);
@@ -2973,5 +3157,16 @@ int main(void) {
     RUN_TEST(test_dpad_tap_before_the_retried_level_read_is_counted);
     RUN_TEST(test_dpad_tap_before_the_retried_latch_read_is_counted);
     RUN_TEST(test_all_classes_on_v1c_print_only_e20);
+    RUN_TEST(test_led_on_off_and_toggle);
+    RUN_TEST(test_led_objects_share_the_led_without_i2c);
+    RUN_TEST(test_led_ignores_an_unknown_colour);
+    RUN_TEST(test_pad_input_reads_the_level);
+    RUN_TEST(test_pad_write_sets_the_latch_before_the_direction);
+    RUN_TEST(test_pad_set_output_then_read_back);
+    RUN_TEST(test_pad_unknown_number_makes_no_traffic);
+    RUN_TEST(test_pad_absent_expander);
+    RUN_TEST(test_pad_read_bus_error_gives_minus_one);
+    RUN_TEST(test_pad_read_keeps_a_dpad_tap_for_the_buttons);
+    RUN_TEST(test_pads_follow_the_release);
     return UNITY_END();
 }

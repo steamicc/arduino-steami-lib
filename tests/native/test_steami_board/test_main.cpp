@@ -103,6 +103,11 @@ static void test_routing_v1ab_and_unknown_candidates(void) {
                      SteamiChip::APDS9960);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1AB, SteamiFunction::PROXIMITY, 1) ==
                      SteamiChip::NONE);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1AB, SteamiFunction::PADS, 0) ==
+                     SteamiChip::MCP23009E);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::PADS, 0) ==
+                     SteamiChip::MCP23009E);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::PADS, 1) == SteamiChip::NONE);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::PROXIMITY, 0) ==
                      SteamiChip::APDS9960);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::HUMIDITY, 0) ==
