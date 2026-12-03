@@ -47,6 +47,7 @@
 #include "SteamiTemperature.h"
 #include "SteamiTrig.h"
 #include "SteamiTypes.h"
+#include "SteamiUsbFile.h"
 #include "SteamiVL53L1X.h"
 #include "SteamiValue.h"
 #include "SteamiWsenHids.h"

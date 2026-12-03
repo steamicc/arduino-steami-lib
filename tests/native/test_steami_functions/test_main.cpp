@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <utility>
@@ -31,6 +32,7 @@
 #include "SteamiProximity.h"
 #include "SteamiTemperature.h"
 #include "SteamiTypes.h"
+#include "SteamiUsbFile.h"
 #include "steami_fake_chips.h"
 #include "steami_fake_ism330dl.h"
 #include "steami_fake_mcp23009.h"
@@ -3022,6 +3024,90 @@ static void test_pads_follow_the_release(void) {
     TEST_ASSERT_TRUE(pad.begin());
 }
 
+// --- File of the USB drive (DAPLink external flash) ---
+
+static std::string usbFileText(void) {
+    const std::vector<uint8_t> bytes = fw.file();
+    return std::string(bytes.begin(), bytes.end());
+}
+
+static std::string usbFileName(void) {
+    return std::string(fw.filename.begin(), fw.filename.end());
+}
+
+static void test_usb_file_names_writes_and_clears(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    TEST_ASSERT_TRUE(file.begin());
+    TEST_ASSERT_TRUE(file.setName("data"));
+    TEST_ASSERT_EQUAL_STRING("DATA    CSV", usbFileName().c_str());
+    TEST_ASSERT_TRUE(file.setName("log", "txt"));
+    TEST_ASSERT_EQUAL_STRING("LOG     TXT", usbFileName().c_str());
+    TEST_ASSERT_TRUE(file.writeLine("t,h"));
+    TEST_ASSERT_TRUE(file.writeLine("21.5,40"));
+    TEST_ASSERT_EQUAL_STRING("t,h\n21.5,40\n", usbFileText().c_str());
+    TEST_ASSERT_TRUE(file.clear());
+    TEST_ASSERT_EQUAL_STRING("", usbFileText().c_str());
+    TEST_ASSERT_EQUAL_UINT32(1, fw.clearFlashCommands);
+    TEST_ASSERT_EQUAL_STRING("LOG     TXT", usbFileName().c_str());  // the name stays
+    TEST_ASSERT_TRUE(fw.zone == std::vector<uint8_t>(FakeDaplinkBridge::ZONE_SIZE, 0xFF));
+}
+
+static void test_usb_file_refuses_bad_names(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    TEST_ASSERT_FALSE(file.setName("a*b"));
+    TEST_ASSERT_FALSE(file.setName("toolongname"));
+    TEST_ASSERT_FALSE(file.setName(""));
+    TEST_ASSERT_FALSE(file.setName("data", "json"));
+    TEST_ASSERT_FALSE(file.writeLine(nullptr));
+    TEST_ASSERT_EQUAL_UINT8(0xFF, fw.filename[0]);  // never written
+    TEST_ASSERT_EQUAL_STRING("", usbFileText().c_str());
+}
+
+static void test_usb_file_failed_write_is_false(void) {
+    attachFirmware();
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    fw.failWrites = true;  // checked by reading the name back
+    TEST_ASSERT_FALSE(file.setName("data"));
+    fw.failWrites = false;
+    std::fill(fw.flash.begin(), fw.flash.end(), 'x');  // a full file: the error stays set
+    TEST_ASSERT_FALSE(file.writeLine("lost"));
+    TEST_ASSERT_TRUE(file.clear());
+    TEST_ASSERT_TRUE(file.writeLine("kept"));
+    TEST_ASSERT_EQUAL_STRING("kept\n", usbFileText().c_str());
+}
+
+static void test_usb_file_without_bridge(void) {
+    steamiFakeBme280(Wire);
+    SteamiUsbFile file(board);
+    TEST_ASSERT_FALSE(file.begin());
+    TEST_ASSERT_FALSE(file.setName("data"));
+    TEST_ASSERT_FALSE(file.writeLine("x"));
+    TEST_ASSERT_FALSE(file.clear());
+    TEST_ASSERT_NULL(board.daplinkBridge());
+}
+
+static void test_usb_file_shares_the_bridge_of_the_config(void) {
+    attachFirmware();
+    fw.store(kBmeOffsetConfig);
+    steamiFakeBme280(Wire);
+    SteamiConfig* config = board.config();
+    TEST_ASSERT_NOT_NULL(config);
+    const size_t reads = fw.readConfigCommands;
+    SteamiUsbFile file(board);
+    TEST_ASSERT_TRUE(file.writeLine("a"));
+    TEST_ASSERT_TRUE(config == board.config());
+    TEST_ASSERT_EQUAL_UINT32(reads, fw.readConfigCommands);
+    // After end(), the next call uses the bridge built again.
+    board.end();
+    TEST_ASSERT_TRUE(file.writeLine("b"));
+    TEST_ASSERT_EQUAL_STRING("a\nb\n", usbFileText().c_str());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_temperature_on_v1c_reads_bme280);
@@ -3168,5 +3254,10 @@ int main(void) {
     RUN_TEST(test_pad_read_bus_error_gives_minus_one);
     RUN_TEST(test_pad_read_keeps_a_dpad_tap_for_the_buttons);
     RUN_TEST(test_pads_follow_the_release);
+    RUN_TEST(test_usb_file_names_writes_and_clears);
+    RUN_TEST(test_usb_file_refuses_bad_names);
+    RUN_TEST(test_usb_file_failed_write_is_false);
+    RUN_TEST(test_usb_file_without_bridge);
+    RUN_TEST(test_usb_file_shares_the_bridge_of_the_config);
     return UNITY_END();
 }

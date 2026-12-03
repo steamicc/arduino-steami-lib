@@ -76,9 +76,10 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
 | [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
+| [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | — |
 | [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | — |
 
-Each example but `Pads`, `Led`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
+Each example but `Pads`, `Led`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
 pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
@@ -109,6 +110,7 @@ make capture-steami_board/BoardInfo DURATION=30
 | `bool isPrototype()` | Valid revision with schematic index 0; detects the release on the first call. |
 | `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none; detects the release on the first call. |
 | `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `PADS`, `SCREEN`, `MICROPHONE`). |
+| `SteamiDaplinkBridge* daplinkBridge()` | The DAPLink bridge the board shares (the one `config()` reads through), built on the first call; `nullptr` when it does not answer, checked at each call. `end()` destroys it: call this again rather than keeping the pointer. |
 | `SteamiConfig* config()` | Load the board config on demand (once; detection may already have loaded it) and return it, the same pointer afterwards; works after a forced release. `nullptr` without a config zone. MicroPython twin: `Steami.config()`. |
 | `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
 | `bool built(SteamiChip c)` | True when the driver of the chip is constructed. |
@@ -494,6 +496,38 @@ no status: the first call sets the three pins as outputs.
 
 Each colour is on or off: no brightness.
 
+### The file of the USB drive
+
+`SteamiUsbFile` writes the file that the DAPLink chip keeps in its 8 MB
+external flash and shows on the STeaMi USB drive, on every release, through the
+bridge of the board (`Steami.daplinkBridge()`) and the
+[`daplink_flash`](../daplink_flash/README.md) driver.
+
+```cpp
+#include <SteamiUsbFile.h>
+
+SteamiUsbFile file;
+file.setName("TEMP");          // TEMP.CSV
+file.clear();                  // erases the content, the name stays
+file.writeLine("seconds,celsius");
+```
+
+| Method | Description |
+|--------|-------------|
+| `explicit SteamiUsbFile(SteamiBoard& board = Steami)` | Stores the address of the board only; touches no hardware. |
+| `bool begin()` | `true` when the DAPLink bridge answers. Optional: the other methods check it too. |
+| `bool setName(const char* name, const char* ext = "CSV")` | Renames the file (the content stays): `name` 1 to 8 characters, `ext` 0 to 3, lower case turned into upper case. Reads the name back. `false` for a name the drive refuses or when the bridge does not answer. |
+| `bool writeLine(const char* text)` | Appends `text` and a newline. `false` when not all of it was written (file full, a `0xFF` byte, no bridge). |
+| `bool clear()` | Erases the content of the file and checks that it is empty: about 0.4 s for a small file, up to 20 s for a full one. |
+
+These methods modify the board: the file stays after a reset and after a new
+sketch. They do not touch the config zone (board name, calibrations). The USB
+drive lists the file as it was when the DAPLink chip started: unplug and replug
+the board (and the battery) to see what the sketch wrote. Appending is slow,
+about 6 ms per byte. A flash failure in the middle of a line is not reported by
+the DAPLink firmware: only a full file or a missing bridge make `writeLine()`
+return `false`.
+
 ### Heading convention
 
 `SteamiCompass::heading()` is in degrees clockwise from north, in [0, 360),
@@ -872,7 +906,8 @@ Messages of the screen are those of the display, with `who` = `SteamiScreen`:
 
 ## Using your own drivers
 
-Some drivers are not shared by `Steami` yet. Build them on the board's bus:
+Some drivers are not shared by `Steami` yet. Build them on the board's bus
+(the DAPLink bridge is also shared, through `Steami.daplinkBridge()`):
 
 ```cpp
 #include <SteamiBoard.h>

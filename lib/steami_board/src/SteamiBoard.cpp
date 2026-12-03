@@ -341,6 +341,11 @@ void SteamiBoard::detect() {
     logBanner();
 }
 
+SteamiDaplinkBridge* SteamiBoard::daplinkBridge() {
+    SteamiDaplinkBridge& bridge = _bridge.emplace(wire());
+    return bridge.begin() ? &bridge : nullptr;
+}
+
 SteamiConfig* SteamiBoard::config() {
     return ensureConfig() ? _config.get() : nullptr;
 }

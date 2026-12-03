@@ -33,6 +33,7 @@ SteamiGesture	KEYWORD1
 SteamiProximity	KEYWORD1
 SteamiLed	KEYWORD1
 SteamiPad	KEYWORD1
+SteamiUsbFile	KEYWORD1
 SteamiButtons	KEYWORD1
 SteamiMicrophone	KEYWORD1
 SteamiVector	KEYWORD1
@@ -130,6 +131,10 @@ toggle	KEYWORD2
 setInput	KEYWORD2
 setOutput	KEYWORD2
 write	KEYWORD2
+setName	KEYWORD2
+writeLine	KEYWORD2
+clear	KEYWORD2
+daplinkBridge	KEYWORD2
 rgb	KEYWORD2
 gray	KEYWORD2
 fromRgb565	KEYWORD2
