@@ -4,6 +4,7 @@
 
 #include "SteamiBoard.h"
 #include "SteamiHandle.h"
+#include "SteamiTemperature.h"
 #include "SteamiTypes.h"
 
 /// Relative humidity in %: WSEN-HIDS on V1a/V1b, BME280 on V1c.
@@ -22,11 +23,14 @@ class SteamiHumidity {
     /// Relative humidity in %; NAN when unavailable. Calls begin() on first use.
     float read();
 
-    /// Dew point in degrees Celsius: the Magnus formula (SteamiBME280::dewPointFrom()) on the
-    /// temperature and the humidity of the same chip, read together. NAN when unavailable or
-    /// when the read fails.
+    /// Dew point in degrees Celsius, from read() and the board temperature: the Magnus formula
+    /// (SteamiBME280::dewPointFrom()) on every release. The temperature is the one of
+    /// SteamiTemperature::read() (the config calibration included, without the offset of
+    /// another object), from the shared driver; a missing temperature sensor is reported under
+    /// the SteamiTemperature name. NAN when either is unavailable.
     float dewPoint();
 
    private:
     SteamiHandle _handle;
+    SteamiTemperature _temperature;  // touches no hardware before the first dewPoint()
 };

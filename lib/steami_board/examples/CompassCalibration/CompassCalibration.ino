@@ -11,8 +11,8 @@
 //
 // Saving modifies the board: the config zone is erased and written again. The
 // other settings it holds (board name, revision, other calibrations) are read
-// first and kept. Nothing is saved when the board was not turned enough on an
-// axis.
+// first and kept. When the board was not turned enough on an axis,
+// calibrate() returns false, with or without saving, and nothing is saved.
 
 #include <Arduino.h>
 #include <STeaMi.h>
@@ -30,10 +30,10 @@ void calibrate(bool save) {
                             : "Calibration done (in RAM only).");
     } else if (save) {
         Serial.println(
-            "Not saved: the board was not turned enough, or the config zone could not be "
-            "written.");
+            "Not saved: the board was not turned enough, a reading failed, or the config zone "
+            "could not be written.");
     } else {
-        Serial.println("Calibration failed: a reading of the LIS2MDL failed.");
+        Serial.println("Calibration failed: the board was not turned enough, or a reading failed.");
     }
 }
 

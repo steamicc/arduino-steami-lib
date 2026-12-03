@@ -63,6 +63,11 @@ bool SteamiMagnetometer::calibrate(uint16_t seconds, bool save) {
     if (!mag->calibrateMinmax3d(static_cast<uint16_t>(samples), 20)) {
         return false;
     }
+    // Kept in the driver, but not a success when an axis was not turned enough: the same check
+    // as before a save.
+    if (SteamiConfig::unturnedMagnetometerAxis(mag->xScale, mag->yScale, mag->zScale) != '\0') {
+        return false;
+    }
     return !save || steamiSaveMagnetometerCalibration(_handle.board());
 }
 
