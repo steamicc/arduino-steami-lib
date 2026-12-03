@@ -72,35 +72,41 @@ bool steamiSaveMagnetometerCalibration(SteamiBoard& board) {
         SteamiConfig::unturnedMagnetometerAxis(mag->xScale, mag->yScale, mag->zScale) != '\0') {
         return false;
     }
-    SteamiConfig* config = board.config();
-    if (config == nullptr) {
+    SteamiConfig* boardConfig = board.config();
+    SteamiDaplinkBridge* bridge = board.daplinkBridge();
+    if (boardConfig == nullptr || bridge == nullptr) {
         return false;
     }
-    // save() rewrites the whole zone: read it again so that the settings written since the board
-    // read it are kept. An empty read is tried again (a failed read looks empty). After a save()
-    // that may have erased the zone, memory holds the only copy of the settings: no read then.
-    const bool zoneMayBeEmpty = SteamiConfig::saveErrorMayHaveEmptiedZone(config->lastSaveError());
-    for (uint8_t attempt = 0; !zoneMayBeEmpty && attempt < kAttempts; attempt++) {
-        if (attempt > 0) {
-            delay(kRetryMs);
-        }
-        if (!config->load()) {
-            return false;  // not valid JSON, or no answer: the zone is left as it is
-        }
-        if (!config->isEmpty()) {
-            break;
-        }
-    }
-    config->setMagnetometerCalibration(mag->xOff, mag->yOff, mag->zOff, mag->xScale, mag->yScale,
-                                       mag->zScale);
+    // save() rewrites the whole zone: read it again, into a config of its own, so that the
+    // settings written since the board read it are kept. An empty read is tried again (a failed
+    // read looks empty), and refused when the board found settings in the zone.
+    SteamiConfig stored(*bridge);
     for (uint8_t attempt = 0; attempt < kAttempts; attempt++) {
         if (attempt > 0) {
             delay(kRetryMs);
         }
-        if (config->save()) {
+        if (!stored.load()) {
+            return false;  // not valid JSON, or no answer: the zone is left as it is
+        }
+        if (!stored.isEmpty()) {
+            break;
+        }
+    }
+    if (stored.isEmpty() && !boardConfig->isEmpty()) {
+        return false;
+    }
+    stored.setMagnetometerCalibration(mag->xOff, mag->yOff, mag->zOff, mag->xScale, mag->yScale,
+                                      mag->zScale);
+    for (uint8_t attempt = 0; attempt < kAttempts; attempt++) {
+        if (attempt > 0) {
+            delay(kRetryMs);
+        }
+        if (stored.save()) {
+            boardConfig->setMagnetometerCalibration(mag->xOff, mag->yOff, mag->zOff, mag->xScale,
+                                                    mag->yScale, mag->zScale);
             return true;
         }
-        if (!SteamiConfig::saveErrorMayHaveEmptiedZone(config->lastSaveError())) {
+        if (!SteamiConfig::saveErrorMayHaveEmptiedZone(stored.lastSaveError())) {
             return false;  // the zone was not touched
         }
     }

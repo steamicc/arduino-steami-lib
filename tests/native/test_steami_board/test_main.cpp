@@ -108,6 +108,12 @@ static void test_routing_v1ab_and_unknown_candidates(void) {
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::PADS, 0) ==
                      SteamiChip::MCP23009E);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::PADS, 1) == SteamiChip::NONE);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1AB, SteamiFunction::USB_FILE, 0) ==
+                     SteamiChip::DAPLINK);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::V1C, SteamiFunction::USB_FILE, 0) ==
+                     SteamiChip::DAPLINK);
+    TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::USB_FILE, 0) ==
+                     SteamiChip::DAPLINK);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::PROXIMITY, 0) ==
                      SteamiChip::APDS9960);
     TEST_ASSERT_TRUE(steamiRoute(SteamiRelease::UNKNOWN, SteamiFunction::HUMIDITY, 0) ==
@@ -233,6 +239,8 @@ static void test_chip_names_and_addresses(void) {
     TEST_ASSERT_EQUAL_STRING("", steamiChipName(SteamiChip::COUNT));
     TEST_ASSERT_EQUAL_UINT8(0x76, steamiChipAddress(SteamiChip::BME280));
     TEST_ASSERT_EQUAL_UINT8(0x20, steamiChipAddress(SteamiChip::MCP23009E));
+    TEST_ASSERT_EQUAL_UINT8(0x3B, steamiChipAddress(SteamiChip::DAPLINK));
+    TEST_ASSERT_EQUAL_STRING("DAPLink", steamiChipName(SteamiChip::DAPLINK));
     TEST_ASSERT_EQUAL_UINT8(0, steamiChipAddress(SteamiChip::SSD1327));
     TEST_ASSERT_EQUAL_UINT8(0, steamiChipAddress(SteamiChip::NONE));
 }

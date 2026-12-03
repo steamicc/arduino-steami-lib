@@ -41,12 +41,7 @@ void loop() {
     if (!contact.isAvailable()) {
         return;
     }
-    const int level = contact.read();
-    if (level < 0) {
-        delay(20);
-        return;  // bus error: try again
-    }
-    const int grounded = level == 0 ? 1 : 0;
+    const int grounded = contact.read() == 0 ? 1 : 0;
     if (grounded != last) {
         light.write(grounded == 0);
         if (grounded) {

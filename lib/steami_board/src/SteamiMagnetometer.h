@@ -45,11 +45,11 @@ class SteamiMagnetometer {
 /// Writes the calibration of the shared LIS2MDL (its hard iron and soft iron, in LSB) to the
 /// board config as `cm`, then saves the config zone: Steami.calibrate() applies it after the next
 /// reset. Modifies the board. save() erases and rewrites the whole zone, so the zone is read
-/// again first and its other settings (revision, name, other calibrations) are kept; a zone that
-/// does not hold valid JSON is not touched. False, with the zone unchanged, when the LIS2MDL does
-/// not answer, when an axis was not turned enough (SteamiConfig::unturnedMagnetometerAxis()),
-/// without a config zone, or when the zone cannot be read; false too when save() failed (saved
-/// again when the zone may have been erased; the next call then saves the settings kept in
-/// memory without reading the zone). Used by SteamiMagnetometer::calibrate() and
-/// SteamiCompass::calibrate() with `save`.
+/// again first and its other settings (revision, name, other calibrations) are kept. True when
+/// the zone was written. False, with the zone unchanged, when the LIS2MDL does not answer, when an
+/// axis was not turned enough (SteamiConfig::unturnedMagnetometerAxis()), without a config zone,
+/// when the zone does not hold valid JSON or cannot be read, or when it reads empty although the
+/// board found settings in it; false too when save() failed (saved again when the zone may have
+/// been erased). Same checks as the calibrate_magnetometer example of steami_config. Used by
+/// SteamiMagnetometer::calibrate() and SteamiCompass::calibrate() with `save`.
 bool steamiSaveMagnetometerCalibration(SteamiBoard& board = Steami);

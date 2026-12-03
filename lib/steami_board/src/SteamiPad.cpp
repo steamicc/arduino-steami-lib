@@ -6,7 +6,7 @@ namespace {
 
 constexpr SteamiFunctionInfo kInfo = {SteamiFunction::PADS, "SteamiPad", "pad expander",
                                       "Check the board or try another one.",
-                                      "read() will return -1."};
+                                      "read() will return 0."};
 
 bool isPad(uint8_t pad) {
     return pad == STEAMI_PAD_P24 || pad == STEAMI_PAD_P25 || pad == STEAMI_PAD_P28 ||
@@ -39,24 +39,21 @@ bool SteamiPad::setOutput() {
     if (chip == nullptr) {
         return false;
     }
-    chip->setup(_pad, MCP23009_DIR_OUTPUT);
-    _output = true;
+    _output = false;  // set the direction again, after the latch
+    drive(*chip, true);
     return true;
 }
 
 int SteamiPad::read() {
     SteamiMCP23009E* chip = expander();
     if (chip == nullptr) {
-        return -1;
+        return 0;
     }
     // Reading GPIO clears the interrupt latch of the expander: deliver the D-PAD changes it holds
     // first (to SteamiButtons and the callbacks of the sketch), as SteamiButtons does.
-    if (!chip->interruptEvent()) {
-        return -1;
-    }
     uint8_t port = 0;
-    if (!chip->gpio(port)) {
-        return -1;
+    if (!chip->interruptEvent() || !chip->gpio(port)) {
+        return 0;
     }
     return (port >> _pad) & 0x01;
 }
@@ -66,15 +63,19 @@ bool SteamiPad::write(bool value) {
     if (chip == nullptr) {
         return false;
     }
+    drive(*chip, value);
+    return true;
+}
+
+void SteamiPad::drive(SteamiMCP23009E& chip, bool value) {
     // The latch first, then the direction: the pad starts at the right level. setLevel() would
     // ignore a pad that is still an input.
-    uint8_t olat = chip->getOlat();
+    uint8_t olat = chip.getOlat();
     olat = value ? static_cast<uint8_t>(olat | (1U << _pad))
                  : static_cast<uint8_t>(olat & ~(1U << _pad));
-    chip->setOlat(olat);
+    chip.setOlat(olat);
     if (!_output) {
-        chip->setup(_pad, MCP23009_DIR_OUTPUT);
+        chip.setup(_pad, MCP23009_DIR_OUTPUT);
         _output = true;
     }
-    return true;
 }

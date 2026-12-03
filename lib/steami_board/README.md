@@ -113,7 +113,7 @@ make capture-steami_board/BoardInfo DURATION=30
 | `int32_t revision()` | Revision code read from the config zone, even when it is not valid; `-1` when none was read (no config zone, no revision in it, release forced before any detection). Detects the release on the first call. |
 | `bool isPrototype()` | Valid revision with schematic index 0; detects the release on the first call. |
 | `uint8_t schematicIndex()` | Units digit of a valid revision, `0xFF` when there is none; detects the release on the first call. |
-| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `PADS`, `SCREEN`, `MICROPHONE`). |
+| `bool has(SteamiFunction f)` | True when a chip on this release serves the function (`TEMPERATURE`, `HUMIDITY`, `PRESSURE`, `DISTANCE`, `ACCELEROMETER`, `GYROSCOPE`, `MAGNETOMETER`, `COMPASS`, `LIGHT`, `COLOR`, `GESTURE`, `PROXIMITY`, `BATTERY`, `BUTTONS`, `PADS`, `SCREEN`, `MICROPHONE`, `USB_FILE`). |
 | `SteamiDaplinkBridge* daplinkBridge()` | The DAPLink bridge the board shares (the one `config()` reads through), built on the first call; `nullptr` when it does not answer, checked at each call. `end()` destroys it: call this again rather than keeping the pointer. |
 | `SteamiConfig* config()` | Load the board config on demand (once; detection may already have loaded it) and return it, the same pointer afterwards; works after a forced release. `nullptr` without a config zone. MicroPython twin: `Steami.config()`. |
 | `SteamiStatus claim(SteamiChip c)` | Build the driver of a chip on the first call and begin it once. `OK` or `NOT_RESPONDING` for the nine I2C chips, `NOT_STARTED` for the displays: they go through `beginDisplay()`. |
@@ -149,7 +149,7 @@ reads one pad and drives another:
 ```cpp
 SteamiPad contact(STEAMI_PAD_P24);
 contact.setInput();  // with the pull-up
-contact.read();      // 0 when grounded, 1 when open, -1 when unavailable
+contact.read();      // 0 when grounded, 1 when open, 0 when unavailable
 ```
 
 The shared driver gives the same with the expander registers:
@@ -319,7 +319,7 @@ their "unavailable" value without any bus traffic and without printing again.
 | `SteamiProximity` | `read()`, the raw proximity count from 0 to 255, higher when closer | `0` |
 | `SteamiGesture` | `read(timeoutMs = 0)` gives `NONE`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `NEAR` or `FAR`; `SteamiGesture::name(d)` | `NONE` |
 | `SteamiButtons` | `isPressed(b)`, `wasPressed(b)`, `wasReleased(b)`, `getPresses(b)`, `waitForPress(timeoutMs = 0)` with `SteamiButton::A`, `B`, `MENU`, `UP`, `DOWN`, `LEFT`, `RIGHT` | `false`, `NONE` |
-| `SteamiPad` | `SteamiPad(pad)` with `STEAMI_PAD_P24`, `P25`, `P28` or `P29`; `setInput(pullup = true)`, `setOutput()`, `read()` (0 or 1), `write(value)` | `false`, `-1` |
+| `SteamiPad` | `SteamiPad(pad)` with `STEAMI_PAD_P24`, `P25`, `P28` or `P29`; `setInput(pullup = true)`, `setOutput()`, `read()` (0 or 1), `write(value)` | `false`, `0` |
 | `SteamiMicrophone` | `read()` in dB SPL, `dbfs()`, `peak()` (0 to 32768), `levelReady()`, `isLoud(thresholdDb = 70.0f)`, `frequency(minDb = 50.0f)` in Hz, `readInto(samples, count)`; `setWindow(ms)`, `setVolume(v)`, `setOffset(db)` and their getters; `end()` | `NAN`, `NAN`, `0`, `false`, `false`, `NAN`, `0` |
 
 * `SteamiDistance`: `-1` means that the sensor timed out or is unavailable.
@@ -366,10 +366,12 @@ their "unavailable" value without any bus traffic and without printing again.
   erases and rewrites the whole config zone, so the zone is read again first
   and its other settings are kept, and a zone that does not hold valid JSON is
   left as it is. Nothing is saved when an axis was not turned enough
-  (`SteamiConfig::unturnedMagnetometerAxis()`). When a `save()` may have
-  erased the zone, it is saved again at once, and the next call saves the
-  settings kept in memory without reading the zone. `calibrate()` returns
-  `true` when the calibration was measured (and, with `save`, saved).
+  (`SteamiConfig::unturnedMagnetometerAxis()`), nor when the zone reads empty
+  although the board found settings in it (a failed read looks empty). When a
+  `save()` may have erased the zone, it is saved again at once. Same checks as
+  the `calibrate_magnetometer` example of `steami_config`. `calibrate()`
+  returns `true` when the calibration was measured (and, with `save`, written
+  to the config zone).
 * `SteamiCompass`: see Heading convention below. `calibrate()` is the same as
   the magnetometer one, `setDeclination(deg)` adds the magnetic declination
   and may be called before `begin()`.
@@ -444,13 +446,15 @@ their "unavailable" value without any bus traffic and without printing again.
   made before the call, the latched taps included, and returns `NONE` after
   the timeout.
 * `SteamiPad`: the pads are open-drain outputs: `write(false)` sinks the pad to
-  GND (25 mA at most), `write(true)` releases it. `write()` makes the pad an
+  GND (25 mA at most), `write(true)` releases it. `setOutput()` sets the latch to 1 first: the pad
+  becomes a released output, with no pulse to GND. `write()` makes the pad an
   output when this object has not, after setting its level, so the pad does
   not glitch. `read()` gives the level on the pad (an output written `false`
   reads 0; written `true`, it floats unless something pulls it). It reads the GPIO register of the expander, which clears its
   interrupt latch, so it first delivers the D-PAD changes the latch holds
   (`interruptEvent()`): `SteamiButtons` misses no tap. A number that is not
-  one of the four pads gives `false` and `-1` without any bus traffic.
+  one of the four pads gives `false` and `0` without any bus traffic, as does
+  an expander that does not answer; a bus error makes `read()` give `0`.
 * `SteamiMicrophone`: every object shares one `SteamiIMP34DT05` driver, which
   `steamiImp34dt05()` returns too (started, or started again when it was
   stopped; `nullptr` when the microphone sends no sound). The microphone is not
@@ -543,12 +547,17 @@ file.writeLine("seconds,celsius");
 | Method | Description |
 |--------|-------------|
 | `explicit SteamiUsbFile(SteamiBoard& board = Steami)` | Stores the address of the board only; touches no hardware. |
-| `bool begin()` | `true` when the DAPLink bridge answers. Optional: the other methods check it too. |
+| `bool begin()` | `false`, with one `E10` message, when the DAPLink bridge does not answer. Optional: the other methods call it on first use, and after a failure return `false` without bus traffic. `isAvailable()`, `status()`, `error()` and `chip()` (`"DAPLink"`) as in the function classes. |
 | `bool setName(const char* name, const char* ext = "CSV")` | Renames the file (the content stays): `name` 1 to 8 characters, `ext` 0 to 3, lower case turned into upper case. Reads the name back. `false` for a name the drive refuses or when the bridge does not answer. |
 | `bool writeLine(const char* text)` | Appends `text` and a newline. `false` when not all of it was written (file full, a `0xFF` byte, no bridge). |
 | `bool clear()` | Erases the content of the file and checks that it is empty: about 0.4 s for a small file, up to 20 s for a full one. |
 
-These methods modify the board: the file stays after a reset and after a new
+The `E10` line reads `[STeaMi] SteamiUsbFile: the DAPLink bridge (I2C 0x3B)
+did not answer. Check the board or update its DAPLink firmware. (E10)`.
+`SteamiFunction::USB_FILE` is routed to `SteamiChip::DAPLINK` (`"DAPLink"`,
+I2C `0x3B`) on every release; `printInfo()` does not list that chip.
+
+`setName()`, `writeLine()` and `clear()` modify the board: the file stays after a reset and after a new
 sketch. They do not touch the config zone (board name, calibrations). The USB
 drive lists the file as it was when the DAPLink chip started: unplug and replug
 the board (and the battery) to see what the sketch wrote. Appending is slow,

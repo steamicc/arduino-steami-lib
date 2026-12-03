@@ -2949,7 +2949,21 @@ static void test_pad_set_output_then_read_back(void) {
     attachExpander();
     SteamiPad p29(STEAMI_PAD_P29, board);
     SteamiPad p25(STEAMI_PAD_P25, board);
+    TEST_ASSERT_TRUE(p29.begin());
+    expanderChip.regs[MCP23009_OLAT] = 0x00;
+    expanderChip.log.clear();
     TEST_ASSERT_TRUE(p29.setOutput());
+    // Released first: the latch is set to 1 before the pad becomes an output.
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_OLAT] & (1U << STEAMI_PAD_P29)) != 0);
+    TEST_ASSERT_TRUE(expanderChip.log.size() >= 2);
+    bool olatFirst = false;
+    for (const auto& entry : expanderChip.log) {
+        if (entry.first == 'w') {
+            olatFirst = entry.second == MCP23009_OLAT;
+            break;
+        }
+    }
+    TEST_ASSERT_TRUE(olatFirst);
     TEST_ASSERT_TRUE(p25.setInput());
     TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P29)) == 0);
     TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P25)) != 0);
@@ -2962,7 +2976,7 @@ static void test_pad_unknown_number_makes_no_traffic(void) {
     TEST_ASSERT_FALSE(pad.setInput());
     TEST_ASSERT_FALSE(pad.setOutput());
     TEST_ASSERT_FALSE(pad.write(true));
-    TEST_ASSERT_EQUAL_INT(-1, pad.read());
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
     TEST_ASSERT_EQUAL_UINT32(0, Wire.totalTransactions());
 }
 
@@ -2976,7 +2990,7 @@ static void test_pad_absent_expander(void) {
     TEST_ASSERT_TRUE(g_lines.back().rfind("[STeaMi] SteamiPad: ", 0) == 0);
     const uint32_t traffic = Wire.totalTransactions();
     const size_t lines = g_lines.size();
-    TEST_ASSERT_EQUAL_INT(-1, pad.read());
+    TEST_ASSERT_EQUAL_INT(0, pad.read());
     TEST_ASSERT_FALSE(pad.write(false));
     TEST_ASSERT_FALSE(pad.setInput());
     TEST_ASSERT_FALSE(pad.setOutput());
@@ -2984,15 +2998,16 @@ static void test_pad_absent_expander(void) {
     TEST_ASSERT_EQUAL_UINT32(lines, g_lines.size());
 }
 
-static void test_pad_read_bus_error_gives_minus_one(void) {
+static void test_pad_read_bus_error_gives_zero(void) {
     steamiFakeBme280(Wire);
     attachExpander();
     SteamiPad pad(STEAMI_PAD_P24, board);
     TEST_ASSERT_TRUE(pad.setInput());
+    expanderChip.release(STEAMI_PAD_P24);
     expanderChip.failReads = true;
-    TEST_ASSERT_EQUAL_INT(-1, pad.read());
-    expanderChip.failReads = false;
     TEST_ASSERT_EQUAL_INT(0, pad.read());
+    expanderChip.failReads = false;
+    TEST_ASSERT_EQUAL_INT(1, pad.read());
 }
 
 static void test_pad_read_keeps_a_dpad_tap_for_the_buttons(void) {
@@ -3009,7 +3024,7 @@ static void test_pad_read_keeps_a_dpad_tap_for_the_buttons(void) {
     delay(100);
     expanderChip.release(MCP23009_BTN_UP);
     delay(50);
-    TEST_ASSERT_NOT_EQUAL(-1, pad.read());  // reads GPIO, which clears the latch
+    pad.read();  // reads GPIO, which clears the latch
     TEST_ASSERT_TRUE(buttons.wasPressed(SteamiButton::UP));
     TEST_ASSERT_TRUE(buttons.wasReleased(SteamiButton::UP));
 }
@@ -3040,6 +3055,7 @@ static void test_usb_file_names_writes_and_clears(void) {
     steamiFakeBme280(Wire);
     SteamiUsbFile file(board);
     TEST_ASSERT_TRUE(file.begin());
+    TEST_ASSERT_EQUAL_STRING("DAPLink", file.chip());
     TEST_ASSERT_TRUE(file.setName("data"));
     TEST_ASSERT_EQUAL_STRING("DATA    CSV", usbFileName().c_str());
     TEST_ASSERT_TRUE(file.setName("log", "txt"));
@@ -3085,10 +3101,19 @@ static void test_usb_file_without_bridge(void) {
     steamiFakeBme280(Wire);
     SteamiUsbFile file(board);
     TEST_ASSERT_FALSE(file.begin());
+    assertStatus(SteamiStatus::NOT_RESPONDING, file.status());
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] SteamiUsbFile: the DAPLink bridge (I2C 0x3B) did not answer. Check the board or "
+        "update its DAPLink firmware. (E10)",
+        g_lines.back().c_str());
+    const uint32_t traffic = Wire.totalTransactions();
     TEST_ASSERT_FALSE(file.setName("data"));
     TEST_ASSERT_FALSE(file.writeLine("x"));
     TEST_ASSERT_FALSE(file.clear());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
     TEST_ASSERT_NULL(board.daplinkBridge());
+    TEST_ASSERT_TRUE(board.has(SteamiFunction::USB_FILE));
 }
 
 static void test_usb_file_shares_the_bridge_of_the_config(void) {
@@ -3358,7 +3383,7 @@ static void test_calibrate_save_leaves_an_invalid_zone(void) {
     TEST_ASSERT_TRUE(zone == fw.zone);
 }
 
-static void test_calibrate_save_retries_a_failed_write(void) {
+static void test_calibrate_save_refuses_a_zone_emptied_by_a_failed_write(void) {
     attachFirmware();
     fw.store(kBmeOffsetConfig);
     steamiFakeBme280(Wire);
@@ -3369,12 +3394,9 @@ static void test_calibrate_save_retries_a_failed_write(void) {
     fw.failConfigWrites = true;  // the zone is erased, then the write fails every time
     TEST_ASSERT_FALSE(compass.calibrate(1, true));
     fw.failConfigWrites = false;
-    TEST_ASSERT_TRUE(steamiSaveMagnetometerCalibration(board));  // the settings are in memory
-    board.end();
-    int32_t revision = 0;
-    TEST_ASSERT_NOT_NULL(board.config());
-    TEST_ASSERT_TRUE(board.config()->boardRevision(revision));
-    TEST_ASSERT_EQUAL_INT32(131, revision);
+    // The zone now reads empty while the board found settings in it: nothing is written.
+    TEST_ASSERT_FALSE(steamiSaveMagnetometerCalibration(board));
+    TEST_ASSERT_TRUE(fw.zone == std::vector<uint8_t>(FakeDaplinkBridge::ZONE_SIZE, 0xFF));
 }
 
 static void test_calibrate_unavailable_is_false(void) {
@@ -3531,7 +3553,7 @@ int main(void) {
     RUN_TEST(test_pad_set_output_then_read_back);
     RUN_TEST(test_pad_unknown_number_makes_no_traffic);
     RUN_TEST(test_pad_absent_expander);
-    RUN_TEST(test_pad_read_bus_error_gives_minus_one);
+    RUN_TEST(test_pad_read_bus_error_gives_zero);
     RUN_TEST(test_pad_read_keeps_a_dpad_tap_for_the_buttons);
     RUN_TEST(test_pads_follow_the_release);
     RUN_TEST(test_usb_file_names_writes_and_clears);
@@ -3555,7 +3577,7 @@ int main(void) {
     RUN_TEST(test_calibrate_save_refuses_an_unturned_axis);
     RUN_TEST(test_calibrate_save_without_config_zone);
     RUN_TEST(test_calibrate_save_leaves_an_invalid_zone);
-    RUN_TEST(test_calibrate_save_retries_a_failed_write);
+    RUN_TEST(test_calibrate_save_refuses_a_zone_emptied_by_a_failed_write);
     RUN_TEST(test_calibrate_unavailable_is_false);
     return UNITY_END();
 }

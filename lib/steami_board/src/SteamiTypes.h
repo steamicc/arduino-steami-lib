@@ -49,6 +49,7 @@ enum class SteamiChip : uint8_t {
     SSD1327,
     GC9A01,
     IMP34DT05,
+    DAPLINK,  // the I2C bridge of the DAPLink chip: not listed by printInfo()
     COUNT
 };
 
@@ -70,6 +71,7 @@ enum class SteamiFunction : uint8_t {
     MICROPHONE,
     PROXIMITY,
     PADS,
+    USB_FILE,
     COUNT
 };
 
@@ -169,6 +171,8 @@ constexpr SteamiChip steamiRoute(SteamiRelease release, SteamiFunction f, uint8_
                            : pick(candidate, SteamiChip::SSD1327);
         case SteamiFunction::MICROPHONE:
             return pick(candidate, SteamiChip::IMP34DT05);
+        case SteamiFunction::USB_FILE:
+            return pick(candidate, SteamiChip::DAPLINK);
         default:
             return SteamiChip::NONE;
     }
