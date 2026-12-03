@@ -176,6 +176,7 @@ six values are only replaced when every sample was read.
 | `void calibrateReset()` | Reset offsets to 0 and scales to 1. |
 | `MagCalibration readCalibration() const` | Current offsets and scales, `{xOff, yOff, zOff, xScale, yScale, zScale}` (same order as `setCalibrateStep()`). |
 | `bool calibrateStep()` | Alias for `calibrateMinmax3d()`. |
+| `char unturnedAxis(bool flat = false) const` | The first axis (`'X'`, `'Y'` or `'Z'`) the board was not turned enough on during the last calibration: its range (`2 x scale`) is under `MIN_CALIBRATION_RANGE_LSB` (200 LSB, about 30 uT, the threshold of `SteamiConfig::unturnedMagnetometerAxis()`) or is `NAN`. `'\0'` when every axis is plausible. `flat = true` checks X and Y only, after `calibrateMinmax2d()`. |
 | `HwOffsets readHwOffsets()` | Read hardware offset registers (`OFFSET_*`). |
 | `void setHwOffsets(int16_t x, int16_t y, int16_t z)` | Write hardware offset registers. |
 

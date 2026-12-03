@@ -647,6 +647,19 @@ bool SteamiLIS2MDL::calibrateStep() {
     return calibrateMinmax3d();
 }
 
+char SteamiLIS2MDL::unturnedAxis(bool flat) const {
+    const float scales[3] = {xScale, yScale, zScale};
+    const char axes[3] = {'X', 'Y', 'Z'};
+    const uint8_t count = flat ? 2 : 3;
+    for (uint8_t i = 0; i < count; ++i) {
+        // Written so that NaN is refused too: every comparison with NaN is false.
+        if (!(2.0f * scales[i] >= MIN_CALIBRATION_RANGE_LSB)) {
+            return axes[i];
+        }
+    }
+    return '\0';
+}
+
 //--------------------------------------------------------
 // -------------------- Heading functions ----------------
 //--------------------------------------------------------
