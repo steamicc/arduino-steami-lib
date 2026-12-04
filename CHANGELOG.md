@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.68.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.5...v0.68.0) (2026-12-04)
+
+
+### Features
+
+* **board:** Display idle eyes on the screen at boot. ([#505](https://github.com/steamicc/arduino-steami-lib/issues/505)) ([a655747](https://github.com/steamicc/arduino-steami-lib/commit/a655747a85968b733fb9d97294b4933ecfc7884c)), closes [#define](https://github.com/steamicc/arduino-steami-lib/issues/define) [#include](https://github.com/steamicc/arduino-steami-lib/issues/include) [#include](https://github.com/steamicc/arduino-steami-lib/issues/include)
+
 ## [0.67.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.67.4...v0.67.5) (2026-12-03)
 
 
