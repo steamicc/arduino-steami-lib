@@ -134,8 +134,8 @@ make capture-steami_board/BoardInfo DURATION=30
 Free functions: `steamiDecodeRevision(int32_t)`, `steamiRoute(release,
 function, candidate)`, `steamiChipName(chip)`, `steamiChipAddress(chip)`,
 `steamiDisplayStateText(status)` (`"OK"`, `"not started"`, `"unknown board"`,
-`"no memory"`) and `steamiForceRelease(release)` (used by the `#define`
-mechanism, do not call it).
+`"no memory"`), `steamiShowIdleEyes()` and `steamiForceRelease(release)` (used
+by the `#define` mechanism, do not call it).
 
 ### Pads on the expander
 
@@ -217,6 +217,34 @@ Steami.begin(SteamiRelease::V1C);
 ```
 
 A forced release makes no I2C traffic.
+
+## Idle eyes at boot
+
+Before `setup()` runs, `initVariant()` shows the STeaMi idle eyes on the round
+screen (yellow arcs on black on the V1c GC9A01, white arcs on black on the
+V1a/V1b SSD1327), matching MicroPython's boot screen:
+
+* Works for every sketch that links `steami_board` (including sketches that
+  never use the screen, so the panel does not stay black or keep the previous
+  image).
+* Streams row by row from the stack with no heap allocation and no dependency
+  on `SteamiDisplay` or `SteamiScreen`.
+* Silent on `Serial` and leaves `Steami` detection and driver state untouched;
+  sketches that draw on the screen overwrite it normally on their first
+  `show()`.
+* Respects `#define STEAMI_BOARD_V1C` / `V1B` / `V1A` (no I2C probe when
+  forced).
+
+Define `STEAMI_NO_BOOT_EYES` before `#include <STeaMi.h>` (or
+`#include <SteamiBoard.h>`) to skip the boot screen and avoid touching I2C or
+SPI before `setup()`:
+
+```cpp
+#define STEAMI_NO_BOOT_EYES
+#include <STeaMi.h>
+```
+
+You can also draw the idle eyes again at any time with `steamiShowIdleEyes()`.
 
 ## Messages
 
@@ -1055,6 +1083,7 @@ POSSIBILITY OF SUCH DAMAGE.
 
 ```bash
 make test-native/steami_board   # detection, routing, messages, lazy slots
+make test-native/steami_boot    # boot idle eyes (GC9A01, SSD1327, opt-out)
 make test-native/steami_microphone   # SteamiMicrophone over a simulated SAI1
 make test-native/steami_display_board   # display primitives, E30, E31
 make test-native/steami_screen   # widgets, layout rules, SteamiValue, E30, E31
