@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#define STEAMI_BOOT_IMPL
+#include "SteamiBoot.h"
+
 #ifdef ARDUINO
 void steamiSerialLog(const char* line) {
     if (Serial) {
@@ -106,6 +109,20 @@ void steamiForceRelease(SteamiRelease r) {
     }
     gForced = r;
 }
+
+SteamiRelease steamiForcedRelease() {
+    return gForced;
+}
+
+void steamiLinkBootEyes() {}
+
+#ifdef ARDUINO
+extern "C" void initVariant() {
+    if (!steamiBootEyesDisabled()) {
+        (void)steamiShowIdleEyes();
+    }
+}
+#endif
 
 const char* steamiChipName(SteamiChip c) {
     switch (c) {

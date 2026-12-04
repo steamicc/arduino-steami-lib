@@ -277,6 +277,9 @@ extern SteamiBoard Steami;
 /// Called by the registrar below; a second, different value makes begin() report E03.
 void steamiForceRelease(SteamiRelease r);
 
+/// Release forced via STEAMI_BOARD_V1A/V1B/V1C, or SteamiRelease::UNKNOWN when none.
+SteamiRelease steamiForcedRelease();
+
 #if (defined(STEAMI_BOARD_V1A) + defined(STEAMI_BOARD_V1B) + defined(STEAMI_BOARD_V1C)) > 1
 #error "Define only one of STEAMI_BOARD_V1A, STEAMI_BOARD_V1B, STEAMI_BOARD_V1C."
 #endif
@@ -294,4 +297,17 @@ struct SteamiForcedReleaseRegistrar {
 };
 const SteamiForcedReleaseRegistrar steamiForcedReleaseRegistrar_;
 }  // namespace
+#endif
+
+#ifdef STEAMI_NO_BOOT_EYES
+#ifndef STEAMI_NO_BOOT_EYES_REGISTERED_
+#define STEAMI_NO_BOOT_EYES_REGISTERED_
+void steamiDisableBootEyes();
+namespace {
+struct SteamiNoBootEyesBoardRegistrar {
+    SteamiNoBootEyesBoardRegistrar() { steamiDisableBootEyes(); }
+};
+const SteamiNoBootEyesBoardRegistrar steamiNoBootEyesBoardRegistrar_;
+}  // namespace
+#endif
 #endif

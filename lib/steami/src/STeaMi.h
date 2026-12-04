@@ -8,6 +8,7 @@
 #include "SteamiBQ27441.h"
 #include "SteamiBattery.h"
 #include "SteamiBoard.h"
+#include "SteamiBoot.h"
 #include "SteamiButtons.h"
 #include "SteamiColor.h"
 #include "SteamiCompass.h"

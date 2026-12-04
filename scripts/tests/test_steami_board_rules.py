@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # A preprocessor use of the board macros: #ifdef / #ifndef / defined(...).
 MACRO_USE = re.compile(r"(#\s*if(n)?def\s+|defined\s*\(?\s*)STEAMI_BOARD_")
+BOOT_EYES_MACRO_USE = re.compile(r"(#\s*if(n)?def\s+|defined\s*\(?\s*)STEAMI_NO_BOOT_EYES\b")
 
 
 class SteamiBoardRulesTest(unittest.TestCase):
@@ -51,6 +52,22 @@ class SteamiBoardRulesTest(unittest.TestCase):
             str(p.relative_to(ROOT))
             for p in sources
             if MACRO_USE.search(p.read_text(encoding="utf-8", errors="replace"))
+        ]
+        self.assertEqual(offenders, [])
+
+    def test_no_boot_eyes_macro_in_library_sources(self) -> None:
+        self.assertTrue(
+            BOOT_EYES_MACRO_USE.search("#ifdef STEAMI_NO_BOOT_EYES"), "matcher is blind"
+        )
+        self.assertTrue(
+            BOOT_EYES_MACRO_USE.search("#if defined(STEAMI_NO_BOOT_EYES)"), "matcher is blind"
+        )
+        sources = sorted((ROOT / "lib").glob("*/src/*.cpp"))
+        self.assertTrue(sources, "no library sources found")
+        offenders = [
+            str(p.relative_to(ROOT))
+            for p in sources
+            if BOOT_EYES_MACRO_USE.search(p.read_text(encoding="utf-8", errors="replace"))
         ]
         self.assertEqual(offenders, [])
 
