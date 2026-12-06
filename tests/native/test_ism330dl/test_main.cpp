@@ -164,20 +164,23 @@ void test_gyroscope_turn_on_time_follows_the_odr(void) {
     SteamiFakeIsm330dl imu;
     Wire.attachDevice(ADDR, &imu);
     TEST_ASSERT_TRUE(sensor.begin());
-    TEST_ASSERT_TRUE(sensor.powerOff());
-    // 12.5 Hz: 70 ms + 2 samples of 80 ms.
-    TEST_ASSERT_EQUAL_UINT32(
-        230, elapsedMs([&]() {
-            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_12_5,
-                                                  SteamiISM330DL::GyroScale::DPS_250));
-        }));
-    TEST_ASSERT_TRUE(sensor.powerOff());
-    // 833 Hz: 70 ms + 3 samples of 1.2 ms.
-    TEST_ASSERT_EQUAL_UINT32(
-        74, elapsedMs([&]() {
-            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_833,
-                                                  SteamiISM330DL::GyroScale::DPS_250));
-        }));
+    // Total wait per ODR, in ms (see kGyroSettleMs in the driver).
+    const struct {
+        SteamiISM330DL::GyroOdr odr;
+        uint32_t expectedMs;
+    } cases[] = {
+        {SteamiISM330DL::GyroOdr::HZ_12_5, 260}, {SteamiISM330DL::GyroOdr::HZ_26, 186},
+        {SteamiISM330DL::GyroOdr::HZ_52, 128},   {SteamiISM330DL::GyroOdr::HZ_104, 99},
+        {SteamiISM330DL::GyroOdr::HZ_208, 140},  {SteamiISM330DL::GyroOdr::HZ_416, 145},
+        {SteamiISM330DL::GyroOdr::HZ_833, 155},  {SteamiISM330DL::GyroOdr::HZ_1660, 300},
+    };
+    for (const auto& c : cases) {
+        TEST_ASSERT_TRUE(sensor.powerOff());
+        TEST_ASSERT_EQUAL_UINT32(
+            c.expectedMs, elapsedMs([&]() {
+                TEST_ASSERT_TRUE(sensor.configureGyro(c.odr, SteamiISM330DL::GyroScale::DPS_250));
+            }));
+    }
 }
 
 void test_changing_the_running_gyroscope_does_not_wait(void) {

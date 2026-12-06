@@ -110,7 +110,7 @@ The driver follows the common STeaMi API conventions.
 | Method | Description |
 |---------|-------------|
 | `SteamiISM330DL(TwoWire&, uint8_t)` | Construct the driver. |
-| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait for the first valid samples: the gyroscope turn-on time (70 ms plus the first 3 samples, about 99 ms at 104 Hz), which also covers the accelerometer. |
+| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait for the first valid samples: the gyroscope turn-on wait (99 ms at 104 Hz), which also covers the accelerometer. |
 | `uint8_t deviceId()` | Read the `WHO_AM_I` register. |
 | `bool isConnected()` | Return true if the sensor responds correctly. |
 | `bool softReset()` | Reset the device and reload configuration. |
@@ -273,16 +273,18 @@ returns a printable string.
 
 ### Power management
 
-The gyroscope needs 70 ms to leave power-down, then its first samples are discarded (3 samples
-from 26 Hz to 833 Hz, 2 at 12.5 Hz, 135 at 1.66 kHz): about 99 ms at 104 Hz, 230 ms at 12.5 Hz,
-152 ms at 1.66 kHz. `begin()`, `powerOn()` and `configureGyro()` (when it leaves power-down) wait
-for it, so the first gyroscope read is valid; changing the range or the rate of a running
-gyroscope does not wait. Figures from ST application note AN5125 (ISM330DLC), tables 17 and 18, to
-be confirmed for the ISM330DL.
+The gyroscope needs time to leave power-down: 70 ms, then its first samples are discarded (ST
+application note AN5125, tables 17 and 18, to be confirmed for the ISM330DL), and a start
+transient follows. The driver waits for the longer of the datasheet figure and the transient
+measured on a STeaMi V1c lying still, plus 15 %, with the restart right after `powerOff()` as the
+worst case: 260 ms at 12.5 Hz, 186 ms at 26 Hz, 128 ms at 52 Hz, 99 ms at 104 Hz, 140 ms at
+208 Hz, 145 ms at 416 Hz, 155 ms at 833 Hz and 300 ms at 1.66 kHz. `begin()`, `powerOn()` and
+`configureGyro()` (when it leaves power-down) wait for it, so the first gyroscope read is valid;
+changing the range or the rate of a running gyroscope does not wait.
 
 | Method | Description |
 |---------|-------------|
-| `powerOn()` | Restore previous configuration. Waits for the gyroscope turn-on time (about 99 ms at 104 Hz) before returning. |
+| `powerOn()` | Restore previous configuration. Waits for the gyroscope to settle (99 ms at 104 Hz) before returning. |
 | `powerOff()` | Put accelerometer and gyroscope into power-down mode. |
 
 ---

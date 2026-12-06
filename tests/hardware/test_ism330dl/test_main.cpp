@@ -61,6 +61,26 @@ void test_ism330dl_first_gyroscope_read_after_begin_is_near_zero(void) {
     TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.z);
 }
 
+// Restarting the gyroscope right after powerOff() is the worst case for the turn-on transient at
+// 833 Hz (it reached 12 dps on Z with a 74 ms wait). 1.66 kHz is not tested this way: its noise
+// alone reaches about 8 dps. The board must lie still.
+void test_ism330dl_first_gyroscope_read_after_restart_at_833_hz_is_near_zero(void) {
+    TEST_ASSERT_TRUE(sensor.powerOff());
+    TEST_ASSERT_TRUE(
+        sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_833, SteamiISM330DL::GyroScale::DPS_250));
+    SteamiISM330DL::Vector3 gyro{};
+    const bool ok = sensor.gyroscopeDps(gyro);
+    // Restore the default configuration so that later tests are unaffected: powerOff() also
+    // stopped the accelerometer.
+    sensor.configureAccel(SteamiISM330DL::AccelOdr::HZ_104, SteamiISM330DL::AccelScale::G_2);
+    sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_104, SteamiISM330DL::GyroScale::DPS_250);
+    TEST_ASSERT_TRUE_MESSAGE(ok, "Gyroscope read failed");
+
+    TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.x);
+    TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.y);
+    TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.z);
+}
+
 void test_ism330dl_gyroscope_is_plausible(void) {
     SteamiISM330DL::Vector3 gyro{};
     TEST_ASSERT_TRUE_MESSAGE(sensor.gyroscopeDps(gyro), "Gyroscope read failed");
@@ -159,6 +179,7 @@ void setup() {
     RUN_TEST(test_ism330dl_who_am_i);
     RUN_TEST(test_ism330dl_acceleration_is_plausible);
     RUN_TEST(test_ism330dl_first_gyroscope_read_after_begin_is_near_zero);
+    RUN_TEST(test_ism330dl_first_gyroscope_read_after_restart_at_833_hz_is_near_zero);
     RUN_TEST(test_ism330dl_gyroscope_is_plausible);
     RUN_TEST(test_ism330dl_temperature_is_plausible);
     RUN_TEST(test_ism330dl_status_register_is_readable);
