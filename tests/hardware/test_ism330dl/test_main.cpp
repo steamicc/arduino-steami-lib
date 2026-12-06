@@ -50,6 +50,17 @@ void test_ism330dl_acceleration_is_plausible(void) {
                                      "Acceleration magnitude should be close to 1 g");
 }
 
+// The gyroscope needs about 100 ms to leave power-down: begin() must wait for it, so that the
+// first read with the board lying still is near zero on every axis (it was about -190 dps).
+void test_ism330dl_first_gyroscope_read_after_begin_is_near_zero(void) {
+    SteamiISM330DL::Vector3 gyro{};
+    TEST_ASSERT_TRUE_MESSAGE(sensor.gyroscopeDps(gyro), "Gyroscope read failed");
+
+    TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.x);
+    TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.y);
+    TEST_ASSERT_FLOAT_WITHIN(5.0F, 0.0F, gyro.z);
+}
+
 void test_ism330dl_gyroscope_is_plausible(void) {
     SteamiISM330DL::Vector3 gyro{};
     TEST_ASSERT_TRUE_MESSAGE(sensor.gyroscopeDps(gyro), "Gyroscope read failed");
@@ -147,6 +158,7 @@ void setup() {
     RUN_TEST(test_ism330dl_begin);
     RUN_TEST(test_ism330dl_who_am_i);
     RUN_TEST(test_ism330dl_acceleration_is_plausible);
+    RUN_TEST(test_ism330dl_first_gyroscope_read_after_begin_is_near_zero);
     RUN_TEST(test_ism330dl_gyroscope_is_plausible);
     RUN_TEST(test_ism330dl_temperature_is_plausible);
     RUN_TEST(test_ism330dl_status_register_is_readable);

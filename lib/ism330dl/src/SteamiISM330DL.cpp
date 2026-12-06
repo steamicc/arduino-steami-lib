@@ -12,6 +12,37 @@ namespace {
 // begin() waits two periods at 104 Hz.
 constexpr uint32_t kBeginSettleMs = 20;
 
+// Gyroscope turn-on time, from power-down to the high-performance mode (the mode the driver uses,
+// with LPF1 disabled): 70 ms, then the first samples must be discarded (3 samples from 26 Hz to
+// 833 Hz, 2 samples at 12.5 Hz, 135 samples at 1.66 kHz). Source: ST application note AN5125
+// (ISM330DLC, rev 2), section 3.9, Table 17 "Gyroscope turn-on/off time in Mode 1/2 (HP
+// disabled)" and Table 18 "Gyroscope samples to be discarded in Mode 1/2 (LPF1 disabled)".
+// To be confirmed for the ISM330DL: no ISM330DL-specific figure was found (the ISM330DLC
+// datasheet only lists a generic turn-on time Ton of 35 ms), so the closest family figures are
+// used. At 104 Hz the first sample comes
+// 70 ms + 3 periods (28.85 ms) = 99 ms after the start; the accelerometer needs far less (20 ms).
+// Without this wait the first read right after begin() was off by about 190 dps on a board lying
+// still. The wait only applies when the gyroscope leaves power-down.
+constexpr uint32_t kGyroTurnOnMs = 70;
+
+// Milliseconds spent discarding the first samples, rounded up, indexed by the GyroOdr register
+// value (entry 0 is power-down).
+constexpr uint32_t kGyroDiscardMs[] = {
+    0,    // power-down
+    160,  // 12.5 Hz: 2 samples
+    116,  // 26 Hz: 3 samples
+    58,   // 52 Hz: 3 samples
+    29,   // 104 Hz: 3 samples
+    15,   // 208 Hz: 3 samples
+    8,    // 416 Hz: 3 samples
+    4,    // 833 Hz: 3 samples
+    82,   // 1.66 kHz: 135 samples
+};
+
+uint32_t gyroSettleMs(SteamiISM330DL::GyroOdr odr) {
+    return kGyroTurnOnMs + kGyroDiscardMs[static_cast<uint8_t>(odr)];
+}
+
 }  // namespace
 
 SteamiISM330DL::SteamiISM330DL(TwoWire& wire, uint8_t address) : _wire(wire), _address(address) {}
@@ -62,6 +93,7 @@ bool SteamiISM330DL::softReset() {
         return false;
     }
 
+    _gyroRunning = false;  // the reset put the gyroscope in power-down
     return writeReg(ISM330DL_REG_CTRL3_C, ISM330DL_CTRL3_C_BDU | ISM330DL_CTRL3_C_IF_INC);
 }
 
@@ -97,8 +129,13 @@ bool SteamiISM330DL::configureGyro(GyroOdr odr, GyroScale scale) {
     }
 
     _gyroScale = scale;
-    if (odr != GyroOdr::POWER_DOWN) {
+    const bool wasRunning = _gyroRunning;
+    _gyroRunning = odr != GyroOdr::POWER_DOWN;
+    if (_gyroRunning) {
         _gyroOdr = odr;
+        if (!wasRunning) {
+            delay(gyroSettleMs(odr));
+        }
     }
     return true;
 }
@@ -316,7 +353,11 @@ bool SteamiISM330DL::dataReady() {
 }
 
 bool SteamiISM330DL::powerOff() {
-    return writeReg(ISM330DL_REG_CTRL1_XL, 0) && writeReg(ISM330DL_REG_CTRL2_G, 0);
+    if (!writeReg(ISM330DL_REG_CTRL1_XL, 0) || !writeReg(ISM330DL_REG_CTRL2_G, 0)) {
+        return false;
+    }
+    _gyroRunning = false;
+    return true;
 }
 
 bool SteamiISM330DL::powerOn() {
