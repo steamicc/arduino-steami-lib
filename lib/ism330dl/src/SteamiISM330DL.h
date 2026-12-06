@@ -132,6 +132,7 @@ class SteamiISM330DL {
     AccelOdr _accelOdr = AccelOdr::HZ_104;
     GyroScale _gyroScale = GyroScale::DPS_250;
     GyroOdr _gyroOdr = GyroOdr::HZ_104;
+    bool _gyroRunning = false;  // false while the gyroscope is in power-down
 
     Vector3 _accelOffset{0.0F, 0.0F, 0.0F};
     float _tempGain = 1.0F;

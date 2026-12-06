@@ -4,6 +4,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include <functional>
 #include <new>
 
 #include "SteamiISM330DL.h"
@@ -115,6 +116,100 @@ void test_begin_waits_for_a_sample_at_the_default_scale(void) {
     SteamiISM330DL::Vector3 accel{};
     TEST_ASSERT_TRUE(sensor.accelerationG(accel));
     TEST_ASSERT_FLOAT_WITHIN(0.01F, 1.0F, accel.z);
+}
+
+// ISM330DLC AN5125 tables 17 and 18 (to be confirmed for the ISM330DL): the gyroscope needs 70 ms
+// to leave power-down, then its first 3 samples (104 Hz: 3 x 9.6 ms) are discarded. A read right
+// after begin() returned about -190 dps on the board lying still.
+constexpr uint32_t GYRO_TURN_ON_104_HZ_MS = 99;
+
+static uint32_t elapsedMs(const std::function<void()>& action) {
+    const uint32_t start = millis();
+    action();
+    return millis() - start;
+}
+
+void test_begin_waits_for_the_gyroscope_turn_on_time(void) {
+    SteamiFakeIsm330dl imu;
+    Wire.attachDevice(ADDR, &imu);
+    bool ok = false;
+    const uint32_t waited = elapsedMs([&]() { ok = sensor.begin(); });
+    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(GYRO_TURN_ON_104_HZ_MS, waited);
+}
+
+void test_power_on_after_power_off_waits_for_the_gyroscope_turn_on_time(void) {
+    SteamiFakeIsm330dl imu;
+    Wire.attachDevice(ADDR, &imu);
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_EQUAL_UINT32(0, elapsedMs([&]() { TEST_ASSERT_TRUE(sensor.powerOff()); }));
+    const uint32_t waited = elapsedMs([&]() { TEST_ASSERT_TRUE(sensor.powerOn()); });
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(GYRO_TURN_ON_104_HZ_MS, waited);
+}
+
+void test_configure_gyro_from_power_down_waits_for_the_gyroscope_turn_on_time(void) {
+    SteamiFakeIsm330dl imu;
+    Wire.attachDevice(ADDR, &imu);
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::POWER_DOWN,
+                                          SteamiISM330DL::GyroScale::DPS_250));
+    const uint32_t waited = elapsedMs([&]() {
+        TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_104,
+                                              SteamiISM330DL::GyroScale::DPS_250));
+    });
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(GYRO_TURN_ON_104_HZ_MS, waited);
+}
+
+void test_gyroscope_turn_on_time_follows_the_odr(void) {
+    SteamiFakeIsm330dl imu;
+    Wire.attachDevice(ADDR, &imu);
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_TRUE(sensor.powerOff());
+    // 12.5 Hz: 70 ms + 2 samples of 80 ms.
+    TEST_ASSERT_EQUAL_UINT32(
+        230, elapsedMs([&]() {
+            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_12_5,
+                                                  SteamiISM330DL::GyroScale::DPS_250));
+        }));
+    TEST_ASSERT_TRUE(sensor.powerOff());
+    // 833 Hz: 70 ms + 3 samples of 1.2 ms.
+    TEST_ASSERT_EQUAL_UINT32(
+        74, elapsedMs([&]() {
+            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_833,
+                                                  SteamiISM330DL::GyroScale::DPS_250));
+        }));
+}
+
+void test_changing_the_running_gyroscope_does_not_wait(void) {
+    SteamiFakeIsm330dl imu;
+    Wire.attachDevice(ADDR, &imu);
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_EQUAL_UINT32(
+        0, elapsedMs([&]() {
+            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_104,
+                                                  SteamiISM330DL::GyroScale::DPS_2000));
+        }));
+    TEST_ASSERT_EQUAL_UINT32(
+        0, elapsedMs([&]() {
+            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_416,
+                                                  SteamiISM330DL::GyroScale::DPS_2000));
+        }));
+    TEST_ASSERT_EQUAL_UINT32(
+        0, elapsedMs([&]() {
+            TEST_ASSERT_TRUE(sensor.configureAccel(SteamiISM330DL::AccelOdr::HZ_208,
+                                                   SteamiISM330DL::AccelScale::G_8));
+        }));
+}
+
+void test_configure_gyro_to_power_down_does_not_wait(void) {
+    SteamiFakeIsm330dl imu;
+    Wire.attachDevice(ADDR, &imu);
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_EQUAL_UINT32(
+        0, elapsedMs([&]() {
+            TEST_ASSERT_TRUE(sensor.configureGyro(SteamiISM330DL::GyroOdr::POWER_DOWN,
+                                                  SteamiISM330DL::GyroScale::DPS_250));
+        }));
 }
 
 void test_configure_accel_writes_expected_register(void) {
@@ -458,6 +553,12 @@ int main(void) {
     RUN_TEST(test_is_connected_rejects_wrong_who_am_i);
     RUN_TEST(test_begin_rejects_wrong_who_am_i);
     RUN_TEST(test_begin_waits_for_a_sample_at_the_default_scale);
+    RUN_TEST(test_begin_waits_for_the_gyroscope_turn_on_time);
+    RUN_TEST(test_power_on_after_power_off_waits_for_the_gyroscope_turn_on_time);
+    RUN_TEST(test_configure_gyro_from_power_down_waits_for_the_gyroscope_turn_on_time);
+    RUN_TEST(test_gyroscope_turn_on_time_follows_the_odr);
+    RUN_TEST(test_changing_the_running_gyroscope_does_not_wait);
+    RUN_TEST(test_configure_gyro_to_power_down_does_not_wait);
 
     RUN_TEST(test_configure_accel_writes_expected_register);
     RUN_TEST(test_configure_accel_supports_all_scales);

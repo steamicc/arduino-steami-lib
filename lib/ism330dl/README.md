@@ -110,7 +110,7 @@ The driver follows the common STeaMi API conventions.
 | Method | Description |
 |---------|-------------|
 | `SteamiISM330DL(TwoWire&, uint8_t)` | Construct the driver. |
-| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait 20 ms for the first sample. |
+| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait for the first valid samples: the gyroscope turn-on time (70 ms plus the first 3 samples, about 99 ms at 104 Hz), which also covers the accelerometer. |
 | `uint8_t deviceId()` | Read the `WHO_AM_I` register. |
 | `bool isConnected()` | Return true if the sensor responds correctly. |
 | `bool softReset()` | Reset the device and reload configuration. |
@@ -154,7 +154,7 @@ two periods before the first read.
 
 | Method | Description |
 |---------|-------------|
-| `configureGyro(GyroOdr, GyroScale)` | Configure output data rate and full scale. |
+| `configureGyro(GyroOdr, GyroScale)` | Configure output data rate and full scale. When the gyroscope leaves power-down, wait for its turn-on time (see below) so that the next read is valid. |
 
 Supported ODR values
 
@@ -273,9 +273,16 @@ returns a printable string.
 
 ### Power management
 
+The gyroscope needs 70 ms to leave power-down, then its first samples are discarded (3 samples
+from 26 Hz to 833 Hz, 2 at 12.5 Hz, 135 at 1.66 kHz): about 99 ms at 104 Hz, 230 ms at 12.5 Hz,
+152 ms at 1.66 kHz. `begin()`, `powerOn()` and `configureGyro()` (when it leaves power-down) wait
+for it, so the first gyroscope read is valid; changing the range or the rate of a running
+gyroscope does not wait. Figures from ST application note AN5125 (ISM330DLC), tables 17 and 18, to
+be confirmed for the ISM330DL.
+
 | Method | Description |
 |---------|-------------|
-| `powerOn()` | Restore previous configuration. |
+| `powerOn()` | Restore previous configuration. Waits for the gyroscope turn-on time (about 99 ms at 104 Hz) before returning. |
 | `powerOff()` | Put accelerometer and gyroscope into power-down mode. |
 
 ---
