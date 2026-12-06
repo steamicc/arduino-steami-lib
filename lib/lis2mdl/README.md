@@ -55,7 +55,6 @@ for the full sketch.
 | [`BasicReader`](examples/BasicReader/) | Read X/Y/Z magnetic field, its strength \|B\| and temperature every 500 ms, then print the values to the Serial Monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#basicreader) |
 | [`MagneticCalibration`](examples/MagneticCalibration/) | Interactive 2D hard-iron calibration: rotate the board flat, then display the offsets and the heading quality before and after with `calibrateQuality()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#magneticcalibration) |
 | [`MagnetCompass`](examples/MagnetCompass/) | Minimal console compass: a 3D calibration, then the heading and its direction label every 100 ms. | — |
-| [`MagnetFieldForce`](examples/MagnetFieldForce/) | Print the magnetic field strength \|B\| in µT every 100 ms. | — |
 | [`DoorSensor`](examples/DoorSensor/) | Detect a door opening and closing with a magnet: closed-door baseline, then a drop of 10 µT opens, a recovery under 6 µT closes. | — |
 | [`FieldMap`](examples/FieldMap/) | Print X, Y, Z and \|B\| as a table every 500 ms, with the min/max range seen on each axis. | — |
 | [`LowPowerOneShot`](examples/LowPowerOneShot/) | Keep the sensor idle between readings and take one `readOneShot()` measurement every 10 s. | — |
