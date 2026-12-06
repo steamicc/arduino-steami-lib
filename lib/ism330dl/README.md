@@ -284,7 +284,7 @@ changing the range or the rate of a running gyroscope does not wait.
 
 | Method | Description |
 |---------|-------------|
-| `powerOn()` | Restore previous configuration. Waits for the gyroscope turn-on wait (99 ms at 104 Hz) before returning. |
+| `powerOn()` | Restore previous configuration. Waits for the gyroscope to settle (99 ms at 104 Hz) before returning. |
 | `powerOff()` | Put accelerometer and gyroscope into power-down mode. |
 
 ---

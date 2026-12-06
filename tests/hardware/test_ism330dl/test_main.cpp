@@ -70,7 +70,9 @@ void test_ism330dl_first_gyroscope_read_after_restart_at_833_hz_is_near_zero(voi
         sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_833, SteamiISM330DL::GyroScale::DPS_250));
     SteamiISM330DL::Vector3 gyro{};
     const bool ok = sensor.gyroscopeDps(gyro);
-    // Restore the default configuration so that later tests are unaffected.
+    // Restore the default configuration so that later tests are unaffected: powerOff() also
+    // stopped the accelerometer.
+    sensor.configureAccel(SteamiISM330DL::AccelOdr::HZ_104, SteamiISM330DL::AccelScale::G_2);
     sensor.configureGyro(SteamiISM330DL::GyroOdr::HZ_104, SteamiISM330DL::GyroScale::DPS_250);
     TEST_ASSERT_TRUE_MESSAGE(ok, "Gyroscope read failed");
 
