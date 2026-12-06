@@ -29,7 +29,7 @@ void setup() {
 void loop() {
     MagneticFieldUt field = magnetometer.magneticFieldUt();
     float temperatureC = magnetometer.temperature();
-    float magnitude = magnetometer.magnitudeUt();
+    float magnitude = sqrtf(field.x * field.x + field.y * field.y + field.z * field.z);
 
     Serial.print("Magnetic field: X=");
     Serial.print(field.x, 2);
