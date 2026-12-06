@@ -59,7 +59,8 @@ void loop() {
 | [`pressure_trend`](examples/pressure_trend/) | Read the pressure every 10 s, keep the last 10 values and print whether it is rising, falling or stable. | — |
 | [`temp_pressure_display`](examples/temp_pressure_display/) | Print temperature and pressure with `#` bar graphs, rewritten in place every second. | — |
 | [`threshold_alert`](examples/threshold_alert/) | Print an alert when the pressure drops below 1000 hPa, and a notice when it comes back above. | — |
-| [`weather_station`](examples/weather_station/) | Print pressure and temperature every 5 s and log them to `WSTATION.CSV` on the STeaMi USB drive (DAPLink flash). Erases the file at start-up unless `ERASE_ON_START` is set to `false`. | — |
+
+The weather station lives in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/wsen-pads) sketches.
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-pads).
 
