@@ -82,7 +82,7 @@ This prints one ready-to-run target per example, e.g.:
 flash-wsen-hids/BasicReader
 flash-wsen-hids/ComfortZone
 flash-wsen-hids/DewPointMonitor
-flash-wsen-hids/HumidityAlert
+flash-wsen-hids/HeaterDemo
 ```
 
 Filter by driver:
