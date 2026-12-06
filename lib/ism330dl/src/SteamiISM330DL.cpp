@@ -9,8 +9,8 @@ namespace {
 // The output registers survive an MCU restart and SW_RESET: until the sensor takes its first
 // sample at the new configuration (one period, about 10 ms at 104 Hz), they hold the last sample
 // of the previous sketch, which may have used another range (+-8 g read at +-2 g gives 0.25 g).
-// begin() waits two periods at 104 Hz.
-constexpr uint32_t kBeginSettleMs = 20;
+// begin() covers it with the gyroscope turn-on wait below (at least 74 ms), which is much longer
+// than the accelerometer started just before needs.
 
 // Gyroscope turn-on time, from power-down to the high-performance mode (the mode the driver uses,
 // with LPF1 disabled): 70 ms, then the first samples must be discarded (3 samples from 26 Hz to
@@ -19,10 +19,10 @@ constexpr uint32_t kBeginSettleMs = 20;
 // disabled)" and Table 18 "Gyroscope samples to be discarded in Mode 1/2 (LPF1 disabled)".
 // To be confirmed for the ISM330DL: no ISM330DL-specific figure was found (the ISM330DLC
 // datasheet only lists a generic turn-on time Ton of 35 ms), so the closest family figures are
-// used. At 104 Hz the first sample comes
-// 70 ms + 3 periods (28.85 ms) = 99 ms after the start; the accelerometer needs far less (20 ms).
-// Without this wait the first read right after begin() was off by about 190 dps on a board lying
-// still. The wait only applies when the gyroscope leaves power-down.
+// used. At 104 Hz the first valid sample comes 70 ms + 3 periods (28.85 ms) = 99 ms after the
+// start; the accelerometer needs far less. MicroPython counterparts: _GYRO_TURN_ON_MS and
+// _GYRO_DISCARD_MS. Without this wait the first read right after begin() was off by about 190 dps
+// on a board lying still. The wait only applies when the gyroscope leaves power-down.
 constexpr uint32_t kGyroTurnOnMs = 70;
 
 // Milliseconds spent discarding the first samples, rounded up, indexed by the GyroOdr register
@@ -58,7 +58,6 @@ bool SteamiISM330DL::begin() {
         !configureGyro(GyroOdr::HZ_104, GyroScale::DPS_250)) {
         return false;
     }
-    delay(kBeginSettleMs);
     return true;
 }
 

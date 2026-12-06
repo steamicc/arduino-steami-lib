@@ -110,7 +110,7 @@ The driver follows the common STeaMi API conventions.
 | Method | Description |
 |---------|-------------|
 | `SteamiISM330DL(TwoWire&, uint8_t)` | Construct the driver. |
-| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait for the first valid samples: the gyroscope turn-on time (70 ms plus the first 3 samples, about 99 ms at 104 Hz) covers the accelerometer's 20 ms. |
+| `bool begin()` | Verify `WHO_AM_I`, reset the sensor, start it at 104 Hz, ±2 g and ±250 dps, then wait for the first valid samples: the gyroscope turn-on time (70 ms plus the first 3 samples, about 99 ms at 104 Hz), which also covers the accelerometer. |
 | `uint8_t deviceId()` | Read the `WHO_AM_I` register. |
 | `bool isConnected()` | Return true if the sensor responds correctly. |
 | `bool softReset()` | Reset the device and reload configuration. |
