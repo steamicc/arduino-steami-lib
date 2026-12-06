@@ -12,35 +12,33 @@ namespace {
 // begin() covers it with the gyroscope turn-on wait below (at least 74 ms), which is much longer
 // than the accelerometer started just before needs.
 
-// Gyroscope turn-on time, from power-down to the high-performance mode (the mode the driver uses,
-// with LPF1 disabled): 70 ms, then the first samples must be discarded (3 samples from 26 Hz to
-// 833 Hz, 2 samples at 12.5 Hz, 135 samples at 1.66 kHz). Source: ST application note AN5125
-// (ISM330DLC, rev 2), section 3.9, Table 17 "Gyroscope turn-on/off time in Mode 1/2 (HP
-// disabled)" and Table 18 "Gyroscope samples to be discarded in Mode 1/2 (LPF1 disabled)".
-// To be confirmed for the ISM330DL: no ISM330DL-specific figure was found (the ISM330DLC
-// datasheet only lists a generic turn-on time Ton of 35 ms), so the closest family figures are
-// used. At 104 Hz the first valid sample comes 70 ms + 3 periods (28.85 ms) = 99 ms after the
-// start; the accelerometer needs far less. MicroPython counterparts: _GYRO_TURN_ON_MS and
-// _GYRO_DISCARD_MS. Without this wait the first read right after begin() was off by about 190 dps
-// on a board lying still. The wait only applies when the gyroscope leaves power-down.
-constexpr uint32_t kGyroTurnOnMs = 70;
-
-// Milliseconds spent discarding the first samples, rounded up, indexed by the GyroOdr register
-// value (entry 0 is power-down).
-constexpr uint32_t kGyroDiscardMs[] = {
+// Total wait, in ms, after the gyroscope leaves power-down, indexed by the GyroOdr register value
+// (entry 0 is power-down). For each ODR, the longer of:
+// - the datasheet figure: 70 ms turn-on time plus the discarded samples, from ST application note
+//   AN5125 (ISM330DLC, rev 2), Table 17 (turn-on time) and Table 18 (samples to discard, LPF1
+//   disabled). To be confirmed for the ISM330DL: no ISM330DL-specific figure was found;
+// - the transient measured on a STeaMi V1c lying still, plus 15 %. It is the time from the
+//   CTRL2_G write to the last read more than 3 dps from rest (8 dps at 1.66 kHz, where the noise
+//   alone reaches about 8 dps), worst case over 10 tries, with the restart right after powerOff().
+//   Measured: 225 ms at 12.5 Hz, 113 at 26, 93 at 52, 74 at 104, 122 at 208, 124 at 416,
+//   132 at 833, 259 at 1.66 kHz.
+// Without any wait the first read right after begin() was off by about 190 dps. The wait only
+// applies when the gyroscope leaves power-down. MicroPython counterpart: _GYRO_SETTLE_MS (same
+// values).
+constexpr uint32_t kGyroSettleMs[] = {
     0,    // power-down
-    160,  // 12.5 Hz: 2 samples
-    116,  // 26 Hz: 3 samples
-    58,   // 52 Hz: 3 samples
-    29,   // 104 Hz: 3 samples
-    15,   // 208 Hz: 3 samples
-    8,    // 416 Hz: 3 samples
-    4,    // 833 Hz: 3 samples
-    82,   // 1.66 kHz: 135 samples
+    260,  // 12.5 Hz: measured 225 ms; datasheet 230 ms
+    186,  // 26 Hz: datasheet 70 + 3 x 38.5 ms
+    128,  // 52 Hz: datasheet 70 + 3 x 19.2 ms; measured 93 ms
+    99,   // 104 Hz: datasheet 70 + 3 x 9.6 ms; measured 74 ms
+    140,  // 208 Hz: measured 122 ms
+    145,  // 416 Hz: measured 124 ms
+    155,  // 833 Hz: measured 132 ms
+    300,  // 1.66 kHz: measured 259 ms; datasheet 70 + 135 samples
 };
 
 uint32_t gyroSettleMs(SteamiISM330DL::GyroOdr odr) {
-    return kGyroTurnOnMs + kGyroDiscardMs[static_cast<uint8_t>(odr)];
+    return kGyroSettleMs[static_cast<uint8_t>(odr)];
 }
 
 }  // namespace
