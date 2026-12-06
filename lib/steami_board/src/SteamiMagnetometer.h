@@ -52,6 +52,6 @@ class SteamiMagnetometer {
 /// axis was not turned enough (SteamiConfig::unturnedMagnetometerAxis()), without a config zone,
 /// when the zone does not hold valid JSON or cannot be read, or when it reads empty although the
 /// board found settings in it; false too when save() failed (saved again when the zone may have
-/// been erased). Same checks as the calibrate_magnetometer example of steami_config. Used by
+/// been erased). Same checks as Compass.calibrate() in MicroPython. Used by
 /// SteamiMagnetometer::calibrate() and SteamiCompass::calibrate() with `save`.
 bool steamiSaveMagnetometerCalibration(SteamiBoard& board = Steami);

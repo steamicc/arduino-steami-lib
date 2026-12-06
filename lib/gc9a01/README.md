@@ -119,7 +119,6 @@ See [examples/](examples/) for full sketches.
 | [`rotation`](examples/rotation/) | Demonstrate 180° display rotation. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#rotation) |
 | [`color_palette`](examples/color_palette/) | Show the named colours and red, green, blue and grey gradients built with `color565()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#color_palette) |
 | [`random_pixels`](examples/random_pixels/) | Add randomly placed pixels of random colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#random_pixels) |
-| [`rotating_3d_cube`](examples/rotating_3d_cube/) | Animate a rotating wireframe 3D cube with coloured edges. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#rotating_3d_cube) |
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01).
 
@@ -127,7 +126,7 @@ Each example is explained, and can be flashed from the browser, on the [STeaMi w
 
 ```bash
 make list-examples DRIVER=gc9a01
-make flash-gc9a01/rotating_3d_cube
+make flash-gc9a01/color_palette
 ```
 
 ## API

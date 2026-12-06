@@ -11,9 +11,9 @@
 //
 // Beacon name: BEACON_NAME below sets the advertised name.
 //   - Keep "STeaMi-Beacon" for BleRssiProximity, which looks for that name.
-//   - For BleRssiMapper, BleTrilateration and BleIndoorMap, flash three
-//     boards, changing BEACON_NAME before each upload: "Beacon_M1" on the
-//     first board, "Beacon_M2" on the second, "Beacon_M3" on the third.
+//   - For the room mapping and trilateration sketches of arduino-steami-sample,
+//     flash three boards, changing BEACON_NAME before each upload: "Beacon_M1"
+//     on the first board, "Beacon_M2" on the second, "Beacon_M3" on the third.
 //   - Keep any other name to 29 characters at most: STM32duinoBLE sends it
 //     in the 31-byte scan response and cuts a longer name, which the
 //     receivers would then no longer match.

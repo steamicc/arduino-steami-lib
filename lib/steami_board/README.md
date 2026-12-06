@@ -73,7 +73,6 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`ScreenFaces`](examples/ScreenFaces/) | Show a smiley whose mood follows the distance in front of the board; button A shows the six faces (mockup 08). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenfaces) |
 | [`ScreenGraph`](examples/ScreenGraph/) | Show a graph of the last 20 readings of a sensor (mockup 05). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screengraph) |
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenmenu) |
-| [`WeatherStation`](examples/WeatherStation/) | A weather station on four screen pages: temperature, humidity, pressure graph and compass. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#weatherstation) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
 | [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
 | [`DewPoint`](examples/DewPoint/) | Print the relative humidity and the dew point once per second. | — |
@@ -402,7 +401,7 @@ their "unavailable" value without any bus traffic and without printing again.
   (`SteamiConfig::unturnedMagnetometerAxis()`), nor when the zone reads empty
   although the board found settings in it (a failed read looks empty). When a
   `save()` may have erased the zone, it is saved again at once. Same checks as
-  the `calibrate_magnetometer` example of `steami_config`. `calibrate()`
+  `Compass.calibrate()` in MicroPython. `calibrate()`
   returns `true` only when the calibration was measured with every axis turned
   enough (and, with `save`, written to the config zone), with or without
   `save`: `false` for `0`, when unavailable, when a read failed, when an axis
@@ -969,7 +968,6 @@ Examples, each reproducing a mockup of the tutorials:
 | `ScreenCompass` | `07_compass_ref.png`: the rose turns with the compass heading |
 | `ScreenGraph` | `05_scrolling_graph_ref.png`: light, or pressure on the V1c, over the last 20 s |
 | `ScreenMenu` | `06_dpad_menu_ref.png`: six items, UP and DOWN |
-| `WeatherStation` | no mockup of its own: four pages, as mockups 01, 04, 05 and 07 |
 | `ScreenFaces` | `08_smiley_*_ref.png`: the six faces (button A shows the next) and the reactive smiley |
 | `ScreenWatch` | `09_watch_ref.png`: an analog watch |
 
