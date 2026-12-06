@@ -53,16 +53,15 @@ for the full sketch.
 | Example | What it does | Try it |
 |---------|--------------|--------|
 | [`BasicReader`](examples/BasicReader/) | Read X/Y/Z magnetic field, its strength \|B\| and temperature every 500 ms, then print the values to the Serial Monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#basicreader) |
-| [`DigitalCompass`](examples/DigitalCompass/) | Perform a 2D min/max calibration, compute the compass heading, and display the heading and cardinal direction on Serial (and OLED on STeaMi when available). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#digitalcompass) |
-| [`MetalDetector`](examples/MetalDetector/) | Measure the magnetic field magnitude, learn a baseline, and detect nearby metallic or magnetic objects, with an intensity bar and stronger beeps for stronger disturbances. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#metaldetector) |
 | [`MagneticCalibration`](examples/MagneticCalibration/) | Interactive 2D hard-iron calibration: rotate the board flat, then display the offsets and the heading quality before and after with `calibrateQuality()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#magneticcalibration) |
 | [`MagnetCompass`](examples/MagnetCompass/) | Minimal console compass: a 3D calibration, then the heading and its direction label every 100 ms. | — |
 | [`MagnetFieldForce`](examples/MagnetFieldForce/) | Print the magnetic field strength \|B\| in µT every 100 ms. | — |
 | [`DoorSensor`](examples/DoorSensor/) | Detect a door opening and closing with a magnet: closed-door baseline, then a drop of 10 µT opens, a recovery under 6 µT closes. | — |
-| [`FieldLogger`](examples/FieldLogger/) | Log X, Y, Z, \|B\| and the temperature for 60 s, one line a second, to `LIS2MDL.CSV` on the STeaMi USB drive (DAPLink flash). | — |
 | [`FieldMap`](examples/FieldMap/) | Print X, Y, Z and \|B\| as a table every 500 ms, with the min/max range seen on each axis. | — |
 | [`LowPowerOneShot`](examples/LowPowerOneShot/) | Keep the sensor idle between readings and take one `readOneShot()` measurement every 10 s. | — |
 | [`TiltCompensatedHeading`](examples/TiltCompensatedHeading/) | Heading that stays right when the board is tilted, with the ISM330DL accelerometer; also prints the pitch and roll. | — |
+
+The compass on the screen, the metal detector and the field logger live in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/lis2mdl) sketches.
 
 Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl).
 
