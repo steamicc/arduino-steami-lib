@@ -56,13 +56,12 @@ the other stored settings are lost.
 | [`show_config`](examples/show_config/) | Load and print the stored board information, calibrations and boot count, without writing anything. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#show_config) |
 | [`calibrate_temperature`](examples/calibrate_temperature/) | Align every temperature sensor on the reference of the release (BME280 on a V1c, WSEN-HIDS on a V1a/V1b) and save the offsets (`tc`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_temperature) |
 | [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat, screen up, and save it (`ca`); refuses a tilted or upside-down board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_accelerometer) |
-| [`calibrate_magnetometer`](examples/calibrate_magnetometer/) | Press MENU, turn the board for 12 s, save the LIS2MDL hard and soft iron (`cm`) and check the heading. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_magnetometer) |
 | [`calibrate_microphone`](examples/calibrate_microphone/) | Average the IMP34DT05 level for 5 s against a steady sound measured by a reference sound level meter (`REFERENCE_DB_SPL`, 70 dB SPL to edit) and save the dB offset (`mi`). | — |
 | [`erase_config`](examples/erase_config/) | Erase the whole config zone after a press on A (B, or no press for 10 s, cancels); the way out of a zone that does not hold valid JSON. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#erase_config) |
 | [`boot_counter`](examples/boot_counter/) | Add one to the boot counter (`bc`) at each start, save the zone and print the count. Rewrites the whole zone at every start: do not leave it on the board. | — |
 | [`populate_demo_config`](examples/populate_demo_config/) | Replace the whole config zone with fictitious demo values (revision 131, name, calibrations, boot count 42) after a press on A (B, or no press for 10 s, cancels). Test boards only. | — |
 
-The four `calibrate_*` examples write the config zone. When the zone is read,
+The three `calibrate_*` examples write the config zone. When the zone is read,
 they keep the other stored settings (they `load()` the zone before saving). An
 empty read is tried again, and refused when the board found settings in the
 zone at startup, since a failed read looks like an empty zone. They mirror the
@@ -70,12 +69,12 @@ examples of the same name in the MicroPython `steami_config` library, so a
 board calibrated in one language reads the same in the other: same checks and
 messages as the MicroPython example of the same name.
 
-They save nothing from a failed measurement: `calibrate_magnetometer` stops
-when `calibrateMinmax3d()` returns `false` (a reading failed) or when the
-board was not turned enough on an axis (`unturnedMagnetometerAxis()`), and
-`calibrate_accelerometer` stops when the board is not flat, screen up (the
-average must stay within 0.15 g of `(0, 0, -1 g)`; screen down would give
-`oz` close to 2 g). When `save()` fails, they print the reason
+They save nothing from a failed measurement: `calibrate_accelerometer` stops
+when the board is not flat, screen up (the average must stay within 0.15 g of
+`(0, 0, -1 g)`; screen down would give `oz` close to 2 g). The compass
+calibration is the `CompassCalibration` example of `steami_board`, which saves
+nothing when the board was not turned enough on an axis
+(`unturnedMagnetometerAxis()`). When `save()` fails, they print the reason
 (`saveErrorText()`); when the zone may have been erased
 (`saveErrorMayHaveEmptiedZone()`), they save again, then say that the zone
 may be empty and must be saved again.
