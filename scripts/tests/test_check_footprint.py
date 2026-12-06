@@ -119,7 +119,6 @@ class CheckFootprintTest(unittest.TestCase):
             (
                 "steami_board/Drawing",
                 "steami_board/ScreenGauge",
-                "steami_board/WeatherStation",
             ),
         )
         # Each entry names lib/<lib>/examples/<Name>/<Name>.ino, as main() builds it.

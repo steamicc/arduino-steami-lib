@@ -103,11 +103,9 @@ See [examples/](examples/) for full sketches.
 | [`shades`](examples/shades/) | Display vertical bands covering all 16 shades of gray. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#shades) |
 | [`random_pixels`](examples/random_pixels/) | Display one randomly positioned grayscale pixels on each iteration. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#random_pixels) |
 | [`illusion`](examples/illusion/) | Render an optical illusion pattern using alternating squares and horizontal lines. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#illusion) |
-| [`rotating_3d_cube`](examples/rotating_3d_cube/) | Animate a rotating wireframe 3D cube. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#rotating_3d_cube) |
 | [`hello_world`](examples/hello_world/) | Print "Hello World !" in the middle of the screen. | — |
 | [`micropython_logo`](examples/micropython_logo/) | Draw the MicroPython logo, centered, with filled rectangles. | — |
 | [`bitmap`](examples/bitmap/) | Fill the screen with an 8 x 8 grid of a 16 x 15 smiley stored as a 4-bit grayscale bitmap. | — |
-| [`blink_animation`](examples/blink_animation/) | Scale a 16 x 16 monochrome eye bitmap six times and make it blink, forever. | — |
 | [`lookup_table`](examples/lookup_table/) | Show 16 gray bands, load four custom grayscale tables with `lookup()`, then go back to the linear table. | — |
 
 Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327).
@@ -116,13 +114,13 @@ Each example with a **Try it** link is explained, and can be flashed from the br
 
 ```bash
 make list-examples
-make flash-ssd1327/rotating_3d_cube
+make flash-ssd1327/hello_world
 ```
 
 To capture serial output from boot:
 
 ```bash
-make capture-ssd1327/rotating_3d_cube
+make capture-ssd1327/hello_world
 ```
 
 ## API

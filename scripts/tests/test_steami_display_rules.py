@@ -195,7 +195,6 @@ class SteamiDisplayRulesTest(unittest.TestCase):
             ("ScreenWatch", "mockupWatch"),
             ("ScreenGraph", "mockupGraph"),
             ("ScreenMenu", "mockupMenu"),
-            ("WeatherStation", "weatherPage"),
         ):
             with self.subTest(example=example):
                 sketch = examples / example / f"{example}.ino"
@@ -224,7 +223,6 @@ class SteamiDisplayRulesTest(unittest.TestCase):
         examples = ROOT / "lib" / "steami_board" / "examples"
         for example, name, mockup_name, count in (
             ("ScreenMenu", "ITEMS", "MENU_ITEMS", 6),
-            ("WeatherStation", "PAGES", "WEATHER_PAGES", 4),
         ):
             with self.subTest(example=example):
                 sketch = examples / example / f"{example}.ino"
