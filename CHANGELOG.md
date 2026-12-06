@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.68.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.1...v0.68.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ism330dl:** Wait for the gyroscope transient at every ODR. ([#516](https://github.com/steamicc/arduino-steami-lib/issues/516)) ([71236f1](https://github.com/steamicc/arduino-steami-lib/commit/71236f15b2c9584499440cd71b44bfdccfa91a25))
+
 ## [0.68.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.0...v0.68.1) (2026-12-06)
 
 
