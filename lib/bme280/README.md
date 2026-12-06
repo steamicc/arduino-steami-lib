@@ -71,7 +71,8 @@ includes `<SteamiBME280.h>` and uses `SteamiBME280`.
 | [`Altitude`](examples/Altitude/)               | Estimate the altitude (absolute and since power-on) from the pressure, with filtering.   | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/bme280#altitude)        |
 | [`DewPointMonitor`](examples/DewPointMonitor/) | Compute the dew point from T and RH, warn when condensation risk is high (T - Td < 2 C). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/bme280#dewpointmonitor) |
 | [`ComfortZone`](examples/ComfortZone/)         | Classify the room as comfortable / too dry / too humid / too cold / too hot.             | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/bme280#comfortzone)     |
-| [`WeatherStation`](examples/WeatherStation/)   | Continuous (normal mode) monitoring with pressure trend.                                 | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/bme280#weatherstation)  |
+
+The weather station lives in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/bme280) sketches.
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/bme280).
 
