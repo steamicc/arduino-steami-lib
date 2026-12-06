@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.68.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.3...v0.68.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* **lis2mdl:** Compute |B| from the field already read. ([#518](https://github.com/steamicc/arduino-steami-lib/issues/518)) ([434e232](https://github.com/steamicc/arduino-steami-lib/commit/434e2329083b2a471a53d1b059b2609c0606353f))
+
 ## [0.68.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.2...v0.68.3) (2026-12-06)
 
 ## [0.68.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.1...v0.68.2) (2026-12-06)
