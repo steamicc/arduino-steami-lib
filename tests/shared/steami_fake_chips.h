@@ -218,12 +218,20 @@ inline void steamiFakeVl53l1x(TwoWire& wire) {
 }
 
 /// Data ready and a distance. Call it after the driver's begin(), which resets the registers.
+// A valid measure (raw range status 9) of `mm` millimetres.
 inline void steamiFakeVl53l1xDistance(TwoWire& wire, uint16_t mm) {
     steamiFakeVl53l1xDataReady(wire, true);
+    wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS, RANGE_STATUS_RAW_VALID);
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS + RESULT_DISTANCE_MSB_OFFSET,
                      (mm >> 8) & 0xFF);
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS + RESULT_DISTANCE_LSB_OFFSET,
                      mm & 0xFF);
+}
+
+// Raw range status of the next measure (bits 4:0 of RESULT__RANGE_STATUS); call it after
+// steamiFakeVl53l1xDistance().
+inline void steamiFakeVl53l1xRawRangeStatus(TwoWire& wire, uint8_t raw) {
+    wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS, raw);
 }
 
 #endif

@@ -41,3 +41,15 @@ constexpr uint16_t REG_RESULT_RANGE_STATUS = 0x0089;
 constexpr uint8_t RESULT_BLOCK_SIZE = 17;
 constexpr uint8_t RESULT_DISTANCE_MSB_OFFSET = 13;
 constexpr uint8_t RESULT_DISTANCE_LSB_OFFSET = 14;
+
+// Range status: bits 4:0 of RESULT__RANGE_STATUS (byte 0 of the result block),
+// mapped to the status codes of ST's VL53L1X ULD driver (VL53L1X_GetRangeStatus):
+// 0 = valid, 1 = sigma failed, 2 = signal failed, 7 = wrap-around,
+// 255 = unknown. Only the raw value 9 is a valid measure.
+constexpr uint8_t RANGE_STATUS_MASK = 0x1F;
+constexpr uint8_t RANGE_STATUS_RAW_VALID = 9;
+constexpr uint8_t RANGE_STATUS_VALID = 0;
+constexpr uint8_t RANGE_STATUS_UNKNOWN = 255;
+constexpr uint8_t RANGE_STATUS_FROM_RAW[] = {255, 255, 255, 5,   2,   4,   1,   7,
+                                             3,   0,   255, 255, 9,   13,  255, 255,
+                                             255, 255, 10,  6,   255, 255, 11,  12};

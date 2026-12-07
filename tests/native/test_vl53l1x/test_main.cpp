@@ -154,6 +154,31 @@ void test_distance_mm_is_plausible(void) {
     TEST_ASSERT_TRUE(dist > 0 && dist < 4000);
 }
 
+void test_valid_measure_gives_range_status_0(void) {
+    preloadDistance(1234);
+    TEST_ASSERT_EQUAL_UINT16(1234, sensor.distanceMm());
+    TEST_ASSERT_EQUAL_UINT8(RANGE_STATUS_VALID, sensor.rangeStatus());
+}
+
+void test_failed_measure_returns_0_and_its_range_status(void) {
+    preloadDistance(1234);                     // stale distance left in the register
+    steamiFakeVl53l1xRawRangeStatus(Wire, 4);  // raw 4: signal failed
+    TEST_ASSERT_EQUAL_UINT16(0, sensor.distanceMm());
+    TEST_ASSERT_EQUAL_UINT8(2, sensor.rangeStatus());
+}
+
+void test_unknown_raw_range_status_gives_255(void) {
+    preloadDistance(1234);
+    steamiFakeVl53l1xRawRangeStatus(Wire, 0x1F);
+    TEST_ASSERT_EQUAL_UINT16(0, sensor.distanceMm());
+    TEST_ASSERT_EQUAL_UINT8(RANGE_STATUS_UNKNOWN, sensor.rangeStatus());
+}
+
+void test_range_status_unknown_before_any_measure(void) {
+    SteamiVL53L1X fresh;
+    TEST_ASSERT_EQUAL_UINT8(RANGE_STATUS_UNKNOWN, fresh.rangeStatus());
+}
+
 void test_distance_clears_interrupt_after_read(void) {
     preloadDataReady(true);
     sensor.read();
@@ -178,5 +203,9 @@ int main(void) {
     RUN_TEST(test_read_returns_same_as_distance_mm);
     RUN_TEST(test_distance_mm_is_plausible);
     RUN_TEST(test_distance_clears_interrupt_after_read);
+    RUN_TEST(test_valid_measure_gives_range_status_0);
+    RUN_TEST(test_failed_measure_returns_0_and_its_range_status);
+    RUN_TEST(test_unknown_raw_range_status_gives_255);
+    RUN_TEST(test_range_status_unknown_before_any_measure);
     return UNITY_END();
 }

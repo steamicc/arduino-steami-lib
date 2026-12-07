@@ -23,6 +23,7 @@ stopRanging	KEYWORD2
 dataReady	KEYWORD2
 distanceMm	KEYWORD2
 read	KEYWORD2
+rangeStatus	KEYWORD2
 
 #######################################
 # Public constants

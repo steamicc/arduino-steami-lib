@@ -97,8 +97,9 @@ units where relevant, and minimal redundant prefixes.
 | `void startRanging()` | Start ranging measurements. |
 | `void stopRanging()` | Stop ranging measurements. |
 | `bool dataReady()` | Check whether a new measurement is available. |
-| `uint16_t distanceMm()` | Read the measured distance in millimeters. |
+| `uint16_t distanceMm()` | Read the measured distance in millimeters; `0` when the measure is not valid (no target, weak signal…) or on a timeout. |
 | `uint16_t read()` | Alias for `distanceMm()`. |
+| `uint8_t rangeStatus() const` | Status of the last `distanceMm()`, numbered as in ST's driver: `0` valid, `1` sigma failed, `2` signal failed (no target or weak signal), `7` wrap-around, `255` unknown (no measure yet, or a timeout). |
 
 ### Internal behavior
 
@@ -108,7 +109,10 @@ When `distanceMm()` is called and no data is available yet, the driver:
 2. Polls the sensor until data becomes available
 3. Reads the result block
 4. Clears the interrupt flag
-5. Returns the measured distance
+5. Returns the measured distance, or `0` when the range status is not valid
+
+Only the raw status 9 of `RESULT__RANGE_STATUS` (`0x0089`, bits 4:0) is a valid measure; the
+other codes are mapped like `VL53L1X_GetRangeStatus()` in ST's ULD driver.
 
 The polling timeout is approximately 1 second.
 

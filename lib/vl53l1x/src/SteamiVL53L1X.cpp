@@ -226,6 +226,7 @@ bool SteamiVL53L1X::ensureData() {
 }
 
 uint16_t SteamiVL53L1X::distanceMm() {
+    _rangeStatus = RANGE_STATUS_UNKNOWN;
     if (!ensureData()) {
         return 0;
     }
@@ -238,10 +239,21 @@ uint16_t SteamiVL53L1X::distanceMm() {
     for (uint8_t i = 0; i < RESULT_BLOCK_SIZE && _wire->available(); i++) {
         data[i] = static_cast<uint8_t>(_wire->read());
     }
+    const uint8_t raw = data[0] & RANGE_STATUS_MASK;
+    if (raw < sizeof(RANGE_STATUS_FROM_RAW)) {
+        _rangeStatus = RANGE_STATUS_FROM_RAW[raw];
+    }
     uint16_t distance = static_cast<uint16_t>(data[RESULT_DISTANCE_MSB_OFFSET] << 8) +
                         data[RESULT_DISTANCE_LSB_OFFSET];
     clearInterrupt();
+    if (_rangeStatus != RANGE_STATUS_VALID) {
+        return 0;
+    }
     return distance;
+}
+
+uint8_t SteamiVL53L1X::rangeStatus() const {
+    return _rangeStatus;
 }
 
 uint16_t SteamiVL53L1X::read() {
