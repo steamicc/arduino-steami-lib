@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.68.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.4...v0.68.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **vl53l1x:** Return 0 and expose rangeStatus() on an invalid measure. ([#520](https://github.com/steamicc/arduino-steami-lib/issues/520)) ([0ad8be1](https://github.com/steamicc/arduino-steami-lib/commit/0ad8be1db760099f01189b35990ccd6d3202b95e))
+
 ## [0.68.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.3...v0.68.4) (2026-12-06)
 
 
