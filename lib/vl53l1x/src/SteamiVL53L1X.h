@@ -19,12 +19,19 @@ class SteamiVL53L1X {
     void startRanging();
     void stopRanging();
     bool dataReady();
+    /// Distance in millimetres; 0 when the measure is not valid (see rangeStatus()) or on a
+    /// timeout.
     uint16_t distanceMm();
     uint16_t read();
+    /// Status of the last distanceMm(), numbered as in ST's driver: 0 valid, 1 sigma failed,
+    /// 2 signal failed (no target or weak signal), 7 wrap-around, 255 unknown (no measure yet,
+    /// or a timeout).
+    uint8_t rangeStatus() const;
 
    private:
     TwoWire* _wire;
     uint8_t _address;
+    uint8_t _rangeStatus = RANGE_STATUS_UNKNOWN;
     static const uint8_t DEFAULT_CONFIG[];
 
     void writeReg(uint16_t reg, uint8_t value);
