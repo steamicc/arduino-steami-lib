@@ -160,6 +160,21 @@ class BuildPackageTest(unittest.TestCase):
         ):
             self.assertIn(f'#include "{header}"', umbrella)
 
+    def test_umbrella_leaves_the_radio_out(self) -> None:
+        # SteamiRadio.h includes STM32duinoBLE: through STeaMi.h, every sketch
+        # would link it (about 40 KB of flash). The header is still packaged.
+        self.mod.build_package(REAL_ROOT, self.out, "1.2.3")
+        umbrella = (self.out / "src" / "STeaMi.h").read_text()
+        self.assertNotIn("SteamiRadio.h", umbrella)
+        self.assertIn("SteamiBoard.h", umbrella)
+        self.assertTrue((self.out / "src" / "SteamiRadio.h").is_file())
+        self.assertTrue((self.out / "src" / "SteamiRadio.cpp").is_file())
+
+    def test_umbrella_text_leaves_out_the_listed_headers(self) -> None:
+        text = self.mod.umbrella_text(["A.h", "SteamiRadio.h", "SteamiRadio.cpp"])
+        self.assertIn('#include "A.h"', text)
+        self.assertNotIn("SteamiRadio", text)
+
     def test_real_tree_package_builds(self) -> None:
         # Fail-closed guard for the CI selection: whatever the PR changes, the
         # package of the real tree must build (example folders hold <e>.ino,

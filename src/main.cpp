@@ -19,8 +19,9 @@
 //   - the screen of the release, GC9A01 on V1c or SSD1327 on V1a/V1b. It
 //     is write-only on SPI and cannot answer: begin() then a "Smoke test"
 //     text drawn on it, to check by eye. No screen on an unknown release.
-// Each line says whether the component answered. The BLE radio (lib/ble,
-// examples only, through STM32duinoBLE) is not probed.
+//   - the BLE radio of the STM32WB55 (SteamiRadio, through STM32duinoBLE):
+//     begin() and the name it would advertise; nothing is sent.
+// Each line says whether the component answered.
 //
 // When a new driver lands, add its `#include`, instantiate it on the
 // right bus, and add a `begin()` + identity probe section below. The
@@ -39,6 +40,7 @@
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
 #include <SteamiMCP23009E.h>
+#include <SteamiRadio.h>
 #include <SteamiSSD1327.h>
 #include <SteamiVL53L1X.h>
 #include <SteamiWsenHids.h>
@@ -63,6 +65,9 @@ SteamiDaplinkFlash daplink_flash(daplink_bridge);
 
 // The microphone is not on I2C: SAI1 clocks it on MIC_CLK and reads MIC_IN.
 SteamiIMP34DT05 microphone;
+
+// The radio is in the MCU: begin() starts STM32duinoBLE (the BLE HCI Layer wireless stack).
+SteamiRadio radio;
 
 static void printHex2(uint8_t value) {
     if (value < 0x10) {
@@ -319,6 +324,15 @@ void setup() {
         Serial.println("SSD1327 begun (cannot answer): check \"Smoke test\" on the screen");
     } else {
         Serial.println("Screen not probed: unknown release");
+    }
+
+    // --- BLE radio (STM32WB55, after the screen and its frame buffer) ---
+    if (radio.begin()) {
+        Serial.print("BLE radio started, name ");
+        Serial.println(radio.name());
+        radio.end();
+    } else {
+        Serial.println("BLE radio not started: install the BLE HCI Layer wireless stack");
     }
 
     Serial.println("STeaMi smoke test done");

@@ -1,0 +1,742 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Arduino IDE compiles every source of the library for every sketch, and links STM32duinoBLE
+// into each sketch where one of them includes it (about 40 KB of flash and 2 KB of RAM). Behind
+// __has_include, this file includes it only when the sketch brought the library in, by including
+// SteamiRadio.h: otherwise it compiles to nothing.
+#if __has_include(<STM32duinoBLE.h>)
+
+#include "SteamiRadio.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace {
+
+// Advertising data types.
+constexpr uint8_t AD_SHORT_NAME = 0x08;
+constexpr uint8_t AD_NAME = 0x09;
+constexpr uint8_t AD_MANUFACTURER = 0xFF;
+
+// A text in the manufacturer data: STX, then the text in UTF-8, padded with NUL to 3 bytes at
+// least (1 and 2 bytes are the int8 and int16 frames).
+constexpr uint8_t TEXT_MARKER = 0x02;
+constexpr int TEXT_MIN = 3;
+
+constexpr uint32_t ADVERTISE_MS = 300;
+constexpr uint32_t LISTEN_MS = 300;
+constexpr uint32_t RETRY_MS = 50;  // a start the stack refused is tried again after this
+
+constexpr int KIND_NONE = 0;
+constexpr int KIND_INTEGER = 1;
+constexpr int KIND_TEXT = 2;
+
+// Every STeaMi has a single radio: the BLEDiscovered handler reaches the object through this.
+SteamiRadio* active = nullptr;
+
+// The BLE object of STM32duinoBLE is started once per program: end() keeps it.
+bool bleStarted = false;
+
+// xorshift32: the jitter of the listening phases, seeded by the address and the clock.
+uint32_t seed = 0;
+
+bool validUtf8(const uint8_t* s, int n) {
+    int i = 0;
+    while (i < n) {
+        const uint8_t c = s[i];
+        int extra;
+        uint32_t cp;
+        if (c < 0x80) {
+            i++;
+            continue;
+        }
+        if ((c & 0xE0) == 0xC0) {
+            extra = 1;
+            cp = c & 0x1F;
+        } else if ((c & 0xF0) == 0xE0) {
+            extra = 2;
+            cp = c & 0x0F;
+        } else if ((c & 0xF8) == 0xF0) {
+            extra = 3;
+            cp = c & 0x07;
+        } else {
+            return false;
+        }
+        if (i + extra >= n) {
+            return false;
+        }
+        for (int k = 1; k <= extra; k++) {
+            if ((s[i + k] & 0xC0) != 0x80) {
+                return false;
+            }
+            cp = (cp << 6) | (s[i + k] & 0x3F);
+        }
+        const uint32_t least = extra == 1 ? 0x80 : extra == 2 ? 0x800 : 0x10000;
+        if (cp < least || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return false;
+        }
+        i += 1 + extra;
+    }
+    return true;
+}
+
+bool matches(const char* name, const char* deviceName, bool named, const char* address) {
+    return (named && strcmp(name, deviceName) == 0) || strcmp(name, address) == 0;
+}
+
+}  // namespace
+
+#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
+uint8_t (*SteamiRadio::jitterForTests)() = nullptr;
+
+void SteamiRadio::resetForTests() {
+    active = nullptr;
+    bleStarted = false;
+    seed = 0;
+}
+#endif
+
+// ----------------------------------------------------------------------------
+// Frames
+// ----------------------------------------------------------------------------
+
+namespace steami_radio {
+
+int buildFrame(uint8_t* out, const char* name, int kind, long long value, uint8_t size,
+               const char* text) {
+    const size_t nameLength = strlen(name);
+    if (nameLength + 2 > SteamiRadio::FRAME_MAX) {
+        return 0;
+    }
+    uint8_t data[SteamiRadio::FRAME_MAX];
+    size_t dataLength = 0;
+    if (kind == KIND_INTEGER) {
+        if (size == 1) {
+            if (value < -128 || value > 127) {
+                return 0;
+            }
+            data[0] = static_cast<uint8_t>(value & 0xFF);
+            dataLength = 1;
+        } else if (size == 2) {
+            if (value < -32768 || value > 32767) {
+                return 0;
+            }
+            data[0] = static_cast<uint8_t>(value & 0xFF);
+            data[1] = static_cast<uint8_t>((value >> 8) & 0xFF);
+            dataLength = 2;
+        } else {
+            return 0;
+        }
+    } else if (kind == KIND_TEXT) {
+        const size_t textLength = text == nullptr ? 0 : strlen(text);
+        if (textLength + 1 > sizeof(data)) {
+            return 0;
+        }
+        data[0] = TEXT_MARKER;
+        if (textLength > 0) {
+            memcpy(data + 1, text, textLength);
+        }
+        dataLength = textLength + 1;
+        while (dataLength < static_cast<size_t>(TEXT_MIN)) {
+            data[dataLength++] = 0;
+        }
+    }
+    const size_t total = nameLength + 2 + (kind == KIND_NONE ? 0 : dataLength + 2);
+    if (total > SteamiRadio::FRAME_MAX) {
+        return 0;
+    }
+    size_t i = 0;
+    out[i++] = static_cast<uint8_t>(nameLength + 1);
+    out[i++] = AD_NAME;
+    for (size_t k = 0; k < nameLength; k++) {
+        out[i++] = static_cast<uint8_t>(name[k]);
+    }
+    if (kind != KIND_NONE) {
+        out[i++] = static_cast<uint8_t>(dataLength + 1);
+        out[i++] = AD_MANUFACTURER;
+        memcpy(out + i, data, dataLength);
+        i += dataLength;
+    }
+    return static_cast<int>(i);
+}
+
+void parseFields(const uint8_t* adv, int length, char* name, size_t nameSize, bool& hasName,
+                 const uint8_t*& data, int& dataLength) {
+    hasName = false;
+    name[0] = '\0';
+    data = nullptr;
+    dataLength = -1;
+    int i = 0;
+    while (i + 1 < length) {
+        const int n = adv[i];
+        if (n == 0) {
+            break;
+        }
+        const uint8_t kind = adv[i + 1];
+        int end = i + 1 + n;
+        if (end > length) {
+            end = length;
+        }
+        const int fieldLength = end - (i + 2);
+        if (kind == AD_NAME || kind == AD_SHORT_NAME) {
+            // As MicroPython: a name that is not UTF-8 is no name; the last name field counts. An
+            // empty name is reported (hasName, name "") and leaves the device unnamed.
+            if (validUtf8(adv + i + 2, fieldLength) &&
+                static_cast<size_t>(fieldLength) < nameSize) {
+                memcpy(name, adv + i + 2, fieldLength);
+                name[fieldLength] = '\0';
+                hasName = true;
+            } else {
+                name[0] = '\0';
+                hasName = false;
+            }
+        } else if (kind == AD_MANUFACTURER && data == nullptr) {
+            data = adv + i + 2;
+            dataLength = fieldLength;
+        }
+        i += 1 + n;
+    }
+}
+
+bool decodeInteger(const uint8_t* data, int length, int& value) {
+    if (length == 1) {
+        value = data[0] > 127 ? data[0] - 256 : data[0];
+        return true;
+    }
+    if (length == 2) {
+        value = static_cast<int16_t>(static_cast<uint16_t>(data[0] | (data[1] << 8)));
+        return true;
+    }
+    return false;
+}
+
+bool decodeText(const uint8_t* data, int length, char* text, size_t textSize) {
+    if (length < TEXT_MIN || data[0] != TEXT_MARKER) {
+        return false;
+    }
+    int n = length - 1;
+    while (n > 0 && data[n] == 0) {  // rstrip(b"\x00") of data[1:]
+        n--;
+    }
+    if (!validUtf8(data + 1, n) || static_cast<size_t>(n) >= textSize) {
+        return false;
+    }
+    memcpy(text, data + 1, n);
+    text[n] = '\0';
+    return true;
+}
+
+}  // namespace steami_radio
+
+// ----------------------------------------------------------------------------
+// Start
+// ----------------------------------------------------------------------------
+
+bool SteamiRadio::begin() {
+    if (_status != SteamiStatus::NOT_STARTED) {
+        return _status == SteamiStatus::OK;
+    }
+    if (!bleStarted) {
+        if (BLE.begin() == 0) {
+            _status = SteamiStatus::NOT_RESPONDING;
+            _board->report("SteamiRadio", _status,
+                           "the BLE radio of the STM32WB55 did not start. Install the BLE HCI "
+                           "Layer wireless stack: https://steamicc.github.io/steami-tools/"
+                           "webusb-wireless-stack/index.html",
+                           STEAMI_E_NOT_ANSWERING);
+            return false;
+        }
+        bleStarted = true;
+    }
+    const String address = BLE.address();
+    snprintf(_address, sizeof(_address), "%s", address.c_str());
+    for (char* c = _address; *c != '\0'; c++) {
+        *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
+    }
+    for (const char* c = _address; *c != '\0'; c++) {
+        seed = seed * 31 + static_cast<uint8_t>(*c);
+    }
+    seed ^= millis();
+    if (seed == 0) {
+        seed = 0x5EA7u;
+    }
+    // "xx:xx:xx:xx:xx:xx": the last two bytes are at 12-13 and 15-16.
+    snprintf(_name, sizeof(_name), "STeaMi-%c%c%c%c",
+             toupper(static_cast<unsigned char>(_address[12])),
+             toupper(static_cast<unsigned char>(_address[13])),
+             toupper(static_cast<unsigned char>(_address[15])),
+             toupper(static_cast<unsigned char>(_address[16])));
+    active = this;
+    BLE.setEventHandler(BLEDiscovered, onDiscovered);
+    _status = SteamiStatus::OK;
+    return true;
+}
+
+const char* SteamiRadio::error() const {
+    switch (_status) {
+        case SteamiStatus::OK:
+            return "";
+        case SteamiStatus::NOT_STARTED:
+            return "not started";
+        default:
+            return "no answer";
+    }
+}
+
+String SteamiRadio::name() {
+    if (!begin()) {
+        return String("");
+    }
+    return String(_name);
+}
+
+// ----------------------------------------------------------------------------
+// Sending
+// ----------------------------------------------------------------------------
+
+bool SteamiRadio::advertiseFrame(const char* name, Kind kind, long long value, uint8_t size,
+                                 const char* text) {
+    if (!begin()) {
+        return false;
+    }
+    update();
+    uint8_t frame[FRAME_MAX];
+    const int length = steami_radio::buildFrame(frame, name == nullptr ? _name : name,
+                                                static_cast<int>(kind), value, size, text);
+    if (length == 0) {
+        return false;
+    }
+    if (length == _frameLength && memcmp(frame, _frame, length) == 0) {
+        return true;
+    }
+    memcpy(_frame, frame, length);
+    _frameLength = static_cast<uint8_t>(length);
+    if (_phase == Phase::ADVERTISING) {
+        // Change the frame in place; the phase keeps its end.
+        if (!send()) {
+            _phase = Phase::IDLE;
+            arm(RETRY_MS);
+        }
+    } else if (_phase == Phase::IDLE) {
+        start();
+    }
+    // Listening: the next advertising phase sends it.
+    return true;
+}
+
+bool SteamiRadio::setInterval(uint32_t ms) {
+    if (ms < INTERVAL_MIN_MS || ms > INTERVAL_MAX_MS) {
+        return false;
+    }
+    _intervalMs = static_cast<uint16_t>(ms);
+    if (_phase == Phase::ADVERTISING && !send()) {
+        _phase = Phase::IDLE;
+        arm(RETRY_MS);
+    }
+    return true;
+}
+
+void SteamiRadio::stopAdvertising() {
+    _frameLength = 0;
+    if (_phase == Phase::ADVERTISING) {
+        _armed = false;
+        quiet();
+        start();
+    } else if (_phase == Phase::IDLE) {
+        _armed = false;  // a start the stack refused: nothing to advertise any more
+        start();
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Receiving
+// ----------------------------------------------------------------------------
+
+void SteamiRadio::listen(bool on) {
+    if (!begin()) {
+        return;
+    }
+    update();
+    _listening = on;
+    if (!on) {
+        if (_phase == Phase::ADVERTISING) {
+            _armed = false;  // advertise without a break
+        }
+        return;
+    }
+    if (_phase == Phase::IDLE && !_armed) {
+        start();
+    } else if (_phase == Phase::ADVERTISING && !_armed) {
+        arm(ADVERTISE_MS > _intervalMs ? ADVERTISE_MS : _intervalMs);
+    }
+}
+
+int SteamiRadio::scan(uint32_t durationMs) {
+    if (durationMs == 0 || !begin()) {
+        return 0;
+    }
+    update();
+    _hold = true;
+    halt();
+    clearTable();
+    _phase = Phase::LISTENING;
+    int count = 0;
+    if (BLE.scan(true) == 1) {
+        const uint32_t started = millis();
+        while (millis() - started < durationMs) {
+            BLE.poll();
+            delay(1);
+        }
+        BLE.poll();
+        BLE.stopScan();
+        BLE.poll();
+        const uint32_t now = millis();
+        for (Device& d : _table) {
+            if (d.used) {
+                d.ticks = now;
+                count++;
+            }
+        }
+    } else {
+        BLE.stopScan();  // GAP marks the scan as running before the stack answers
+    }
+    _phase = Phase::IDLE;
+    _hold = false;
+    start();
+    return count;
+}
+
+int SteamiRadio::devices(String* out, int max, const char* prefix) {
+    update();
+    if (prefix == nullptr) {
+        prefix = "";
+    }
+    const uint32_t now = millis();
+    const Device* found[MAX_DEVICES];
+    int n = 0;
+    for (const Device& d : _table) {
+        if (d.used && now - d.ticks <= _maxAge) {
+            found[n++] = &d;
+        }
+    }
+    // Strongest first; the same signal keeps the order in which they were first heard.
+    for (int i = 1; i < n; i++) {
+        const Device* d = found[i];
+        int j = i - 1;
+        while (j >= 0 && (found[j]->rssi < d->rssi ||
+                          (found[j]->rssi == d->rssi && found[j]->order > d->order))) {
+            found[j + 1] = found[j];
+            j--;
+        }
+        found[j + 1] = d;
+    }
+    const size_t prefixLength = strlen(prefix);
+    int written = 0;
+    for (int i = 0; i < n && written < max; i++) {
+        const char* label = found[i]->named ? found[i]->name : found[i]->address;
+        if (strncmp(label, prefix, prefixLength) == 0) {
+            out[written++] = String(label);
+        }
+    }
+    return written;
+}
+
+const SteamiRadio::Device* SteamiRadio::find(const char* name) {
+    update();
+    if (name == nullptr) {
+        return nullptr;
+    }
+    const Device* best = nullptr;
+    for (const Device& d : _table) {
+        if (d.used && matches(name, d.name, d.named, d.address) &&
+            (best == nullptr || static_cast<int32_t>(d.ticks - best->ticks) > 0)) {
+            best = &d;
+        }
+    }
+    if (best == nullptr || millis() - best->ticks > _maxAge) {
+        return nullptr;
+    }
+    return best;
+}
+
+bool SteamiRadio::heard(const char* name) {
+    return find(name) != nullptr;
+}
+
+int SteamiRadio::rssi(const char* name) {
+    const Device* d = find(name);
+    return d == nullptr ? 0 : d->rssi;
+}
+
+bool SteamiRadio::hasValue(const char* name) {
+    const Device* d = find(name);
+    int v;
+    return d != nullptr && d->hasData && steami_radio::decodeInteger(d->data, d->dataLength, v);
+}
+
+int SteamiRadio::value(const char* name) {
+    const Device* d = find(name);
+    int v = 0;
+    if (d == nullptr || !d->hasData || !steami_radio::decodeInteger(d->data, d->dataLength, v)) {
+        return 0;
+    }
+    return v;
+}
+
+bool SteamiRadio::hasText(const char* name) {
+    const Device* d = find(name);
+    char text[FRAME_MAX];
+    return d != nullptr && d->hasData &&
+           steami_radio::decodeText(d->data, d->dataLength, text, sizeof(text));
+}
+
+String SteamiRadio::text(const char* name) {
+    const Device* d = find(name);
+    char text[FRAME_MAX];
+    if (d == nullptr || !d->hasData ||
+        !steami_radio::decodeText(d->data, d->dataLength, text, sizeof(text))) {
+        return String("");
+    }
+    return String(text);
+}
+
+bool SteamiRadio::received(const char* name) {
+    update();
+    if (name == nullptr) {
+        return false;
+    }
+    bool fresh = false;
+    for (Device& d : _table) {
+        if (d.used && d.fresh && matches(name, d.name, d.named, d.address)) {
+            d.fresh = false;
+            fresh = true;
+        }
+    }
+    return fresh;
+}
+
+void SteamiRadio::end() {
+    if (_status != SteamiStatus::OK) {
+        return;
+    }
+    _hold = true;
+    halt();
+    BLE.setEventHandler(BLEDiscovered, nullptr);
+    if (active == this) {
+        active = nullptr;
+    }
+    _frameLength = 0;
+    _listening = false;
+    clearTable();
+    _hold = false;
+    _status = SteamiStatus::NOT_STARTED;
+}
+
+// ----------------------------------------------------------------------------
+// Background
+// ----------------------------------------------------------------------------
+
+void SteamiRadio::update() {
+    if (_status != SteamiStatus::OK) {
+        return;
+    }
+    BLE.poll();
+    if (_hold || !_armed || static_cast<int32_t>(millis() - _due) < 0) {
+        return;
+    }
+    _armed = false;
+    switch (_phase) {
+        case Phase::ADVERTISING:
+            if (_listening) {
+                quiet();
+                listenPhase();
+            }
+            break;
+        case Phase::LISTENING:
+            BLE.stopScan();
+            _phase = Phase::IDLE;
+            start();
+            break;
+        case Phase::IDLE:
+            start();  // a start the stack refused
+            break;
+    }
+}
+
+bool SteamiRadio::send() {
+    // BLEAdvertisingData keeps the address of the frame, not a copy: _frame stays in the object.
+    _advertisingData.setRawData(_frame, _frameLength);
+    BLE.setAdvertisingData(_advertisingData);
+    BLE.setConnectable(false);
+    BLE.setAdvertisingInterval(static_cast<uint16_t>(_intervalMs * 8u / 5u));  // 0.625 ms steps
+    return BLE.advertise() == 1;
+}
+
+void SteamiRadio::quiet() {
+    BLE.stopAdvertise();
+    _phase = Phase::IDLE;
+}
+
+void SteamiRadio::start() {
+    // From idle, start what the sketch asks for: advertise (with a switch to listening when it
+    // listens too), or listen.
+    if (_phase != Phase::IDLE || _hold || _status != SteamiStatus::OK) {
+        return;
+    }
+    if (_frameLength > 0) {
+        if (!send()) {
+            // A stopScan() the stack refused leaves the scan running, and every advertisement
+            // refused: stop it again before the next try.
+            BLE.stopScan();
+            arm(RETRY_MS);
+            return;
+        }
+        _phase = Phase::ADVERTISING;
+        if (_listening) {
+            arm(ADVERTISE_MS > _intervalMs ? ADVERTISE_MS : _intervalMs);
+        } else {
+            _armed = false;
+        }
+    } else if (_listening) {
+        listenPhase();
+    } else {
+        _armed = false;
+    }
+}
+
+void SteamiRadio::listenPhase() {
+    _phase = Phase::LISTENING;
+    if (BLE.scan(true) != 1) {
+        BLE.stopScan();  // GAP marks the scan as running before the stack answers
+        _phase = Phase::IDLE;
+        arm(RETRY_MS);
+        return;
+    }
+    arm(LISTEN_MS + jitter());
+}
+
+void SteamiRadio::arm(uint32_t ms) {
+    _due = millis() + ms;
+    _armed = true;
+}
+
+void SteamiRadio::halt() {
+    // Stop advertising or scanning now.
+    _armed = false;
+    if (_phase == Phase::ADVERTISING) {
+        BLE.stopAdvertise();
+    } else if (_phase == Phase::LISTENING) {
+        BLE.stopScan();
+    }
+    _phase = Phase::IDLE;
+}
+
+uint8_t SteamiRadio::jitter() {
+#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
+    if (jitterForTests != nullptr) {
+        return jitterForTests();
+    }
+#endif
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return static_cast<uint8_t>(seed & 0x7F);  // 0 to 127 ms
+}
+
+void SteamiRadio::onDiscovered(BLEDevice device) {
+    if (active == nullptr) {
+        return;
+    }
+    uint8_t adv[2 * FRAME_MAX];
+    const int length = device.advertisementData(adv, sizeof(adv));
+    const String address = device.address();
+    active->heardFrame(address.c_str(), device.rssi(), adv, length);
+}
+
+void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, int length) {
+    char key[18];
+    snprintf(key, sizeof(key), "%s", address);
+    for (char* c = key; *c != '\0'; c++) {
+        *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
+    }
+    if (strcmp(key, _address) == 0) {
+        return;  // the board itself
+    }
+    char name[NAME_SIZE];
+    bool hasName;
+    const uint8_t* data;
+    int dataLength;
+    steami_radio::parseFields(adv, length, name, sizeof(name), hasName, data, dataLength);
+    const uint32_t now = millis();
+    Device* device = nullptr;
+    Device* freeSlot = nullptr;
+    for (Device& d : _table) {
+        if (d.used && strcmp(d.address, key) == 0) {
+            device = &d;
+            break;
+        }
+        if (!d.used && freeSlot == nullptr) {
+            freeSlot = &d;
+        }
+    }
+    if (device == nullptr) {
+        if (freeSlot == nullptr) {
+            forgetOne(now);
+            for (Device& d : _table) {
+                if (!d.used) {
+                    freeSlot = &d;
+                    break;
+                }
+            }
+        }
+        device = freeSlot;
+        *device = Device{};
+        device->used = true;
+        device->order = _order++;
+        snprintf(device->address, sizeof(device->address), "%s", key);
+    }
+    if (hasName) {
+        // An empty name field: the device is listed by its address, as with MicroPython.
+        snprintf(device->name, sizeof(device->name), "%s", name);
+        device->named = name[0] != '\0';
+    }
+    // STM32duinoBLE joins a scan response to its advertisement: the data is the first field 0xFF.
+    if (data == nullptr || dataLength < 0) {
+        device->hasData = false;
+        device->dataLength = 0;
+    } else {
+        device->hasData = true;
+        const int kept = dataLength <= static_cast<int>(sizeof(device->data)) ? dataLength : 0;
+        memcpy(device->data, data, kept);
+        device->dataLength = static_cast<uint8_t>(kept);
+    }
+    device->rssi = static_cast<int8_t>(rssi);
+    device->ticks = now;
+    device->fresh = true;
+}
+
+void SteamiRadio::forgetOne(uint32_t now) {
+    // Drop the device heard first, an unnamed one when there is one.
+    Device* oldest = nullptr;
+    for (Device& d : _table) {
+        if (!d.used) {
+            continue;
+        }
+        if (oldest == nullptr || (!d.named && oldest->named) ||
+            (d.named == oldest->named && now - d.ticks > now - oldest->ticks)) {
+            oldest = &d;
+        }
+    }
+    if (oldest != nullptr) {
+        oldest->used = false;
+    }
+}
+
+void SteamiRadio::clearTable() {
+    for (Device& d : _table) {
+        d = Device{};
+    }
+}
+
+#endif  // __has_include(<STM32duinoBLE.h>)

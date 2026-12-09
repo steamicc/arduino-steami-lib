@@ -5,7 +5,8 @@
 The output follows the Arduino Library Manager layout: a root
 library.properties, a flat src/ and examples grouped by component.
 
-The umbrella header STeaMi.h includes every driver header. Its text is
+The umbrella header STeaMi.h includes every driver header, except those of
+OUTSIDE_UMBRELLA (SteamiRadio.h, which brings STM32duinoBLE in). Its text is
 generated from the driver headers, and a copy is versioned in
 lib/steami/src/STeaMi.h so that PlatformIO finds it in the repository. The
 build fails when that copy differs from the generated text; the write mode
@@ -33,6 +34,12 @@ EXCLUDED_DRIVERS = frozenset()
 EXAMPLES_ONLY = ("ble",)
 
 UMBRELLA = "STeaMi.h"
+
+# Headers the umbrella header leaves out: they include a third-party library
+# that would be linked into every sketch including STeaMi.h. SteamiRadio.h
+# includes STM32duinoBLE (about 40 KB of flash and 2 KB of RAM, even unused):
+# a sketch with the radio includes it by name.
+OUTSIDE_UMBRELLA = frozenset({"SteamiRadio.h"})
 
 # Directory holding only the versioned umbrella header (src/STeaMi.h): it is
 # neither a driver of the package nor included by the umbrella header.
@@ -108,8 +115,15 @@ def _copy_sources(sources: list[Path], out_dir: Path) -> None:
 
 
 def umbrella_text(file_names: list[str]) -> str:
-    """The text of STeaMi.h: one #include per driver header, *_const.h excepted."""
-    headers = sorted(n for n in file_names if n.endswith(".h") and not n.endswith("_const.h"))
+    """The text of STeaMi.h: one #include per driver header.
+
+    The *_const.h headers and those of OUTSIDE_UMBRELLA are left out.
+    """
+    headers = sorted(
+        n
+        for n in file_names
+        if n.endswith(".h") and not n.endswith("_const.h") and n not in OUTSIDE_UMBRELLA
+    )
     lines = [
         "// SPDX-License-Identifier: GPL-3.0-or-later",
         "#pragma once",
