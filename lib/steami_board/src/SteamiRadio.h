@@ -6,7 +6,7 @@
 // into the sketch. STeaMi.h does not include it, so the sketches without the radio do not link
 // STM32duinoBLE (about 40 KB of flash and 2 KB of RAM, even unused).
 #include <Arduino.h>
-#include <STM32duinoBLE.h>
+#include <STM32duinoBLE.h>  // Library Manager: STM32duinoBLE
 #include <math.h>
 #include <stdint.h>
 
@@ -28,9 +28,10 @@
 /// both advertises and listens, SteamiRadio alternates: it advertises for max(300 ms, interval),
 /// then listens for 300 ms plus 0 to 127 ms (so that two boards started together drift apart),
 /// about 0.6 s per cycle: a value takes up to a cycle to reach another board. The switches and the
-/// frames heard run in update(), which every method calls: call update() in loop() too, at least
-/// every few milliseconds, and avoid long delay() calls, during which the radio neither switches
-/// nor hears. No method blocks, except scan().
+/// frames heard run in update(), which advertise(), listen(), scan(), devices(), heard(), rssi(),
+/// hasValue(), value(), hasText(), text() and received() call first: call update() in loop() too,
+/// at least every few milliseconds, and avoid long delay() calls, during which the radio neither
+/// switches nor hears. No method blocks, except scan().
 ///
 /// Creating it touches no hardware; begin(), or the first method that needs the radio, starts
 /// STM32duinoBLE. Without the BLE HCI Layer wireless stack (E10), the methods do nothing.
@@ -38,7 +39,8 @@
 /// SteamiRadio or the BLE object, not both, and one SteamiRadio object.
 class SteamiRadio {
    public:
-    static constexpr uint8_t MAX_DEVICES = 16;    ///< devices kept, the oldest leaves first
+    static constexpr uint8_t MAX_DEVICES =
+        16;  ///< devices kept: an unnamed one leaves first, else the oldest
     static constexpr uint8_t NAME_SIZE = 30;      ///< longest name (29 bytes) and its NUL
     static constexpr uint8_t FRAME_MAX = 31;      ///< legacy advertising payload
     static constexpr uint16_t INTERVAL_MS = 100;  ///< default time between two advertisements
@@ -71,9 +73,10 @@ class SteamiRadio {
     bool advertise(const String& name) { return advertise(name.c_str()); }
 
     /// Advertises name() (or `name`) and an integer: size 2 is an int16 (-32768 to 32767), size 1
-    /// an int8 (-128 to 127); a float is rounded. False, and nothing changes on the air, when the
-    /// value does not fit, the size is not 1 or 2, or the frame passes 31 bytes (a name of 25
-    /// bytes at most). Does not block. The same frame again changes nothing.
+    /// an int8 (-128 to 127); a float is rounded half to even, as round() of MicroPython. False,
+    /// and nothing changes on the air, when the value does not fit, the size is not 1 or 2, or the
+    /// frame passes 31 bytes (a name of 25 bytes at most). Does not block. The same frame again
+    /// changes nothing.
     template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
     bool advertise(T value, uint8_t size = 2) {
         return advertise(static_cast<const char*>(nullptr), value, size);
@@ -101,7 +104,7 @@ class SteamiRadio {
     }
 
     /// Time between two advertisements, 20 to 10240 ms (default 100 ms). False out of range.
-    bool setInterval(uint16_t ms = INTERVAL_MS);
+    bool setInterval(uint32_t ms = INTERVAL_MS);
 
     /// Stops advertising; listening goes on.
     void stopAdvertising();
@@ -158,8 +161,9 @@ class SteamiRadio {
     /// begin() takes it again.
     void end();
 
-    /// Reads the frames heard and switches between advertising and listening. Every method calls
-    /// it; call it in loop() too, at least every few milliseconds.
+    /// Reads the frames heard and switches between advertising and listening. advertise(),
+    /// listen(), scan(), devices(), heard(), rssi(), hasValue(), value(), hasText(), text() and
+    /// received() call it first; call it in loop() too, at least every few milliseconds.
     void update();
 
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
@@ -194,7 +198,7 @@ class SteamiRadio {
             if (!std::isfinite(d) || d <= -1e9 || d >= 1e9) {
                 return false;  // NaN, infinite or far out of range
             }
-            out = llround(d);
+            out = llrint(d);  // half to even (default rounding mode), as round() in Python
         } else {
             out = static_cast<long long>(value);
         }
@@ -229,6 +233,7 @@ class SteamiRadio {
     uint8_t _frame[FRAME_MAX] = {};
     uint8_t _frameLength = 0;  // 0: nothing to advertise
     char _address[18] = {};    // own address, lower case: its frames are ignored
+    char _name[12] = {};       // name(): "STeaMi-" and the last two bytes of the address
     BLEAdvertisingData _advertisingData;
     Device _table[MAX_DEVICES] = {};
 };

@@ -617,7 +617,9 @@ the `STeaMi` package depends on and `platformio.ini` declares.
 
 `STeaMi.h` does not include `SteamiRadio.h`: STM32duinoBLE costs about 40 KB
 of flash and 2 KB of RAM to every sketch that links it, even unused. A sketch
-with the radio includes the header by name:
+with the radio includes the header by name. With PlatformIO, the libraries are
+archived and a sketch without the radio does not link STM32duinoBLE, unless
+`lib_archive = no`: then it is linked anyway.
 
 ```cpp
 #include <STeaMi.h>
@@ -649,7 +651,7 @@ NUL to 3 bytes). 31 bytes at most.
 | `explicit SteamiRadio(SteamiBoard& board = Steami)` | Touches no hardware. |
 | `bool begin()` | Starts STM32duinoBLE. `false`, with one `E10` message, without the wireless stack; the other methods then do nothing. Optional: the methods call it on first use. `isAvailable()`, `status()`, `error()` and `chip()` (`"STM32WB55"`) as in the function classes. |
 | `String name()` | `"STeaMi-"` and the last two bytes of the address (`"STeaMi-37DE"`), `""` without radio. |
-| `bool advertise(value, uint8_t size = 2)` | Advertises `name()` and an integer until `stopAdvertising()`: `size` 2 is an int16 (-32768 to 32767), 1 an int8 (-128 to 127); a float is rounded. `false`, and nothing changes on the air, when it does not fit. The same frame again changes nothing. |
+| `bool advertise(value, uint8_t size = 2)` | Advertises `name()` and an integer until `stopAdvertising()`: `size` 2 is an int16 (-32768 to 32767), 1 an int8 (-128 to 127); a float is rounded half to even, as `round()` of MicroPython (2.5 gives 2). `false`, and nothing changes on the air, when it does not fit. The same frame again changes nothing. |
 | `bool advertise(name, value, uint8_t size = 2)` | Same with another name (25 bytes at most). |
 | `bool advertise(name, text)` | A name and a text: 26 bytes of UTF-8 minus the length of the name (15 with `name()`). |
 | `bool advertise()` / `advertise(name)` | The name alone. |
@@ -664,7 +666,7 @@ NUL to 3 bytes). 31 bytes at most.
 | `bool hasText(name)` / `String text(name)` | Whether its last frame carries a text, and that text (`""` otherwise). |
 | `bool received(name)` | `true` once per new frame of `name`, as `SteamiButtons::wasPressed()`. |
 | `void setMaxAge(uint32_t ms = 3000)` | Age after which a silent board is forgotten. |
-| `void update()` | Reads the frames heard and switches between advertising and listening. Every method calls it. |
+| `void update()` | Reads the frames heard and switches between advertising and listening. `advertise()`, `listen()`, `scan()`, `devices()`, `heard()`, `rssi()`, `hasValue()`, `value()`, `hasText()`, `text()` and `received()` call it first; `begin()`, `name()`, `setInterval()`, `stopAdvertising()`, `setMaxAge()` and `end()` do not. |
 | `void end()` | Stops advertising and listening and forgets the devices. The radio stays started. |
 
 * **Alternation.** The BLE HCI Layer stack refuses to advertise during a scan,
@@ -677,7 +679,8 @@ NUL to 3 bytes). 31 bytes at most.
   `loop()`, at least every few milliseconds, and wait with `millis()` rather
   than a long `delay()`, during which the radio neither switches nor hears.
 * **Table.** 16 devices at most: a new one replaces an unnamed one, or else
-  the one heard first. The board never hears itself. Two boards with the same
+  the one heard first. An empty name field leaves a device unnamed: it is
+  listed by its address. The board never hears itself. Two boards with the same
   name: `rssi()` and `value()` read the one heard last.
 * **One object.** `SteamiRadio` takes the `BLEDiscovered` handler and drives
   advertising and scanning: a sketch uses `SteamiRadio` or the `BLE` object,

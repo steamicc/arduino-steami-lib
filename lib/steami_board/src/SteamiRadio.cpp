@@ -180,7 +180,8 @@ void parseFields(const uint8_t* adv, int length, char* name, size_t nameSize, bo
         }
         const int fieldLength = end - (i + 2);
         if (kind == AD_NAME || kind == AD_SHORT_NAME) {
-            // As MicroPython: a name that is not UTF-8 is no name; the last name field counts.
+            // As MicroPython: a name that is not UTF-8 is no name; the last name field counts. An
+            // empty name is reported (hasName, name "") and leaves the device unnamed.
             if (validUtf8(adv + i + 2, fieldLength) &&
                 static_cast<size_t>(fieldLength) < nameSize) {
                 memcpy(name, adv + i + 2, fieldLength);
@@ -260,6 +261,12 @@ bool SteamiRadio::begin() {
     if (seed == 0) {
         seed = 0x5EA7u;
     }
+    // "xx:xx:xx:xx:xx:xx": the last two bytes are at 12-13 and 15-16.
+    snprintf(_name, sizeof(_name), "STeaMi-%c%c%c%c",
+             toupper(static_cast<unsigned char>(_address[12])),
+             toupper(static_cast<unsigned char>(_address[13])),
+             toupper(static_cast<unsigned char>(_address[15])),
+             toupper(static_cast<unsigned char>(_address[16])));
     active = this;
     BLE.setEventHandler(BLEDiscovered, onDiscovered);
     _status = SteamiStatus::OK;
@@ -281,13 +288,7 @@ String SteamiRadio::name() {
     if (!begin()) {
         return String("");
     }
-    // "xx:xx:xx:xx:xx:xx": the last two bytes are at 12-13 and 15-16.
-    char out[12];
-    snprintf(out, sizeof(out), "STeaMi-%c%c%c%c", toupper(static_cast<unsigned char>(_address[12])),
-             toupper(static_cast<unsigned char>(_address[13])),
-             toupper(static_cast<unsigned char>(_address[15])),
-             toupper(static_cast<unsigned char>(_address[16])));
-    return String(out);
+    return String(_name);
 }
 
 // ----------------------------------------------------------------------------
@@ -301,14 +302,8 @@ bool SteamiRadio::advertiseFrame(const char* name, Kind kind, long long value, u
     }
     update();
     uint8_t frame[FRAME_MAX];
-    int length;
-    if (name == nullptr) {
-        const String own = this->name();
-        length =
-            steami_radio::buildFrame(frame, own.c_str(), static_cast<int>(kind), value, size, text);
-    } else {
-        length = steami_radio::buildFrame(frame, name, static_cast<int>(kind), value, size, text);
-    }
+    const int length = steami_radio::buildFrame(frame, name == nullptr ? _name : name,
+                                                static_cast<int>(kind), value, size, text);
     if (length == 0) {
         return false;
     }
@@ -330,11 +325,11 @@ bool SteamiRadio::advertiseFrame(const char* name, Kind kind, long long value, u
     return true;
 }
 
-bool SteamiRadio::setInterval(uint16_t ms) {
+bool SteamiRadio::setInterval(uint32_t ms) {
     if (ms < INTERVAL_MIN_MS || ms > INTERVAL_MAX_MS) {
         return false;
     }
-    _intervalMs = ms;
+    _intervalMs = static_cast<uint16_t>(ms);
     if (_phase == Phase::ADVERTISING && !send()) {
         _phase = Phase::IDLE;
         arm(RETRY_MS);
@@ -394,6 +389,8 @@ int SteamiRadio::scan(uint32_t durationMs) {
             delay(1);
         }
         BLE.poll();
+        BLE.stopScan();
+        BLE.poll();
         const uint32_t now = millis();
         for (Device& d : _table) {
             if (d.used) {
@@ -401,8 +398,9 @@ int SteamiRadio::scan(uint32_t durationMs) {
                 count++;
             }
         }
+    } else {
+        BLE.stopScan();  // GAP marks the scan as running before the stack answers
     }
-    BLE.stopScan();
     _phase = Phase::IDLE;
     _hold = false;
     start();
@@ -588,6 +586,9 @@ void SteamiRadio::start() {
     }
     if (_frameLength > 0) {
         if (!send()) {
+            // A stopScan() the stack refused leaves the scan running, and every advertisement
+            // refused: stop it again before the next try.
+            BLE.stopScan();
             arm(RETRY_MS);
             return;
         }
@@ -696,8 +697,9 @@ void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, 
         snprintf(device->address, sizeof(device->address), "%s", key);
     }
     if (hasName) {
+        // An empty name field: the device is listed by its address, as with MicroPython.
         snprintf(device->name, sizeof(device->name), "%s", name);
-        device->named = true;
+        device->named = name[0] != '\0';
     }
     // STM32duinoBLE joins a scan response to its advertisement: the data is the first field 0xFF.
     if (data == nullptr || dataLength < 0) {

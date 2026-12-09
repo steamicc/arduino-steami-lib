@@ -903,6 +903,134 @@ void test_end_before_begin_does_nothing(void) {
     TEST_ASSERT_FALSE(BLE.started);
 }
 
+// --------------------------------------------------
+// Review of the pull request (#522)
+// --------------------------------------------------
+
+void test_float_value_is_rounded_half_to_even(void) {
+    // round() of MicroPython: 2.5 -> 2, 3.5 -> 4, -0.5 -> 0, 22.5 -> 22.
+    SteamiRadio radio(board);
+    radio.advertise("T", 2.5);
+    assertFrame(scenarioFrame("T", int16le(2)));
+    radio.advertise("T", 3.5);
+    assertFrame(scenarioFrame("T", int16le(4)));
+    radio.advertise("T", -0.5, 1);
+    assertFrame(scenarioFrame("T", int8(0)));
+    radio.advertise("T", 22.5f);
+    assertFrame(scenarioFrame("T", int16le(22)));
+    radio.advertise("T", -2.5);
+    assertFrame(scenarioFrame("T", int16le(-2)));
+}
+
+void test_set_interval_does_not_truncate(void) {
+    SteamiRadio radio(board);
+    radio.advertise("A", 1);
+    TEST_ASSERT_FALSE(radio.setInterval(65536UL + 100UL));
+    TEST_ASSERT_EQUAL(160, BLE.advertisedUnits);
+    TEST_ASSERT_TRUE(radio.setInterval(10240UL));
+    TEST_ASSERT_EQUAL(16384, BLE.advertisedUnits);
+}
+
+void test_empty_name_field_lists_the_address(void) {
+    SteamiRadio radio(board);
+    radio.listen();
+    const Bytes one{0x01, 0x00};
+    BLE.hear(OTHER, -60, frame("", &one));
+    const std::vector<std::string> names = list(radio);
+    TEST_ASSERT_EQUAL(1, (int)names.size());
+    TEST_ASSERT_EQUAL_STRING("c0:01:02:03:04:05", names[0].c_str());
+    TEST_ASSERT_FALSE(radio.heard(""));
+    TEST_ASSERT_EQUAL(1, radio.value("c0:01:02:03:04:05"));
+}
+
+void test_scan_stops_before_counting(void) {
+    SteamiRadio radio(board);
+    radio.scan(100);
+    // The last calls: the scan of scan(), then its stop.
+    TEST_ASSERT_EQUAL_STRING("stopScan", BLE.calls.back().what.c_str());
+    TEST_ASSERT_EQUAL(1, BLE.count("stopScan"));
+}
+
+void test_refused_advertisement_stops_the_scan_again(void) {
+    // A stopScan() the stack refused would leave the scan running: start() stops it again.
+    SteamiRadio radio(board);
+    radio.advertise("A", 1);
+    radio.listen();
+    advance(radio, 300);
+    TEST_ASSERT_TRUE(BLE.scanning);
+    const int stops = BLE.count("stopScan");
+    BLE.failNext = true;
+    advance(radio, 300);  // stopScan(), then a refused advertisement
+    TEST_ASSERT_EQUAL(stops + 2, BLE.count("stopScan"));
+    advance(radio, 50);
+    TEST_ASSERT_TRUE(BLE.advertising);
+}
+
+void test_alternation_and_ageing_across_the_millis_overflow(void) {
+    millisClock() = 0xFFFFFFFFu - 1000u;
+    SteamiRadio radio(board);
+    radio.advertise("A", 1);
+    radio.listen();
+    const Bytes one{0x01, 0x00};
+    advance(radio, 300);
+    TEST_ASSERT_TRUE(BLE.scanning);
+    BLE.hear(OTHER, -60, frame("B", &one));
+    radio.update();
+    for (int i = 0; i < 4; i++) {
+        advance(radio, 600);  // crosses 0xFFFFFFFF
+    }
+    TEST_ASSERT_TRUE(millisClock() < 0x80000000u);
+    TEST_ASSERT_EQUAL(0, BLE.refused);
+    TEST_ASSERT_EQUAL(5, advertiseStarts());
+    TEST_ASSERT_TRUE(radio.heard("B"));  // heard 2400 ms ago
+    advance(radio, 600);
+    TEST_ASSERT_TRUE(radio.heard("B"));  // 3000 ms
+    advance(radio, 1);
+    TEST_ASSERT_FALSE(radio.heard("B"));
+    TEST_ASSERT_EQUAL(0, (int)list(radio).size());
+}
+
+void test_reads_without_radio_do_nothing(void) {
+    SteamiBoard local(Wire, SteamiBoardPins::steami());
+    local.setLogger(capture);
+    BLE.failBegin = true;
+    SteamiRadio radio(local);
+    TEST_ASSERT_FALSE(radio.begin());
+    radio.update();
+    TEST_ASSERT_EQUAL(0, (int)list(radio).size());
+    TEST_ASSERT_FALSE(radio.received("A"));
+    TEST_ASSERT_FALSE(radio.heard("A"));
+    TEST_ASSERT_EQUAL(0, radio.rssi("A"));
+    TEST_ASSERT_FALSE(radio.hasValue("A"));
+    TEST_ASSERT_EQUAL(0, radio.value("A"));
+    TEST_ASSERT_FALSE(radio.hasText("A"));
+    TEST_ASSERT_EQUAL_STRING("", radio.text("A").c_str());
+    TEST_ASSERT_EQUAL(0, (int)BLE.calls.size());
+}
+
+void test_stop_advertising_during_a_pending_retry(void) {
+    SteamiRadio radio(board);
+    BLE.failNext = true;
+    radio.advertise("A", 1);
+    TEST_ASSERT_FALSE(BLE.advertising);
+    radio.stopAdvertising();
+    advance(radio, 200);
+    TEST_ASSERT_FALSE(BLE.advertising);
+    TEST_ASSERT_FALSE(BLE.scanning);
+    TEST_ASSERT_EQUAL(1, advertiseStarts());
+}
+
+void test_listen_false_during_a_pending_retry(void) {
+    SteamiRadio radio(board);
+    BLE.failNext = true;
+    radio.listen();
+    TEST_ASSERT_FALSE(BLE.scanning);
+    radio.listen(false);
+    advance(radio, 200);
+    TEST_ASSERT_FALSE(BLE.scanning);
+    TEST_ASSERT_EQUAL(1, BLE.count("scan"));
+}
+
 int main(int /* argc */, char** /* argv */) {
     UNITY_BEGIN();
     RUN_TEST(test_creating_touches_no_hardware);
@@ -957,5 +1085,14 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_scan_after_stop_leaves_the_radio_quiet);
     RUN_TEST(test_end_stops_everything_and_frees_the_handler);
     RUN_TEST(test_end_before_begin_does_nothing);
+    RUN_TEST(test_float_value_is_rounded_half_to_even);
+    RUN_TEST(test_set_interval_does_not_truncate);
+    RUN_TEST(test_empty_name_field_lists_the_address);
+    RUN_TEST(test_scan_stops_before_counting);
+    RUN_TEST(test_refused_advertisement_stops_the_scan_again);
+    RUN_TEST(test_alternation_and_ageing_across_the_millis_overflow);
+    RUN_TEST(test_reads_without_radio_do_nothing);
+    RUN_TEST(test_stop_advertising_during_a_pending_retry);
+    RUN_TEST(test_listen_false_during_a_pending_retry);
     return UNITY_END();
 }
