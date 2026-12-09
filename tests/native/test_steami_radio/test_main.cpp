@@ -32,6 +32,9 @@ constexpr const char* kE10 =
     "Layer wireless stack: https://steamicc.github.io/steami-tools/"
     "webusb-wireless-stack/index.html (E10)";
 
+// Unique ID of a V1c, its name with MicroPython: STeaMi-2C72 (MAC 02:07:53:e0:2c:72).
+const uint8_t kUid[12] = {0x1c, 0x00, 0x2c, 0x00, 0x15, 0x50, 0x30, 0x4e, 0x43, 0x35, 0x37, 0x20};
+
 const std::string OTHER = "c0:01:02:03:04:05";
 const std::string THIRD = "c0:01:02:03:04:06";
 
@@ -132,6 +135,7 @@ void setUp(void) {
     BLE.reset();
     SteamiRadio::resetForTests();
     SteamiRadio::jitterForTests = noJitter;
+    memcpy(SteamiRadio::uidForTests, kUid, sizeof(kUid));
     millisClock() = 1000;
     clockHook() = nullptr;
     lines.clear();
@@ -201,10 +205,24 @@ void test_begin_without_the_wireless_stack_reports_e10_once(void) {
     TEST_ASSERT_EQUAL(1, (int)lines.size());
 }
 
-void test_name_ends_with_the_last_two_bytes_of_the_address(void) {
+void test_name_comes_from_the_unique_id_as_in_micropython(void) {
     SteamiRadio radio(board);
-    TEST_ASSERT_EQUAL_STRING("STeaMi-37DE", radio.name().c_str());
+    TEST_ASSERT_EQUAL_STRING("STeaMi-2C72", radio.name().c_str());
     TEST_ASSERT_TRUE(BLE.started);
+    char name[12];
+    steami_radio::nameFromUid(kUid, name, sizeof(name));
+    TEST_ASSERT_EQUAL_STRING("STeaMi-2C72", name);
+    // u[0] << 2 keeps its low byte: 0xFF gives 0xFE.
+    const uint8_t high[12] = {0xFF, 0, 0x0A};
+    steami_radio::nameFromUid(high, name, sizeof(name));
+    TEST_ASSERT_EQUAL_STRING("STeaMi-0AFE", name);
+}
+
+void test_name_does_not_follow_the_random_address(void) {
+    // STM32duinoBLE draws a random static address at each start: the name stays.
+    BLE.mac = "d1:22:33:44:ce:d3";
+    SteamiRadio radio(board);
+    TEST_ASSERT_EQUAL_STRING("STeaMi-2C72", radio.name().c_str());
 }
 
 // --------------------------------------------------
@@ -241,15 +259,15 @@ void test_frame_without_value_is_the_name_alone(void) {
               "Beacon_M1",
               11));
     TEST_ASSERT_TRUE(radio.advertise());
-    assertFrame(text("\x0c\x09STeaMi-37DE"));
+    assertFrame(text("\x0c\x09STeaMi-2C72"));
 }
 
 void test_default_name_is_name(void) {
     SteamiRadio radio(board);
     TEST_ASSERT_TRUE(radio.advertise(2137));
-    assertFrame(scenarioFrame("STeaMi-37DE", int16le(2137)));
+    assertFrame(scenarioFrame("STeaMi-2C72", int16le(2137)));
     TEST_ASSERT_TRUE(radio.advertise(radio.name(), 5));
-    assertFrame(scenarioFrame("STeaMi-37DE", int16le(5)));
+    assertFrame(scenarioFrame("STeaMi-2C72", int16le(5)));
 }
 
 void test_float_value_is_rounded(void) {
@@ -705,9 +723,9 @@ void test_own_frames_are_not_listed(void) {
     SteamiRadio radio(board);
     radio.listen();
     const Bytes one{0x01, 0x00};
-    BLE.hear(BLE.mac, -20, frame("STeaMi-37DE", &one));
+    BLE.hear(BLE.mac, -20, frame("STeaMi-2C72", &one));
     TEST_ASSERT_EQUAL(0, (int)list(radio).size());
-    TEST_ASSERT_FALSE(radio.received("STeaMi-37DE"));
+    TEST_ASSERT_FALSE(radio.received("STeaMi-2C72"));
 }
 
 void test_later_frame_keeps_the_name_and_reads_its_own_value(void) {
@@ -1036,7 +1054,8 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_creating_touches_no_hardware);
     RUN_TEST(test_begin_starts_the_radio_once);
     RUN_TEST(test_begin_without_the_wireless_stack_reports_e10_once);
-    RUN_TEST(test_name_ends_with_the_last_two_bytes_of_the_address);
+    RUN_TEST(test_name_comes_from_the_unique_id_as_in_micropython);
+    RUN_TEST(test_name_does_not_follow_the_random_address);
     RUN_TEST(test_int16_frame_is_the_scenario_frame);
     RUN_TEST(test_int8_frame_is_the_relay_frame);
     RUN_TEST(test_frame_without_value_is_the_name_alone);

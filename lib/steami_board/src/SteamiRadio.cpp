@@ -89,6 +89,7 @@ bool matches(const char* name, const char* deviceName, bool named, const char* a
 
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
 uint8_t (*SteamiRadio::jitterForTests)() = nullptr;
+uint8_t SteamiRadio::uidForTests[12] = {};
 
 void SteamiRadio::resetForTests() {
     active = nullptr;
@@ -211,6 +212,12 @@ bool decodeInteger(const uint8_t* data, int length, int& value) {
     return false;
 }
 
+void nameFromUid(const uint8_t* uid, char* out, size_t size) {
+    const unsigned a = uid[2];
+    const unsigned b = ((static_cast<unsigned>(uid[0]) << 2) | 2u) & 0xFFu;
+    snprintf(out, size, "STeaMi-%02X%02X", a, b);
+}
+
 bool decodeText(const uint8_t* data, int length, char* text, size_t textSize) {
     if (length < TEXT_MIN || data[0] != TEXT_MARKER) {
         return false;
@@ -261,12 +268,15 @@ bool SteamiRadio::begin() {
     if (seed == 0) {
         seed = 0x5EA7u;
     }
-    // "xx:xx:xx:xx:xx:xx": the last two bytes are at 12-13 and 15-16.
-    snprintf(_name, sizeof(_name), "STeaMi-%c%c%c%c",
-             toupper(static_cast<unsigned char>(_address[12])),
-             toupper(static_cast<unsigned char>(_address[13])),
-             toupper(static_cast<unsigned char>(_address[15])),
-             toupper(static_cast<unsigned char>(_address[16])));
+    // The name comes from the unique ID of the chip, as in MicroPython, not from the random
+    // address STM32duinoBLE draws at each start.
+    uint8_t uid[12];
+#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
+    memcpy(uid, uidForTests, sizeof(uid));
+#else
+    memcpy(uid, reinterpret_cast<const void*>(UID_BASE), sizeof(uid));
+#endif
+    steami_radio::nameFromUid(uid, _name, sizeof(_name));
     active = this;
     BLE.setEventHandler(BLEDiscovered, onDiscovered);
     _status = SteamiStatus::OK;

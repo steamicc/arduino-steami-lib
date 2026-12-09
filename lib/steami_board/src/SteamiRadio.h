@@ -61,8 +61,11 @@ class SteamiRadio {
     /// "STM32WB55" when the radio runs, "" otherwise.
     const char* chip() const { return isAvailable() ? "STM32WB55" : ""; }
 
-    /// Default name: "STeaMi-" and the last two bytes of the address ("STeaMi-37DE"), "" without
-    /// radio.
+    /// Default name: "STeaMi-" and two bytes of the MAC address MicroPython derives from the
+    /// 96-bit unique ID of the chip ("STeaMi-2C72"), "" without radio. Stable from one start to the
+    /// next, and equal to steami.Radio.name() of MicroPython on the same board. The Bluetooth
+    /// address on the air is not that one: STM32duinoBLE draws a random static address at each
+    /// start (it only serves to ignore the board's own frames and to list unnamed devices).
     String name();
 
     // --- Sending ---
@@ -171,6 +174,8 @@ class SteamiRadio {
     static uint8_t (*jitterForTests)();
     /// Host tests only: forgets that STM32duinoBLE was started, as after a reset of the board.
     static void resetForTests();
+    /// Host tests only: the 12 bytes of the unique ID that name() reads at UID_BASE on the board.
+    static uint8_t uidForTests[12];
 #endif
 
    private:
@@ -257,5 +262,10 @@ bool decodeInteger(const uint8_t* data, int length, int& value);
 /// Text of a manufacturer data: 0x02, then UTF-8 padded with NUL, 3 bytes at least. False when it
 /// is not a text or not valid UTF-8.
 bool decodeText(const uint8_t* data, int length, char* text, size_t textSize);
+
+/// name() of a board from the 12 bytes of its unique ID (UID_BASE): "STeaMi-" and bytes 4 and 5
+/// of mp_hal_generate_laa_mac() of MicroPython (ports/stm32/mphalport.c, MP_HAL_MAC_BDADDR),
+/// u[2] and ((u[0] << 2) | 2) & 0xFF, in upper-case hex. `out` holds 12 bytes at least.
+void nameFromUid(const uint8_t* uid, char* out, size_t size);
 
 }  // namespace steami_radio
