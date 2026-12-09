@@ -54,37 +54,36 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`Accelerometer`](examples/Accelerometer/) | Print the ISM330DL acceleration in g five times per second, with its norm and the shake flag. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#accelerometer) |
 | [`Gyroscope`](examples/Gyroscope/) | Print the ISM330DL angular speed in degrees per second five times per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gyroscope) |
 | [`Buttons`](examples/Buttons/) | Print each press and release of the seven buttons (A, B, MENU and the D-PAD). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#buttons) |
-| [`Microphone`](examples/Microphone/) | Print the IMP34DT05 sound level in dB SPL five times per second, with the peak and the dominant frequency. | — |
+| [`Microphone`](examples/Microphone/) | Print the IMP34DT05 sound level in dB SPL five times per second, with the peak and the dominant frequency. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#microphone) |
 | [`Magnetometer`](examples/Magnetometer/) | Print the LIS2MDL magnetic field in microtesla twice per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#magnetometer) |
 | [`Compass`](examples/Compass/) | Print the LIS2MDL heading and direction twice per second, board flat and screen up. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#compass) |
 | [`Light`](examples/Light/) | Print the APDS-9960 light level twice per second (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#light) |
 | [`Color`](examples/Color/) | Print the colour measured by the APDS-9960 twice per second (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#color) |
-| [`Proximity`](examples/Proximity/) | Print the VL53L1X proximity (255 minus the distance in mm, higher when closer) five times per second and say when something is near (every release). | — |
+| [`Proximity`](examples/Proximity/) | Print the VL53L1X proximity (255 minus the distance in mm, higher when closer) five times per second and say when something is near (every release). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#proximity) |
 | [`Gesture`](examples/Gesture/) | Print each hand gesture seen by the APDS-9960 (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gesture) |
 | [`Drawing`](examples/Drawing/) | Draw the primitives gallery of `SteamiDisplay` on the screen: arcs, accented text, rectangles, a disc, a triangle and a line. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#drawing) |
-| [`ScreenHelloWorld`](examples/ScreenHelloWorld/) | The smallest screen example: a title, a counter going up once a second with its label, and two lines below. | — |
+| [`ScreenHelloWorld`](examples/ScreenHelloWorld/) | The smallest screen example: a title, a counter going up once a second with its label, and two lines below. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenhelloworld) |
 | [`ScreenTemperature`](examples/ScreenTemperature/) | Show the temperature on the screen (mockup 01 of the tutorials). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screentemperature) |
 | [`ScreenBattery`](examples/ScreenBattery/) | Show the battery charge, a bar and the voltage on the screen (mockup 02). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenbattery) |
 | [`ScreenComfort`](examples/ScreenComfort/) | Show temperature and humidity side by side, with a comfort verdict (mockup 03). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screencomfort) |
 | [`ScreenGauge`](examples/ScreenGauge/) | Show the VL53L1X distance on a round gauge (mockup 04). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screengauge) |
-| [`ScreenSoundLevel`](examples/ScreenSoundLevel/) | A sound level meter: the microphone level on a round gauge from 30 to 100 dB SPL. | — |
+| [`ScreenSoundLevel`](examples/ScreenSoundLevel/) | A sound level meter: the microphone level on a round gauge from 30 to 100 dB SPL. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screensoundlevel) |
 | [`ScreenCompass`](examples/ScreenCompass/) | Show a compass rose with its needle (mockup 07). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screencompass) |
 | [`ScreenWatch`](examples/ScreenWatch/) | Show an analog watch (mockup 09). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenwatch) |
 | [`ScreenFaces`](examples/ScreenFaces/) | Show a smiley whose mood follows the distance in front of the board; button A shows the six faces (mockup 08). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenfaces) |
 | [`ScreenGraph`](examples/ScreenGraph/) | Show a graph of the last 20 readings of a sensor (mockup 05). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screengraph) |
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenmenu) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
-| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | — |
-| [`DewPoint`](examples/DewPoint/) | Print the relative humidity and the dew point once per second. | — |
-| [`CompassCalibration`](examples/CompassCalibration/) | Calibrate the compass on a press on A and save the calibration in the board config, so that it stays after a reset (B calibrates without saving). Modifies the board. | — |
-| [`Orientation`](examples/Orientation/) | Print the face or the edge of the board that points down (`SCREEN_UP`, `TOP_EDGE_DOWN`...) each time it changes. | — |
-| [`FreeFall`](examples/FreeFall/) | Beep and count each free fall of the board with `isFalling()`. | — |
-| [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | — |
-| [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | — |
-| [`Radio`](examples/Radio/) | Advertise a counter over BLE and print the STeaMi boards heard nearby, strongest signal first, with their counter and signal strength. Run it on two boards or more (MicroPython boards running `radio.py` too). | — |
+| [`Pads`](examples/Pads/) | Read the crocodile pad P24 and drive P28 with `SteamiPad`: an LED on P28 lights while P24 is grounded, and the buzzer beeps once (100 ms) each time the contact is made. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#pads) |
+| [`DewPoint`](examples/DewPoint/) | Print the relative humidity and the dew point once per second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#dewpoint) |
+| [`CompassCalibration`](examples/CompassCalibration/) | Calibrate the compass on a press on A and save the calibration in the board config, so that it stays after a reset (B calibrates without saving). Modifies the board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#compasscalibration) |
+| [`Orientation`](examples/Orientation/) | Print the face or the edge of the board that points down (`SCREEN_UP`, `TOP_EDGE_DOWN`...) each time it changes. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#orientation) |
+| [`FreeFall`](examples/FreeFall/) | Beep and count each free fall of the board with `isFalling()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#freefall) |
+| [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#usbfile) |
+| [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#led) |
+| [`Radio`](examples/Radio/) | Advertise a counter over BLE and print the STeaMi boards heard nearby, strongest signal first, with their counter and signal strength. Run it on two boards or more (MicroPython boards running `radio.py` too). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#radio) |
 
-Each example but `Pads`, `Led`, `Radio`, `DewPoint`, `CompassCalibration`, `Orientation`, `FreeFall`, `UsbFile`, `Microphone`, `Proximity`, `ScreenSoundLevel` and `ScreenHelloWorld` (their wiki
-pages are not written yet) is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
+Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
 ### Building an example
 
