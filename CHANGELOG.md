@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.70.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.69.1...v0.70.0) (2026-12-09)
+
+
+### Features
+
+* **board:** Read back the screen with SteamiDisplayBackend::pixelAt(). ([#527](https://github.com/steamicc/arduino-steami-lib/issues/527)) ([1f2d931](https://github.com/steamicc/arduino-steami-lib/commit/1f2d931c973c64c17ef56bc7d9a135804d07d289)), closes [#526](https://github.com/steamicc/arduino-steami-lib/issues/526)
+
 ## [0.69.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.69.0...v0.69.1) (2026-12-09)
 
 
