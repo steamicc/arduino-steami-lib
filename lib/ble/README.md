@@ -4,6 +4,11 @@ Bluetooth Low Energy examples for the STeaMi board (STM32WB55). This folder
 is not a driver: it only holds example sketches built on the
 [STM32duinoBLE](https://github.com/stm32duino/STM32duinoBLE) library.
 
+To send a name and a value from board to board in a few lines, with the
+frame of the BLE scenarios, use `SteamiRadio` of the board layer
+([`steami_board`](../steami_board/README.md#the-ble-radio), example
+[`Radio`](../steami_board/examples/Radio/)).
+
 ## Dependency
 
 * **Arduino IDE**: install **STM32duinoBLE** from the Library Manager

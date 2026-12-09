@@ -34,6 +34,7 @@ SteamiProximity	KEYWORD1
 SteamiLed	KEYWORD1
 SteamiPad	KEYWORD1
 SteamiUsbFile	KEYWORD1
+SteamiRadio	KEYWORD1
 SteamiButtons	KEYWORD1
 SteamiMicrophone	KEYWORD1
 SteamiVector	KEYWORD1
@@ -200,6 +201,19 @@ volume	KEYWORD2
 frequency	KEYWORD2
 readInto	KEYWORD2
 isLoud	KEYWORD2
+advertise	KEYWORD2
+setInterval	KEYWORD2
+stopAdvertising	KEYWORD2
+listen	KEYWORD2
+scan	KEYWORD2
+devices	KEYWORD2
+heard	KEYWORD2
+rssi	KEYWORD2
+hasValue	KEYWORD2
+hasText	KEYWORD2
+received	KEYWORD2
+setMaxAge	KEYWORD2
+update	KEYWORD2
 
 #######################################
 # Constants (LITERAL1)

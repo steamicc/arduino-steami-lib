@@ -17,7 +17,10 @@ In the Boards Manager, install the STM32 MCU based boards package, then select
 
 ## Usage
 
-`#include <STeaMi.h>` brings every class of the library.
+`#include <STeaMi.h>` brings every class of the library but `SteamiRadio`, the
+BLE radio between boards. A sketch with the radio adds
+`#include <SteamiRadio.h>`, which brings STM32duinoBLE in (about 40 KB of
+flash, which the other sketches do not pay).
 
 The function classes (`SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`,
 `SteamiDistance`, …) find the sensor of the board release by themselves (V1a,
