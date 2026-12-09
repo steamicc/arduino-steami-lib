@@ -90,6 +90,19 @@ void test_ssd1327_i2c_pixel_odd_x_sets_low_nibble(void) {
     TEST_ASSERT_TRUE(found0F);
 }
 
+void test_ssd1327_pixel_reads_back_the_level(void) {
+    display->fill(0);
+    display->pixel(0, 0, 0xF);
+    display->pixel(1, 0, 0x7);
+    display->pixel(127, 127, 0x3);
+    TEST_ASSERT_EQUAL_UINT8(0xF, display->pixel(0, 0));
+    TEST_ASSERT_EQUAL_UINT8(0x7, display->pixel(1, 0));
+    TEST_ASSERT_EQUAL_UINT8(0x3, display->pixel(127, 127));
+    TEST_ASSERT_EQUAL_UINT8(0x0, display->pixel(2, 0));
+    TEST_ASSERT_EQUAL_UINT8(0x0, display->pixel(128, 0));  // off the panel
+    TEST_ASSERT_EQUAL_UINT8(0x0, display->pixel(0, 128));
+}
+
 void test_ssd1327_i2c_fill_rect_fills_correct_pixels(void) {
     display->fill(0);
     Wire.clearWrites();
@@ -220,6 +233,7 @@ int main() {
     RUN_TEST(test_ssd1327_i2c_fill_sets_correct_nibbles);
     RUN_TEST(test_ssd1327_i2c_pixel_even_x_sets_high_nibble);
     RUN_TEST(test_ssd1327_i2c_pixel_odd_x_sets_low_nibble);
+    RUN_TEST(test_ssd1327_pixel_reads_back_the_level);
     RUN_TEST(test_ssd1327_i2c_fill_rect_fills_correct_pixels);
     RUN_TEST(test_ssd1327_i2c_contrast_sends_correct_cmd);
     RUN_TEST(test_ssd1327_i2c_invert_sends_correct_mode);

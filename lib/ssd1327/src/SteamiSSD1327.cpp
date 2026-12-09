@@ -165,6 +165,14 @@ void SSD1327::fill(uint8_t color) {
     memset(_buffer, byte, _buffSize);
 }
 
+uint8_t SSD1327::pixel(uint8_t x, uint8_t y) const {
+    if (_buffer == nullptr || x >= _width || y >= _height) {
+        return 0;
+    }
+    const uint8_t b = _buffer[(x / 2) + (y * (_width / 2))];
+    return (x % 2 == 0) ? static_cast<uint8_t>(b >> 4) : static_cast<uint8_t>(b & 0x0F);
+}
+
 void SSD1327::pixel(uint8_t x, uint8_t y, uint8_t color) {
     size_t index = (x / 2) + (y * (_width / 2));
     if (x % 2 == 0) {

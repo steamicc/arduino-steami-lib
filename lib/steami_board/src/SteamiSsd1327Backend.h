@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "SteamiDisplayBackend.h"
+#include "SteamiRgb.h"
 
 /// The 128x128 16-grey OLED of the V1a and V1b. Converts every RGB565 colour to a grey level 0..15
 /// and leaves the drawing to the layer; the driver keeps the 8 KB frame buffer that its constructor
@@ -29,6 +30,13 @@ class SteamiSsd1327Backend final : public SteamiDisplayBackend {
     void show() override { _oled.show(); }
     void pixel(int16_t x, int16_t y, uint16_t rgb565) override {
         _oled.pixel(static_cast<uint8_t>(x), static_cast<uint8_t>(y), gray(rgb565));
+    }
+    uint16_t pixelAt(int16_t x, int16_t y) const override {
+        if (x < 0 || y < 0 || x >= 128 || y >= 128) {
+            return 0;
+        }
+        return SteamiRgb::gray(_oled.pixel(static_cast<uint8_t>(x), static_cast<uint8_t>(y)))
+            .rgb565();
     }
     void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t rgb565) override {
         _oled.fillRect(static_cast<uint8_t>(x), static_cast<uint8_t>(y), static_cast<uint8_t>(w),

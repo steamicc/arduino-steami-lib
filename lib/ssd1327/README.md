@@ -146,6 +146,7 @@ Colors are 4-bit grayscale values: `0` = black, `15` = white.
 |--------|-------------|
 | `void fill(uint8_t color)` | Fill the entire framebuffer with a single grayscale value. |
 | `void pixel(uint8_t x, uint8_t y, uint8_t color)` | Set a single pixel. Out-of-range coordinates are ignored. |
+| `uint8_t pixel(uint8_t x, uint8_t y) const` | Read the grey level (0 to 15) of a pixel from the frame buffer (`0` when out of range). |
 | `void line(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2, uint8_t color)` | Draw a line using Bresenham's algorithm. |
 | `void fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t color)` | Fill a rectangle, clipped to the framebuffer boundaries. |
 | `void scroll(int16_t dx, int16_t dy)` | Scroll the framebuffer by `dx` pixels horizontally and `dy` pixels vertically. Empty areas are filled with black. |
