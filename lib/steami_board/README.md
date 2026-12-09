@@ -650,7 +650,7 @@ NUL to 3 bytes). 31 bytes at most.
 |--------|-------------|
 | `explicit SteamiRadio(SteamiBoard& board = Steami)` | Touches no hardware. |
 | `bool begin()` | Starts STM32duinoBLE. `false`, with one `E10` message, without the wireless stack; the other methods then do nothing. Optional: the methods call it on first use. `isAvailable()`, `status()`, `error()` and `chip()` (`"STM32WB55"`) as in the function classes. |
-| `String name()` | `"STeaMi-"` and the last two bytes of the address (`"STeaMi-37DE"`), `""` without radio. |
+| `String name()` | `"STeaMi-"` and two bytes of the MAC address MicroPython derives from the unique ID of the chip (`"STeaMi-2C72"`), `""` without radio. The same on every start, and the same name as `steami.Radio.name()` on that board. |
 | `bool advertise(value, uint8_t size = 2)` | Advertises `name()` and an integer until `stopAdvertising()`: `size` 2 is an int16 (-32768 to 32767), 1 an int8 (-128 to 127); a float is rounded half to even, as `round()` of MicroPython (2.5 gives 2). `false`, and nothing changes on the air, when it does not fit. The same frame again changes nothing. |
 | `bool advertise(name, value, uint8_t size = 2)` | Same with another name (25 bytes at most). |
 | `bool advertise(name, text)` | A name and a text: 26 bytes of UTF-8 minus the length of the name (15 with `name()`). |
@@ -682,6 +682,11 @@ NUL to 3 bytes). 31 bytes at most.
   the one heard first. An empty name field leaves a device unnamed: it is
   listed by its address. The board never hears itself. Two boards with the same
   name: `rssi()` and `value()` read the one heard last.
+* **Name and address.** The name is stable; the Bluetooth address changes at
+  each start: STM32duinoBLE advertises with a random static address drawn by
+  `BLE.begin()`. The address only serves to ignore the board's own frames and
+  to list the devices without a name, so a board without a name shows up under
+  a new address after a reset.
 * **One object.** `SteamiRadio` takes the `BLEDiscovered` handler and drives
   advertising and scanning: a sketch uses `SteamiRadio` or the `BLE` object,
   not both, and one `SteamiRadio`.
