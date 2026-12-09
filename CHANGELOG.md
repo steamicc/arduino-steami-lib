@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.69.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.69.0...v0.69.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **board:** Derive the SteamiRadio name from the chip unique ID. ([#524](https://github.com/steamicc/arduino-steami-lib/issues/524)) ([3e63aca](https://github.com/steamicc/arduino-steami-lib/commit/3e63aca73b716375af8a60187629f77c14d5c8d0)), closes [#523](https://github.com/steamicc/arduino-steami-lib/issues/523)
+
 # [0.69.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.5...v0.69.0) (2026-12-09)
 
 
