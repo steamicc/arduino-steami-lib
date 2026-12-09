@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.69.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.5...v0.69.0) (2026-12-09)
+
+
+### Features
+
+* **board:** Add SteamiRadio, BLE advertising between boards. ([#522](https://github.com/steamicc/arduino-steami-lib/issues/522)) ([f19e38d](https://github.com/steamicc/arduino-steami-lib/commit/f19e38dc55508e7ccfd33c787345239586de247a)), closes [#521](https://github.com/steamicc/arduino-steami-lib/issues/521) [#521](https://github.com/steamicc/arduino-steami-lib/issues/521)
+
 ## [0.68.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.68.4...v0.68.5) (2026-12-07)
 
 
