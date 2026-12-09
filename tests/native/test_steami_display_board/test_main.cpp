@@ -360,6 +360,31 @@ static void test_ssd1327_converts_colours_to_grey(void) {
     TEST_ASSERT_EQUAL_HEX8(0x06, frame[kOledFrame - 1]);
 }
 
+static void test_gc9a01_backend_reads_pixels_back(void) {
+    SteamiGc9a01Backend tft;
+    TEST_ASSERT_TRUE(tft.begin());
+    tft.fill(0);
+    tft.pixel(10, 20, 0xF800);
+    tft.pixel(239, 239, 0x1234);
+    TEST_ASSERT_EQUAL_HEX16(0xF800, tft.pixelAt(10, 20));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, tft.pixelAt(239, 239));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, tft.pixelAt(11, 20));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, tft.pixelAt(240, 0));  // off the panel
+}
+
+static void test_ssd1327_backend_reads_grey_back(void) {
+    SteamiSsd1327Backend oled;
+    TEST_ASSERT_TRUE(oled.begin());
+    oled.fill(0);
+    oled.pixel(3, 4, STEAMI_WHITE.rgb565());
+    oled.pixel(5, 4, SteamiRgb::gray(7).rgb565());
+    // What the OLED shows: the grey level, as the RGB565 of SteamiRgb::gray().
+    TEST_ASSERT_EQUAL_HEX16(SteamiRgb::gray(15).rgb565(), oled.pixelAt(3, 4));
+    TEST_ASSERT_EQUAL_HEX16(SteamiRgb::gray(7).rgb565(), oled.pixelAt(5, 4));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, oled.pixelAt(4, 4));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, oled.pixelAt(128, 0));  // off the panel
+}
+
 static void test_ssd1327_colour_cache_follows_every_colour(void) {
     SteamiSsd1327Backend oled;
     TEST_ASSERT_TRUE(oled.begin());
@@ -817,6 +842,8 @@ int main(int, char**) {
     RUN_TEST(test_ssd1327_backend_begin);
     RUN_TEST(test_ssd1327_converts_colours_to_grey);
     RUN_TEST(test_ssd1327_colour_cache_follows_every_colour);
+    RUN_TEST(test_gc9a01_backend_reads_pixels_back);
+    RUN_TEST(test_ssd1327_backend_reads_grey_back);
     RUN_TEST(test_ssd1327_controls_forward);
     RUN_TEST(test_ssd1327_frame_matches_the_grey_gallery);
     RUN_TEST(test_ssd1327_clipping_cases_stay_in_the_buffer);

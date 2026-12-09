@@ -900,7 +900,7 @@ right, `y` down. On the OLED a colour becomes its grey level.
 | `void rotate(bool upsideDown)` | Turn the picture by 180 degrees. |
 | `void invert(bool on)` | Invert the panel. |
 | `void powerOn()` / `void powerOff()` | Switch the panel on or off. |
-| `SteamiDisplayBackend* backend()` | The backend of the board, built but not begun; `nullptr` without one. |
+| `SteamiDisplayBackend* backend()` | The backend of the board, built but not begun; `nullptr` without one. Its `pixelAt(x, y)` reads back what the screen shows, in RGB565 (a grey level of the OLED as `SteamiRgb::gray(level)`), for screen captures. |
 
 Since this release, `text()` is 16 px tall at scale 1 on the V1c, and stacked lines use `textHeight()`.
 

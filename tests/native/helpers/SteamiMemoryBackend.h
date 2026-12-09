@@ -76,6 +76,10 @@ class SteamiMemoryBackend final : public SteamiDisplayBackend {
         }
     }
 
+    uint16_t pixelAt(int16_t x, int16_t y) const override {
+        return (x < 0 || y < 0 || x >= _w || y >= _h) ? 0 : at(x, y);
+    }
+
     void rotate(bool upsideDown) override { _upsideDown = upsideDown; }
     void invert(bool on) override { _inverted = on; }
     void powerOn() override { _poweredOn = true; }

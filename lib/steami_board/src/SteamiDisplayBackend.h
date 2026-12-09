@@ -19,6 +19,9 @@ class SteamiDisplayBackend {
     virtual void fill(uint16_t rgb565) = 0;
     virtual void show() = 0;
     virtual void pixel(int16_t x, int16_t y, uint16_t rgb565) = 0;  // already clipped
+    /// What the panel shows at (x, y) after show(), in RGB565: the stored colour, or the grey
+    /// level of a grey panel as SteamiRgb::gray(level). 0 off the panel. For screen captures.
+    virtual uint16_t pixelAt(int16_t x, int16_t y) const = 0;
     virtual void fillRect(int16_t x, int16_t y, int16_t w, int16_t h,
                           uint16_t rgb565) = 0;  // already clipped
     virtual void rotate(bool upsideDown) = 0;

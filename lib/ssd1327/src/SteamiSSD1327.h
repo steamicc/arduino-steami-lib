@@ -21,6 +21,8 @@ class SSD1327 {
     void show();
     void fill(uint8_t color);
     void pixel(uint8_t x, uint8_t y, uint8_t color);
+    // Grey level 0..15 of a pixel of the frame buffer, 0 off the panel.
+    uint8_t pixel(uint8_t x, uint8_t y) const;
     void fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t color);
     void line(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2, uint8_t color);
     void scroll(int16_t dx, int16_t dy);
