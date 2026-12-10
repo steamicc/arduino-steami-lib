@@ -82,6 +82,8 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`UsbFile`](examples/UsbFile/) | Log the temperature to `TEMP.CSV`, the file of the STeaMi USB drive, every 5 seconds for one minute. Modifies the board: it replaces the content of that file. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#usbfile) |
 | [`Led`](examples/Led/) | Light the RGB LED in red, green, then blue, then make the blue blink with `toggle()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#led) |
 | [`Radio`](examples/Radio/) | Advertise a counter over BLE and print the STeaMi boards heard nearby, strongest signal first, with their counter and signal strength. Run it on two boards or more (MicroPython boards running `radio.py` too). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#radio) |
+| [`RadioMessages`](examples/RadioMessages/) | Send messages between boards over BLE: the radio name and an activity icon on the screen, button A sends `("ping", n)`, each message received is printed with its sender and the last one is shown on the screen. Run it on two boards or more (MicroPython boards running `radio_messages.py` too). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#radiomessages) |
+| [`Crypto`](examples/Crypto/) | Encrypt a sentence with a Caesar shift of 3 and decrypt it, generate an 8-bit RSA key pair, encrypt `saucisse` and decrypt it: printed on the serial monitor, shown page by page on the screen (A). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#crypto) |
 
 Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board).
 
@@ -702,6 +704,123 @@ NUL to 3 bytes). 31 bytes at most.
 | `value(name)`: int, text or `None` | `hasValue(name)` / `value(name)`, `hasText(name)` / `text(name)` |
 | `received(name)`, `set_max_age(ms)`, `end()` | `received(name)`, `setMaxAge(ms)`, `end()` |
 | timers in the background | `update()` in `loop()` |
+
+#### Messages and groups
+
+`SteamiRadio` also sends texts and named values, up to 128 bytes of UTF-8, as
+the radio of the micro:bit does, with groups. It is the twin of the messages of
+`steami.Radio` in micropython-steami-lib: the boards of the two languages read
+each other. The example `RadioMessages` sends `("ping", n)` on A and prints what
+it receives.
+
+```cpp
+#include <STeaMi.h>
+#include <SteamiRadio.h>
+
+SteamiRadio radio;
+
+void setup() {
+    radio.setGroup(1);                // 0 to 255, 0 by default
+    radio.listen();
+}
+
+void loop() {
+    radio.update();
+    radio.send("hello");              // a text
+    radio.sendValue("temp", 21.5);    // an int, a float or a text, with a name
+    SteamiRadioMessage m;
+    while (radio.receive(m)) {        // kind, name, value, sender
+        Serial.println(m.sender + " " + m.name + " " + m.value);
+    }
+}
+```
+
+| Method | Does |
+|--------|------|
+| `void setGroup(uint8_t group)` | Group of the messages sent and received, 0 to 255 (0 by default); only the messages of the same group are kept. |
+| `bool send(text)` | Sends a text of 128 bytes at most, and blocks until it is out. `false`, and nothing is sent, when it is too long or not UTF-8, or without radio. |
+| `bool sendValue(name, value)` | Sends a name and an int, a float or a text; the name, a NUL byte and the value as text take 128 bytes at most. `false` as `send()`. |
+| `bool receive(SteamiRadioMessage& m)` | Takes the oldest message heard into `m` and returns `true`, or returns `false` when there is none. Needs `listen()`. |
+| `void showActivity(SteamiScreen& screen, bool on = true)` | Draws a radio icon in a band at the top of `screen` while a message goes out or comes in (off by default). The screen must outlive its use. |
+
+`SteamiRadioMessage` has four fields: `kind` is 0 for a text (`name` is `""` and
+`value` the text), 1 for an int, 2 for a float, 3 for a text with a name;
+`value` is always the text of the body (`"42"`, `"3.5"`, `"ok"`: a number comes
+as text, convert it with `toInt()` or `toFloat()`); `sender` is `"XXXX"`, the end
+of the `name()` of the sender. `sendValue(name, 'c')` sends the number 99, as
+`'c'` is an integer in C++: send `"c"` for a text.
+
+The queue keeps 8 messages in arrival order: beyond, the oldest is lost. A
+message heard twice (same sender and number) is kept once for 10 s. `value()`
+ignores the frames of messages, and `receive()` ignores the frames of
+`advertise()`: a sketch can use both.
+
+**Durations.** A message goes out in frames of 22 bytes of body at most, each
+held 200 ms and sent in 3 rounds: about 0.6 s per frame, so 0.6 s for a short
+message and about 3.6 s for 128 bytes (6 frames). Below 200 ms per frame nothing
+gets through (measured). **A board hears nothing while it sends**: listening
+stops during `send()` and resumes after. Two boards that send at the same time
+do not hear each other, so `send()` first listens before talking: it waits
+until no other board (any group) has sent a message frame for 300 ms, for 3 s at
+most, then sends anyway. A board can therefore answer a message at once: the
+answer waits for the sender to finish. Frames of `advertise()` never delay a
+send.
+
+**Frame.** A message is one manufacturer data field (AD type 0xFF), with no
+name, of 7 to 28 bytes, the same as in MicroPython:
+
+| Byte | Field |
+|------|-------|
+| 0 | marker `0x03` (a frame of `advertise()` never starts with it) |
+| 1 | group |
+| 2-3 | sender, the last two bytes of the address, little-endian |
+| 4 | message number, 8 bits, random at start |
+| 5 | `index << 4 \| total`, total 1 to 15, index 0 to total-1 |
+| 6 | type: 0 text, 1 int, 2 float, 3 text with a name |
+| 7-28 | part of the body, 22 bytes at most |
+
+The body is the text for type 0. For types 1 to 3 it is the name, a `0x00` byte,
+then the value as text. The body is cut into bytes before the UTF-8 decoding: an
+accented letter can fall across two frames.
+
+**Cost.** `SteamiRadio` brings STM32duinoBLE into the sketch. The `Radio`
+example grew from 76 136 to 89 248 bytes of flash and from 7 904 to 9 476 bytes
+of RAM with the messages. `RadioMessages`, with the screen, takes 128 276 bytes
+of flash and 10 688 of RAM.
+
+### Caesar and RSA
+
+`SteamiCrypto.h` (included by `STeaMi.h`) has the Caesar and RSA blocks of the
+kit's block editor as functions, with the same results as the Python helpers of
+the blocks: a board running this code and a board running the blocks read each
+other's messages. The example `Crypto` encrypts a sentence with a shift of 3,
+generates an 8-bit key pair, encrypts `saucisse` and decrypts it.
+
+```cpp
+String secret = steamiCaesar("Hello STeaMi", 3, true);   // "Khoor VWhdPl"
+String clear = steamiCaesar(secret, 3, false);
+
+uint64_t pub[2];   // {n, e}
+uint64_t priv[2];  // {n, d}
+steamiRsaGenerateKeys(8, pub, priv);
+String cipher = steamiRsaCipher("saucisse", pub);   // numbers separated by spaces
+String back = steamiRsaDecipher(cipher, priv);      // "saucisse"
+```
+
+| Function | Does |
+|----------|------|
+| `String steamiCaesar(text, int shift, bool encrypt)` | Moves each ASCII letter by `shift` places (encrypt) or by `-shift` (decrypt), the case kept. Digits, punctuation, spaces and accents stay as they are: only the 26 ASCII letters move, as with `str.isalpha()` of MicroPython. The shift is taken modulo 26. |
+| `bool steamiRsaGenerateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2])` | Draws two primes of `bits` bits (8 to 32) and writes the public key `{n, e}` and the private key `{n, d}`. `false` outside 8 to 32. |
+| `String steamiRsaCipher(message, const uint64_t key[2])` | The code of each character to the power of the exponent modulo `n`, in decimal, separated by a space. |
+| `String steamiRsaDecipher(cipher, const uint64_t key[2])` | The message of a cipher made by `steamiRsaCipher()` or by the block. |
+| `bool steamiKeyFromText(text, uint64_t key[2])` | Reads a key printed as `(n, e)`, as `key_from_text` of micropython-steami-lib. `false` for anything else. |
+
+The keys are toy keys: the random numbers come from a simple generator, as in
+the blocks, and a key of 8 to 32 bits is broken in no time. This is for learning
+how RSA works, not for keeping a secret. Where the block raises an error
+(a character whose code is at least `n`, a text that is not UTF-8, a number that
+is not made of digits), the function gives an empty `String`, because a sketch
+has no exception. A message cannot hold the character of code 0.
 
 ### Heading convention
 
