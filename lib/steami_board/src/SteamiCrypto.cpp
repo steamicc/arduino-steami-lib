@@ -3,12 +3,30 @@
 #include "SteamiCrypto.h"
 
 #include <Arduino.h>
-#include <stdio.h>
 #include <string.h>
 
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
 uint32_t (*steamiCryptoRandomForTests)() = nullptr;
 #endif
+
+namespace steami_crypto {
+
+size_t formatU64(uint64_t value, char out[U64_TEXT_MAX]) {
+    // By hand: the printf of newlib-nano on the board has no %llu.
+    char reversed[U64_TEXT_MAX];
+    size_t count = 0;
+    do {
+        reversed[count++] = static_cast<char>('0' + value % 10);
+        value /= 10;
+    } while (value != 0);
+    for (size_t i = 0; i < count; i++) {
+        out[i] = reversed[count - 1 - i];
+    }
+    out[count] = '\0';
+    return count;
+}
+
+}  // namespace steami_crypto
 
 namespace {
 
@@ -322,9 +340,8 @@ String steamiRsaCipher(const String& message, const uint64_t key[2]) {
         if (!nextCodePoint(s, cp) || cp >= n) {
             return String();
         }
-        char number[24];
-        snprintf(number, sizeof(number), "%llu",
-                 static_cast<unsigned long long>(powMod(cp, key[1], n)));
+        char number[steami_crypto::U64_TEXT_MAX];
+        steami_crypto::formatU64(powMod(cp, key[1], n), number);
         if (!first) {
             out += ' ';
         }

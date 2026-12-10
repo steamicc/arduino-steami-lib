@@ -53,6 +53,28 @@ void test_caesar_extreme_shifts(void) {
     TEST_ASSERT_EQUAL_STRING("x", steamiCaesar("a", INT32_MAX, true).c_str());
 }
 
+// ---- the decimal formatter (the board's printf has no %llu) ----
+
+void test_format_u64_edges(void) {
+    char out[steami_crypto::U64_TEXT_MAX];
+    const struct {
+        uint64_t value;
+        const char* text;
+    } cases[] = {{0, "0"},
+                 {9, "9"},
+                 {10, "10"},
+                 {99, "99"},
+                 {100, "100"},
+                 {4294967295ULL, "4294967295"},
+                 {4294967296ULL, "4294967296"},
+                 {10000000000000000000ULL, "10000000000000000000"},
+                 {18446744073709551615ULL, "18446744073709551615"}};
+    for (const auto& c : cases) {
+        TEST_ASSERT_EQUAL_size_t(strlen(c.text), steami_crypto::formatU64(c.value, out));
+        TEST_ASSERT_EQUAL_STRING(c.text, out);
+    }
+}
+
 // ---- RSA with fixed keys ----
 
 void test_rsa_keys_are_consistent(void) {
@@ -146,6 +168,12 @@ void test_generated_key_of_8_bits(void) {
         TEST_ASSERT_TRUE(cipher.length() > 0);
         TEST_ASSERT_EQUAL_STRING("saucisse", steamiRsaDecipher(cipher, priv).c_str());
     }
+}
+
+void test_rsa_cipher_of_saucisse_8_bits_is_digits(void) {
+    const uint64_t pub[2] = {60491, 65537};
+    TEST_ASSERT_EQUAL_STRING("26143 49563 52113 50893 43116 26143 26143 59747",
+                             steamiRsaCipher("saucisse", pub).c_str());
 }
 
 void test_generated_keys_of_every_size_round_trip(void) {
@@ -274,9 +302,14 @@ void test_key_from_text_extremes(void) {
 void test_key_round_trips_through_its_text(void) {
     uint64_t pub[2] = {0, 0}, priv[2] = {0, 0};
     TEST_ASSERT_TRUE(steamiRsaGenerateKeys(16, pub, priv));
-    char text[64];
-    snprintf(text, sizeof(text), "(%llu, %llu)", static_cast<unsigned long long>(pub[0]),
-             static_cast<unsigned long long>(pub[1]));
+    char n[steami_crypto::U64_TEXT_MAX], e[steami_crypto::U64_TEXT_MAX];
+    steami_crypto::formatU64(pub[0], n);
+    steami_crypto::formatU64(pub[1], e);
+    String text = "(";
+    text += n;
+    text += ", ";
+    text += e;
+    text += ")";
     uint64_t back[2] = {0, 0};
     TEST_ASSERT_TRUE(steamiKeyFromText(text, back));
     TEST_ASSERT_EQUAL_UINT64(pub[0], back[0]);
@@ -294,6 +327,7 @@ int main() {
     RUN_TEST(test_caesar_known_values);
     RUN_TEST(test_caesar_decrypt_undoes_encrypt);
     RUN_TEST(test_caesar_extreme_shifts);
+    RUN_TEST(test_format_u64_edges);
     RUN_TEST(test_rsa_keys_are_consistent);
     RUN_TEST(test_rsa_cipher_vectors);
     RUN_TEST(test_rsa_decipher_vectors);
@@ -302,6 +336,7 @@ int main() {
     RUN_TEST(test_rsa_invalid_utf8_and_nul);
     RUN_TEST(test_rsa_empty_and_blanks);
     RUN_TEST(test_rsa_number_too_big_for_64_bits);
+    RUN_TEST(test_rsa_cipher_of_saucisse_8_bits_is_digits);
     RUN_TEST(test_generated_key_of_8_bits);
     RUN_TEST(test_generated_keys_of_every_size_round_trip);
     RUN_TEST(test_generate_keys_refuses_other_sizes);

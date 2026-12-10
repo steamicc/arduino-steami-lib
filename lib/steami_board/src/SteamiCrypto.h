@@ -35,7 +35,18 @@
 // surrogates (0xD800 to 0xDFFF) is written as the three bytes MicroPython's chr() gives it.
 
 #include <WString.h>
+#include <stddef.h>
 #include <stdint.h>
+
+namespace steami_crypto {
+
+constexpr size_t U64_TEXT_MAX = 21;  // 20 digits of 2^64 - 1 and the NUL
+
+/// The decimal text of value in out, NUL-terminated; returns its length. Written by hand: the
+/// printf of the board (newlib-nano) has no %llu and prints "lu".
+size_t formatU64(uint64_t value, char out[U64_TEXT_MAX]);
+
+}  // namespace steami_crypto
 
 /// The text of the Caesar block: each ASCII letter of text moved by shift places in the
 /// alphabet (encrypt = true, "ENCODE") or by -shift places (encrypt = false, "DECODE").
