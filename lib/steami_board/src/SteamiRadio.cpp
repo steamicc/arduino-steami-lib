@@ -10,6 +10,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace {
@@ -27,6 +28,16 @@ constexpr int TEXT_MIN = 3;
 constexpr uint32_t ADVERTISE_MS = 300;
 constexpr uint32_t LISTEN_MS = 300;
 constexpr uint32_t RETRY_MS = 50;  // a start the stack refused is tried again after this
+
+// The kit's messages (steami_radio_msg), as steami.Radio of MicroPython: a message goes out as
+// numbered frames, each held MSG_HOLD_MS (less and nothing gets through), MSG_ROUNDS times over.
+constexpr uint32_t MSG_HOLD_MS = 200;
+constexpr uint8_t MSG_ROUNDS = 3;
+constexpr uint16_t MSG_INTERVAL_UNITS = 48;  // 30 ms in steps of 0.625 ms
+constexpr uint32_t MSG_QUIET_MS = 300;       // silence of the other boards required before a send
+constexpr uint32_t MSG_WAIT_MAX_MS = 3000;   // the wait for it ends there: the send goes anyway
+constexpr uint32_t MSG_WAIT_STEP_MS = 5;     // the wait polls the radio this often
+constexpr uint32_t RX_SHOW_MS = 500;         // the icon of a received message stays this long
 
 constexpr int KIND_NONE = 0;
 constexpr int KIND_INTEGER = 1;
@@ -81,6 +92,18 @@ bool validUtf8(const uint8_t* s, int n) {
     return true;
 }
 
+uint8_t firstMsgid() {
+#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
+    if (SteamiRadio::msgidForTests != nullptr) {
+        return SteamiRadio::msgidForTests();
+    }
+#endif
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return static_cast<uint8_t>(seed >> 8);
+}
+
 bool matches(const char* name, const char* deviceName, bool named, const char* address) {
     return (named && strcmp(name, deviceName) == 0) || strcmp(name, address) == 0;
 }
@@ -90,6 +113,7 @@ bool matches(const char* name, const char* deviceName, bool named, const char* a
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
 uint8_t (*SteamiRadio::jitterForTests)() = nullptr;
 uint8_t SteamiRadio::uidForTests[12] = {};
+uint8_t (*SteamiRadio::msgidForTests)() = nullptr;
 
 void SteamiRadio::resetForTests() {
     active = nullptr;
@@ -277,6 +301,13 @@ bool SteamiRadio::begin() {
     memcpy(uid, reinterpret_cast<const void*>(UID_BASE), sizeof(uid));
 #endif
     steami_radio::nameFromUid(uid, _name, sizeof(_name));
+    // The sender of the messages is the four hex digits of the name, "STeaMi-XXXX".
+    _sender = static_cast<uint16_t>(strtoul(_name + 7, nullptr, 16));
+    if (!_msgidReady) {
+        // A board that restarts rarely repeats its last number: the start is random.
+        _msgid = firstMsgid();
+        _msgidReady = true;
+    }
     active = this;
     BLE.setEventHandler(BLEDiscovered, onDiscovered);
     _status = SteamiStatus::OK;
@@ -324,7 +355,7 @@ bool SteamiRadio::advertiseFrame(const char* name, Kind kind, long long value, u
     _frameLength = static_cast<uint8_t>(length);
     if (_phase == Phase::ADVERTISING) {
         // Change the frame in place; the phase keeps its end.
-        if (!send()) {
+        if (!advertiseNow()) {
             _phase = Phase::IDLE;
             arm(RETRY_MS);
         }
@@ -340,7 +371,7 @@ bool SteamiRadio::setInterval(uint32_t ms) {
         return false;
     }
     _intervalMs = static_cast<uint16_t>(ms);
-    if (_phase == Phase::ADVERTISING && !send()) {
+    if (_phase == Phase::ADVERTISING && !advertiseNow()) {
         _phase = Phase::IDLE;
         arm(RETRY_MS);
     }
@@ -356,6 +387,184 @@ void SteamiRadio::stopAdvertising() {
     } else if (_phase == Phase::IDLE) {
         _armed = false;  // a start the stack refused: nothing to advertise any more
         start();
+    }
+}
+
+// ----------------------------------------------------------------------------
+// The kit's messages
+// ----------------------------------------------------------------------------
+
+bool SteamiRadio::post(uint8_t kind, const char* name, const steami_radio_msg::Value& value) {
+    namespace msg = steami_radio_msg;
+    uint8_t body[msg::MAX_BODY];
+    size_t length = 0;
+    if (!msg::bodyOf(kind, name, value, body, length)) {
+        return false;  // too long, or not UTF-8: nothing is sent
+    }
+    if (!begin()) {
+        return false;
+    }
+    const uint8_t msgid = _msgid++;
+    waitQuiet();
+    uint8_t frames[msg::MAX_FRAMES][msg::FRAME_MAX];
+    uint8_t lens[msg::MAX_FRAMES];
+    const uint8_t count = msg::encode(_group, _sender, msgid, kind, body, length, frames, lens);
+    return count > 0 && transmit(count, frames, lens);
+}
+
+void SteamiRadio::waitQuiet() {
+    // Listen before talking: a board hears nothing while it sends, so wait until no other board
+    // has sent a message frame for MSG_QUIET_MS (at most MSG_WAIT_MAX_MS). The radio keeps
+    // listening meanwhile.
+    const uint32_t start = millis();
+    while (millis() - start < MSG_WAIT_MAX_MS) {
+        update();
+        if (!_haveLastMessage) {
+            return;
+        }
+        const uint32_t since = millis() - _lastMessage;
+        if (since >= MSG_QUIET_MS) {
+            _haveLastMessage = false;  // and the stamp never comes round again
+            return;
+        }
+        const uint32_t left = MSG_QUIET_MS - since;
+        delay(left < MSG_WAIT_STEP_MS ? left : MSG_WAIT_STEP_MS);
+    }
+}
+
+bool SteamiRadio::transmit(uint8_t count, uint8_t frames[][steami_radio_msg::FRAME_MAX],
+                           const uint8_t* lens) {
+    // Pause the background like scan() does, advertise each frame for MSG_HOLD_MS, MSG_ROUNDS
+    // times over, then give the hand back.
+    _hold = true;
+    _rxPending = false;
+    _rxClearing = false;
+    _rxShown = false;
+    if (_draw != nullptr) {
+        _draw(_screen, true);
+    }
+    halt();
+    BLE.poll();
+    BLE.setConnectable(false);
+    BLE.setAdvertisingInterval(MSG_INTERVAL_UNITS);
+    uint8_t taken = 0;  // bit i: the stack took the frame i at least once
+    for (uint8_t round = 0; round < MSG_ROUNDS; round++) {
+        for (uint8_t i = 0; i < count; i++) {
+            _messageFrame[0] = static_cast<uint8_t>(lens[i] + 1);  // AD length: type and data
+            _messageFrame[1] = AD_MANUFACTURER;
+            memcpy(_messageFrame + 2, frames[i], lens[i]);
+            _advertisingData.setRawData(_messageFrame, lens[i] + 2);
+            BLE.setAdvertisingData(_advertisingData);
+            if (BLE.advertise() == 1) {
+                taken = static_cast<uint8_t>(taken | (1u << i));
+            }  // else the stack refused this one: the next rounds repeat it
+            const uint32_t held = millis();
+            while (millis() - held < MSG_HOLD_MS) {
+                BLE.poll();
+                delay(1);
+            }
+        }
+    }
+    BLE.stopAdvertise();
+    _hold = false;
+    start();
+    if (_clear != nullptr) {
+        _clear(_screen);
+    }
+    return taken == static_cast<uint8_t>((1u << count) - 1u);
+}
+
+bool SteamiRadio::receive(SteamiRadioMessage& m) {
+    update();
+    if (_queueCount == 0) {
+        return false;
+    }
+    m = _queue[_queueHead];
+    _queue[_queueHead] = SteamiRadioMessage();
+    _queueHead = static_cast<uint8_t>((_queueHead + 1) % QUEUE_SIZE);
+    _queueCount--;
+    return true;
+}
+
+void SteamiRadio::heardMessage(const uint8_t* data, int length, uint32_t now) {
+    // A frame of a message: queue the message once it is complete.
+    namespace msg = steami_radio_msg;
+    msg::Message done;
+    if (!_reassembler.feed(data, static_cast<size_t>(length), now, done) || done.group != _group) {
+        return;
+    }
+    msg::ParsedBody parsed;
+    if (!msg::parseBody(done.kind, done.body, done.len, parsed)) {
+        return;
+    }
+    SteamiRadioMessage m;
+    m.kind = done.kind;
+    // The value: the text of a string or a text, else what follows the name and its NUL ("42",
+    // "3.5"). It goes through a buffer: the body is not NUL-terminated.
+    const bool isText = done.kind == msg::KIND_STRING || done.kind == msg::KIND_TEXT;
+    const uint8_t* value = isText ? parsed.text : done.body + parsed.nameLen + 1;
+    const size_t valueLength = isText ? parsed.textLen : done.len - parsed.nameLen - 1;
+    char buffer[msg::MAX_BODY + 1];
+    memcpy(buffer, value, valueLength);
+    buffer[valueLength] = '\0';
+    m.value = String(buffer);
+    if (done.kind != msg::KIND_STRING) {
+        m.name = String(parsed.name);
+    }
+    char sender[5];
+    snprintf(sender, sizeof(sender), "%04X", static_cast<unsigned>(done.sender));
+    m.sender = String(sender);
+    if (_queueCount == QUEUE_SIZE) {  // the oldest is lost
+        _queueHead = static_cast<uint8_t>((_queueHead + 1) % QUEUE_SIZE);
+        _queueCount--;
+    }
+    _queue[(_queueHead + _queueCount) % QUEUE_SIZE] = m;
+    _queueCount++;
+    if (_screen != nullptr) {
+        _rxPending = true;  // not drawn from the BLE callback: update() does it
+        _rxClearing = false;
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Activity icons
+// ----------------------------------------------------------------------------
+
+void SteamiRadio::setActivity(SteamiDisplay* screen, void (*draw)(void*, bool),
+                              void (*clear)(void*)) {
+    _rxPending = false;
+    _rxClearing = false;
+    rxClearNow();  // an icon still shown goes from the old screen
+    _screen = screen;
+    _draw = screen == nullptr ? nullptr : draw;
+    _clear = screen == nullptr ? nullptr : clear;
+}
+
+void SteamiRadio::serveActivity() {
+    // The received icon is drawn at the first update() after the message, and cleared
+    // RX_SHOW_MS after that.
+    if (_screen == nullptr) {
+        return;
+    }
+    if (_rxPending) {
+        _rxPending = false;
+        _draw(_screen, false);
+        _rxShown = true;
+        _rxClearing = true;
+        _rxClearAt = millis() + RX_SHOW_MS;
+    } else if (_rxClearing && static_cast<int32_t>(millis() - _rxClearAt) >= 0) {
+        _rxClearing = false;
+        rxClearNow();
+    }
+}
+
+void SteamiRadio::rxClearNow() {
+    // Clears the band when the received icon is on it.
+    if (_rxShown) {
+        _rxShown = false;
+        if (_clear != nullptr) {
+            _clear(_screen);
+        }
     }
 }
 
@@ -532,6 +741,14 @@ void SteamiRadio::end() {
     }
     _hold = true;
     halt();
+    _rxPending = false;
+    _rxClearing = false;
+    rxClearNow();
+    for (SteamiRadioMessage& m : _queue) {
+        m = SteamiRadioMessage();
+    }
+    _queueHead = 0;
+    _queueCount = 0;
     BLE.setEventHandler(BLEDiscovered, nullptr);
     if (active == this) {
         active = nullptr;
@@ -552,6 +769,7 @@ void SteamiRadio::update() {
         return;
     }
     BLE.poll();
+    serveActivity();
     if (_hold || !_armed || static_cast<int32_t>(millis() - _due) < 0) {
         return;
     }
@@ -574,7 +792,7 @@ void SteamiRadio::update() {
     }
 }
 
-bool SteamiRadio::send() {
+bool SteamiRadio::advertiseNow() {
     // BLEAdvertisingData keeps the address of the frame, not a copy: _frame stays in the object.
     _advertisingData.setRawData(_frame, _frameLength);
     BLE.setAdvertisingData(_advertisingData);
@@ -595,7 +813,7 @@ void SteamiRadio::start() {
         return;
     }
     if (_frameLength > 0) {
-        if (!send()) {
+        if (!advertiseNow()) {
             // A stopScan() the stack refused leaves the scan running, and every advertisement
             // refused: stop it again before the next try.
             BLE.stopScan();
@@ -679,6 +897,15 @@ void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, 
     int dataLength;
     steami_radio::parseFields(adv, length, name, sizeof(name), hasName, data, dataLength);
     const uint32_t now = millis();
+    // A message frame (marker, then 6 bytes of header) is no state frame: the 1 and 2 bytes of a
+    // value, or 0x02 of a text, never look like it. It goes to the messages, not to the table.
+    if (data != nullptr && dataLength >= steami_radio_msg::HEADER &&
+        data[0] == steami_radio_msg::MARKER) {
+        _lastMessage = now;
+        _haveLastMessage = true;
+        heardMessage(data, dataLength, now);
+        return;
+    }
     Device* device = nullptr;
     Device* freeSlot = nullptr;
     for (Device& d : _table) {

@@ -35,6 +35,7 @@ SteamiLed	KEYWORD1
 SteamiPad	KEYWORD1
 SteamiUsbFile	KEYWORD1
 SteamiRadio	KEYWORD1
+SteamiRadioMessage	KEYWORD1
 SteamiButtons	KEYWORD1
 SteamiMicrophone	KEYWORD1
 SteamiVector	KEYWORD1
@@ -204,6 +205,11 @@ isLoud	KEYWORD2
 advertise	KEYWORD2
 setInterval	KEYWORD2
 stopAdvertising	KEYWORD2
+setGroup	KEYWORD2
+send	KEYWORD2
+sendValue	KEYWORD2
+receive	KEYWORD2
+showActivity	KEYWORD2
 listen	KEYWORD2
 scan	KEYWORD2
 devices	KEYWORD2
