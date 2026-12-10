@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.72.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.71.0...v0.72.0) (2026-12-10)
+
+
+### Features
+
+* **board:** SteamiRadio sends and receives the kit's messages. ([#533](https://github.com/steamicc/arduino-steami-lib/issues/533)) ([d29aa1e](https://github.com/steamicc/arduino-steami-lib/commit/d29aa1e709d54adc93ebe17488ff2a96f46f37fa)), closes [#531](https://github.com/steamicc/arduino-steami-lib/issues/531)
+
 # [0.71.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.70.0...v0.71.0) (2026-12-10)
 
 
