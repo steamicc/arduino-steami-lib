@@ -13,6 +13,7 @@
 #include "SteamiColor.h"
 #include "SteamiCompass.h"
 #include "SteamiConfig.h"
+#include "SteamiCrypto.h"
 #include "SteamiDaplinkBridge.h"
 #include "SteamiDaplinkFlash.h"
 #include "SteamiDisplay.h"

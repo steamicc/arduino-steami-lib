@@ -744,7 +744,7 @@ void SteamiScreen::barRows(int32_t left, int32_t right, int32_t top, SteamiRgb c
 }
 
 void SteamiScreen::face(SteamiFace f, bool compact, SteamiRgb c) {
-    // An f past LOVE (a cast) has no bitmap and draws nothing, as device.py's FACES.get; the
+    // An f past SKULL (a cast) has no bitmap and draws nothing, as device.py's FACES.get; the
     // bitmap overload still begins the display first.
     const size_t i = static_cast<size_t>(f);
     face(i < sizeof(STEAMI_FACES) / sizeof(STEAMI_FACES[0]) ? STEAMI_FACES[i] : nullptr, compact,

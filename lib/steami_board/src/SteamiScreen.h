@@ -14,7 +14,7 @@
 enum class SteamiAt : uint8_t { N, NE, E, SE, S, SW, W, NW, CENTER };
 
 /// The six pixel-art faces of face().
-enum class SteamiFace : uint8_t { HAPPY, SAD, SURPRISED, SLEEPING, ANGRY, LOVE };
+enum class SteamiFace : uint8_t { HAPPY, SAD, SURPRISED, SLEEPING, ANGRY, LOVE, SKULL };
 
 /// The layout layer over SteamiDisplay: every widget computes its place from width() in
 /// integers, the same rules on the 128 px grey panel and the 240 px colour panel, and draws
@@ -74,7 +74,7 @@ class SteamiScreen : public SteamiDisplay {
 
     /// A pixel-art face in c, centred: its 8x8 bitmap drawn as filled squares of 11 px on the
     /// 128 px screen. A compact face has 8 px squares and sits half a square higher. A value of f
-    /// past LOVE draws nothing.
+    /// past SKULL draws nothing.
     void face(SteamiFace f, bool compact = false, SteamiRgb c = STEAMI_LIGHT);
     void face(SteamiFace f, SteamiRgb c);
     /// The same with your own 8x8 bitmap: rows top to bottom, the most significant bit on the

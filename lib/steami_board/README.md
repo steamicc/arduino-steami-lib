@@ -985,8 +985,8 @@ widget paints over an earlier one), then `show()`.
 | `void face(SteamiFace f, SteamiRgb c)` | | The same, with a colour. |
 | `void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = STEAMI_LIGHT)` | `STEAMI_LIGHT` | Your own 8x8 face. |
 
-`SteamiFace` names the six faces: `HAPPY`, `SAD`, `SURPRISED`, `SLEEPING`,
-`ANGRY` and `LOVE`. `compact` draws them with smaller squares (8 px instead of
+`SteamiFace` names the seven faces: `HAPPY`, `SAD`, `SURPRISED`, `SLEEPING`,
+`ANGRY`, `LOVE` and `SKULL`. `compact` draws them with smaller squares (8 px instead of
 11 on the 128 px screen), half a square higher, to leave room for a title and
 a subtitle. `face(bitmap)` takes your own picture: 8 bytes, one per row from top
 to bottom, the leftmost pixel in the high bit (`0x80`); `nullptr` draws nothing.
