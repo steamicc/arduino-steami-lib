@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.71.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.70.0...v0.71.0) (2026-12-10)
+
+
+### Features
+
+* **board:** Encode the kit's radio messages into numbered frames. ([#530](https://github.com/steamicc/arduino-steami-lib/issues/530)) ([d827779](https://github.com/steamicc/arduino-steami-lib/commit/d82777958129556838cbf673656b760884c5b233)), closes [#528](https://github.com/steamicc/arduino-steami-lib/issues/528)
+
 # [0.70.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.69.1...v0.70.0) (2026-12-09)
 
 
