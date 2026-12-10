@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.73.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.72.0...v0.73.0) (2026-12-10)
+
+
+### Features
+
+* **board:** Skull face, Caesar and RSA as in the blocks, keyFromText. ([#536](https://github.com/steamicc/arduino-steami-lib/issues/536)) ([1897842](https://github.com/steamicc/arduino-steami-lib/commit/1897842a73548df61a418779353b42b9b86b7955)), closes [#534](https://github.com/steamicc/arduino-steami-lib/issues/534)
+
 # [0.72.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.71.0...v0.72.0) (2026-12-10)
 
 
