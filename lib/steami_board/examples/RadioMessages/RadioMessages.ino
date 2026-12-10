@@ -39,6 +39,9 @@ bool running = false;
 String lastLine;
 String lastFrom;
 
+// The name is centred with text(), not set with title() as the MicroPython twin does: the radio
+// draws its icon in a band at the top of the screen and clears that band when the icon goes, which
+// would erase a title.
 void draw() {
     screen.clear();
     screen.text(radio.name().c_str());
