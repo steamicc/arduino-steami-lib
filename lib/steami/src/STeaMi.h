@@ -40,6 +40,7 @@
 #include "SteamiPdmSai.h"
 #include "SteamiPressure.h"
 #include "SteamiProximity.h"
+#include "SteamiRadioMsg.h"
 #include "SteamiRgb.h"
 #include "SteamiSSD1327.h"
 #include "SteamiScreen.h"
