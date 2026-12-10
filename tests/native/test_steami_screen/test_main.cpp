@@ -2230,14 +2230,15 @@ static void test_two_screens_share_a_memory_backend(void) {
 // ---- face() (4b) ----
 
 // The FACES of micropython-steami-lib 927e96b const.py, rows top to bottom, MSB = left column.
-static const uint8_t kConstPyFaces[6][8] = {
+static const uint8_t kConstPyFaces[7][8] = {
     {0x00, 0x24, 0x24, 0x00, 0x00, 0x42, 0x3C, 0x00},   // happy
     {0x00, 0x24, 0x24, 0x00, 0x00, 0x3C, 0x42, 0x00},   // sad
     {0x00, 0x24, 0x24, 0x00, 0x18, 0x24, 0x24, 0x18},   // surprised
     {0x00, 0x00, 0x66, 0x00, 0x00, 0x18, 0x18, 0x00},   // sleeping
     {0x00, 0x42, 0x24, 0x24, 0x00, 0x3C, 0x42, 0x00},   // angry
-    {0x00, 0x66, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00}};  // love
-static_assert(sizeof(STEAMI_FACES) == 48, "spec 5.12: faces 48 B");
+    {0x00, 0x66, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00},   // love
+    {0x3C, 0x7E, 0xDB, 0xDB, 0xFF, 0x7E, 0x3C, 0x5A}};  // skull (steami_screen FACES)
+static_assert(sizeof(STEAMI_FACES) == 56, "faces 56 B");
 
 /// The cell and the top-left corner of face()'s 8x8 grid.
 struct FaceGrid {
@@ -2277,7 +2278,7 @@ static void expectFace(const SteamiMemoryBackend& mem, const uint8_t bitmap[8], 
 static void test_faces_equal_const_py(void) {
     TEST_ASSERT_EQUAL_MEMORY(kConstPyFaces, STEAMI_FACES, sizeof kConstPyFaces);
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
-        for (uint8_t f = 0; f < 6; f++) {
+        for (uint8_t f = 0; f < 7; f++) {
             s.clear();
             s.face(static_cast<SteamiFace>(f));
             expectFace(mem, kConstPyFaces[f], faceGrid(s.width(), false), STEAMI_LIGHT);
@@ -2292,7 +2293,7 @@ static void test_face_compact(void) {
     });
 }
 
-// Review Focus 5: the three overloads agree; a nullptr bitmap or an f past LOVE draws nothing.
+// Review Focus 5: the three overloads agree; a nullptr bitmap or an f past SKULL draws nothing.
 static void test_face_overloads_and_bad_input(void) {
     for (int16_t size : {128, 240}) {
         const bool color = size == 240;
@@ -2318,9 +2319,9 @@ static void test_face_overloads_and_bad_input(void) {
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         s.face(nullptr);
         s.face(nullptr, true, STEAMI_GREEN);
-        s.face(static_cast<SteamiFace>(6));
+        s.face(static_cast<SteamiFace>(7));
         s.face(static_cast<SteamiFace>(255), true);
-        s.face(static_cast<SteamiFace>(6), STEAMI_GREEN);
+        s.face(static_cast<SteamiFace>(7), STEAMI_GREEN);
         TEST_ASSERT_EQUAL_UINT32(0, mem.fillRectCalls());
         TEST_ASSERT_EQUAL_UINT32(0, mem.pixelCalls());
         TEST_ASSERT_EQUAL_size_t(0, mem.litCount());
