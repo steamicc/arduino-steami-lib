@@ -14,7 +14,19 @@
 #include <type_traits>
 
 #include "SteamiBoard.h"
+#include "SteamiRadioMsg.h"
+#include "SteamiScreen.h"
 #include "SteamiTypes.h"
+
+/// A message of the kit, as receive() gives it. kind is 0 for a text (name is "" and value the
+/// text), 1 for an integer, 2 for a float, 3 for a text with a name: value is then the text of the
+/// body, "42", "3.5" or "ok". sender is "XXXX", the end of name() of the sender board.
+struct SteamiRadioMessage {
+    uint8_t kind = 0;
+    String name;
+    String value;
+    String sender;
+};
 
 /// BLE advertising between boards, on every release: send a name and a value, read the others'.
 /// The twin of steami.Radio of micropython-steami-lib.
@@ -31,7 +43,14 @@
 /// frames heard run in update(), which advertise(), listen(), scan(), devices(), heard(), rssi(),
 /// hasValue(), value(), hasText(), text() and received() call first: call update() in loop() too,
 /// at least every few milliseconds, and avoid long delay() calls, during which the radio neither
-/// switches nor hears. No method blocks, except scan().
+/// switches nor hears. No method blocks, except scan(), send() and sendValue().
+///
+/// The kit's messages (a text, or a name with a value) go over the same radio: send() and
+/// sendValue() block for about 0.6 s per 22 bytes of message (the radio listens to nothing while
+/// it sends, then advertising and listening resume as before), after waiting, at most 3 s, until
+/// no other board has sent a message for 300 ms. The messages heard of the group (setGroup())
+/// wait in a queue of 8 for receive(), which needs listen(). Message frames never reach devices(),
+/// value() or received(), and state frames never reach receive().
 ///
 /// Creating it touches no hardware; begin(), or the first method that needs the radio, starts
 /// STM32duinoBLE. Without the BLE HCI Layer wireless stack (E10), the methods do nothing.
@@ -112,6 +131,58 @@ class SteamiRadio {
     /// Stops advertising; listening goes on.
     void stopAdvertising();
 
+    // --- The kit's messages ---
+
+    /// Group of the messages sent and received, 0 to 255 (default 0). Only the messages of the
+    /// group reach receive().
+    void setGroup(uint8_t group) { _group = group; }
+
+    /// Sends a text of 128 bytes of UTF-8 at most, blocking until it is out. False, and nothing
+    /// is sent, when it is too long or not UTF-8, or without radio.
+    bool send(const char* text) { return post(steami_radio_msg::KIND_STRING, nullptr, text); }
+    bool send(const String& text) { return send(text.c_str()); }
+
+    /// Sends a name and a value (integer, float or text), blocking, as send(): the name, a NUL
+    /// byte and the value as text must fit in 128 bytes.
+    template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+    bool sendValue(const char* name, T value) {
+        if (std::is_floating_point<T>::value) {
+            return post(steami_radio_msg::KIND_FLOAT, name,
+                        steami_radio_msg::Value::ofFloat(static_cast<double>(value)));
+        }
+        return post(steami_radio_msg::KIND_INT, name,
+                    steami_radio_msg::Value::ofInt(static_cast<long long>(value)));
+    }
+    bool sendValue(const char* name, const char* text) {
+        return post(steami_radio_msg::KIND_TEXT, name, text);
+    }
+    bool sendValue(const char* name, const String& text) { return sendValue(name, text.c_str()); }
+    template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+    bool sendValue(const String& name, T value) {
+        return sendValue(name.c_str(), value);
+    }
+    bool sendValue(const String& name, const char* text) { return sendValue(name.c_str(), text); }
+    bool sendValue(const String& name, const String& text) {
+        return sendValue(name.c_str(), text.c_str());
+    }
+
+    /// Takes the oldest message heard into `m` and returns true, or returns false when there is
+    /// none. Needs listen().
+    bool receive(SteamiRadioMessage& m);
+
+    /// Shows the radio activity in a band at the top of `screen` (off by default): the full width
+    /// and the tenth of the height. While a message goes out, an icon of three waves to the right
+    /// is drawn and the band is cleared at the end; when a message is queued, an icon of three
+    /// waves to the left and a dot is drawn (by update(), not by the radio callback) and cleared
+    /// 500 ms later. Nothing else of the screen is touched. on = false forgets the screen, and an
+    /// icon still shown is cleared (as when the screen is replaced, or by end()). The screen must
+    /// outlive its use here. A screen that fails never breaks the radio.
+    void showActivity(SteamiScreen& screen, bool on = true) {
+        // Through pointers to the inline drawing below: the radio does not link the display
+        // layer into sketches that never show the activity.
+        setActivity(on ? &screen : nullptr, &drawIcon, &clearBand);
+    }
+
     // --- Receiving ---
 
     /// Listens in the background (on = true), or stops at the end of the running listening phase.
@@ -174,6 +245,8 @@ class SteamiRadio {
     static uint8_t (*jitterForTests)();
     /// Host tests only: forgets that STM32duinoBLE was started, as after a reset of the board.
     static void resetForTests();
+    /// Host tests only: the first message number of a start (a random byte on the board).
+    static uint8_t (*msgidForTests)();
     /// Host tests only: the 12 bytes of the unique ID that name() reads at UID_BASE on the board.
     static uint8_t uidForTests[12];
 #endif
@@ -213,7 +286,39 @@ class SteamiRadio {
     bool advertiseFrame(const char* name, Kind kind, long long value, uint8_t size,
                         const char* text);
     const Device* find(const char* name);
-    bool send();
+    static void drawIcon(void* screen, bool out) {
+        // Three waves to the right (out), or to the left with a dot, in the band.
+        SteamiDisplay& d = *static_cast<SteamiDisplay*>(screen);
+        const int16_t h = static_cast<int16_t>(d.height() / BAND_DIV);
+        const int16_t unit = static_cast<int16_t>((h - 2) / 6 > 1 ? (h - 2) / 6 : 1);
+        const int16_t reach = static_cast<int16_t>(3 * unit);
+        const int16_t cy = static_cast<int16_t>(h / 2);
+        const int16_t cx = static_cast<int16_t>(d.width() / 2 + (out ? -1 : 1) * (reach / 3));
+        if (!out) {
+            d.circle(cx, cy, static_cast<int16_t>(unit / 2 > 1 ? unit / 2 : 1), STEAMI_WHITE, true);
+        }
+        for (int16_t k = 1; k <= 3; k++) {
+            d.arc(cx, cy, static_cast<int16_t>(k * unit), out ? 45 : 225, 90, STEAMI_WHITE, 1);
+        }
+        d.show();
+    }
+    static void clearBand(void* screen) {
+        SteamiDisplay& d = *static_cast<SteamiDisplay*>(screen);
+        d.rect(0, 0, d.width(), static_cast<int16_t>(d.height() / BAND_DIV), STEAMI_BLACK, true);
+        d.show();
+    }
+    void setActivity(SteamiDisplay* screen, void (*draw)(void*, bool), void (*clear)(void*));
+    bool advertiseNow();
+    bool post(uint8_t kind, const char* name, const steami_radio_msg::Value& value);
+    bool post(uint8_t kind, const char* name, const char* text) {
+        return post(kind, name, steami_radio_msg::Value::ofText(text));
+    }
+    void waitQuiet();
+    bool transmit(uint8_t count, uint8_t frames[][steami_radio_msg::FRAME_MAX],
+                  const uint8_t* lens);
+    void heardMessage(const uint8_t* data, int length, uint32_t now);
+    void serveActivity();
+    void rxClearNow();
     void quiet();
     void start();
     void listenPhase();
@@ -241,6 +346,31 @@ class SteamiRadio {
     char _name[12] = {};       // name(): "STeaMi-" and the last two bytes of the address
     BLEAdvertisingData _advertisingData;
     Device _table[MAX_DEVICES] = {};
+
+    // The kit's messages.
+    static constexpr uint8_t QUEUE_SIZE = 8;  // messages kept for receive()
+    static constexpr int16_t BAND_DIV = 10;   // the band is the tenth of the screen height
+    uint8_t _group = 0;
+    uint16_t _sender = 0;  // the four hex digits of name()
+    uint8_t _msgid = 0;
+    bool _msgidReady = false;
+    bool _haveLastMessage = false;
+    uint32_t _lastMessage = 0;  // millis() of the last message frame of another board
+    // The frame on the air: AD length, 0xFF, data. BLEAdvertisingData keeps its address.
+    uint8_t _messageFrame[2 + steami_radio_msg::FRAME_MAX] = {};
+    steami_radio_msg::Reassembler _reassembler;
+    SteamiRadioMessage _queue[QUEUE_SIZE];
+    uint8_t _queueHead = 0;
+    uint8_t _queueCount = 0;
+
+    // The activity icons.
+    SteamiDisplay* _screen = nullptr;
+    void (*_draw)(void*, bool) = nullptr;  // drawIcon(), when showActivity() ran
+    void (*_clear)(void*) = nullptr;       // clearBand()
+    bool _rxPending = false;               // a message came: draw its icon at the next update()
+    bool _rxShown = false;                 // the received icon is on the screen
+    bool _rxClearing = false;
+    uint32_t _rxClearAt = 0;
 };
 
 namespace steami_radio {

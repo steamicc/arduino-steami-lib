@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "Arduino.h"
 #include "WString.h"
 
 enum BLEDeviceEvent : uint8_t { BLEConnected = 0, BLEDisconnected = 1, BLEDiscovered = 2 };
@@ -64,6 +65,10 @@ class BLEAdvertisingData {
 struct FakeBleCall {
     std::string what;
     std::vector<uint8_t> frame;  // advertise: the frame sent
+    uint32_t at = 0;             // millis() of the call
+    uint16_t units = 0;          // advertise: the interval set, in 0.625 ms steps
+    bool connectable = true;     // advertise: the connectable flag set
+    bool accepted = true;        // advertise: the stack took it
 };
 
 class FakeBLELocalDevice {
@@ -84,10 +89,11 @@ class FakeBLELocalDevice {
     void setAdvertisingData(BLEAdvertisingData& data) { _pending = data; }
     int advertise() {
         std::vector<uint8_t> f(_pending.rawData(), _pending.rawData() + _pending.rawDataLength());
-        calls.push_back({"advertise", f});
+        calls.push_back({"advertise", f, millis(), intervalUnits, connectable, true});
         if (scanning || failNext) {
             failNext = false;
             refused++;
+            calls.back().accepted = false;
             return 0;
         }
         advertising = true;
@@ -97,11 +103,11 @@ class FakeBLELocalDevice {
         return 1;
     }
     void stopAdvertise() {
-        calls.push_back({"stopAdvertise", {}});
+        calls.push_back({"stopAdvertise", {}, millis(), 0, true, true});
         advertising = false;
     }
     int scan(bool withDuplicates) {
-        calls.push_back({"scan", {}});
+        calls.push_back({"scan", {}, millis(), 0, true, true});
         duplicates = withDuplicates;
         if (advertising || failNext) {
             failNext = false;
@@ -113,7 +119,7 @@ class FakeBLELocalDevice {
         return 1;
     }
     int stopScan() {
-        calls.push_back({"stopScan", {}});
+        calls.push_back({"stopScan", {}, millis(), 0, true, true});
         scanning = false;
         _queue.clear();
         return 1;

@@ -15,7 +15,10 @@
 #include <vector>
 
 #include "SteamiBoard.h"
+#include "SteamiMemoryBackend.h"
 #include "SteamiRadio.h"
+#include "SteamiRadioMsg.h"
+#include "SteamiScreen.h"
 #include "SteamiTypes.h"
 
 namespace {
@@ -96,10 +99,14 @@ void assertFrame(const Bytes& expected) {
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected.data(), BLE.frame.data(), expected.size());
 }
 
-/// loop() calling update() each millisecond for `ms` milliseconds.
+/// loop() calling update() each millisecond for `ms` milliseconds. The clock hook, when set, runs
+/// at each millisecond as in delay(): what happens on the air meanwhile.
 void advance(SteamiRadio& radio, uint32_t ms) {
     for (uint32_t k = 0; k < ms; k++) {
         millisClock() += 1;
+        if (clockHook()) {
+            clockHook()();
+        }
         radio.update();
     }
 }
@@ -129,12 +136,165 @@ bool contains(const std::vector<std::string>& names, const char* name) {
 
 SteamiBoard board(Wire, SteamiBoardPins::steami());
 
+// --- The kit's messages ---
+
+namespace msg = steami_radio_msg;
+
+constexpr uint16_t SENDER = 0x1234;   // "1234"
+constexpr uint16_t SENDER2 = 0xABCD;  // "ABCD"
+constexpr uint16_t OWN = 0x2C72;      // name() is STeaMi-2C72
+const std::string OWN_MAC = "c0:ff:ee:00:37:de";
+
+uint8_t msgidStart = 0;
+uint8_t startMsgid() {
+    return msgidStart;
+}
+
+/// The AD structure of a manufacturer data: the whole frame of a message.
+Bytes ad(const Bytes& data) {
+    Bytes out{static_cast<uint8_t>(data.size() + 1), 0xFF};
+    out.insert(out.end(), data.begin(), data.end());
+    return out;
+}
+
+/// The frames of a message on the air (AD structures), as frames_of() of the MicroPython tests.
+std::vector<Bytes> framesOf(uint8_t group, uint16_t sender, uint8_t msgid, uint8_t kind,
+                            const Bytes& body) {
+    uint8_t frames[msg::MAX_FRAMES][msg::FRAME_MAX];
+    uint8_t lens[msg::MAX_FRAMES];
+    const uint8_t n =
+        msg::encode(group, sender, msgid, kind, body.data(), body.size(), frames, lens);
+    std::vector<Bytes> out;
+    for (uint8_t i = 0; i < n; i++) {
+        out.push_back(ad(Bytes(frames[i], frames[i] + lens[i])));
+    }
+    return out;
+}
+
+void hearMessage(uint16_t sender, uint8_t msgid, uint8_t kind, const Bytes& body, uint8_t group = 0,
+                 const std::string& address = OTHER) {
+    for (const Bytes& f : framesOf(group, sender, msgid, kind, body)) {
+        TEST_ASSERT_TRUE(BLE.hear(address, -50, f));
+    }
+}
+
+SteamiRadio& listening(SteamiRadio& radio) {
+    radio.listen();
+    TEST_ASSERT_TRUE(BLE.scanning);
+    return radio;
+}
+
+/// The advertise() calls the stack took, with the instant of each.
+std::vector<FakeBleCall> advertised() {
+    std::vector<FakeBleCall> out;
+    for (const FakeBleCall& c : BLE.calls) {
+        if (c.what == "advertise") {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+/// The message heard: kind, name, value, sender.
+struct Got {
+    bool some;
+    int kind;
+    std::string name;
+    std::string value;
+    std::string sender;
+};
+
+Got receive(SteamiRadio& radio) {
+    SteamiRadioMessage m;
+    Got g{radio.receive(m), 0, "", "", ""};
+    if (g.some) {
+        g.kind = m.kind;
+        g.name = m.name.c_str();
+        g.value = m.value.c_str();
+        g.sender = m.sender.c_str();
+    }
+    return g;
+}
+
+void expectGot(SteamiRadio& radio, int kind, const char* name, const char* value,
+               const char* sender) {
+    const Got g = receive(radio);
+    TEST_ASSERT_TRUE(g.some);
+    TEST_ASSERT_EQUAL(kind, g.kind);
+    TEST_ASSERT_EQUAL_STRING(name, g.name.c_str());
+    TEST_ASSERT_EQUAL_STRING(value, g.value.c_str());
+    TEST_ASSERT_EQUAL_STRING(sender, g.sender.c_str());
+}
+
+void expectNone(SteamiRadio& radio) {
+    TEST_ASSERT_FALSE(receive(radio).some);
+}
+
+/// Hears `data` (the whole frame) from `address` at each given millisecond of the clock.
+std::vector<uint32_t> pendingTimes;
+void hearAt(const std::vector<uint32_t>& times, const Bytes& data,
+            const std::string& address = OTHER) {
+    pendingTimes = times;
+    clockHook() = [data, address]() {
+        if (!pendingTimes.empty() && millis() >= pendingTimes.front()) {
+            pendingTimes.erase(pendingTimes.begin());
+            BLE.hear(address, -50, data);
+        }
+    };
+}
+
+/// The first message frame advertised while radio.send(text) runs.
+uint32_t firstFrameTime(SteamiRadio& radio, const char* text = "hi") {
+    const size_t before = advertised().size();
+    TEST_ASSERT_TRUE(radio.send(text));
+    const std::vector<FakeBleCall> calls = advertised();
+    TEST_ASSERT_TRUE(calls.size() > before);
+    return calls[before].at;
+}
+
+// --- Screens ---
+
+constexpr int BAND = 24;  // the tenth of 240
+SteamiBoard screenBoard(Wire, SteamiBoardPins::steami());
+
+/// A 240 x 240 panel in memory and the screen over it.
+struct Panel {
+    SteamiMemoryBackend mem;
+    SteamiScreen screen;
+    explicit Panel(bool beginResult = true)
+        : mem(240, 240, true, beginResult), screen(screenBoard) {
+        screenBoard.end();
+        screenBoard.setLogger(capture);
+        screenBoard.setDisplayBackend(mem);
+        screen.clear();
+        mem.clearCounters();
+    }
+    ~Panel() { screenBoard.end(); }
+    Panel(const Panel&) = delete;
+    Panel& operator=(const Panel&) = delete;
+    /// Pixels lit in rows [y0, y1) and columns [x0, x1).
+    int lit(int x0, int y0, int x1, int y1) const {
+        int n = 0;
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                n += mem.lit(static_cast<int16_t>(x), static_cast<int16_t>(y)) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+    int litBand() const { return lit(0, 0, 240, BAND); }
+    int litBelow() const { return lit(0, BAND, 240, 240); }
+};
+
 }  // namespace
 
 void setUp(void) {
     BLE.reset();
     SteamiRadio::resetForTests();
     SteamiRadio::jitterForTests = noJitter;
+    SteamiRadio::msgidForTests = startMsgid;
+    msgidStart = 0;
+    pendingTimes.clear();
     memcpy(SteamiRadio::uidForTests, kUid, sizeof(kUid));
     millisClock() = 1000;
     clockHook() = nullptr;
@@ -1049,6 +1209,791 @@ void test_listen_false_during_a_pending_retry(void) {
     TEST_ASSERT_EQUAL(1, BLE.count("scan"));
 }
 
+// --------------------------------------------------
+// Messages: send
+// --------------------------------------------------
+
+void test_send_mutes_listening(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    std::vector<bool> scanned;
+    clockHook() = [&scanned]() { scanned.push_back(BLE.scanning); };
+    const uint32_t start = millis();
+    TEST_ASSERT_TRUE(radio.send("hello"));
+    clockHook() = nullptr;
+    for (bool s : scanned) {
+        TEST_ASSERT_FALSE(s);  // never listening during the send
+    }
+    const std::vector<Bytes> expected = framesOf(0, OWN, 0, 0, text("hello"));
+    TEST_ASSERT_EQUAL(1, (int)expected.size());
+    const std::vector<FakeBleCall> rounds = advertised();
+    TEST_ASSERT_EQUAL(3, (int)rounds.size());
+    for (const FakeBleCall& c : rounds) {
+        TEST_ASSERT_TRUE(c.frame == expected[0]);
+        TEST_ASSERT_EQUAL(48, c.units);  // 30 ms in 0.625 ms steps
+        TEST_ASSERT_FALSE(c.connectable);
+        TEST_ASSERT_TRUE(c.accepted);
+    }
+    // Each frame is held 200 ms: 3 rounds, then the advertisement stops.
+    const uint32_t first = rounds[0].at;
+    TEST_ASSERT_TRUE(first - start <= 10);  // the scan is stopped first
+    TEST_ASSERT_EQUAL(0, rounds[1].at - first - 200);
+    TEST_ASSERT_EQUAL(0, rounds[2].at - first - 400);
+    TEST_ASSERT_EQUAL(0, millis() - first - 600);
+    TEST_ASSERT_FALSE(BLE.advertising);
+    TEST_ASSERT_TRUE(BLE.scanning);  // listening is back
+    TEST_ASSERT_EQUAL(0, BLE.refused);
+}
+
+void test_send_several_frames_in_order_and_rounds(void) {
+    SteamiRadio radio(board);
+    const std::string a(30, 'a');
+    const uint32_t start = millis();
+    TEST_ASSERT_TRUE(radio.send(a.c_str()));
+    const std::vector<Bytes> expected = framesOf(0, OWN, 0, 0, text(a.c_str()));
+    TEST_ASSERT_EQUAL(2, (int)expected.size());
+    const std::vector<FakeBleCall> sent = advertised();
+    TEST_ASSERT_EQUAL(6, (int)sent.size());
+    for (int i = 0; i < 6; i++) {
+        TEST_ASSERT_TRUE(sent[i].frame == expected[i % 2]);
+    }
+    TEST_ASSERT_EQUAL(6 * 200, millis() - start);
+    TEST_ASSERT_FALSE(BLE.advertising);
+    TEST_ASSERT_FALSE(BLE.scanning);  // was not listening, stays so
+}
+
+void test_send_resumes_state_advertising_and_listening(void) {
+    SteamiRadio radio(board);
+    radio.advertise("STeaMi-S", 7);
+    radio.listen();
+    TEST_ASSERT_TRUE(radio.send("hi"));
+    advance(radio, 1000);
+    TEST_ASSERT_EQUAL(0, BLE.refused);
+    TEST_ASSERT_TRUE(BLE.advertising || BLE.scanning);
+    bool sawAdvertising = false;
+    bool sawScanning = false;
+    for (int i = 0; i < 40; i++) {
+        advance(radio, 50);
+        sawAdvertising = sawAdvertising || BLE.advertising;
+        sawScanning = sawScanning || BLE.scanning;
+        if (BLE.advertising) {
+            // The state frame is the one back on the air, not a frame of the message.
+            assertFrame(scenarioFrame("STeaMi-S", int16le(7)));
+        }
+    }
+    TEST_ASSERT_TRUE(sawAdvertising);
+    TEST_ASSERT_TRUE(sawScanning);
+}
+
+void test_send_value_kinds(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.sendValue("n", 42));
+    TEST_ASSERT_TRUE(radio.sendValue("f", 1.5));
+    TEST_ASSERT_TRUE(radio.sendValue("t", "ok"));
+    TEST_ASSERT_TRUE(radio.sendValue(String("s"), String("x")));
+    std::vector<Bytes> expected;
+    for (const Bytes& f : framesOf(0, OWN, 0, 1,
+                                   bytes("n\0"
+                                         "42",
+                                         4))) {
+        expected.push_back(f);
+    }
+    for (const Bytes& f : framesOf(0, OWN, 1, 2,
+                                   bytes("f\0"
+                                         "1.5",
+                                         5))) {
+        expected.push_back(f);
+    }
+    for (const Bytes& f : framesOf(0, OWN, 2, 3,
+                                   bytes("t\0"
+                                         "ok",
+                                         4))) {
+        expected.push_back(f);
+    }
+    for (const Bytes& f : framesOf(0, OWN, 3, 3,
+                                   bytes("s\0"
+                                         "x",
+                                         3))) {
+        expected.push_back(f);
+    }
+    const std::vector<FakeBleCall> sent = advertised();
+    TEST_ASSERT_EQUAL((int)expected.size() * 3, (int)sent.size());
+    for (size_t i = 0; i < expected.size(); i++) {
+        for (int round = 0; round < 3; round++) {
+            TEST_ASSERT_TRUE(sent[i * 3 + round].frame == expected[i]);
+        }
+    }
+}
+
+void test_send_value_integer_types(void) {
+    SteamiRadio radio(board);
+    const Bytes body = bytes(
+        "n\0"
+        "7",
+        3);
+    TEST_ASSERT_TRUE(radio.sendValue("n", 7));
+    TEST_ASSERT_TRUE(radio.sendValue("n", 7L));
+    TEST_ASSERT_TRUE(radio.sendValue("n", static_cast<uint8_t>(7)));
+    TEST_ASSERT_TRUE(radio.sendValue("n", 0));  // not read as a null text
+    const std::vector<FakeBleCall> sent = advertised();
+    TEST_ASSERT_EQUAL(12, (int)sent.size());
+    for (int i = 0; i < 3; i++) {
+        const std::vector<Bytes> f = framesOf(0, OWN, static_cast<uint8_t>(i), 1, body);
+        TEST_ASSERT_TRUE(sent[i * 3].frame == f[0]);
+    }
+    const std::vector<Bytes> zero = framesOf(0, OWN, 3, 1,
+                                             bytes("n\0"
+                                                   "0",
+                                                   3));
+    TEST_ASSERT_TRUE(sent[9].frame == zero[0]);
+}
+
+void test_msgid_increments_and_wraps(void) {
+    msgidStart = 255;
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.send("a"));
+    TEST_ASSERT_TRUE(radio.send("b"));
+    const std::vector<FakeBleCall> sent = advertised();
+    // [0] length, [1] 0xFF, then the data: marker, group, sender (2), msgid.
+    TEST_ASSERT_EQUAL(255, sent[0].frame[6]);
+    TEST_ASSERT_EQUAL(0, sent[3].frame[6]);
+}
+
+void test_msgid_random_start(void) {
+    msgidStart = 3;
+    SteamiRadio first(board);
+    TEST_ASSERT_TRUE(first.send("a"));
+    TEST_ASSERT_EQUAL(3, advertised()[0].frame[6]);
+    // Without the hook, the start comes from the radio's own random numbers: one per start.
+    BLE.reset();
+    SteamiRadio::resetForTests();
+    SteamiRadio::msgidForTests = nullptr;
+    SteamiRadio second(board);
+    TEST_ASSERT_TRUE(second.send("a"));
+    const uint8_t id = advertised()[0].frame[6];
+    TEST_ASSERT_TRUE(second.send("b"));
+    TEST_ASSERT_EQUAL(static_cast<uint8_t>(id + 1), advertised()[3].frame[6]);
+}
+
+void test_sender_is_the_name_of_the_board(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_EQUAL_STRING("STeaMi-2C72", radio.name().c_str());
+    TEST_ASSERT_TRUE(radio.send("x"));
+    const Bytes f = advertised()[0].frame;
+    TEST_ASSERT_EQUAL(0x72, f[4]);  // 0x2C72, little-endian
+    TEST_ASSERT_EQUAL(0x2C, f[5]);
+    // The random Bluetooth address (...:37:de) is not the sender.
+    TEST_ASSERT_TRUE(f != framesOf(0, 0x37DE, 0, 0, text("x"))[0]);
+}
+
+void test_send_too_long(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_FALSE(radio.send(std::string(129, 'a').c_str()));
+    std::string accents;
+    for (int i = 0; i < 65; i++) {
+        accents += "\xc3\xa9";  // 130 bytes
+    }
+    TEST_ASSERT_FALSE(radio.send(accents.c_str()));
+    TEST_ASSERT_FALSE(radio.sendValue("n", std::string(128, 'x').c_str()));  // name, NUL, value
+    TEST_ASSERT_EQUAL(0, (int)BLE.calls.size());
+    TEST_ASSERT_EQUAL(0, (int)advertised().size());
+    TEST_ASSERT_TRUE(radio.send(std::string(128, 'a').c_str()));  // the limit is fine
+    TEST_ASSERT_TRUE(advertised().size() > 0);
+}
+
+void test_too_long_does_not_use_a_message_number(void) {
+    msgidStart = 10;
+    SteamiRadio radio(board);
+    TEST_ASSERT_FALSE(radio.send(std::string(129, 'a').c_str()));
+    TEST_ASSERT_TRUE(radio.send("a"));
+    TEST_ASSERT_EQUAL(10, advertised()[0].frame[6]);
+}
+
+void test_send_refuses_a_text_that_is_not_utf8(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_FALSE(radio.send("\xff\xfe"));
+    TEST_ASSERT_FALSE(radio.sendValue("\xff", 1));
+    TEST_ASSERT_FALSE(radio.sendValue(static_cast<const char*>(nullptr), 1));
+    TEST_ASSERT_EQUAL(0, (int)BLE.calls.size());
+}
+
+void test_send_without_the_radio_does_nothing(void) {
+    SteamiBoard local(Wire, SteamiBoardPins::steami());
+    local.setLogger(capture);
+    BLE.failBegin = true;
+    SteamiRadio radio(local);
+    TEST_ASSERT_FALSE(radio.send("hello"));
+    TEST_ASSERT_FALSE(radio.sendValue("a", 1));
+    expectNone(radio);
+    TEST_ASSERT_EQUAL(0, (int)BLE.calls.size());
+}
+
+void test_send_does_not_start_a_listening_that_was_not_asked(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.send("x"));
+    advance(radio, 1000);
+    TEST_ASSERT_FALSE(BLE.scanning);
+    TEST_ASSERT_FALSE(BLE.advertising);
+}
+
+void test_send_reports_a_frame_the_stack_never_took(void) {
+    SteamiRadio radio(board);
+    BLE.failNext = true;                // the first frame of the first round
+    TEST_ASSERT_TRUE(radio.send("x"));  // the next rounds repeat it
+    TEST_ASSERT_EQUAL(1, BLE.refused);
+    TEST_ASSERT_EQUAL(3, (int)advertised().size());
+}
+
+// --------------------------------------------------
+// Messages: group
+// --------------------------------------------------
+
+void test_set_group_goes_into_the_frames(void) {
+    SteamiRadio radio(board);
+    radio.setGroup(255);
+    TEST_ASSERT_TRUE(radio.send("g"));
+    TEST_ASSERT_TRUE(advertised()[0].frame == framesOf(255, OWN, 0, 0, text("g"))[0]);
+}
+
+void test_group_filter(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.setGroup(4);
+    hearMessage(SENDER, 1, 0, text("zero"), 0);
+    expectNone(radio);
+    hearMessage(SENDER, 2, 0, text("four"), 4);
+    expectGot(radio, 0, "", "four", "1234");
+    expectNone(radio);
+}
+
+// --------------------------------------------------
+// Messages: receive
+// --------------------------------------------------
+
+void test_receive_before_anything_is_none(void) {
+    SteamiRadio radio(board);
+    expectNone(radio);
+}
+
+void test_receive_fifo_order(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 1, 0, text("first"));
+    hearMessage(SENDER2, 1, 1,
+                bytes("n\0"
+                      "42",
+                      4),
+                0, THIRD);
+    hearMessage(SENDER, 2, 3,
+                bytes("t\0"
+                      "\xc3\xa7",
+                      4));
+    expectGot(radio, 0, "", "first", "1234");
+    expectGot(radio, 1, "n", "42", "ABCD");
+    expectGot(radio, 3, "t", "\xc3\xa7", "1234");
+    expectNone(radio);
+}
+
+void test_receive_value_kinds(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 1, 2,
+                bytes("pi\0"
+                      "3.5",
+                      6));
+    hearMessage(SENDER, 2, 1,
+                bytes("n\0"
+                      "-7",
+                      4));
+    expectGot(radio, 2, "pi", "3.5", "1234");
+    expectGot(radio, 1, "n", "-7", "1234");
+}
+
+void test_sender_is_hex_with_leading_zeros(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(0x00AB, 1, 0, text("x"));
+    expectGot(radio, 0, "", "x", "00AB");
+}
+
+void test_queue_overflow_drops_the_oldest(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    for (int i = 0; i < 9; i++) {
+        hearMessage(SENDER, static_cast<uint8_t>(i), 0, Bytes{static_cast<uint8_t>('A' + i)});
+    }
+    const char* expected[] = {"B", "C", "D", "E", "F", "G", "H", "I"};  // "A" was lost
+    for (const char* e : expected) {
+        expectGot(radio, 0, "", e, "1234");
+    }
+    expectNone(radio);
+}
+
+void test_interleaved_senders_are_both_reassembled(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    std::string accents;
+    for (int i = 0; i < 30; i++) {
+        accents += "\xc3\xa9";  // 60 bytes: 3 frames
+    }
+    const std::vector<Bytes> one = framesOf(0, SENDER, 5, 0, text(accents.c_str()));
+    const std::vector<Bytes> two = framesOf(0, SENDER2, 5, 0, text(std::string(50, 'z').c_str()));
+    TEST_ASSERT_EQUAL(3, (int)one.size());
+    TEST_ASSERT_EQUAL(3, (int)two.size());
+    for (size_t i = 0; i < 3; i++) {
+        TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, one[i]));
+        TEST_ASSERT_TRUE(BLE.hear(THIRD, -50, two[i]));
+    }
+    const Got a = receive(radio);
+    const Got b = receive(radio);
+    TEST_ASSERT_TRUE(a.some && b.some);
+    const Got& e = a.sender == "1234" ? a : b;
+    const Got& z = a.sender == "1234" ? b : a;
+    TEST_ASSERT_EQUAL_STRING(accents.c_str(), e.value.c_str());
+    TEST_ASSERT_EQUAL_STRING("ABCD", z.sender.c_str());
+    TEST_ASSERT_EQUAL_STRING(std::string(50, 'z').c_str(), z.value.c_str());
+    expectNone(radio);
+}
+
+void test_frames_out_of_order(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    const std::vector<Bytes> fs = framesOf(0, SENDER, 9, 0, text(std::string(50, 'x').c_str()));
+    for (size_t i = fs.size(); i > 0; i--) {
+        BLE.hear(OTHER, -50, fs[i - 1]);
+    }
+    expectGot(radio, 0, "", std::string(50, 'x').c_str(), "1234");
+}
+
+void test_repeated_rounds_give_one_message(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    for (int i = 0; i < 3; i++) {
+        hearMessage(SENDER, 1, 0, text("once"));
+    }
+    expectGot(radio, 0, "", "once", "1234");
+    expectNone(radio);
+}
+
+void test_reboot_same_msgid_comes_through_after_10_seconds(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 7, 0, text("before"));
+    expectGot(radio, 0, "", "before", "1234");
+    advance(radio, 2000);
+    hearMessage(SENDER, 7, 0, text("after"));
+    expectNone(radio);  // 2 s later: a repeat
+    advance(radio, 9000);
+    hearMessage(SENDER, 7, 0, text("after"));
+    expectGot(radio, 0, "", "after", "1234");  // 11 s later
+}
+
+void test_malformed_body_is_dropped(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 1, 0, bytes("\xff\xfe", 2));  // not UTF-8
+    hearMessage(SENDER, 2, 1, text("no separator"));
+    hearMessage(SENDER, 3, 1,
+                bytes("n\0"
+                      "abc",
+                      5));  // not an integer
+    hearMessage(SENDER, 4, 0, text("fine"));
+    expectGot(radio, 0, "", "fine", "1234");
+    expectNone(radio);
+}
+
+void test_garbage_frames_do_not_crash(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    BLE.hear(OTHER, -50, ad(bytes("\x03\x00\x34\x12\x01\x00\x00", 7)));
+    BLE.hear(OTHER, -50,
+             ad(bytes("\x03\x00\x34\x12\x01\x21\x09"
+                      "ab",
+                      9)));
+    expectNone(radio);
+}
+
+void test_own_frames_are_ignored(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    for (const Bytes& f : framesOf(0, SENDER, 1, 0, text("echo"))) {
+        BLE.hear(OWN_MAC, -20, f);
+    }
+    expectNone(radio);
+}
+
+// --------------------------------------------------
+// Messages and state frames side by side
+// --------------------------------------------------
+
+void test_state_and_messages_coexist(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    const Bytes hey = text("\x02hey");
+    BLE.hear(OTHER, -60, frame("KA", &hey));
+    hearMessage(SENDER, 1, 0, text("msg"));
+    TEST_ASSERT_TRUE(radio.hasText("KA"));
+    TEST_ASSERT_EQUAL_STRING("hey", radio.text("KA").c_str());
+    expectGot(radio, 0, "", "msg", "1234");
+    expectNone(radio);
+    // A message frame is not a device: neither listed nor "received".
+    const std::vector<std::string> names = list(radio);
+    TEST_ASSERT_EQUAL(1, (int)names.size());
+    TEST_ASSERT_EQUAL_STRING("KA", names[0].c_str());
+    TEST_ASSERT_TRUE(radio.received("KA"));
+    TEST_ASSERT_FALSE(radio.received("KA"));
+}
+
+void test_state_values_that_start_with_the_marker_stay_values(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    const Bytes one{0x03};
+    const Bytes two{0x03, 0x01};
+    BLE.hear(OTHER, -60, frame("A", &one));
+    BLE.hear(THIRD, -60, frame("B", &two));
+    TEST_ASSERT_EQUAL(3, radio.value("A"));
+    TEST_ASSERT_EQUAL(259, radio.value("B"));
+    expectNone(radio);
+}
+
+void test_message_frame_alone_adds_no_device(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 1, 0, text("msg"));
+    TEST_ASSERT_EQUAL(0, (int)list(radio).size());
+    TEST_ASSERT_FALSE(radio.heard(OTHER.c_str()));
+    expectGot(radio, 0, "", "msg", "1234");
+}
+
+void test_scan_still_works_and_ignores_messages(void) {
+    SteamiRadio radio(board);
+    const Bytes data{0x01, 0x02};
+    clockHook() = [&data]() {
+        if (millis() == 1010) {
+            BLE.hear(OTHER, -60, frame("STeaMi-S", &data));
+            const std::vector<Bytes> fs = framesOf(0, SENDER, 1, 0, text("msg"));
+            BLE.hear(THIRD, -60, fs[0]);
+        }
+    };
+    TEST_ASSERT_EQUAL(1, radio.scan(100));
+    clockHook() = nullptr;
+}
+
+// --------------------------------------------------
+// Activity icons
+// --------------------------------------------------
+
+void test_activity_is_off_by_default(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    TEST_ASSERT_TRUE(radio.send("hi"));
+    hearMessage(SENDER, 1, 0, text("hello"));
+    advance(radio, 1000);
+    TEST_ASSERT_TRUE(receive(radio).some);
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.pixelCalls());
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.fillRectCalls());
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.showCalls());
+}
+
+void test_activity_send_icon_points_right_in_the_band(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(panel.screen);
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.showCalls());  // nothing drawn yet
+    int shown = -1;
+    int litDuring = -1;
+    int leftOfCenter = -1;
+    clockHook() = [&]() {
+        if (shown < 0) {
+            shown = static_cast<int>(panel.mem.showCalls());
+            litDuring = panel.litBand();
+            leftOfCenter = panel.lit(0, 0, 117, BAND);
+        }
+    };
+    TEST_ASSERT_TRUE(radio.send("hi"));
+    clockHook() = nullptr;
+    TEST_ASSERT_EQUAL(1, shown);  // drawn and shown before the first millisecond ran
+    TEST_ASSERT_TRUE(litDuring > 0);
+    TEST_ASSERT_EQUAL(0, leftOfCenter);         // waves to the right, centre at 117
+    TEST_ASSERT_FALSE(panel.mem.lit(117, 12));  // no dot when sending
+    TEST_ASSERT_EQUAL(0, panel.litBelow());
+    // The band is cleared at the end, and shown a second time.
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+    TEST_ASSERT_EQUAL(2, (int)panel.mem.showCalls());
+}
+
+void test_activity_receive_icon_points_left_with_a_dot_then_clears(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(panel.screen);
+    hearMessage(SENDER, 5, 0, text("hello"));
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.showCalls());  // the callback draws nothing
+    advance(radio, 1);
+    TEST_ASSERT_EQUAL(1, (int)panel.mem.showCalls());
+    TEST_ASSERT_TRUE(panel.litBand() > 0);
+    TEST_ASSERT_EQUAL(0, panel.litBelow());
+    TEST_ASSERT_EQUAL(0, panel.lit(125, 0, 240, BAND));  // waves to the left, centre at 123
+    TEST_ASSERT_TRUE(panel.mem.lit(123, 12));            // the filled dot
+    TEST_ASSERT_TRUE(panel.mem.lit(122, 12) && panel.mem.lit(124, 12));
+    // Still shown at 498 ms, cleared at 500 ms, once.
+    advance(radio, 498);
+    TEST_ASSERT_TRUE(panel.litBand() > 0);
+    TEST_ASSERT_EQUAL(1, (int)panel.mem.showCalls());
+    advance(radio, 5);
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+    TEST_ASSERT_EQUAL(2, (int)panel.mem.showCalls());
+    advance(radio, 2000);
+    TEST_ASSERT_EQUAL(2, (int)panel.mem.showCalls());
+    // The message is in the queue all along.
+    expectGot(radio, 0, "", "hello", "1234");
+}
+
+void test_activity_band_is_all_that_is_touched(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(panel.screen);
+    TEST_ASSERT_TRUE(radio.send("hi"));
+    hearMessage(SENDER, 5, 0, text("hello"));
+    advance(radio, 1);
+    advance(radio, 600);
+    TEST_ASSERT_EQUAL(0, panel.litBelow());
+    TEST_ASSERT_EQUAL(0, panel.litBand());  // and cleared at the end
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.outOfBounds());
+}
+
+void test_activity_off_forgets_the_screen(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(panel.screen);
+    radio.showActivity(panel.screen, false);
+    TEST_ASSERT_TRUE(radio.send("hi"));
+    hearMessage(SENDER, 5, 0, text("hello"));
+    advance(radio, 1000);
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.showCalls());
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+}
+
+void test_activity_a_send_clears_a_received_icon(void) {
+    // The received icon is on the band when a send starts: the band is cleared at the end of the
+    // send and nothing is left on it.
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(panel.screen);
+    hearMessage(SENDER, 5, 0, text("hello"));
+    radio.update();  // drawn
+    TEST_ASSERT_TRUE(panel.litBand() > 0);
+    TEST_ASSERT_TRUE(radio.send("reply"));
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+    advance(radio, 2000);
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+}
+
+void test_activity_broken_screen_never_breaks_the_radio(void) {
+    Panel broken(false);  // the panel does not begin: every drawing call does nothing
+    SteamiRadio radio(board);
+    radio.advertise("STeaMi-S", 7);
+    radio.listen();
+    radio.showActivity(broken.screen);
+    TEST_ASSERT_TRUE(radio.send("hi"));
+    advance(radio, 1000);
+    TEST_ASSERT_EQUAL(0, BLE.refused);
+    TEST_ASSERT_TRUE(BLE.advertising || BLE.scanning);
+    for (int i = 0; i < 40 && !BLE.scanning; i++) {
+        advance(radio, 50);
+    }
+    TEST_ASSERT_TRUE(BLE.scanning);
+    hearMessage(SENDER, 9, 0, text("hello"));
+    advance(radio, 600);
+    expectGot(radio, 0, "", "hello", "1234");
+    TEST_ASSERT_EQUAL(0, (int)broken.mem.pixelCalls());
+}
+
+/// Shows the received icon of a message on `panel`, not yet cleared.
+void showReceivedIcon(SteamiRadio& radio, Panel& panel) {
+    radio.showActivity(panel.screen);
+    hearMessage(SENDER, 5, 0, text("hello"));
+    advance(radio, 10);  // drawn, not yet cleared
+    TEST_ASSERT_TRUE(panel.litBand() > 0);
+}
+
+void test_activity_off_clears_a_shown_icon(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    showReceivedIcon(radio, panel);
+    const uint32_t shows = panel.mem.showCalls();
+    radio.showActivity(panel.screen, false);
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+    TEST_ASSERT_EQUAL(shows + 1, panel.mem.showCalls());
+    advance(radio, 1000);
+    TEST_ASSERT_EQUAL(shows + 1, panel.mem.showCalls());  // the pending clear was cancelled
+}
+
+void test_activity_other_screen_clears_the_old_one(void) {
+    Panel old;
+    SteamiRadio radio(board);
+    listening(radio);
+    showReceivedIcon(radio, old);
+    const uint32_t shows = old.mem.showCalls();
+    // The second panel takes the board's backend: the first one keeps its own pixels to check.
+    SteamiMemoryBackend other(240, 240, true);
+    SteamiBoard otherBoard(Wire, SteamiBoardPins::steami());
+    otherBoard.setLogger(capture);
+    otherBoard.setDisplayBackend(other);
+    SteamiScreen screen(otherBoard);
+    screen.clear();
+    other.clearCounters();
+    radio.showActivity(screen);
+    TEST_ASSERT_EQUAL(0, old.litBand());
+    TEST_ASSERT_EQUAL(shows + 1, old.mem.showCalls());
+    TEST_ASSERT_EQUAL(0, (int)other.showCalls());
+    advance(radio, 1000);
+    TEST_ASSERT_EQUAL(shows + 1, old.mem.showCalls());
+    TEST_ASSERT_EQUAL(0, (int)other.showCalls());
+    otherBoard.end();
+}
+
+void test_activity_end_clears_a_shown_icon(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    showReceivedIcon(radio, panel);
+    const uint32_t shows = panel.mem.showCalls();
+    radio.end();
+    TEST_ASSERT_EQUAL(0, panel.litBand());
+    TEST_ASSERT_EQUAL(shows + 1, panel.mem.showCalls());
+    advance(radio, 1000);
+    TEST_ASSERT_EQUAL(shows + 1, panel.mem.showCalls());
+}
+
+void test_end_forgets_the_queue(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 1, 0, text("kept?"));
+    radio.update();
+    radio.end();
+    TEST_ASSERT_TRUE(radio.begin());
+    expectNone(radio);
+}
+
+void test_activity_no_clear_when_no_icon_shown(void) {
+    Panel panel;
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(panel.screen);
+    radio.showActivity(panel.screen, false);
+    radio.end();
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.showCalls());
+    TEST_ASSERT_EQUAL(0, (int)panel.mem.fillRectCalls());
+}
+
+// --------------------------------------------------
+// Listen before talking
+// --------------------------------------------------
+
+void test_send_waits_while_another_board_sends(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    advance(radio, 1000);
+    const uint32_t t = millis();
+    // Another board, in a group that is not ours, is heard at t, t+200, t+400.
+    hearAt({t, t + 200, t + 400}, framesOf(7, SENDER, 1, 0, text("x"))[0]);
+    advance(radio, 100);
+    const uint32_t first = firstFrameTime(radio);
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first >= t + 400 + 300);
+    TEST_ASSERT_TRUE(first <= t + 400 + 300 + 20);
+}
+
+void test_send_is_immediate_when_quiet(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    advance(radio, 1000);
+    hearMessage(SENDER, 1, 0, text("old"));
+    advance(radio, 300);
+    const uint32_t start = millis();
+    TEST_ASSERT_TRUE(firstFrameTime(radio) - start <= 10);
+}
+
+void test_send_wait_is_capped_at_3_seconds(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    advance(radio, 1000);
+    const uint32_t t = millis();
+    std::vector<uint32_t> times;
+    for (uint32_t k = t; k < t + 6000; k += 100) {
+        times.push_back(k);
+    }
+    hearAt(times, framesOf(0, SENDER, 1, 0, text("other"))[0]);
+    advance(radio, 50);
+    const uint32_t start = millis();
+    const uint32_t first = firstFrameTime(radio);
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first >= start + 3000);
+    TEST_ASSERT_TRUE(first <= start + 3020);
+}
+
+void test_state_frames_do_not_block_a_send(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    advance(radio, 1000);
+    const uint32_t t = millis();
+    std::vector<uint32_t> times;
+    for (uint32_t k = t; k < t + 2000; k += 50) {
+        times.push_back(k);
+    }
+    const Bytes data = text("\x02hey");
+    hearAt(times, frame("KA", &data));
+    const uint32_t first = firstFrameTime(radio);
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first - t <= 10);
+}
+
+void test_own_frames_do_not_block_a_send(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    advance(radio, 1000);
+    const uint32_t t = millis();
+    std::vector<uint32_t> times;
+    for (uint32_t k = t; k < t + 2000; k += 50) {
+        times.push_back(k);
+    }
+    hearAt(times, framesOf(0, SENDER, 1, 0, text("echo"))[0], OWN_MAC);
+    const uint32_t first = firstFrameTime(radio);
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first - t <= 10);
+}
+
+void test_reply_right_after_receive(void) {
+    // The client sends 3 rounds; the server answers as soon as it has the message. The answer
+    // waits for the client to finish, then goes out.
+    SteamiRadio radio(board);
+    listening(radio);  // this is the server
+    const Bytes client = framesOf(0, SENDER, 5, 0, text("REQ"))[0];
+    std::vector<uint32_t> times;
+    for (int i = 0; i < 3; i++) {
+        times.push_back(millis() + 10 + 200 * i);  // the 3 rounds of the client
+    }
+    hearAt(times, client);
+    Got message{false, 0, "", "", ""};
+    const uint32_t limit = times[0] + 2000;
+    while (!message.some && millis() < limit) {
+        message = receive(radio);
+        advance(radio, 10);
+    }
+    TEST_ASSERT_TRUE(message.some);
+    TEST_ASSERT_EQUAL_STRING("REQ", message.value.c_str());
+    const uint32_t first = firstFrameTime(radio, "RSP");  // at once, no delay chosen
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first >= times.back() + 300);  // the client had finished sending
+}
+
 int main(int /* argc */, char** /* argv */) {
     UNITY_BEGIN();
     RUN_TEST(test_creating_touches_no_hardware);
@@ -1113,5 +2058,55 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_reads_without_radio_do_nothing);
     RUN_TEST(test_stop_advertising_during_a_pending_retry);
     RUN_TEST(test_listen_false_during_a_pending_retry);
+    RUN_TEST(test_send_mutes_listening);
+    RUN_TEST(test_send_several_frames_in_order_and_rounds);
+    RUN_TEST(test_send_resumes_state_advertising_and_listening);
+    RUN_TEST(test_send_value_kinds);
+    RUN_TEST(test_send_value_integer_types);
+    RUN_TEST(test_msgid_increments_and_wraps);
+    RUN_TEST(test_msgid_random_start);
+    RUN_TEST(test_sender_is_the_name_of_the_board);
+    RUN_TEST(test_send_too_long);
+    RUN_TEST(test_too_long_does_not_use_a_message_number);
+    RUN_TEST(test_send_refuses_a_text_that_is_not_utf8);
+    RUN_TEST(test_send_without_the_radio_does_nothing);
+    RUN_TEST(test_send_does_not_start_a_listening_that_was_not_asked);
+    RUN_TEST(test_send_reports_a_frame_the_stack_never_took);
+    RUN_TEST(test_set_group_goes_into_the_frames);
+    RUN_TEST(test_group_filter);
+    RUN_TEST(test_receive_before_anything_is_none);
+    RUN_TEST(test_receive_fifo_order);
+    RUN_TEST(test_receive_value_kinds);
+    RUN_TEST(test_sender_is_hex_with_leading_zeros);
+    RUN_TEST(test_queue_overflow_drops_the_oldest);
+    RUN_TEST(test_interleaved_senders_are_both_reassembled);
+    RUN_TEST(test_frames_out_of_order);
+    RUN_TEST(test_repeated_rounds_give_one_message);
+    RUN_TEST(test_reboot_same_msgid_comes_through_after_10_seconds);
+    RUN_TEST(test_malformed_body_is_dropped);
+    RUN_TEST(test_garbage_frames_do_not_crash);
+    RUN_TEST(test_own_frames_are_ignored);
+    RUN_TEST(test_state_and_messages_coexist);
+    RUN_TEST(test_state_values_that_start_with_the_marker_stay_values);
+    RUN_TEST(test_message_frame_alone_adds_no_device);
+    RUN_TEST(test_scan_still_works_and_ignores_messages);
+    RUN_TEST(test_activity_is_off_by_default);
+    RUN_TEST(test_activity_send_icon_points_right_in_the_band);
+    RUN_TEST(test_activity_receive_icon_points_left_with_a_dot_then_clears);
+    RUN_TEST(test_activity_band_is_all_that_is_touched);
+    RUN_TEST(test_activity_off_forgets_the_screen);
+    RUN_TEST(test_activity_a_send_clears_a_received_icon);
+    RUN_TEST(test_activity_broken_screen_never_breaks_the_radio);
+    RUN_TEST(test_activity_off_clears_a_shown_icon);
+    RUN_TEST(test_activity_other_screen_clears_the_old_one);
+    RUN_TEST(test_activity_end_clears_a_shown_icon);
+    RUN_TEST(test_end_forgets_the_queue);
+    RUN_TEST(test_activity_no_clear_when_no_icon_shown);
+    RUN_TEST(test_send_waits_while_another_board_sends);
+    RUN_TEST(test_send_is_immediate_when_quiet);
+    RUN_TEST(test_send_wait_is_capped_at_3_seconds);
+    RUN_TEST(test_state_frames_do_not_block_a_send);
+    RUN_TEST(test_own_frames_do_not_block_a_send);
+    RUN_TEST(test_reply_right_after_receive);
     return UNITY_END();
 }
