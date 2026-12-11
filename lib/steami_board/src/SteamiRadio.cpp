@@ -404,6 +404,7 @@ bool SteamiRadio::post(uint8_t kind, const char* name, const steami_radio_msg::V
     if (!begin()) {
         return false;
     }
+    autoListen();
     const uint8_t msgid = _msgid++;
     waitQuiet();
     uint8_t frames[msg::MAX_FRAMES][msg::FRAME_MAX];
@@ -419,6 +420,14 @@ void SteamiRadio::waitQuiet() {
     const uint32_t start = millis();
     while (millis() - start < MSG_WAIT_MAX_MS) {
         update();
+        if (_listenSinceSet) {
+            // listening has just started: listen for the quiet time at least
+            if (millis() - _listenSince < MSG_QUIET_MS) {
+                delay(MSG_WAIT_STEP_MS);
+                continue;
+            }
+            _listenSinceSet = false;
+        }
         if (!_haveLastMessage) {
             return;
         }
@@ -474,7 +483,22 @@ bool SteamiRadio::transmit(uint8_t count, uint8_t frames[][steami_radio_msg::FRA
     return taken == static_cast<uint8_t>((1u << count) - 1u);
 }
 
+void SteamiRadio::autoListen() {
+    // The message calls listen by themselves (as radio.on() of the micro:bit), unless the sketch
+    // turned listening off on purpose.
+    if (!_listening && !_listenOff) {
+        listen(true);
+        if (_listening) {
+            // Nothing heard yet means nothing, not a quiet air: waitQuiet() makes the first
+            // message listen for the quiet time at least.
+            _listenSince = millis();
+            _listenSinceSet = true;
+        }
+    }
+}
+
 bool SteamiRadio::receive(SteamiRadioMessage& m) {
+    autoListen();
     update();
     if (_queueCount == 0) {
         return false;
@@ -578,6 +602,7 @@ void SteamiRadio::listen(bool on) {
     }
     update();
     _listening = on;
+    _listenOff = !on;
     if (!on) {
         if (_phase == Phase::ADVERTISING) {
             _armed = false;  // advertise without a break
@@ -755,6 +780,8 @@ void SteamiRadio::end() {
     }
     _frameLength = 0;
     _listening = false;
+    _listenOff = false;
+    _listenSinceSet = false;
     clearTable();
     _hold = false;
     _status = SteamiStatus::NOT_STARTED;

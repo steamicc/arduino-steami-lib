@@ -191,7 +191,8 @@ bool parseFloat(const uint8_t* s, size_t n, double& out) {
     text[n] = '\0';
     char* end = nullptr;
     out = strtod(text, &end);
-    return end == text + n;
+    // nan and the infinities (also "1e999") are not values: the body is malformed.
+    return end == text + n && isfinite(out);
 }
 
 }  // namespace
@@ -326,6 +327,9 @@ bool bodyOf(uint8_t kind, const char* name, const Value& value, uint8_t out[MAX_
         textLength = formatInt(value.intValue, number);
         text = number;
     } else if (kind == KIND_FLOAT) {
+        if (!isfinite(value.floatValue)) {
+            return false;  // nan and the infinities would not be read back
+        }
         textLength = formatG(value.floatValue, number, sizeof(number));
         text = number;
     } else {

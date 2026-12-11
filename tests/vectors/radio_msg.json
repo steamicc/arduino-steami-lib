@@ -1,5 +1,5 @@
 {
-  "_origin": "Copy of tests/vectors/radio_msg.json of steamicc/micropython-steami-lib at 0e8dbb9b7cc4a59c2c1dec7fa9314526b5750a7f (shared by the MicroPython and Arduino codecs). Do not edit here: change it there, copy it, then run scripts/radio_msg_vectors.py.",
+  "_origin": "Copy of tests/vectors/radio_msg.json of steamicc/micropython-steami-lib at e6cff8f (#745) (shared by the MicroPython and Arduino codecs). Do not edit here: change it there, copy it, then run scripts/radio_msg_vectors.py.",
   "description": "Frame codec of the radio messages (steami.radio_msg). Each case: encode(group, sender, msgid, kind, body) returns the manufacturer data bytes of each frame, without the AD length and type. Frame: 03 group sender_lo sender_hi msgid (index<<4|total) kind body_chunk(max 22 bytes). kind: 0 string, 1 int value, 2 float value, 3 text value. Body max 128 bytes, so 6 frames at most; an empty body is one frame. Section bodies: body_of(kind, name, value) gives body_hex, and parse_body(kind, body) gives back (name, value); name is null for kind 0. Floats are written with printf %g, so a parsed float equals the %g-formatted value (1e-05 for 0.00001), not necessarily the original.",
   "cases": [
     {
@@ -145,6 +145,12 @@
       "name": "low",
       "value": -2147483648,
       "body_hex": "6c6f77002d32313437343833363438"
+    },
+    {
+      "kind": 1,
+      "name": "ok",
+      "value": true,
+      "body_hex": "6f6b0031"
     },
     {
       "kind": 2,

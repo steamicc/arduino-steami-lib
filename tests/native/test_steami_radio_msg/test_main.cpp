@@ -418,6 +418,9 @@ void test_body_of_rejects_bad_input() {
     Bytes b;
     TEST_ASSERT_FALSE(makeBody(4, "n", Value::ofText("v"), b));
     TEST_ASSERT_FALSE(makeBody(255, "n", Value::ofText("v"), b));
+    TEST_ASSERT_FALSE(makeBody(2, "n", Value::ofFloat(NAN), b));  // nan and inf are not sent
+    TEST_ASSERT_FALSE(makeBody(2, "n", Value::ofFloat(INFINITY), b));
+    TEST_ASSERT_FALSE(makeBody(2, "n", Value::ofFloat(-INFINITY), b));
     TEST_ASSERT_FALSE(makeBody(1, nullptr, Value::ofInt(1), b));
     TEST_ASSERT_FALSE(makeBody(2, nullptr, Value::ofFloat(1), b));
     TEST_ASSERT_FALSE(makeBody(3, nullptr, Value::ofText("v"), b));
@@ -536,6 +539,19 @@ void test_int_text_extremes() {
     TEST_ASSERT_FALSE(parseBody(1, over.data(), over.size(), p));
     const Bytes under = bytesWithNul("i", "-9223372036854775809");
     TEST_ASSERT_FALSE(parseBody(1, under.data(), under.size(), p));
+}
+
+void test_parse_body_non_finite_float_is_malformed() {
+    const char* texts[] = {"nan", "NaN", "inf", "-inf", "+inf", "Infinity", "-infinity", "1e999"};
+    for (const char* t : texts) {
+        Bytes body = {'x', 0};
+        body.insert(body.end(), t, t + strlen(t));
+        ParsedBody p;
+        TEST_ASSERT_FALSE_MESSAGE(parseBody(KIND_FLOAT, body.data(), body.size(), p), t);
+    }
+    const Bytes ok = {'x', 0, '1', '.', '5'};
+    ParsedBody p;
+    TEST_ASSERT_TRUE(parseBody(KIND_FLOAT, ok.data(), ok.size(), p));
 }
 
 void test_body_vectors() {
@@ -666,6 +682,7 @@ int main() {
     RUN_TEST(test_float_text_is_percent_g);
     RUN_TEST(test_float_text_sweep_matches_printf);
     RUN_TEST(test_int_text_extremes);
+    RUN_TEST(test_parse_body_non_finite_float_is_malformed);
     RUN_TEST(test_body_vectors);
     RUN_TEST(test_vectors);
     RUN_TEST(test_vectors_cover_extremes);
