@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.73.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.73.0...v0.73.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **board:** SteamiRadio messages listen by themselves, no nan or inf. ([#544](https://github.com/steamicc/arduino-steami-lib/issues/544)) ([d690257](https://github.com/steamicc/arduino-steami-lib/commit/d690257563502245f27960d37966a1dcd5c1a5f5)), closes [#541](https://github.com/steamicc/arduino-steami-lib/issues/541)
+
 # [0.73.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.72.0...v0.73.0) (2026-12-10)
 
 
