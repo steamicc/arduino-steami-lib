@@ -40,6 +40,9 @@ void tearDown(void) {
     board.setLogger(nullptr);
 }
 
+/// The default colour of face(): the yellow of the idle eyes.
+static constexpr SteamiRgb kFaceYellow(255, 255, 0);
+
 /// Runs `check` on a fresh board state with a size x size memory panel injected and cleared, then
 /// asserts that nothing reached the backend off the panel or outside the circle.
 template <typename Check>
@@ -401,12 +404,12 @@ static void test_mockup_08_faces(void) {
     };
     for (const Panel p : {Panel{128, false}, Panel{240, true}}) {
         for (int i = 0; i < 6; i++) {
-            const std::vector<bool> alone = maskAlone(p.size, p.color, STEAMI_LIGHT,
-                                                      [i](SteamiScreen& s) { s.face(FACES[i]); });
+            const std::vector<bool> alone =
+                maskAlone(p.size, p.color, kFaceYellow, [i](SteamiScreen& s) { s.face(FACES[i]); });
             TEST_ASSERT_TRUE(any(alone));
             render(kFaceNames[i], p.size, p.color, [&](SteamiMemoryBackend& mem, SteamiScreen& s) {
                 mockupFaces(s, i, 0);
-                TEST_ASSERT_TRUE(maskOf(mem, STEAMI_LIGHT) == alone);
+                TEST_ASSERT_TRUE(maskOf(mem, kFaceYellow) == alone);
                 TEST_ASSERT_EQUAL_size_t(0, inkBox(mem, STEAMI_GRAY).count);  // no title
             });
         }
@@ -417,13 +420,13 @@ static void test_mockup_08_reactive(void) {
     render("08_smiley_reactive", 128, false, [](SteamiMemoryBackend& mem, SteamiScreen& s) {
         mockupFaces(s, 6, 100);
         expectBox(inkBox(mem, STEAMI_GRAY), 49, 20, 78, 26);     // "Mood", row 20
-        expectBox(inkBox(mem, STEAMI_LIGHT), 31, 31, 96, 96);    // HAPPY
+        expectBox(inkBox(mem, kFaceYellow), 31, 31, 96, 96);     // HAPPY
         expectBox(inkBox(mem, STEAMI_GREEN), 45, 108, 82, 114);  // "HAPPY", row 108
     });
     render("08_smiley_reactive", 240, true, [](SteamiMemoryBackend& mem, SteamiScreen& s) {
         mockupFaces(s, 6, 100);
         expectBox(inkBox(mem, STEAMI_GRAY), 104, 39, 134, 48);  // "Mood", row 37
-        expectBox(inkBox(mem, STEAMI_LIGHT), 60, 60, 179, 179);
+        expectBox(inkBox(mem, kFaceYellow), 60, 60, 179, 179);
         expectBox(inkBox(mem, STEAMI_GREEN), 100, 204, 138, 213);  // "HAPPY", row 202
     });
 }
@@ -539,14 +542,24 @@ static void test_mockups_without_sensors(void) {
         });
 
         // 08 with d = -1: the SURPRISED mood, its subtitle in YELLOW.
-        const std::vector<bool> surprised = maskAlone(
-            p.size, p.color, STEAMI_LIGHT, [](SteamiScreen& s) { s.face(SteamiFace::SURPRISED); });
+        // On the 128 px grey panel the face and its YELLOW subtitle share grey level 14.
+        std::vector<bool> surprised = maskAlone(
+            p.size, p.color, kFaceYellow, [](SteamiScreen& s) { s.face(SteamiFace::SURPRISED); });
+        if (small) {
+            const std::vector<bool> subtitle =
+                maskAlone(p.size, p.color, STEAMI_YELLOW,
+                          [](SteamiScreen& s) { s.subtitle("SURPRISED", STEAMI_YELLOW); });
+            for (size_t i = 0; i < surprised.size(); i++) {
+                surprised[i] = surprised[i] || subtitle[i];
+            }
+        }
         onPanel(p.size, p.color, [&](SteamiMemoryBackend& mem, SteamiScreen& s) {
             mockupFaces(s, 6, -1);
             expectShownOnce(mem);
-            TEST_ASSERT_TRUE(maskOf(mem, STEAMI_LIGHT) == surprised);
+            TEST_ASSERT_TRUE(maskOf(mem, kFaceYellow) == surprised);
             if (small) {
-                expectBox(inkBox(mem, STEAMI_YELLOW), 29, 108, 98, 114);
+                // The face ends on row 107 (oy 20 + 8 x 11 - 1): the subtitle is below it.
+                expectBox(inkBox(mem, STEAMI_YELLOW, 108, 127), 29, 108, 98, 114);
             } else {
                 expectBox(inkBox(mem, STEAMI_YELLOW), 84, 204, 154, 213);
             }

@@ -1112,9 +1112,9 @@ widget paints over an earlier one), then `show()`.
 | `template <size_t N> int menu(const char* const (&items)[N], int selected = 0, SteamiRgb c = STEAMI_WHITE)` and `int menu(const char* const* items, size_t n, int selected = 0, SteamiRgb c = STEAMI_WHITE)` | bar `STEAMI_DARK`, selected `STEAMI_WHITE`, others `STEAMI_GRAY` | A list of items with the selected one marked; returns the selected index, wrapped into the list. |
 | `void compass(float headingDeg, SteamiRgb c = STEAMI_LIGHT)` | rose `STEAMI_DARK`, N `STEAMI_WHITE`, E S W `STEAMI_GRAY`, needle `c` | A compass rose whose needle points to real north. |
 | `void watch(uint8_t h, uint8_t m, uint8_t s = 0, SteamiRgb c = STEAMI_LIGHT)` | dial `STEAMI_DARK`, 12 3 6 9 `STEAMI_WHITE`, seconds and pivot `STEAMI_GRAY`, hour and minute hands `c` | An analog watch. |
-| `void face(SteamiFace f, bool compact = false, SteamiRgb c = STEAMI_LIGHT)` | `STEAMI_LIGHT` | A pixel-art face, centred. |
+| `void face(SteamiFace f, bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0))` | yellow of the idle eyes, 255, 255, 0 (grey level 14) | A pixel-art face, centred. |
 | `void face(SteamiFace f, SteamiRgb c)` | | The same, with a colour. |
-| `void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = STEAMI_LIGHT)` | `STEAMI_LIGHT` | Your own 8x8 face. |
+| `void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0))` | yellow of the idle eyes | Your own 8x8 face. |
 
 `SteamiFace` names the seven faces: `HAPPY`, `SAD`, `SURPRISED`, `SLEEPING`,
 `ANGRY`, `LOVE` and `SKULL`. `compact` draws them with smaller squares (8 px instead of
