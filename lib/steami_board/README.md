@@ -63,6 +63,7 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`Gesture`](examples/Gesture/) | Print each hand gesture seen by the APDS-9960 (V1a/V1b; a V1c reports E20). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#gesture) |
 | [`Drawing`](examples/Drawing/) | Draw the primitives gallery of `SteamiDisplay` on the screen: arcs, accented text, rectangles, a disc, a triangle and a line. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#drawing) |
 | [`ScreenHelloWorld`](examples/ScreenHelloWorld/) | The smallest screen example: a title, a counter going up once a second with its label, and two lines below. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenhelloworld) |
+| [`ScreenScroll`](examples/ScreenScroll/) | Scroll a long text across the middle of the screen, then another one in green and faster, as MicroPython's scroll_text.py. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenscroll) |
 | [`ScreenTemperature`](examples/ScreenTemperature/) | Show the temperature on the screen (mockup 01 of the tutorials). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screentemperature) |
 | [`ScreenBattery`](examples/ScreenBattery/) | Show the battery charge, a bar and the voltage on the screen (mockup 02). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenbattery) |
 | [`ScreenComfort`](examples/ScreenComfort/) | Show temperature and humidity side by side, with a comfort verdict (mockup 03). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screencomfort) |
@@ -1099,6 +1100,7 @@ widget paints over an earlier one), then `show()`.
 | `void subtitle(const char* l1, const char* l2 = nullptr, const char* l3 = nullptr, SteamiRgb c = STEAMI_DARK)` | `STEAMI_DARK` | One to three lines at the bottom (3 lines at most). |
 | `void subtitle(const char* l1, SteamiRgb c)` | | One line, with a colour. |
 | `void subtitle(const char* l1, const char* l2, SteamiRgb c)` | | Two lines, with a colour. |
+| `void scroll(const char* s, uint16_t delayMs = 80, SteamiRgb c = STEAMI_WHITE)`, `void scroll(const char* s, SteamiRgb c)` and the same with a `String` | `STEAMI_WHITE` | One line scrolling from right to left across the middle of the screen, like the micro:bit's `display.scroll()`; returns once the last character has left. See [Scrolling text](#scrolling-text). |
 | `void value(SteamiValue v, const char* unit = nullptr, SteamiAt at = SteamiAt::CENTER, const char* label = nullptr, SteamiRgb c = STEAMI_WHITE, uint8_t scale = 2, int16_t yOffset = 0)` | `STEAMI_WHITE` | A number or a text in large digits, with its unit (`STEAMI_LIGHT`) and its label (`STEAMI_GRAY`). |
 | `void value(SteamiValue v, const char* unit, SteamiRgb c)` | | The value at the centre, with a colour. |
 | `void setDecimals(uint8_t d)` | | Digits after the point for float values: 1 by default, 4 at most. Per object. |
@@ -1121,6 +1123,33 @@ widget paints over an earlier one), then `show()`.
 11 on the 128 px screen), half a square higher, to leave room for a title and
 a subtitle. `face(bitmap)` takes your own picture: 8 bytes, one per row from top
 to bottom, the leftmost pixel in the high bit (`0x80`); `nullptr` draws nothing.
+
+#### Scrolling text
+
+```cpp
+screen.scroll("Hello STeaMi, this text scrolls");
+screen.scroll("Faster, in green", 30, SteamiRgb(0, 255, 0));
+```
+
+`scroll(s, delayMs = 80, c = STEAMI_WHITE)` scrolls one line of text from right
+to left across the middle of the screen, like the micro:bit's `display.scroll()`.
+It blocks until the last character has left the screen. The text moves 2 px per
+frame on both panels, and each frame is followed by a pause of `delayMs` ms,
+except the last one: `scroll()` returns as soon as the last frame is shown. A
+text of `n` characters takes `ceil((width() + 8 n) / 2)` frames.
+
+* The line is drawn like `text(s, x, y)` at scale 1 (8x8 font on 128 px,
+  Spleen 8x16 on 240 px), on the rows of the vertical middle, where the round
+  screen is widest.
+* `c` defaults to white, the colour of `text()`.
+* The band of the line (8 rows on 128 px, 16 on 240 px) is cleared to black at
+  each frame and left black when `scroll()` returns: what was drawn in the
+  middle band is erased, so `scroll()` is meant for a black background. The rest
+  of the screen stays as it was.
+* Each frame sends only the rows of the band to the panel, so the speed follows
+  `delayMs`, not the time of a full `show()`. Call `show()` yourself first if
+  the rest of the screen must be visible.
+* `nullptr` and an empty text draw nothing and return at once.
 
 `SteamiHistory<N>` (in `SteamiHistory.h`) keeps the last `N` values for `graph()`:
 `add(v)`, `size()`, `capacity()`, `operator[](i)` (0 is the oldest; `NAN` past
@@ -1182,6 +1211,7 @@ Layout rules:
 | `screen.text("x", at="NE", scale=2)` | `screen.text("x", SteamiAt::NE, STEAMI_WHITE, 2)` |
 | `screen.gauge(v, min_val, max_val, color=C)` | `screen.gauge(v, min, max, C)` |
 | `screen.graph(data, min_val, max_val)` | `screen.graph(history, min, max)` with `SteamiHistory<N>` |
+| `screen.scroll("text", delay_ms=30, color=C)` | `screen.scroll("text", 30, C)` |
 | `screen.menu(items, selected=i)` | `i = screen.menu(ITEMS, i);` (array size deduced, index wrapped) |
 | `screen.face("happy", color=C)` | `screen.face(SteamiFace::HAPPY, C)` |
 | `"N"` `"NE"` ... `"CENTER"`, `BLACK` ... `YELLOW` | `SteamiAt::N` ... `SteamiAt::CENTER`, `STEAMI_BLACK` ... `STEAMI_YELLOW` |
@@ -1191,6 +1221,7 @@ Examples, each reproducing a mockup of the tutorials:
 
 | Example | Mockup |
 |---------|--------|
+| `ScreenScroll` | no mockup: a long text scrolling across the middle, then another one in green and faster |
 | `ScreenTemperature` | `01_temperature_ref.png`: title, value with its unit, sensor name |
 | `ScreenBattery` | `02_battery_ref.png`: charge in percent, green bar, voltage and gauge name |
 | `ScreenComfort` | `03_comfort_dual_ref.png`: temperature and humidity side by side, comfort verdict |

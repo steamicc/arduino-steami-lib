@@ -28,6 +28,7 @@ class SteamiSsd1327Backend final : public SteamiDisplayBackend {
     bool isColor() const override { return false; }
     void fill(uint16_t rgb565) override { _oled.fill(gray(rgb565)); }
     void show() override { _oled.show(); }
+    void showRows(int16_t y, int16_t h) override { _oled.showRows(y, h); }
     void pixel(int16_t x, int16_t y, uint16_t rgb565) override {
         _oled.pixel(static_cast<uint8_t>(x), static_cast<uint8_t>(y), gray(rgb565));
     }

@@ -73,6 +73,7 @@ setLogger	KEYWORD2
 lastError	KEYWORD2
 graph	KEYWORD2
 menu	KEYWORD2
+scroll	KEYWORD2
 add	KEYWORD2
 size	KEYWORD2
 capacity	KEYWORD2

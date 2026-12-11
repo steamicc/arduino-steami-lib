@@ -19,6 +19,9 @@ class SSD1327 {
 
     bool begin();
     void show();
+    // Send only the rows y .. y + h - 1 of the frame, clipped to the panel;
+    // nothing when none is left.
+    void showRows(int16_t y, int16_t h);
     void fill(uint8_t color);
     void pixel(uint8_t x, uint8_t y, uint8_t color);
     // Grey level 0..15 of a pixel of the frame buffer, 0 off the panel.

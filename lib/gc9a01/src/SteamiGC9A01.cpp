@@ -171,6 +171,20 @@ void GC9A01::show() {
     writeData(_buffer, BUFFER_SIZE);
 }
 
+void GC9A01::showRows(int16_t y, int16_t h) {
+    if (_buffer == nullptr) {
+        return;
+    }
+    const int32_t y0 = y < 0 ? 0 : y;
+    const int32_t end = static_cast<int32_t>(y) + h;
+    const int32_t y1 = end > kHeight ? kHeight : end;
+    if (y1 <= y0) {
+        return;
+    }
+    setWindow(0, static_cast<uint16_t>(y0), GC9A01_WIDTH - 1, static_cast<uint16_t>(y1 - 1));
+    writeData(_buffer + static_cast<size_t>(y0) * kStride, static_cast<size_t>(y1 - y0) * kStride);
+}
+
 void GC9A01::powerOff() {
     writeCmd(GC9A01_CMD_DISPOFF);
     writeCmd(GC9A01_CMD_SLPIN);

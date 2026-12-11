@@ -160,6 +160,23 @@ void SSD1327::show() {
     writeData(_buffer, _buffSize);
 }
 
+void SSD1327::showRows(int16_t y, int16_t h) {
+    const int32_t y0 = y < 0 ? 0 : y;
+    const int32_t end = static_cast<int32_t>(y) + h;
+    const int32_t y1 = end > _height ? _height : end;
+    if (y1 <= y0) {
+        return;
+    }
+    const size_t stride = _width / 2;
+    writeCmd(SET_COL_ADDR);
+    writeCmd(_colAddr[0]);
+    writeCmd(_colAddr[1]);
+    writeCmd(SET_ROW_ADDR);
+    writeCmd(static_cast<uint8_t>(_rowAddr[0] + y0));
+    writeCmd(static_cast<uint8_t>(_rowAddr[0] + y1 - 1));
+    writeData(_buffer + static_cast<size_t>(y0) * stride, static_cast<size_t>(y1 - y0) * stride);
+}
+
 void SSD1327::fill(uint8_t color) {
     uint8_t byte = ((color & 0x0F) << 4) | (color & 0x0F);
     memset(_buffer, byte, _buffSize);

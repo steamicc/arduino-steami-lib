@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <WString.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -54,6 +55,21 @@ class SteamiScreen : public SteamiDisplay {
     void text(const char* s, SteamiAt at = SteamiAt::CENTER, SteamiRgb c = STEAMI_WHITE,
               uint8_t scale = 1);
     using SteamiDisplay::text;
+
+    /// One line of text scrolling from right to left across the middle of the screen, like the
+    /// micro:bit's display.scroll(). It blocks until the last character has left the screen. The
+    /// text is drawn like text(s, x, y) at scale 1, 8 px per glyph (8x8 font on the 128 px
+    /// screen, Spleen 8x16 on the 240 px one), on the rows of the vertical middle: y 60, 8 rows
+    /// on 128 px, y 112, 16 rows on 240 px. It moves 2 px per frame, so a text of n glyphs takes
+    /// ceil((width() + 8 n) / 2) frames, each followed by a pause of delayMs ms, except the last.
+    /// c is WHITE by default, the colour of text(). The band of the line is cleared to BLACK at
+    /// each frame and left BLACK on return, the rest of the screen is kept: meant for a black
+    /// background. Each frame sends only the rows of the band to the panel. nullptr and "" draw
+    /// nothing and return at once. The twin of MicroPython's `screen.scroll()`.
+    void scroll(const char* s, uint16_t delayMs = 80, SteamiRgb c = STEAMI_WHITE);
+    void scroll(const char* s, SteamiRgb c);
+    void scroll(const String& s, uint16_t delayMs = 80, SteamiRgb c = STEAMI_WHITE);
+    void scroll(const String& s, SteamiRgb c);
 
     /// v at `at`, formatted with setDecimals() ("--" for NAN), in c; its unit below in LIGHT and
     /// its label above in small GRAY letters. The glyphs shrink from `scale` until the value

@@ -270,6 +270,62 @@ void test_gc9a01_show_sets_full_window_then_streams_buffer(void) {
     assertFullFrame(cmds[2], 0x1234);
 }
 
+void test_gc9a01_show_rows_sends_only_the_window_rows(void) {
+    display->begin();
+    display->fill(0x1111);
+    display->fillRect(0, 112, 240, 16, 0xABCD);
+    transfers.clear();
+    display->showRows(112, 16);
+    const auto cmds = commands();
+    TEST_ASSERT_EQUAL_size_t(3, cmds.size());
+    const uint8_t cols[4] = {0x00, 0x00, 0x00, 0xEF};
+    const uint8_t rows[4] = {0x00, 112, 0x00, 127};
+    TEST_ASSERT_EQUAL_HEX8(GC9A01_CMD_CASET, cmds[0].cmd);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(cols, cmds[0].params.data(), 4);
+    TEST_ASSERT_EQUAL_HEX8(GC9A01_CMD_RASET, cmds[1].cmd);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(rows, cmds[1].params.data(), 4);
+    TEST_ASSERT_EQUAL_HEX8(GC9A01_CMD_RAMWR, cmds[2].cmd);
+    TEST_ASSERT_EQUAL_size_t(16u * 240u * 2u, cmds[2].params.size());
+    for (size_t i = 0; i < cmds[2].params.size(); i += 2) {
+        if (cmds[2].params[i] != 0xAB || cmds[2].params[i + 1] != 0xCD) {
+            TEST_FAIL_MESSAGE("a row outside the window was sent");
+        }
+    }
+}
+
+void test_gc9a01_show_rows_is_clipped_to_the_panel(void) {
+    display->begin();
+    transfers.clear();
+    display->showRows(-4, 10);  // rows 0..5
+    auto cmds = commands();
+    TEST_ASSERT_EQUAL_size_t(3, cmds.size());
+    TEST_ASSERT_EQUAL_UINT8(0, cmds[1].params[1]);
+    TEST_ASSERT_EQUAL_UINT8(5, cmds[1].params[3]);
+    TEST_ASSERT_EQUAL_size_t(6u * 240u * 2u, cmds[2].params.size());
+
+    transfers.clear();
+    display->showRows(236, 10);  // rows 236..239
+    cmds = commands();
+    TEST_ASSERT_EQUAL_UINT8(236, cmds[1].params[1]);
+    TEST_ASSERT_EQUAL_UINT8(239, cmds[1].params[3]);
+    TEST_ASSERT_EQUAL_size_t(4u * 240u * 2u, cmds[2].params.size());
+}
+
+void test_gc9a01_show_rows_outside_the_panel_or_empty_sends_nothing(void) {
+    display->begin();
+    transfers.clear();
+    display->showRows(240, 8);
+    display->showRows(-8, 8);
+    display->showRows(10, 0);
+    display->showRows(10, -3);
+    TEST_ASSERT_EQUAL_size_t(0, transfers.size());
+}
+
+void test_gc9a01_show_rows_before_begin_sends_nothing(void) {
+    display->showRows(0, 8);
+    TEST_ASSERT_EQUAL_size_t(0, transfers.size());
+}
+
 void test_gc9a01_show_before_begin_sends_nothing(void) {
     display->fill(GC9A01_RED);
     display->pixel(1, 1, GC9A01_RED);
@@ -544,6 +600,10 @@ int main() {
     RUN_TEST(test_gc9a01_every_byte_sent_with_cs_low_and_dc_output);
     RUN_TEST(test_gc9a01_spi_clock);
     RUN_TEST(test_gc9a01_show_sets_full_window_then_streams_buffer);
+    RUN_TEST(test_gc9a01_show_rows_sends_only_the_window_rows);
+    RUN_TEST(test_gc9a01_show_rows_is_clipped_to_the_panel);
+    RUN_TEST(test_gc9a01_show_rows_outside_the_panel_or_empty_sends_nothing);
+    RUN_TEST(test_gc9a01_show_rows_before_begin_sends_nothing);
     RUN_TEST(test_gc9a01_show_before_begin_sends_nothing);
     RUN_TEST(test_gc9a01_without_reset_pin_sends_software_reset);
     RUN_TEST(test_gc9a01_pixel_is_big_endian_on_the_wire);

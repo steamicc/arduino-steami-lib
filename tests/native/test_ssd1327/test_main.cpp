@@ -225,6 +225,67 @@ void test_ssd1327_i2c_linear_lookup_sends_linear_table_command(void) {
     TEST_ASSERT_EQUAL_size_t(cmds.size(), Wire.getWrites().size());
 }
 
+// Records every frame of the bus, to count the data bytes the mock register map would merge.
+struct FrameRecorder : I2CDevice {
+    std::vector<uint8_t> cmds;
+    std::vector<uint8_t> data;
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        for (size_t i = 1; i < frame.size(); i++) {
+            (frame[0] == REG_CMD ? cmds : data).push_back(frame[i]);
+        }
+        return 0;
+    }
+    std::vector<uint8_t> onRead(size_t) override { return {}; }
+};
+
+static FrameRecorder recorder;
+
+static void attachRecorder() {
+    recorder = FrameRecorder();
+    Wire.attachDevice(ADDR, &recorder);
+}
+
+void test_ssd1327_show_rows_sends_the_row_window_then_only_those_rows(void) {
+    display->fill(0);
+    display->fillRect(0, 60, 128, 8, 9);
+    attachRecorder();
+    display->showRows(60, 8);
+    const auto& cmds = recorder.cmds;
+    TEST_ASSERT_EQUAL_size_t(6, cmds.size());
+    TEST_ASSERT_EQUAL_HEX8(SET_COL_ADDR, cmds[0]);
+    TEST_ASSERT_EQUAL_HEX8(SET_ROW_ADDR, cmds[3]);
+    TEST_ASSERT_EQUAL_UINT8(60, cmds[4]);
+    TEST_ASSERT_EQUAL_UINT8(67, cmds[5]);
+    TEST_ASSERT_EQUAL_size_t(8u * 64u, recorder.data.size());
+    for (uint8_t b : recorder.data) {
+        TEST_ASSERT_EQUAL_HEX8(0x99, b);
+    }
+}
+
+void test_ssd1327_show_rows_is_clipped_to_the_panel(void) {
+    attachRecorder();
+    display->showRows(-4, 10);  // rows 0..5
+    TEST_ASSERT_EQUAL_UINT8(0, recorder.cmds[4]);
+    TEST_ASSERT_EQUAL_UINT8(5, recorder.cmds[5]);
+    TEST_ASSERT_EQUAL_size_t(6u * 64u, recorder.data.size());
+
+    attachRecorder();
+    display->showRows(124, 10);  // rows 124..127
+    TEST_ASSERT_EQUAL_UINT8(124, recorder.cmds[4]);
+    TEST_ASSERT_EQUAL_UINT8(127, recorder.cmds[5]);
+    TEST_ASSERT_EQUAL_size_t(4u * 64u, recorder.data.size());
+}
+
+void test_ssd1327_show_rows_outside_the_panel_or_empty_sends_nothing(void) {
+    attachRecorder();
+    display->showRows(128, 8);
+    display->showRows(-8, 8);
+    display->showRows(10, 0);
+    display->showRows(10, -3);
+    TEST_ASSERT_EQUAL_size_t(0, recorder.cmds.size());
+    TEST_ASSERT_EQUAL_size_t(0, recorder.data.size());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_ssd1327_i2c_begin_sends_init_sequence);
@@ -242,5 +303,8 @@ int main() {
     RUN_TEST(test_ssd1327_i2c_power_on_sends_correct_cmds);
     RUN_TEST(test_ssd1327_i2c_lookup_sends_table_command_then_15_values);
     RUN_TEST(test_ssd1327_i2c_linear_lookup_sends_linear_table_command);
+    RUN_TEST(test_ssd1327_show_rows_sends_the_row_window_then_only_those_rows);
+    RUN_TEST(test_ssd1327_show_rows_is_clipped_to_the_panel);
+    RUN_TEST(test_ssd1327_show_rows_outside_the_panel_or_empty_sends_nothing);
     return UNITY_END();
 }
