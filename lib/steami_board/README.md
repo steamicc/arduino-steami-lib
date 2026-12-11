@@ -70,7 +70,7 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`ScreenSoundLevel`](examples/ScreenSoundLevel/) | A sound level meter: the microphone level on a round gauge from 30 to 100 dB SPL. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screensoundlevel) |
 | [`ScreenCompass`](examples/ScreenCompass/) | Show a compass rose with its needle (mockup 07). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screencompass) |
 | [`ScreenWatch`](examples/ScreenWatch/) | Show an analog watch (mockup 09). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenwatch) |
-| [`ScreenFaces`](examples/ScreenFaces/) | Show a smiley whose mood follows the distance in front of the board; button A shows the six faces (mockup 08). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenfaces) |
+| [`ScreenFaces`](examples/ScreenFaces/) | Show the seven faces one after the other, full size then compact, as MicroPython's face_gallery.py (mockup 08). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenfaces) |
 | [`ScreenGraph`](examples/ScreenGraph/) | Show a graph of the last 20 readings of a sensor (mockup 05). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screengraph) |
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#screenmenu) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-board#boardinfo) |
@@ -1198,7 +1198,7 @@ Examples, each reproducing a mockup of the tutorials:
 | `ScreenCompass` | `07_compass_ref.png`: the rose turns with the compass heading |
 | `ScreenGraph` | `05_scrolling_graph_ref.png`: light, or pressure on the V1c, over the last 20 s |
 | `ScreenMenu` | `06_dpad_menu_ref.png`: six items, UP and DOWN |
-| `ScreenFaces` | `08_smiley_*_ref.png`: the six faces (button A shows the next) and the reactive smiley |
+| `ScreenFaces` | `08_smiley_*_ref.png`: the faces, one per second, full size then compact |
 | `ScreenWatch` | `09_watch_ref.png`: an analog watch |
 
 Messages of the screen are those of the display, with `who` = `SteamiScreen`:
