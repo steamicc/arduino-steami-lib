@@ -2,7 +2,9 @@
 
 #include "SteamiScreen.h"
 
+#include <Arduino.h>
 #include <math.h>
+#include <string.h>
 
 #include "SteamiFont.h"
 #include "SteamiTrig.h"
@@ -495,6 +497,64 @@ void SteamiScreen::text(const char* s, SteamiAt at, SteamiRgb c, uint8_t scale) 
         x = larger(room.left, smaller(x, room.right - w + 1));
     }
     drawGlyphs(t, x, c);
+}
+
+void SteamiScreen::scroll(const char* s, uint16_t delayMs, SteamiRgb c) {
+    if (s == nullptr || *s == '\0' || !widgetCanDraw()) {
+        return;
+    }
+    SteamiDisplayBackend* b = backend();
+    const int32_t w = width();
+    const int32_t adv = textWidth("M");  // 8 px a glyph on both panels
+    const int32_t th = textHeight();
+    const int32_t y = height() / 2 - th / 2;
+    const int32_t step = 2;
+    const int32_t count = static_cast<int32_t>(steamiGlyphCount(s));
+    const int32_t frames = (w + count * adv + step - 1) / step;
+    // At most w / adv + 2 glyphs are on screen, 4 bytes each at most.
+    char visible[4 * 32 + 1];
+    for (int32_t i = 1; i <= frames; i++) {
+        const int32_t x = w - i * step;
+        rect(0, static_cast<int16_t>(y), static_cast<int16_t>(w), static_cast<int16_t>(th),
+             STEAMI_BLACK, true);
+        const int32_t first = x < 0 ? -x / adv : 0;
+        const int32_t last = smaller(count, (w - x + adv - 1) / adv);
+        if (first < last) {
+            // only the glyphs [first, last) are drawn: cut that run out of s
+            const char* from = s;
+            for (int32_t g = 0; g < first; g++) {
+                steamiNextGlyph(from);
+            }
+            const char* to = from;
+            for (int32_t g = first; g < last; g++) {
+                steamiNextGlyph(to);
+            }
+            size_t n = static_cast<size_t>(to - from);
+            if (n > sizeof visible - 1) {
+                n = sizeof visible - 1;
+            }
+            memcpy(visible, from, n);
+            visible[n] = '\0';
+            SteamiDisplay::text(visible, static_cast<int16_t>(x + first * adv),
+                                static_cast<int16_t>(y), c, 1);
+        }
+        b->showRows(static_cast<int16_t>(y), static_cast<int16_t>(th));
+        if (i < frames) {
+            delay(delayMs);
+        }
+    }
+}
+
+void SteamiScreen::scroll(const char* s, SteamiRgb c) {
+    scroll(s, 80, c);
+}
+
+void SteamiScreen::scroll(const String& s, uint16_t delayMs, SteamiRgb c) {
+    scroll(s.c_str(), delayMs, c);
+}
+
+void SteamiScreen::scroll(const String& s, SteamiRgb c) {
+    scroll(s.c_str(), 80, c);
 }
 
 void SteamiScreen::title(const char* s, SteamiRgb c) {

@@ -31,6 +31,9 @@ class GC9A01 {
     // if the allocation fails.
     virtual bool begin();
     void show();
+    // Send only the rows y .. y + h - 1 of the frame, clipped to the panel;
+    // nothing when none is left. About h / 240 of a show().
+    void showRows(int16_t y, int16_t h);
     void fill(uint16_t color);
     void pixel(int16_t x, int16_t y, uint16_t color);
     uint16_t pixel(int16_t x, int16_t y) const;

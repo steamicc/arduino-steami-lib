@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <functional>
+#include <utility>
 #include <vector>
 
 #include "SteamiDisplayBackend.h"
@@ -40,7 +42,24 @@ class SteamiMemoryBackend final : public SteamiDisplayBackend {
             p = s;
         }
     }
-    void show() override { _showCalls++; }
+    void show() override {
+        _showCalls++;
+        if (onFlush) {
+            onFlush();
+        }
+    }
+    /// A partial flush, like the real backends'; with setPartialFlush(false) it is the default
+    /// of the interface, a whole show().
+    void showRows(int16_t y, int16_t h) override {
+        if (!_partial) {
+            show();
+            return;
+        }
+        _rowFlushes.emplace_back(y, h);
+        if (onFlush) {
+            onFlush();
+        }
+    }
 
     void pixel(int16_t x, int16_t y, uint16_t v) override {
         _pixelCalls++;
@@ -110,6 +129,12 @@ class SteamiMemoryBackend final : public SteamiDisplayBackend {
     uint32_t fillCalls() const { return _fillCalls; }
     uint32_t beginCalls() const { return _beginCalls; }
     uint32_t showCalls() const { return _showCalls; }
+    void setPartialFlush(bool on) { _partial = on; }
+    /// The (y, h) of each showRows() since the last clearCounters().
+    const std::vector<std::pair<int16_t, int16_t>>& rowFlushes() const { return _rowFlushes; }
+    /// Called at each flush, show() or showRows(), once the frame is final: a test reads the
+    /// pixels or the clock there.
+    std::function<void()> onFlush;
     bool upsideDown() const { return _upsideDown; }
     bool inverted() const { return _inverted; }
     bool poweredOn() const { return _poweredOn; }
@@ -124,6 +149,7 @@ class SteamiMemoryBackend final : public SteamiDisplayBackend {
         _fillCalls = 0;
         _beginCalls = 0;
         _showCalls = 0;
+        _rowFlushes.clear();
     }
 
     /// Binary P6, each pixel expanded from RGB565 to 8 bits per channel.
@@ -175,4 +201,6 @@ class SteamiMemoryBackend final : public SteamiDisplayBackend {
     bool _upsideDown = false;
     bool _inverted = false;
     bool _poweredOn = false;
+    bool _partial = true;
+    std::vector<std::pair<int16_t, int16_t>> _rowFlushes;
 };

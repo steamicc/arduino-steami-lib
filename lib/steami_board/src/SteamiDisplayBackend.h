@@ -18,6 +18,9 @@ class SteamiDisplayBackend {
     virtual bool isColor() const = 0;
     virtual void fill(uint16_t rgb565) = 0;
     virtual void show() = 0;
+    /// Sends only the rows y .. y + h - 1 of the frame (clipped to the panel), about h / height of
+    /// a show(). A backend with no partial flush keeps this version: the whole frame.
+    virtual void showRows(int16_t /*y*/, int16_t /*h*/) { show(); }
     virtual void pixel(int16_t x, int16_t y, uint16_t rgb565) = 0;  // already clipped
     /// What the panel shows at (x, y) after show(), in RGB565: the stored colour, or the grey
     /// level of a grey panel as SteamiRgb::gray(level). 0 off the panel. For screen captures.

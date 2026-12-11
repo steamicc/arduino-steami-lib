@@ -26,6 +26,7 @@ class SteamiGc9a01Backend final : public SteamiDisplayBackend {
     bool isColor() const override { return true; }
     void fill(uint16_t rgb565) override { _tft.fill(rgb565); }
     void show() override { _tft.show(); }
+    void showRows(int16_t y, int16_t h) override { _tft.showRows(y, h); }
     void pixel(int16_t x, int16_t y, uint16_t rgb565) override { _tft.pixel(x, y, rgb565); }
     uint16_t pixelAt(int16_t x, int16_t y) const override { return _tft.pixel(x, y); }
     void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t rgb565) override {
