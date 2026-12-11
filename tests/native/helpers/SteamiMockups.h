@@ -96,33 +96,15 @@ inline void mockupCompass(SteamiScreen& screen, float heading) {
     screen.show();
 }
 
-/// The six faces in SteamiFace order, which button A cycles in ScreenFaces.
-constexpr SteamiFace FACES[6] = {SteamiFace::HAPPY,    SteamiFace::SAD,   SteamiFace::SURPRISED,
-                                 SteamiFace::SLEEPING, SteamiFace::ANGRY, SteamiFace::LOVE};
+/// The seven faces in SteamiFace order, which ScreenFaces shows one after the other.
+constexpr SteamiFace FACES[7] = {SteamiFace::HAPPY,    SteamiFace::SAD,   SteamiFace::SURPRISED,
+                                 SteamiFace::SLEEPING, SteamiFace::ANGRY, SteamiFace::LOVE,
+                                 SteamiFace::SKULL};
 
-/// 08 Faces and reactive smiley (ScreenFaces): shown 0..5 draws FACES[shown] alone, 6 the mood
-/// of the distance d in mm (-1 when the sensor is missing).
-inline void mockupFaces(SteamiScreen& screen, int shown, int d) {
+/// 08 Faces (ScreenFaces): FACES[i] alone, full size, or compact on every other lap.
+inline void mockupFaces(SteamiScreen& screen, int i, bool compact) {
     screen.clear();
-    if (shown < 6) {
-        screen.face(FACES[shown]);
-    } else {
-        screen.title("Mood");
-        // face in its default colour (the yellow of the idle eyes), the mood colour on the subtitle
-        if (d < 50) {
-            screen.face(SteamiFace::SURPRISED);
-            screen.subtitle("SURPRISED", STEAMI_YELLOW);
-        } else if (d < 150) {
-            screen.face(SteamiFace::HAPPY);
-            screen.subtitle("HAPPY", STEAMI_GREEN);
-        } else if (d < 300) {
-            screen.face(SteamiFace::SLEEPING);
-            screen.subtitle("SLEEPING", STEAMI_LIGHT);
-        } else {
-            screen.face(SteamiFace::SAD);
-            screen.subtitle("SAD", STEAMI_RED);
-        }
-    }
+    screen.face(FACES[i], compact);
     screen.show();
 }
 

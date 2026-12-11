@@ -395,40 +395,35 @@ static void test_mockup_07_compass(void) {
 
 static void test_mockup_08_faces(void) {
     // Full render names in SteamiFace order (FACES), not in the review list's order.
-    const char* const kFaceNames[6] = {"08_smiley_happy",     "08_smiley_sad",
-                                       "08_smiley_surprised", "08_smiley_sleeping",
-                                       "08_smiley_angry",     "08_smiley_love"};
+    const char* const kFaceNames[7] = {
+        "08_smiley_happy", "08_smiley_sad",  "08_smiley_surprised", "08_smiley_sleeping",
+        "08_smiley_angry", "08_smiley_love", "08_smiley_skull"};
     struct Panel {
         int16_t size;
         bool color;
     };
     for (const Panel p : {Panel{128, false}, Panel{240, true}}) {
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             const std::vector<bool> alone =
                 maskAlone(p.size, p.color, kFaceYellow, [i](SteamiScreen& s) { s.face(FACES[i]); });
             TEST_ASSERT_TRUE(any(alone));
             render(kFaceNames[i], p.size, p.color, [&](SteamiMemoryBackend& mem, SteamiScreen& s) {
-                mockupFaces(s, i, 0);
+                mockupFaces(s, i, false);
                 TEST_ASSERT_TRUE(maskOf(mem, kFaceYellow) == alone);
                 TEST_ASSERT_EQUAL_size_t(0, inkBox(mem, STEAMI_GRAY).count);  // no title
             });
+            // The second lap of ScreenFaces draws the same face compact.
+            const std::vector<bool> small = maskAlone(
+                p.size, p.color, kFaceYellow, [i](SteamiScreen& s) { s.face(FACES[i], true); });
+            TEST_ASSERT_TRUE(any(small));
+            TEST_ASSERT_FALSE(small == alone);
+            onPanel(p.size, p.color, [&](SteamiMemoryBackend& mem, SteamiScreen& s) {
+                mockupFaces(s, i, true);
+                expectShownOnce(mem);
+                TEST_ASSERT_TRUE(maskOf(mem, kFaceYellow) == small);
+            });
         }
     }
-}
-
-static void test_mockup_08_reactive(void) {
-    render("08_smiley_reactive", 128, false, [](SteamiMemoryBackend& mem, SteamiScreen& s) {
-        mockupFaces(s, 6, 100);
-        expectBox(inkBox(mem, STEAMI_GRAY), 49, 20, 78, 26);     // "Mood", row 20
-        expectBox(inkBox(mem, kFaceYellow), 31, 31, 96, 96);     // HAPPY
-        expectBox(inkBox(mem, STEAMI_GREEN), 45, 108, 82, 114);  // "HAPPY", row 108
-    });
-    render("08_smiley_reactive", 240, true, [](SteamiMemoryBackend& mem, SteamiScreen& s) {
-        mockupFaces(s, 6, 100);
-        expectBox(inkBox(mem, STEAMI_GRAY), 104, 39, 134, 48);  // "Mood", row 37
-        expectBox(inkBox(mem, kFaceYellow), 60, 60, 179, 179);
-        expectBox(inkBox(mem, STEAMI_GREEN), 100, 204, 138, 213);  // "HAPPY", row 202
-    });
 }
 
 static void test_mockup_09_watch(void) {
@@ -539,30 +534,6 @@ static void test_mockups_without_sensors(void) {
             TEST_ASSERT_EQUAL_size_t(0, countAtDistance(mem, STEAMI_LIGHT, 0, near));
             TEST_ASSERT_TRUE(countAtDistance(mem, STEAMI_LIGHT, near + 1, p.size / 2) >
                              0);  // ticks
-        });
-
-        // 08 with d = -1: the SURPRISED mood, its subtitle in YELLOW.
-        // On the 128 px grey panel the face and its YELLOW subtitle share grey level 14.
-        std::vector<bool> surprised = maskAlone(
-            p.size, p.color, kFaceYellow, [](SteamiScreen& s) { s.face(SteamiFace::SURPRISED); });
-        if (small) {
-            const std::vector<bool> subtitle =
-                maskAlone(p.size, p.color, STEAMI_YELLOW,
-                          [](SteamiScreen& s) { s.subtitle("SURPRISED", STEAMI_YELLOW); });
-            for (size_t i = 0; i < surprised.size(); i++) {
-                surprised[i] = surprised[i] || subtitle[i];
-            }
-        }
-        onPanel(p.size, p.color, [&](SteamiMemoryBackend& mem, SteamiScreen& s) {
-            mockupFaces(s, 6, -1);
-            expectShownOnce(mem);
-            TEST_ASSERT_TRUE(maskOf(mem, kFaceYellow) == surprised);
-            if (small) {
-                // The face ends on row 107 (oy 20 + 8 x 11 - 1): the subtitle is below it.
-                expectBox(inkBox(mem, STEAMI_YELLOW, 108, 127), 29, 108, 98, 114);
-            } else {
-                expectBox(inkBox(mem, STEAMI_YELLOW), 84, 204, 154, 213);
-            }
         });
 
         // 05 with the light sensor missing: 20 NAN values draw no curve (no LIGHT pixel), and the
@@ -686,7 +657,6 @@ int main(int, char**) {
     RUN_TEST(test_mockup_06_menu);
     RUN_TEST(test_mockup_07_compass);
     RUN_TEST(test_mockup_08_faces);
-    RUN_TEST(test_mockup_08_reactive);
     RUN_TEST(test_mockup_09_watch);
     RUN_TEST(test_mockups_without_sensors);
     RUN_TEST(test_weather_station_pages);
