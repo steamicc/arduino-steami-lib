@@ -1257,9 +1257,9 @@ void test_send_several_frames_in_order_and_rounds(void) {
     for (int i = 0; i < 6; i++) {
         TEST_ASSERT_TRUE(sent[i].frame == expected[i % 2]);
     }
-    TEST_ASSERT_EQUAL(6 * 200, millis() - start);
+    TEST_ASSERT_EQUAL(300 + 6 * 200, millis() - start);
     TEST_ASSERT_FALSE(BLE.advertising);
-    TEST_ASSERT_FALSE(BLE.scanning);  // was not listening, stays so
+    TEST_ASSERT_TRUE(BLE.scanning);  // listening started by itself, still on
 }
 
 void test_send_resumes_state_advertising_and_listening(void) {
@@ -1428,12 +1428,153 @@ void test_send_without_the_radio_does_nothing(void) {
     TEST_ASSERT_EQUAL(0, (int)BLE.calls.size());
 }
 
-void test_send_does_not_start_a_listening_that_was_not_asked(void) {
+void test_send_starts_listening_by_itself(void) {
     SteamiRadio radio(board);
     TEST_ASSERT_TRUE(radio.send("x"));
     advance(radio, 1000);
+    TEST_ASSERT_TRUE(BLE.scanning);
+}
+
+void test_listen_false_is_honoured_by_send(void) {
+    SteamiRadio radio(board);
+    radio.listen();
+    radio.listen(false);
+    advance(radio, 1000);
+    TEST_ASSERT_TRUE(radio.send("x"));
+    TEST_ASSERT_TRUE(radio.sendValue("n", 1));
+    radio.setGroup(3);
+    SteamiRadioMessage m;
+    TEST_ASSERT_FALSE(radio.receive(m));
+    advance(radio, 1000);
     TEST_ASSERT_FALSE(BLE.scanning);
-    TEST_ASSERT_FALSE(BLE.advertising);
+    radio.listen();  // asked again: it listens
+    advance(radio, 100);
+    TEST_ASSERT_TRUE(BLE.scanning);
+}
+
+void test_set_group_starts_listening(void) {
+    SteamiRadio radio(board);
+    radio.setGroup(2);
+    advance(radio, 100);
+    TEST_ASSERT_TRUE(BLE.scanning);
+}
+
+void test_receive_without_listen_hears_messages(void) {
+    SteamiRadio radio(board);
+    expectNone(radio);  // starts listening
+    advance(radio, 100);
+    TEST_ASSERT_TRUE(BLE.scanning);
+    hearMessage(SENDER, 1, 0, text("hi"));
+    radio.update();
+    SteamiRadioMessage m;
+    TEST_ASSERT_TRUE(radio.receive(m));
+    TEST_ASSERT_EQUAL_STRING("hi", m.value.c_str());
+}
+
+void test_send_without_listen_waits_for_quiet_air(void) {
+    SteamiRadio radio(board);
+    radio.setGroup(0);  // listening starts here
+    advance(radio, 1000);
+    const uint32_t t = millis();
+    hearAt({t, t + 200, t + 400}, framesOf(0, SENDER, 1, 0, text("x"))[0]);
+    advance(radio, 100);
+    const uint32_t first = firstFrameTime(radio);
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first >= t + 400 + 300);
+}
+
+void test_first_message_listens_for_the_quiet_time(void) {
+    SteamiRadio radio(board);  // never listened before
+    const uint32_t start = millis();
+    const uint32_t first = firstFrameTime(radio);
+    TEST_ASSERT_TRUE(first - start >= 300);
+    TEST_ASSERT_TRUE(first - start <= 330);
+}
+
+void test_set_group_then_send_listens_for_the_quiet_time(void) {
+    SteamiRadio radio(board);
+    const uint32_t start = millis();
+    radio.setGroup(1);
+    const uint32_t first = firstFrameTime(radio);
+    TEST_ASSERT_TRUE(first - start >= 300);
+    TEST_ASSERT_TRUE(first - start <= 330);
+}
+
+void test_receive_then_send_listens_for_the_quiet_time(void) {
+    SteamiRadio radio(board);
+    const uint32_t start = millis();
+    expectNone(radio);
+    const uint32_t first = firstFrameTime(radio);
+    TEST_ASSERT_TRUE(first - start >= 300);
+    TEST_ASSERT_TRUE(first - start <= 330);
+}
+
+void test_explicit_listen_then_send_does_not_wait(void) {
+    SteamiRadio radio(board);
+    radio.listen();
+    const uint32_t start = millis();
+    TEST_ASSERT_TRUE(firstFrameTime(radio) - start <= 10);
+}
+
+void test_first_message_hears_a_board_during_that_time(void) {
+    SteamiRadio radio(board);
+    const uint32_t start = millis();
+    hearAt({start + 250}, framesOf(0, SENDER, 1, 0, text("x"))[0]);
+    const uint32_t first = firstFrameTime(radio);
+    clockHook() = nullptr;
+    TEST_ASSERT_TRUE(first >= start + 250 + 300);
+}
+
+void test_message_while_already_listening_and_quiet_is_immediate(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    advance(radio, 1000);
+    const uint32_t start = millis();
+    TEST_ASSERT_TRUE(firstFrameTime(radio) - start <= 10);
+}
+
+void test_send_value_bool_is_an_int(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.sendValue("ok", true));
+    TEST_ASSERT_TRUE(radio.sendValue("ko", false));
+    const std::vector<FakeBleCall> sent = advertised();
+    TEST_ASSERT_EQUAL(6, (int)sent.size());
+    const Bytes ok = framesOf(0, OWN, 0, 1,
+                              bytes("ok\0"
+                                    "1",
+                                    4))[0];
+    const Bytes ko = framesOf(0, OWN, 1, 1,
+                              bytes("ko\0"
+                                    "0",
+                                    4))[0];
+    for (int i = 0; i < 3; i++) {
+        TEST_ASSERT_TRUE(sent[i].frame == ok);
+        TEST_ASSERT_TRUE(sent[3 + i].frame == ko);
+    }
+}
+
+void test_send_value_refuses_nan_and_inf(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_FALSE(radio.sendValue("x", NAN));
+    TEST_ASSERT_FALSE(radio.sendValue("x", INFINITY));
+    TEST_ASSERT_FALSE(radio.sendValue("x", -INFINITY));
+    TEST_ASSERT_FALSE(radio.sendValue("x", (float)NAN));
+    TEST_ASSERT_EQUAL(0, (int)advertised().size());
+    TEST_ASSERT_TRUE(radio.sendValue("x", 1.5));
+}
+
+void test_non_finite_float_heard_is_dropped(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    hearMessage(SENDER, 1, 2,
+                bytes("x\0"
+                      "nan",
+                      5));
+    hearMessage(SENDER, 2, 2,
+                bytes("x\0"
+                      "-inf",
+                      6));
+    expectNone(radio);
 }
 
 void test_send_reports_a_frame_the_stack_never_took(void) {
@@ -2070,7 +2211,20 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_too_long_does_not_use_a_message_number);
     RUN_TEST(test_send_refuses_a_text_that_is_not_utf8);
     RUN_TEST(test_send_without_the_radio_does_nothing);
-    RUN_TEST(test_send_does_not_start_a_listening_that_was_not_asked);
+    RUN_TEST(test_send_starts_listening_by_itself);
+    RUN_TEST(test_listen_false_is_honoured_by_send);
+    RUN_TEST(test_set_group_starts_listening);
+    RUN_TEST(test_receive_without_listen_hears_messages);
+    RUN_TEST(test_send_without_listen_waits_for_quiet_air);
+    RUN_TEST(test_first_message_listens_for_the_quiet_time);
+    RUN_TEST(test_set_group_then_send_listens_for_the_quiet_time);
+    RUN_TEST(test_receive_then_send_listens_for_the_quiet_time);
+    RUN_TEST(test_explicit_listen_then_send_does_not_wait);
+    RUN_TEST(test_first_message_hears_a_board_during_that_time);
+    RUN_TEST(test_message_while_already_listening_and_quiet_is_immediate);
+    RUN_TEST(test_send_value_bool_is_an_int);
+    RUN_TEST(test_send_value_refuses_nan_and_inf);
+    RUN_TEST(test_non_finite_float_heard_is_dropped);
     RUN_TEST(test_send_reports_a_frame_the_stack_never_took);
     RUN_TEST(test_set_group_goes_into_the_frames);
     RUN_TEST(test_group_filter);

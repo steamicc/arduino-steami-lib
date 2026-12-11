@@ -49,8 +49,9 @@ struct SteamiRadioMessage {
 /// sendValue() block for about 0.6 s per 22 bytes of message (the radio listens to nothing while
 /// it sends, then advertising and listening resume as before), after waiting, at most 3 s, until
 /// no other board has sent a message for 300 ms. The messages heard of the group (setGroup())
-/// wait in a queue of 8 for receive(), which needs listen(). Message frames never reach devices(),
-/// value() or received(), and state frames never reach receive().
+/// wait in a queue of 8 for receive(). setGroup(), send(), sendValue() and receive() start
+/// listening when the radio does not listen, unless the sketch called listen(false). Message frames
+/// never reach devices(), value() or received(), and state frames never reach receive().
 ///
 /// Creating it touches no hardware; begin(), or the first method that needs the radio, starts
 /// STM32duinoBLE. Without the BLE HCI Layer wireless stack (E10), the methods do nothing.
@@ -135,15 +136,22 @@ class SteamiRadio {
 
     /// Group of the messages sent and received, 0 to 255 (default 0). Only the messages of the
     /// group reach receive().
-    void setGroup(uint8_t group) { _group = group; }
+    /// Starts listening when the radio is not listening (see receive()).
+    void setGroup(uint8_t group) {
+        _group = group;
+        autoListen();
+    }
 
-    /// Sends a text of 128 bytes of UTF-8 at most, blocking until it is out. False, and nothing
-    /// is sent, when it is too long or not UTF-8, or without radio.
+    /// Sends a text of 128 bytes of UTF-8 at most, blocking until it is out (up to 3 s more when
+    /// the air is busy). Starts listening when the radio is not listening, so that it waits for a
+    /// quiet air. False, and nothing is sent, when it is too long or not UTF-8, or without radio.
     bool send(const char* text) { return post(steami_radio_msg::KIND_STRING, nullptr, text); }
     bool send(const String& text) { return send(text.c_str()); }
 
     /// Sends a name and a value (integer, float or text), blocking, as send(): the name, a NUL
-    /// byte and the value as text must fit in 128 bytes.
+    /// byte and the value as text must fit in 128 bytes. A float travels as "%g" (6 significant
+    /// digits: 3.14159265 arrives as 3.14159), a bool as the integer 0 or 1; nan and the
+    /// infinities are refused (false).
     template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
     bool sendValue(const char* name, T value) {
         if (std::is_floating_point<T>::value) {
@@ -167,7 +175,9 @@ class SteamiRadio {
     }
 
     /// Takes the oldest message heard into `m` and returns true, or returns false when there is
-    /// none. Needs listen().
+    /// none. The first call starts listening, unless listen(false) was called: the messages calls
+    /// (setGroup(), send(), sendValue(), receive()) listen by themselves, and listen(false) keeps
+    /// the radio deaf until listen() is called again (end() forgets it).
     bool receive(SteamiRadioMessage& m);
 
     /// Shows the radio activity in a band at the top of `screen` (off by default): the full width
@@ -322,6 +332,7 @@ class SteamiRadio {
     void quiet();
     void start();
     void listenPhase();
+    void autoListen();  // listen() unless it is on, or was turned off on purpose
     void arm(uint32_t ms);
     void halt();
     void heardFrame(const char* address, int rssi, const uint8_t* adv, int length);
@@ -334,6 +345,7 @@ class SteamiRadio {
     SteamiStatus _status = SteamiStatus::NOT_STARTED;
     Phase _phase = Phase::IDLE;
     bool _listening = false;
+    bool _listenOff = false;  // the sketch called listen(false): no automatic listening
     bool _armed = false;
     bool _hold = false;  // scan() or end() runs: the background waits
     uint32_t _due = 0;   // millis() when the armed phase ends
@@ -355,7 +367,9 @@ class SteamiRadio {
     uint8_t _msgid = 0;
     bool _msgidReady = false;
     bool _haveLastMessage = false;
-    uint32_t _lastMessage = 0;  // millis() of the last message frame of another board
+    bool _listenSinceSet = false;  // a message call has just started listening
+    uint32_t _listenSince = 0;     // millis() of that start: listen for MSG_QUIET_MS at least
+    uint32_t _lastMessage = 0;     // millis() of the last message frame of another board
     // The frame on the air: AD length, 0xFF, data. BLEAdvertisingData keeps its address.
     uint8_t _messageFrame[2 + steami_radio_msg::FRAME_MAX] = {};
     steami_radio_msg::Reassembler _reassembler;

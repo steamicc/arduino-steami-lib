@@ -720,8 +720,7 @@ it receives.
 SteamiRadio radio;
 
 void setup() {
-    radio.setGroup(1);                // 0 to 255, 0 by default
-    radio.listen();
+    radio.setGroup(1);                // 0 to 255, 0 by default; the radio starts listening
 }
 
 void loop() {
@@ -737,10 +736,10 @@ void loop() {
 
 | Method | Does |
 |--------|------|
-| `void setGroup(uint8_t group)` | Group of the messages sent and received, 0 to 255 (0 by default); only the messages of the same group are kept. |
-| `bool send(text)` | Sends a text of 128 bytes at most, and blocks until it is out. `false`, and nothing is sent, when it is too long or not UTF-8, or without radio. |
-| `bool sendValue(name, value)` | Sends a name and an int, a float or a text; the name, a NUL byte and the value as text take 128 bytes at most. `false` as `send()`. |
-| `bool receive(SteamiRadioMessage& m)` | Takes the oldest message heard into `m` and returns `true`, or returns `false` when there is none. Needs `listen()`. |
+| `void setGroup(uint8_t group)` | Group of the messages sent and received, 0 to 255 (0 by default); only the messages of the same group are kept. Starts listening. |
+| `bool send(text)` | Sends a text of 128 bytes at most, and blocks until it is out (up to 3 s more when the air is busy). Starts listening. `false`, and nothing is sent, when it is too long or not UTF-8, or without radio. |
+| `bool sendValue(name, value)` | Sends a name and an int, a float or a text; the name, a NUL byte and the value as text take 128 bytes at most; a `bool` goes as the int 0 or 1. `false` as `send()`, and for `nan` and the infinities. |
+| `bool receive(SteamiRadioMessage& m)` | Takes the oldest message heard into `m` and returns `true`, or returns `false` when there is none. The first call starts listening. |
 | `void showActivity(SteamiScreen& screen, bool on = true)` | Draws a radio icon in a band at the top of `screen` while a message goes out or comes in (off by default). The screen must outlive its use. |
 
 `SteamiRadioMessage` has four fields: `kind` is 0 for a text (`name` is `""` and
@@ -749,6 +748,19 @@ void loop() {
 as text, convert it with `toInt()` or `toFloat()`); `sender` is `"XXXX"`, the end
 of the `name()` of the sender. `sendValue(name, 'c')` sends the number 99, as
 `'c'` is an integer in C++: send `"c"` for a text.
+
+**Listening is automatic.** `setGroup()`, `send()`, `sendValue()` and `receive()`
+start listening when the radio is not listening, so a sketch needs no `listen()`
+to receive or to wait for a quiet air. The exception is a sketch that called
+`listen(false)`: listening then stays off until `listen()` is called again
+(`end()` forgets it). A board that only sends messages therefore also listens
+between two messages.
+The first message after listening started by itself waits 300 ms to listen; a sketch that called `listen()` itself gets no extra wait.
+
+**Values.** A float travels as text in `%g` (6 significant digits): `3.14159265`
+arrives as `3.14159`. A boolean travels as the int 0 or 1 (`true` arrives as
+`1`). `nan` and the infinities are refused when sending and dropped when
+received.
 
 The queue keeps 8 messages in arrival order: beyond, the oldest is lost. A
 message heard twice (same sender and number) is kept once for 10 s. `value()`
@@ -760,7 +772,7 @@ held 200 ms and sent in 3 rounds: about 0.6 s per frame, so 0.6 s for a short
 message and about 3.6 s for 128 bytes (6 frames). Below 200 ms per frame nothing
 gets through (measured). **A board hears nothing while it sends**: listening
 stops during `send()` and resumes after. Two boards that send at the same time
-do not hear each other, so `send()` first listens before talking: it waits
+do not hear each other, so `send()` first listens before talking (listening starts by itself): it waits
 until no other board (any group) has sent a message frame for 300 ms, for 3 s at
 most, then sends anyway. A board can therefore answer a message at once: the
 answer waits for the sender to finish. Frames of `advertise()` never delay a
