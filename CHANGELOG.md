@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.74.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.73.1...v0.74.0) (2026-12-11)
+
+
+### Features
+
+* **board:** Draw faces in the yellow of the idle eyes by default. ([#543](https://github.com/steamicc/arduino-steami-lib/issues/543)) ([7e8ecb5](https://github.com/steamicc/arduino-steami-lib/commit/7e8ecb52b3b0b7eb45cacd8b5cda97e1d7b08775))
+
 ## [0.73.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.73.0...v0.73.1) (2026-12-11)
 
 
