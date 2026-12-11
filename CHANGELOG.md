@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.75.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.74.0...v0.75.0) (2026-12-11)
+
+
+### Features
+
+* **board:** Scroll a text across the screen. ([#548](https://github.com/steamicc/arduino-steami-lib/issues/548)) ([7d1be82](https://github.com/steamicc/arduino-steami-lib/commit/7d1be82baf0ed40ccfe87c442f4da59ad339c6a7)), closes [#547](https://github.com/steamicc/arduino-steami-lib/issues/547)
+
 # [0.74.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.73.1...v0.74.0) (2026-12-11)
 
 
