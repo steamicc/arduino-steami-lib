@@ -75,11 +75,12 @@ class SteamiScreen : public SteamiDisplay {
     /// A pixel-art face in c, centred: its 8x8 bitmap drawn as filled squares of 11 px on the
     /// 128 px screen. A compact face has 8 px squares and sits half a square higher. A value of f
     /// past SKULL draws nothing.
-    void face(SteamiFace f, bool compact = false, SteamiRgb c = STEAMI_LIGHT);
+    /// c is by default the yellow of the idle eyes (0xFFE0, as steamiShowIdleEyes()).
+    void face(SteamiFace f, bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0));
     void face(SteamiFace f, SteamiRgb c);
     /// The same with your own 8x8 bitmap: rows top to bottom, the most significant bit on the
     /// left. nullptr draws nothing.
-    void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = STEAMI_LIGHT);
+    void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0));
 
     /// An analog watch at h:m:s: a DARK dial with 12 ticks, the numbers 12, 3, 6 and 9 in WHITE,
     /// the hour and minute hands in c, a GRAY second hand and pivot. The hour hand moves with the

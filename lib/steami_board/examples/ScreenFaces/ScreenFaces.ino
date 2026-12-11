@@ -49,7 +49,7 @@ void loop() {
         screen.face(FACES[shown]);
     } else {
         screen.title("Mood");
-        // face in its default LIGHT, the mood colour on the subtitle, as mockup 08-reactive
+        // face in its default colour (the yellow of the idle eyes), the mood colour on the subtitle
         if (d < 50) {
             screen.face(SteamiFace::SURPRISED);
             screen.subtitle("SURPRISED", STEAMI_YELLOW);

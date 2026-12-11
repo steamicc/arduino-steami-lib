@@ -2275,13 +2275,16 @@ static void expectFace(const SteamiMemoryBackend& mem, const uint8_t bitmap[8], 
     TEST_ASSERT_TRUE_MESSAGE(lit > 0, "empty mask");
 }
 
+// face() draws by default in the yellow of the idle eyes, 0xFFE0 as SteamiBoot.cpp.
+static constexpr SteamiRgb kFaceYellow(255, 255, 0);
+
 static void test_faces_equal_const_py(void) {
     TEST_ASSERT_EQUAL_MEMORY(kConstPyFaces, STEAMI_FACES, sizeof kConstPyFaces);
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         for (uint8_t f = 0; f < 7; f++) {
             s.clear();
             s.face(static_cast<SteamiFace>(f));
-            expectFace(mem, kConstPyFaces[f], faceGrid(s.width(), false), STEAMI_LIGHT);
+            expectFace(mem, kConstPyFaces[f], faceGrid(s.width(), false), kFaceYellow);
         }
     });
 }
@@ -2289,7 +2292,7 @@ static void test_faces_equal_const_py(void) {
 static void test_face_compact(void) {
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         s.face(SteamiFace::HAPPY, true);
-        expectFace(mem, kConstPyFaces[0], faceGrid(s.width(), true), STEAMI_LIGHT);
+        expectFace(mem, kConstPyFaces[0], faceGrid(s.width(), true), kFaceYellow);
     });
 }
 
@@ -2339,7 +2342,7 @@ static void test_faces_stay_inside(void) {
             s.face(kFull, compact);
             TEST_ASSERT_EQUAL_UINT32(64, mem.fillRectCalls());
             TEST_ASSERT_EQUAL_UINT32(0, mem.outsideCircle());
-            expectFace(mem, kFull, faceGrid(s.width(), compact), STEAMI_LIGHT);
+            expectFace(mem, kFull, faceGrid(s.width(), compact), kFaceYellow);
         }
     });
 }
