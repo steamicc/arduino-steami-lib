@@ -3093,10 +3093,13 @@ static void test_usb_file_names_writes_and_clears(void) {
     TEST_ASSERT_EQUAL_STRING("DATA    CSV", usbFileName().c_str());
     TEST_ASSERT_TRUE(file.setName("log", "txt"));
     TEST_ASSERT_EQUAL_STRING("LOG     TXT", usbFileName().c_str());
+    TEST_ASSERT_TRUE(file.isEmpty());
     TEST_ASSERT_TRUE(file.writeLine("t,h"));
+    TEST_ASSERT_FALSE(file.isEmpty());
     TEST_ASSERT_TRUE(file.writeLine("21.5,40"));
     TEST_ASSERT_EQUAL_STRING("t,h\n21.5,40\n", usbFileText().c_str());
     TEST_ASSERT_TRUE(file.clear());
+    TEST_ASSERT_TRUE(file.isEmpty());
     TEST_ASSERT_EQUAL_STRING("", usbFileText().c_str());
     TEST_ASSERT_EQUAL_UINT32(1, fw.clearFlashCommands);
     TEST_ASSERT_EQUAL_STRING("LOG     TXT", usbFileName().c_str());  // the name stays
@@ -3142,6 +3145,7 @@ static void test_usb_file_without_bridge(void) {
     const uint32_t traffic = Wire.totalTransactions();
     TEST_ASSERT_FALSE(file.setName("data"));
     TEST_ASSERT_FALSE(file.writeLine("x"));
+    TEST_ASSERT_FALSE(file.isEmpty());
     TEST_ASSERT_FALSE(file.clear());
     TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
     TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));

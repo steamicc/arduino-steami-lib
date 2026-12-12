@@ -38,6 +38,10 @@ class SteamiUsbFile {
     /// is full, `text` holds a 0xFF byte, or unavailable.
     bool writeLine(const char* text);
 
+    /// True when the file holds nothing, for example to write a header only once. False when it
+    /// holds something, when its start cannot be read, or when unavailable.
+    bool isEmpty();
+
     /// Erases the content of the file (the name stays) and checks that it is empty: about 0.4 s
     /// for a small file, up to 20 s for a full one. False when unavailable.
     bool clear();

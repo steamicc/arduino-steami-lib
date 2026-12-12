@@ -592,6 +592,7 @@ file.writeLine("seconds,celsius");
 | `bool begin()` | `false`, with one `E10` message, when the DAPLink bridge does not answer. Optional: the other methods call it on first use, and after a failure return `false` without bus traffic. `isAvailable()`, `status()`, `error()` and `chip()` (`"DAPLink"`) as in the function classes. |
 | `bool setName(const char* name, const char* ext = "CSV")` | Renames the file (the content stays): `name` 1 to 8 characters, `ext` 0 to 3, lower case turned into upper case. Reads the name back. `false` for a name the drive refuses or when the bridge does not answer. |
 | `bool writeLine(const char* text)` | Appends `text` and a newline. `false` when not all of it was written (file full, a `0xFF` byte, no bridge). |
+| `bool isEmpty()` | `true` when the file holds nothing, for example to write a header only once. `false` when it holds something or when the bridge does not answer. |
 | `bool clear()` | Erases the content of the file and checks that it is empty: about 0.4 s for a small file, up to 20 s for a full one. |
 
 The `E10` line reads `[STeaMi] SteamiUsbFile: the DAPLink bridge (I2C 0x3B)
