@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.77.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.77.0...v0.77.1) (2026-12-12)
+
+### Bug Fixes
+
+* **board:** Clear the full screen before scrolling. ([#556](https://github.com/steamicc/arduino-steami-lib/issues/556)) ([a1fd167](https://github.com/steamicc/arduino-steami-lib/commit/a1fd167eb0322810c3f64343e7c51666d34bf694)), closes [steamicc/micropython-steami-lib#761](https://github.com/steamicc/micropython-steami-lib/issues/761)
+
 # [0.77.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.76.0...v0.77.0) (2026-12-12)
 
 ### Features
