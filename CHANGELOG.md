@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.77.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.76.0...v0.77.0) (2026-12-12)
+
+### Features
+
+* **board:** Add SteamiRadio::sniff() and receiveFrame() raw mode. ([#555](https://github.com/steamicc/arduino-steami-lib/issues/555)) ([baab314](https://github.com/steamicc/arduino-steami-lib/commit/baab3148dff3c4e98fd0c88b2c0d5306f8e052fe)), closes [#552](https://github.com/steamicc/arduino-steami-lib/issues/552)
+
 # [0.76.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.75.0...v0.76.0) (2026-12-12)
 
 ### Features
