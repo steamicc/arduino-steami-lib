@@ -23,10 +23,11 @@ SteamiScreen screen;
 void setup() {
     Serial.begin(115200);  // the screen reports its errors here
     screen.begin();
+    screen.clear();
+    screen.show();  // scroll() only updates the text band
 }
 
 void loop() {
-    screen.clear();
     screen.scroll("Hello STeaMi, this text scrolls across the screen");
     delay(500);
 
