@@ -742,6 +742,8 @@ void loop() {
 | `bool send(text)` | Sends a text of 128 bytes at most, and blocks until it is out (up to 3 s more when the air is busy). Starts listening. `false`, and nothing is sent, when it is too long or not UTF-8, or without radio. |
 | `bool sendValue(name, value)` | Sends a name and an int, a float or a text; the name, a NUL byte and the value as text take 128 bytes at most; a `bool` goes as the int 0 or 1. `false` as `send()`, and for `nan` and the infinities. |
 | `bool receive(SteamiRadioMessage& m)` | Takes the oldest message heard into `m` and returns `true`, or returns `false` when there is none. The first call starts listening. |
+| `void sniff(bool on = true)` | Raw listening of kit message frames from every group (marker `0x03`), without emitting (`advertise()`, `send()` and `sendValue()` do nothing and return `false`). `sniff(false)` returns to normal mode. |
+| `bool receiveFrame(SteamiRadioFrame& frame)` | Takes the oldest raw kit frame heard in sniff mode into `frame` (`data`, `length`, `rssi`) and returns `true`, or `false` when there is none. Queue of 16, no deduplication. |
 | `void showActivity(SteamiScreen& screen, bool on = true)` | Draws a radio icon in a band at the top of `screen` while a message goes out or comes in (off by default). The screen must outlive its use. |
 
 `SteamiRadioMessage` has four fields: `kind` is 0 for a text (`name` is `""` and

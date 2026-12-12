@@ -338,7 +338,7 @@ String SteamiRadio::name() {
 
 bool SteamiRadio::advertiseFrame(const char* name, Kind kind, long long value, uint8_t size,
                                  const char* text) {
-    if (!begin()) {
+    if (!begin() || _sniffing) {
         return false;
     }
     update();
@@ -401,7 +401,7 @@ bool SteamiRadio::post(uint8_t kind, const char* name, const steami_radio_msg::V
     if (!msg::bodyOf(kind, name, value, body, length)) {
         return false;  // too long, or not UTF-8: nothing is sent
     }
-    if (!begin()) {
+    if (!begin() || _sniffing) {
         return false;
     }
     autoListen();
@@ -507,6 +507,43 @@ bool SteamiRadio::receive(SteamiRadioMessage& m) {
     _queue[_queueHead] = SteamiRadioMessage();
     _queueHead = static_cast<uint8_t>((_queueHead + 1) % QUEUE_SIZE);
     _queueCount--;
+    return true;
+}
+
+void SteamiRadio::sniff(bool on) {
+    if (!begin()) {
+        return;
+    }
+    update();
+    if (on == _sniffing) {
+        return;
+    }
+    _sniffing = on;
+    if (on) {
+        _frameHead = 0;
+        _frameCount = 0;
+        if (_phase == Phase::ADVERTISING) {
+            _armed = false;
+            quiet();
+            start();
+        } else if (_phase == Phase::IDLE) {
+            _armed = false;
+            start();
+        }
+    } else if (_phase == Phase::IDLE) {
+        _armed = false;
+        start();
+    }
+}
+
+bool SteamiRadio::receiveFrame(SteamiRadioFrame& frame) {
+    update();
+    if (_frameCount == 0) {
+        return false;
+    }
+    frame = _frameQueue[_frameHead];
+    _frameHead = static_cast<uint8_t>((_frameHead + 1) % FRAME_QUEUE_SIZE);
+    _frameCount--;
     return true;
 }
 
@@ -774,6 +811,9 @@ void SteamiRadio::end() {
     }
     _queueHead = 0;
     _queueCount = 0;
+    _sniffing = false;
+    _frameHead = 0;
+    _frameCount = 0;
     BLE.setEventHandler(BLEDiscovered, nullptr);
     if (active == this) {
         active = nullptr;
@@ -837,6 +877,10 @@ void SteamiRadio::start() {
     // From idle, start what the sketch asks for: advertise (with a switch to listening when it
     // listens too), or listen.
     if (_phase != Phase::IDLE || _hold || _status != SteamiStatus::OK) {
+        return;
+    }
+    if (_sniffing) {
+        listenPhase();
         return;
     }
     if (_frameLength > 0) {
@@ -924,6 +968,21 @@ void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, 
     int dataLength;
     steami_radio::parseFields(adv, length, name, sizeof(name), hasName, data, dataLength);
     const uint32_t now = millis();
+    if (_sniffing) {
+        if (data != nullptr && dataLength >= steami_radio_msg::HEADER &&
+            dataLength <= steami_radio_msg::FRAME_MAX && data[0] == steami_radio_msg::MARKER) {
+            if (_frameCount == FRAME_QUEUE_SIZE) {
+                _frameHead = static_cast<uint8_t>((_frameHead + 1) % FRAME_QUEUE_SIZE);
+                _frameCount--;
+            }
+            SteamiRadioFrame& slot = _frameQueue[(_frameHead + _frameCount) % FRAME_QUEUE_SIZE];
+            memcpy(slot.data, data, static_cast<size_t>(dataLength));
+            slot.length = static_cast<uint8_t>(dataLength);
+            slot.rssi = static_cast<int8_t>(rssi);
+            _frameCount++;
+        }
+        return;
+    }
     // A message frame (marker, then 6 bytes of header) is no state frame: the 1 and 2 bytes of a
     // value, or 0x02 of a text, never look like it. It goes to the messages, not to the table.
     if (data != nullptr && dataLength >= steami_radio_msg::HEADER &&
