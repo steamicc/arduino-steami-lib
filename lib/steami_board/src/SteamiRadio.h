@@ -28,6 +28,14 @@ struct SteamiRadioMessage {
     String sender;
 };
 
+/// A raw frame of a kit message, as receiveFrame() gives it in sniff mode. data[0..length-1] is
+/// the manufacturer data (starting with 0x03, up to 29 bytes); rssi is the signal strength in dBm.
+struct SteamiRadioFrame {
+    uint8_t data[steami_radio_msg::FRAME_MAX] = {};
+    uint8_t length = 0;
+    int8_t rssi = 0;
+};
+
 /// BLE advertising between boards, on every release: send a name and a value, read the others'.
 /// The twin of steami.Radio of micropython-steami-lib.
 ///
@@ -179,6 +187,16 @@ class SteamiRadio {
     /// (setGroup(), send(), sendValue(), receive()) listen by themselves, and listen(false) keeps
     /// the radio deaf until listen() is called again (end() forgets it).
     bool receive(SteamiRadioMessage& m);
+
+    /// Sniff mode (on = true): listens continuously for raw kit frames of every group (marker
+    /// 0x03), without emitting anything (advertise(), send() and sendValue() do nothing and return
+    /// false); read them with receiveFrame(). on = false returns to normal mode.
+    void sniff(bool on = true);
+
+    /// Takes the oldest raw kit frame heard in sniff mode into `frame` and returns true, or
+    /// returns false when there is none. Calls update() first. Frames from every group are kept,
+    /// without deduplication: up to 16, the oldest is lost beyond.
+    bool receiveFrame(SteamiRadioFrame& frame);
 
     /// Shows the radio activity in a band at the top of `screen` (off by default): the full width
     /// and the tenth of the height. While a message goes out, an icon of three waves to the right
@@ -360,8 +378,9 @@ class SteamiRadio {
     Device _table[MAX_DEVICES] = {};
 
     // The kit's messages.
-    static constexpr uint8_t QUEUE_SIZE = 8;  // messages kept for receive()
-    static constexpr int16_t BAND_DIV = 10;   // the band is the tenth of the screen height
+    static constexpr uint8_t QUEUE_SIZE = 8;         // messages kept for receive()
+    static constexpr uint8_t FRAME_QUEUE_SIZE = 16;  // raw frames kept for receiveFrame()
+    static constexpr int16_t BAND_DIV = 10;          // the band is the tenth of the screen height
     uint8_t _group = 0;
     uint16_t _sender = 0;  // the four hex digits of name()
     uint8_t _msgid = 0;
@@ -376,6 +395,10 @@ class SteamiRadio {
     SteamiRadioMessage _queue[QUEUE_SIZE];
     uint8_t _queueHead = 0;
     uint8_t _queueCount = 0;
+    bool _sniffing = false;
+    SteamiRadioFrame _frameQueue[FRAME_QUEUE_SIZE] = {};
+    uint8_t _frameHead = 0;
+    uint8_t _frameCount = 0;
 
     // The activity icons.
     SteamiDisplay* _screen = nullptr;

@@ -2135,6 +2135,182 @@ void test_reply_right_after_receive(void) {
     TEST_ASSERT_TRUE(first >= times.back() + 300);  // the client had finished sending
 }
 
+// --------------------------------------------------
+// Sniff mode (raw kit frames)
+// --------------------------------------------------
+
+Bytes rawOf(uint8_t group, uint16_t sender, uint8_t msgid, uint8_t kind, const Bytes& body) {
+    const Bytes frameAd = framesOf(group, sender, msgid, kind, body)[0];
+    return Bytes(frameAd.begin() + 2, frameAd.end());
+}
+
+void test_sniff_hears_all_groups_without_dedup(void) {
+    SteamiRadio radio(board);
+    radio.setGroup(5);
+    SteamiRadioFrame got;
+    TEST_ASSERT_FALSE(radio.receiveFrame(got));
+    radio.sniff(true);
+    TEST_ASSERT_TRUE(BLE.scanning);
+
+    const Bytes raw0 = rawOf(0, SENDER, 1, 0, text("hi"));
+    const Bytes raw7 = rawOf(7, SENDER2, 2, 0, text("yo"));
+    const Bytes raw255 = rawOf(255, SENDER, 3, 0, Bytes{});
+
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -55, ad(raw0)));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -58, ad(raw0)));  // duplicate: kept as-is
+    TEST_ASSERT_TRUE(BLE.hear(THIRD, -62, ad(raw7)));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -70, ad(raw255)));
+
+    TEST_ASSERT_TRUE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(raw0.size(), got.length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(raw0.data(), got.data, raw0.size());
+    TEST_ASSERT_EQUAL(-55, got.rssi);
+
+    TEST_ASSERT_TRUE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(raw0.size(), got.length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(raw0.data(), got.data, raw0.size());
+    TEST_ASSERT_EQUAL(-58, got.rssi);
+
+    TEST_ASSERT_TRUE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(raw7.size(), got.length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(raw7.data(), got.data, raw7.size());
+    TEST_ASSERT_EQUAL(-62, got.rssi);
+
+    TEST_ASSERT_TRUE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(raw255.size(), got.length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(raw255.data(), got.data, raw255.size());
+    TEST_ASSERT_EQUAL(-70, got.rssi);
+
+    TEST_ASSERT_FALSE(radio.receiveFrame(got));
+    expectNone(radio);
+}
+
+void test_sniff_ignores_non_kit_and_own_frames(void) {
+    SteamiRadio radio(board);
+    radio.sniff(true);
+
+    const Bytes one{0x03};
+    const Bytes two{0x03, 0x00};
+    const Bytes txt{0x02, 'h', 'e', 'l', 'l', 'o'};
+    const Bytes otherMfg{0x04, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, frame("STeaMi-A", &one)));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, frame("STeaMi-A", &two)));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, frame("STeaMi-A", &txt)));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, ad(otherMfg)));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, frame("Phone")));
+
+    const Bytes raw = rawOf(0, SENDER, 1, 0, text("ok"));
+    TEST_ASSERT_TRUE(BLE.hear(OWN_MAC, -40, ad(raw)));  // own MAC ignored
+
+    SteamiRadioFrame got;
+    TEST_ASSERT_FALSE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(0, (int)list(radio).size());
+
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -48, ad(raw)));
+    TEST_ASSERT_TRUE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(raw.size(), got.length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(raw.data(), got.data, raw.size());
+    TEST_ASSERT_EQUAL(-48, got.rssi);
+}
+
+void test_sniff_stops_advertising_and_blocks_emission(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.advertise("STeaMi-S", 42));
+    TEST_ASSERT_TRUE(BLE.advertising);
+
+    radio.sniff(true);
+    TEST_ASSERT_FALSE(BLE.advertising);
+    TEST_ASSERT_TRUE(BLE.scanning);
+
+    const int before = advertiseStarts();
+    TEST_ASSERT_FALSE(radio.advertise("STeaMi-S", 99));
+    TEST_ASSERT_FALSE(radio.send("secret"));
+    TEST_ASSERT_FALSE(radio.sendValue("x", 1));
+    advance(radio, 2000);
+    TEST_ASSERT_EQUAL(before, advertiseStarts());
+    TEST_ASSERT_FALSE(BLE.advertising);
+    TEST_ASSERT_TRUE(BLE.scanning);
+}
+
+void test_sniff_false_returns_to_normal_mode(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.advertise("STeaMi-S", 7));
+    radio.listen();
+    radio.sniff(true);
+    TEST_ASSERT_FALSE(BLE.advertising);
+    TEST_ASSERT_TRUE(BLE.scanning);
+
+    radio.sniff(false);
+    advance(radio, 1000);
+    TEST_ASSERT_TRUE(BLE.advertising || BLE.scanning);
+    for (int i = 0; i < 40 && !BLE.scanning; i++) {
+        advance(radio, 25);
+    }
+    TEST_ASSERT_TRUE(BLE.scanning);
+    const Bytes raw = rawOf(0, SENDER, 9, 0, text("back"));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, ad(raw)));
+    SteamiRadioFrame f;
+    TEST_ASSERT_FALSE(radio.receiveFrame(f));
+    const Got m = receive(radio);
+    TEST_ASSERT_TRUE(m.some);
+    TEST_ASSERT_EQUAL_STRING("back", m.value.c_str());
+    TEST_ASSERT_EQUAL_STRING("1234", m.sender.c_str());
+}
+
+void test_sniff_false_stops_when_idle_before(void) {
+    SteamiRadio radio(board);
+    radio.sniff(true);
+    TEST_ASSERT_TRUE(BLE.scanning);
+    radio.sniff(false);
+    advance(radio, 600);
+    TEST_ASSERT_FALSE(BLE.scanning);
+    TEST_ASSERT_FALSE(BLE.advertising);
+}
+
+void test_sniff_queue_overflow_drops_oldest(void) {
+    SteamiRadio radio(board);
+    radio.sniff(true);
+    std::vector<Bytes> sent;
+    for (int i = 0; i < 20; i++) {
+        const Bytes raw = rawOf(0, SENDER, static_cast<uint8_t>(i), 0, text("x"));
+        sent.push_back(raw);
+        TEST_ASSERT_TRUE(BLE.hear(OTHER, -50 - i, ad(raw)));
+    }
+    SteamiRadioFrame got;
+    for (int i = 4; i < 20; i++) {
+        TEST_ASSERT_TRUE(radio.receiveFrame(got));
+        TEST_ASSERT_EQUAL(sent[i].size(), got.length);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(sent[i].data(), got.data, sent[i].size());
+        TEST_ASSERT_EQUAL(-50 - i, got.rssi);
+    }
+    TEST_ASSERT_FALSE(radio.receiveFrame(got));
+}
+
+void test_sniff_idempotent_and_end_clears(void) {
+    SteamiRadio radio(board);
+    radio.sniff(true);
+    const Bytes raw = rawOf(0, SENDER, 1, 0, text("a"));
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, ad(raw)));
+    radio.sniff(true);  // idempotent: keeps queued frame
+    SteamiRadioFrame got;
+    TEST_ASSERT_TRUE(radio.receiveFrame(got));
+    TEST_ASSERT_EQUAL(-50, got.rssi);
+
+    TEST_ASSERT_TRUE(BLE.hear(OTHER, -50, ad(raw)));
+    radio.end();
+    TEST_ASSERT_FALSE(radio.receiveFrame(got));
+}
+
+void test_sniff_without_radio(void) {
+    SteamiBoard local(Wire, SteamiBoardPins::steami());
+    local.setLogger(capture);
+    BLE.failBegin = true;
+    SteamiRadio radio(local);
+    radio.sniff(true);
+    SteamiRadioFrame got;
+    TEST_ASSERT_FALSE(radio.receiveFrame(got));
+}
+
 int main(int /* argc */, char** /* argv */) {
     UNITY_BEGIN();
     RUN_TEST(test_creating_touches_no_hardware);
@@ -2262,5 +2438,13 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_state_frames_do_not_block_a_send);
     RUN_TEST(test_own_frames_do_not_block_a_send);
     RUN_TEST(test_reply_right_after_receive);
+    RUN_TEST(test_sniff_hears_all_groups_without_dedup);
+    RUN_TEST(test_sniff_ignores_non_kit_and_own_frames);
+    RUN_TEST(test_sniff_stops_advertising_and_blocks_emission);
+    RUN_TEST(test_sniff_false_returns_to_normal_mode);
+    RUN_TEST(test_sniff_false_stops_when_idle_before);
+    RUN_TEST(test_sniff_queue_overflow_drops_oldest);
+    RUN_TEST(test_sniff_idempotent_and_end_clears);
+    RUN_TEST(test_sniff_without_radio);
     return UNITY_END();
 }
