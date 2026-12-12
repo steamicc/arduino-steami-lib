@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.76.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.75.0...v0.76.0) (2026-12-12)
+
+### Features
+
+* **board:** SteamiUsbFile::isEmpty() tells whether the file is empty. ([#554](https://github.com/steamicc/arduino-steami-lib/issues/554)) ([60c0a84](https://github.com/steamicc/arduino-steami-lib/commit/60c0a846416240a96380c9c193e6e2ea2d93ab43))
+
 # [0.75.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.74.0...v0.75.0) (2026-12-11)
 
 
