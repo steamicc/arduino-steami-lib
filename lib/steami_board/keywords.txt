@@ -149,6 +149,7 @@ setOutput	KEYWORD2
 write	KEYWORD2
 setName	KEYWORD2
 writeLine	KEYWORD2
+isEmpty	KEYWORD2
 clear	KEYWORD2
 daplinkBridge	KEYWORD2
 rgb	KEYWORD2

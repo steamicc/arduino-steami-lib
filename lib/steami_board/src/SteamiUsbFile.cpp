@@ -52,6 +52,16 @@ bool SteamiUsbFile::writeLine(const char* text) {
     return flash.writeLine(text) == strlen(text) + 1;
 }
 
+bool SteamiUsbFile::isEmpty() {
+    SteamiDaplinkBridge* b = bridge();
+    if (b == nullptr) {
+        return false;
+    }
+    SteamiDaplinkFlash flash(*b);
+    uint8_t sector[DAPLINK_FLASH_SECTOR_SIZE];
+    return flash.readSector(0, sector) && sector[0] == 0xFF;
+}
+
 bool SteamiUsbFile::clear() {
     SteamiDaplinkBridge* b = bridge();
     if (b == nullptr) {
