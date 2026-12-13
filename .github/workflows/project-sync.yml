@@ -7,15 +7,16 @@ name: "📋 Sync with STeaMi project"
 # fine-grained PAT with "Projects: Read and write" on the steamicc org.
 # If the secret is missing, the job fails fast with a clear message.
 #
-# pull_request_target (not pull_request) is used so fork PRs also get
-# added to the project. The workflow never checks out PR code.
+# pull_request (not pull_request_target) is used because GitHub blocks
+# pull_request_target by default on public repositories. Fork PRs do not
+# receive secrets under pull_request and are skipped cleanly below.
 on:
   issues:
     types:
       - opened
       - reopened
       - closed
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -30,9 +31,12 @@ permissions:
 
 jobs:
   sync:
-    # Dependabot runs get a read-only token and only the Dependabot secrets,
-    # even under pull_request_target: skip them instead of failing.
-    if: github.actor != 'dependabot[bot]'
+    # Dependabot and fork PRs do not receive repository secrets under
+    # pull_request: skip them instead of failing.
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name == 'issues' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - name: "📋 Add to project + set status"
@@ -102,7 +106,7 @@ jobs:
               isPR = false;
               isDraft = false;
               number = issue.number;
-            } else if (eventName === 'pull_request_target') {
+            } else if (eventName === 'pull_request') {
               const pr = context.payload.pull_request;
               contentNodeId = pr.node_id;
               isClosed = pr.state === 'closed';

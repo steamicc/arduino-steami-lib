@@ -1,13 +1,10 @@
 name: "🏷 Auto-label PR"
 
-# pull_request_target (and not pull_request) is used so the workflow can
-# write labels on PRs opened from forks — the GITHUB_TOKEN would be
-# read-only under plain pull_request. This is only safe as long as the
-# job never checks out or executes PR code: we only inspect the title
-# from the event payload and call the issues API. Do not add checkout
-# steps here without switching back to pull_request.
+# pull_request (not pull_request_target) is used because GitHub blocks
+# pull_request_target by default on public repositories. Fork PRs get a
+# read-only token under pull_request and are skipped cleanly below.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
@@ -21,9 +18,11 @@ permissions:
 
 jobs:
   label:
-    # Dependabot runs get a read-only token and only the Dependabot secrets,
-    # even under pull_request_target: skip them instead of failing.
-    if: github.actor != 'dependabot[bot]'
+    # Dependabot and fork PRs get a read-only token under pull_request:
+    # skip them instead of failing with 403.
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: "🏷 Sync label with the PR title type"
