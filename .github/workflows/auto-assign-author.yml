@@ -7,8 +7,11 @@ on:
 
 jobs:
   assign-author:
-    # Dependabot cannot be assigned: nothing to do on its pull requests.
-    if: github.actor != 'dependabot[bot]'
+    # Dependabot cannot be assigned and fork PRs get a read-only token under
+    # pull_request: skip them instead of failing with 403.
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
