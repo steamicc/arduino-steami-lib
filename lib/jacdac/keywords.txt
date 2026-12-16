@@ -6,10 +6,48 @@
 # Datatypes (KEYWORD1)
 #######################################
 
+JacdacBus	KEYWORD1
+JacdacKeycapButton	KEYWORD1
+JacdacLightSensor	KEYWORD1
+JacdacMagnetSensor	KEYWORD1
+JacdacRotaryButton	KEYWORD1
+JacdacSlider	KEYWORD1
+JacdacRgbRing	KEYWORD1
+JacdacModule	KEYWORD1
+JacdacService	KEYWORD1
+JacdacUartPort	KEYWORD1
+JacdacPort	KEYWORD1
+Jacdac	KEYWORD1
+
 #######################################
 # Methods and Functions (KEYWORD2)
 #######################################
 
+isConnected	KEYWORD2
+identify	KEYWORD2
+deviceId	KEYWORD2
+isPressed	KEYWORD2
+wasPressed	KEYWORD2
+wasReleased	KEYWORD2
+getPresses	KEYWORD2
+lightLevel	KEYWORD2
+strength	KEYWORD2
+isDetected	KEYWORD2
+wasDetected	KEYWORD2
+position	KEYWORD2
+fill	KEYWORD2
+clear	KEYWORD2
+setPixel	KEYWORD2
+show	KEYWORD2
+setBrightness	KEYWORD2
+numPixels	KEYWORD2
+choose	KEYWORD2
+printDevices	KEYWORD2
+setLogger	KEYWORD2
+handleDmaInterrupt	KEYWORD2
+
 #######################################
 # Constants (LITERAL1)
 #######################################
+
+STEAMI_JACDAC_NO_DMA_IRQ_HANDLER	LITERAL1

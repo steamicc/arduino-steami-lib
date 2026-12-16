@@ -41,11 +41,6 @@ bool jacdacAllFinite(std::initializer_list<float> values) {
     return true;
 }
 
-// The board port (JacdacUartPort.cpp) replaces this one.
-__attribute__((weak)) JacdacPort* jacdacDefaultPort() {
-    return nullptr;
-}
-
 namespace {
 constexpr uint8_t BROADCAST_MARK = 0xAA;  // bytes 4-7 of a broadcast device id (jacdac-c)
 constexpr size_t FRAME_CAP = JACDAC_HEADER_SIZE + 4 + JACDAC_MAX_SIZE;

@@ -19,6 +19,8 @@
 //   - the screen of the release, GC9A01 on V1c or SSD1327 on V1a/V1b. It
 //     is write-only on SPI and cannot answer: begin() then a "Smoke test"
 //     text drawn on it, to check by eye. No screen on an unknown release.
+//   - the Jacdac connector (USART1): a Light Sensor of the KittenBot kit A
+//     if one is plugged, found by its service and named by its device id.
 //   - the BLE radio of the STM32WB55 (SteamiRadio, through STM32duinoBLE):
 //     begin() and the name it would advertise; nothing is sent.
 // Each line says whether the component answered.
@@ -38,6 +40,7 @@
 #include <SteamiGC9A01.h>
 #include <SteamiIMP34DT05.h>
 #include <SteamiISM330DL.h>
+#include <SteamiJacdac.h>
 #include <SteamiLIS2MDL.h>
 #include <SteamiMCP23009E.h>
 #include <SteamiRadio.h>
@@ -65,6 +68,9 @@ SteamiDaplinkFlash daplink_flash(daplink_bridge);
 
 // The microphone is not on I2C: SAI1 clocks it on MIC_CLK and reads MIC_IN.
 SteamiIMP34DT05 microphone;
+
+// The Jacdac connector is not on I2C: USART1 at 1 Mbaud on one wire (Jacdac bus).
+JacdacLightSensor jacdac_light;
 
 // The radio is in the MCU: begin() starts STM32duinoBLE (the BLE HCI Layer wireless stack).
 SteamiRadio radio;
@@ -324,6 +330,14 @@ void setup() {
         Serial.println("SSD1327 begun (cannot answer): check \"Smoke test\" on the screen");
     } else {
         Serial.println("Screen not probed: unknown release");
+    }
+
+    // --- Jacdac connector (a module of the kit A, plugged by the user) ---
+    if (jacdac_light.isConnected()) {
+        Serial.print("Jacdac Light Sensor found, id ");
+        Serial.println(jacdac_light.deviceId());
+    } else {
+        Serial.println("Jacdac Light Sensor not found (nothing plugged?)");
     }
 
     // --- BLE radio (STM32WB55, after the screen and its frame buffer) ---

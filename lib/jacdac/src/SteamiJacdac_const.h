@@ -35,6 +35,7 @@ constexpr uint32_t JACDAC_TIMEOUT_MS = 30;
 constexpr uint8_t JACDAC_RETRIES = 2;
 
 // Physical layer (µs), measured on the bench.
+constexpr uint32_t JACDAC_BREAK_US = 11;
 constexpr uint32_t JACDAC_GAP_US = 60;
 constexpr uint32_t JACDAC_FINAL_BREAK_US = 12;
 constexpr uint8_t JACDAC_BUSY_TRIES = 3;
@@ -43,6 +44,8 @@ constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
 // Receive buffers.
 constexpr uint16_t JACDAC_RX_SIZE = 768;
 constexpr uint16_t JACDAC_KEEP = 512;
+constexpr uint16_t JACDAC_DMA_RING = 512;         // USART1 RX ring (JacdacUartPort)
+constexpr uint32_t JACDAC_DMA_IRQ_PRIORITY = 15;  // the lowest
 
 // Event counter rule: kept if unknown, or 0 < (counter - last) & 0x7F < 64.
 constexpr uint8_t JACDAC_COUNTER_MASK = 0x7F;
