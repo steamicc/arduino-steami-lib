@@ -31,6 +31,11 @@ class JacdacPresses : public JacdacModule {
     bool wasPressed();
     bool wasReleased();
     int getPresses();
+    /// Prints `text`, waits until a free module of the kind is pressed, turned or moved, and
+    /// binds to it. 0: no timeout. False when it timed out.
+    bool choose(const char* text, uint32_t timeoutMs = 0) {
+        return chooseByGesture(text, timeoutMs);
+    }
 
    protected:
     JacdacPresses(const char* name, const char* className, JacdacService* const* services,

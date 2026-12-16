@@ -19,6 +19,12 @@ class JacdacSlider : public JacdacModule {
     /// Position in percent (0 to 100), NAN without the module.
     float position();
 
+    /// Prints `text`, waits until a free module of the kind is pressed, turned or moved, and
+    /// binds to it. 0: no timeout. False when it timed out.
+    bool choose(const char* text, uint32_t timeoutMs = 0) {
+        return chooseByGesture(text, timeoutMs);
+    }
+
    private:
     JacdacPotentiometerService _potentiometer;
     JacdacService* _list[1] = {&_potentiometer};

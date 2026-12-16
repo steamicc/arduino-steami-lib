@@ -38,6 +38,9 @@ bool JacdacModule::isKey(const char* kind, int number) const {
 }
 
 bool JacdacModule::matches(const JacdacDevice& d) const {
+    if (_unmatchable) {
+        return false;
+    }
     for (uint8_t i = 0; i < _count; i++) {
         if (d.index(_services[i]->serviceClass()) < 0) {
             return false;

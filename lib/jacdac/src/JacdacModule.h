@@ -61,6 +61,11 @@ class JacdacModule {
     int number() const { return _number; }
     const char* name() const { return _name; }
     const char* kind() const { return _className; }
+    /// Waits for a gesture on a free module of the kind (a press, a click, a 10 % move), prints
+    /// `text` first, and binds to it for good. 0: no timeout. False when it timed out: the
+    /// object then stays missing until the next choose().
+    bool chooseByGesture(const char* text, uint32_t timeoutMs);
+
     /// True once bound, and the id of the device bound to (kept while it is unplugged).
     bool bound() const { return _bound; }
     const uint8_t* boundId() const { return _id; }
@@ -83,4 +88,5 @@ class JacdacModule {
     bool _configured = false;
     bool _boundOnce = false;
     bool _missingSaid = false;
+    bool _unmatchable = false;  // choose() timed out
 };

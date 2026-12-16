@@ -508,3 +508,49 @@ void JacdacBus::say(const char* who, const char* detail, const char* code) {
     snprintf(line, sizeof(line), "[STeaMi] %s: %s (%s)", who, detail, code);
     _log(line);
 }
+
+bool JacdacBus::counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value) {
+    const Subscription* s = findSubscription(id, index);
+    if (s == nullptr || !s->counterKnown) {
+        return false;
+    }
+    value = s->counter;
+    return true;
+}
+
+void JacdacBus::setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t value) {
+    Subscription* s = findSubscription(id, index);
+    if (s != nullptr) {
+        s->counterKnown = true;
+        s->counter = value;
+    }
+}
+
+bool JacdacBus::held(const uint8_t id[JACDAC_ID_SIZE]) const {
+    return holderOf(id) != nullptr;
+}
+
+bool JacdacBus::hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int number) {
+    Holder* h = holderOf(id);
+    for (size_t k = 0; h == nullptr && k < JACDAC_MAX_HOLDERS; k++) {
+        if (!_holders[k].used) {
+            h = &_holders[k];
+        }
+    }
+    if (h == nullptr) {
+        return false;
+    }
+    memcpy(h->id, id, JACDAC_ID_SIZE);
+    h->kind = kind;
+    h->number = number;
+    h->used = true;
+    return true;
+}
+
+size_t JacdacBus::subscriptionCount() const {
+    size_t n = 0;
+    for (const Subscription& s : _subscriptions) {
+        n += s.used ? 1 : 0;
+    }
+    return n;
+}

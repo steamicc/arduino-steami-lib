@@ -115,6 +115,22 @@ class JacdacBus {
     /// Sends "[STeaMi] <who>: <detail> (<code>)" to the logger.
     void say(const char* who, const char* detail, const char* code);
 
+    /// Sends a plain line to the logger (the sentence of choose()).
+    void log(const char* line) {
+        if (_log != nullptr) {
+            _log(line);
+        }
+    }
+
+    /// For choose(): the last event counter heard on a subscription, and setting it.
+    bool counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value);
+    void setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t value);
+    /// For choose(): whether an object holds the device, and holding it for one.
+    bool held(const uint8_t id[JACDAC_ID_SIZE]) const;
+    bool hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int number);
+    /// Number of event subscriptions (diagnostics).
+    size_t subscriptionCount() const;
+
     /// Prints one line per module on the bus: its device id and its name. Returns how many.
     size_t printDevices(Print& out);
 
