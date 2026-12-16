@@ -61,6 +61,9 @@ class JacdacModule {
     int number() const { return _number; }
     const char* name() const { return _name; }
     const char* kind() const { return _className; }
+    /// True once bound, and the id of the device bound to (kept while it is unplugged).
+    bool bound() const { return _bound; }
+    const uint8_t* boundId() const { return _id; }
 
    private:
     friend class JacdacBus;
