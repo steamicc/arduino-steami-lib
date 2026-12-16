@@ -4,8 +4,11 @@
 // events to the objects subscribed to them.
 #pragma once
 
+#include <Print.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include <initializer_list>
 
 #include "JacdacPort.h"
 #include "SteamiJacdac_const.h"
@@ -13,6 +16,18 @@
 constexpr uint8_t JACDAC_MAX_DEVICES = 16;
 constexpr uint8_t JACDAC_MAX_SERVICES = 8;
 constexpr uint8_t JACDAC_MAX_SUBSCRIPTIONS = 16;
+constexpr uint8_t JACDAC_MAX_HOLDERS = 16;
+
+class JacdacModule;
+
+/// False if one of the values is NAN or infinite: the call that got it is ignored.
+bool jacdacAllFinite(std::initializer_list<float> values);
+
+/// Writes the 16 hexadecimal digits of a device id and a final NUL.
+void jacdacHexId(const uint8_t id[JACDAC_ID_SIZE], char out[2 * JACDAC_ID_SIZE + 1]);
+
+/// The default logger: prints the line on Serial (nothing in the native tests).
+void jacdacSerialLog(const char* line);
 
 /// One device seen in announces.
 struct JacdacDevice {
@@ -88,7 +103,29 @@ class JacdacBus {
     size_t deviceCount() const { return _count; }
     const JacdacDevice& device(size_t i) const { return _devices[_order[i]]; }
 
+    /// The device `module` is bound to, a free one of its kind, or nullptr.
+    const JacdacDevice* claim(JacdacModule& module);
+    /// Gives back the device `module` holds.
+    void release(JacdacModule& module);
+    /// How many devices of the kind of `module` no object holds.
+    size_t ignored(const JacdacModule& module) const;
+
+    /// Where the coded messages go: a line without its end. nullptr: nowhere.
+    void setLogger(void (*log)(const char* line)) { _log = log; }
+    /// Sends "[STeaMi] <who>: <detail> (<code>)" to the logger.
+    void say(const char* who, const char* detail, const char* code);
+
+    /// Prints one line per module on the bus: its device id and its name. Returns how many.
+    size_t printDevices(Print& out);
+
    private:
+    struct Holder {
+        uint8_t id[JACDAC_ID_SIZE];
+        const char* kind;
+        int number;
+        bool used;
+    };
+
     struct Subscription {
         uint8_t id[JACDAC_ID_SIZE];
         uint8_t index;
@@ -109,6 +146,8 @@ class JacdacBus {
     bool wait(uint32_t timeoutMs, const volatile bool& done);
     JacdacDevice* findMutable(const uint8_t id[JACDAC_ID_SIZE]);
     Subscription* findSubscription(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+    Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
+    const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
 
     JacdacPort* _port = nullptr;
     bool _started = false;
@@ -125,6 +164,8 @@ class JacdacBus {
     uint32_t _checked = 0;
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
+    Holder _holders[JACDAC_MAX_HOLDERS] = {};
+    void (*_log)(const char* line) = &jacdacSerialLog;
 
     // The pending get.
     bool _wanted = false;

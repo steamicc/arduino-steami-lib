@@ -3,11 +3,43 @@
 #include "JacdacBus.h"
 
 #include <Arduino.h>
+#include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "JacdacFrame.h"
+#include "JacdacModule.h"
 
 JacdacBus Jacdac;
+
+#ifdef UNIT_TEST
+void jacdacSerialLog(const char*) {}
+#else
+void jacdacSerialLog(const char* line) {
+    if (Serial) {
+        Serial.println(line);
+    }
+}
+#endif
+
+void jacdacHexId(const uint8_t id[JACDAC_ID_SIZE], char out[2 * JACDAC_ID_SIZE + 1]) {
+    static const char digits[] = "0123456789abcdef";
+    size_t at = 0;
+    for (size_t i = 0; i < JACDAC_ID_SIZE; i++) {
+        out[at++] = digits[id[i] >> 4];
+        out[at++] = digits[id[i] & 0x0F];
+    }
+    out[at] = '\0';
+}
+
+bool jacdacAllFinite(std::initializer_list<float> values) {
+    for (float v : values) {
+        if (!isfinite(v)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // The board port (JacdacUartPort.cpp) replaces this one.
 __attribute__((weak)) JacdacPort* jacdacDefaultPort() {
@@ -35,6 +67,7 @@ void JacdacBus::attach(JacdacPort& port) {
     memset(_used, 0, sizeof(_used));
     _count = 0;
     memset(_subscriptions, 0, sizeof(_subscriptions));
+    memset(_holders, 0, sizeof(_holders));
     _wanted = false;
     _ackPending = false;
     _checked = millis();
@@ -384,4 +417,94 @@ const JacdacDevice* JacdacBus::find(const uint8_t id[JACDAC_ID_SIZE]) const {
 
 JacdacDevice* JacdacBus::findMutable(const uint8_t id[JACDAC_ID_SIZE]) {
     return const_cast<JacdacDevice*>(find(id));
+}
+
+// -- binding modules
+
+JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) {
+    for (Holder& h : _holders) {
+        if (h.used && memcmp(h.id, id, JACDAC_ID_SIZE) == 0) {
+            return &h;
+        }
+    }
+    return nullptr;
+}
+
+const JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) const {
+    return const_cast<JacdacBus*>(this)->holderOf(id);
+}
+
+const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
+    if (module._bound) {
+        const JacdacDevice* current = find(module._id);
+        if (current != nullptr) {
+            return current;
+        }
+    }
+    const JacdacDevice* pick = nullptr;
+    const JacdacDevice* firstFree = nullptr;
+    int candidate = 0;
+    for (size_t i = 0; i < _count; i++) {
+        const JacdacDevice& d = device(i);
+        if (!module.matches(d)) {
+            continue;
+        }
+        const Holder* h = holderOf(d.id);
+        if (h != nullptr && module.isKey(h->kind, h->number)) {
+            return &d;  // an object with the same number holds it
+        }
+        if (h == nullptr) {
+            if (firstFree == nullptr) {
+                firstFree = &d;
+            }
+            if (!module._bound && !module._boundOnce && candidate == module._number) {
+                pick = &d;  // first binding: the n-th of the kind, if free
+            }
+        }
+        candidate++;
+    }
+    if (pick == nullptr) {
+        pick = firstFree;
+    }
+    if (pick != nullptr) {
+        for (Holder& h : _holders) {
+            if (!h.used) {
+                memcpy(h.id, pick->id, JACDAC_ID_SIZE);
+                h.kind = module.kind();
+                h.number = module._number;
+                h.used = true;
+                break;
+            }
+        }
+    }
+    return pick;
+}
+
+void JacdacBus::release(JacdacModule& module) {
+    if (!module._bound) {
+        return;
+    }
+    Holder* h = holderOf(module._id);
+    if (h != nullptr && module.isKey(h->kind, h->number)) {
+        h->used = false;
+    }
+}
+
+size_t JacdacBus::ignored(const JacdacModule& module) const {
+    size_t n = 0;
+    for (size_t i = 0; i < _count; i++) {
+        if (module.matches(device(i)) && holderOf(device(i).id) == nullptr) {
+            n++;
+        }
+    }
+    return n;
+}
+
+void JacdacBus::say(const char* who, const char* detail, const char* code) {
+    if (_log == nullptr) {
+        return;
+    }
+    char line[128];
+    snprintf(line, sizeof(line), "[STeaMi] %s: %s (%s)", who, detail, code);
+    _log(line);
 }
