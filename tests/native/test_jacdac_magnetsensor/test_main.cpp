@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Magnet Sensor, ported from test_jacdac_magnetsensor_mock.py (micropython-steami-lib).
+
+#include <math.h>
+#include <unity.h>
+
+#include "JacdacMagnetSensor.h"
+#include "jacdac_test_bus.h"
+
+constexpr uint32_t MAGNETIC_FIELD_LEVEL = 0x12FE180F;
+constexpr uint8_t ACTIVE = 0x01;
+constexpr uint8_t INACTIVE = 0x02;
+
+static FakeJacdacDevice magnet(Bytes strength = {0, 0}) {
+    FakeJacdacDevice d("9fd8c3df4f628820", {MAGNETIC_FIELD_LEVEL});
+    d.reg(0x101, std::move(strength));
+    return d;
+}
+
+void setUp() {
+    millisClock() = 1000;
+}
+void tearDown() {}
+
+static void test_strength_percent() {
+    const struct {
+        Bytes raw;
+        float percent;
+    } cases[] = {
+        {{0x00, 0x00}, 0.0f}, {{0x00, 0xC0}, 50.0f}, {{0x00, 0x40}, 50.0f}, {{0xFF, 0x7F}, 100.0f}};
+    for (const auto& c : cases) {
+        FakeJacdacLine line;
+        jacdacFresh(line);
+        FakeJacdacDevice fake = magnet(c.raw);
+        line.plug(fake);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, c.percent, JacdacMagnetSensor().strength());
+    }
+}
+
+static void test_detected_follows_events() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet();
+    line.plug(fake);
+    JacdacMagnetSensor sensor;
+    TEST_ASSERT_FALSE(sensor.wasDetected());
+    line.emit(fake, 1, ACTIVE);
+    TEST_ASSERT_TRUE(sensor.isDetected());
+    TEST_ASSERT_TRUE(sensor.wasDetected());
+    TEST_ASSERT_FALSE(sensor.wasDetected());
+    line.emit(fake, 1, INACTIVE);
+    TEST_ASSERT_FALSE(sensor.isDetected());
+}
+
+static void test_detected_before_any_event() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet({0xFF, 0x7F});
+    line.plug(fake);
+    JacdacMagnetSensor sensor;
+    TEST_ASSERT_TRUE(sensor.isDetected());
+    fake.reg(0x101, {0, 0});
+    TEST_ASSERT_FALSE(sensor.isDetected());
+}
+
+static void test_detected_from_the_module_threshold() {
+    // Bench (k5b_magnet): the module sends "active" at about 19-20 %, read 0 below 12.5 %.
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet({0x00, 0xE6});  // -6656: 20.3 %
+    line.plug(fake);
+    JacdacMagnetSensor sensor;
+    TEST_ASSERT_TRUE(sensor.isDetected());
+    fake.reg(0x101, {0x00, 0xF0});  // -4096: 12.5 %
+    TEST_ASSERT_FALSE(sensor.isDetected());
+}
+
+static void test_missing_magnet() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    JacdacMagnetSensor sensor;
+    TEST_ASSERT_TRUE(isnan(sensor.strength()));
+    TEST_ASSERT_FALSE(sensor.isDetected());
+    TEST_ASSERT_FALSE(sensor.wasDetected());
+    TEST_ASSERT_EQUAL_STRING("[STeaMi] Magnet sensor: not on the Jacdac bus (J01)\n",
+                             jacdacLogged().c_str());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_strength_percent);
+    RUN_TEST(test_detected_follows_events);
+    RUN_TEST(test_detected_before_any_event);
+    RUN_TEST(test_detected_from_the_module_threshold);
+    RUN_TEST(test_missing_magnet);
+    return UNITY_END();
+}
