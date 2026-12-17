@@ -33,6 +33,11 @@ JacdacModule::JacdacModule(const char* name, const char* className, JacdacServic
       _excludeCount(excludeCount),
       _number(number) {}
 
+JacdacModule::~JacdacModule() {
+    JacdacBus::Guard guard(Jacdac);
+    Jacdac.release(*this);
+}
+
 bool JacdacModule::isKey(const char* kind, int number) const {
     return number == _number && strcmp(kind, _className) == 0;
 }

@@ -129,6 +129,31 @@ static void test_second_choose_skips_the_taken_button() {
     TEST_ASSERT_EQUAL_STRING(B, right.deviceId().c_str());
 }
 
+// Two rounds of choose() on objects local to a function ("restart the game"): the objects of
+// the first round are destroyed, so their modules are free again for the second.
+static bool chooseRound(Gestures& g, FakeJacdacLine& line, FakeJacdacDevice& aa,
+                        FakeJacdacDevice& bb) {
+    JacdacKeycapButton left;
+    JacdacKeycapButton right;
+    g.at(500, press(line, aa));
+    const bool leftChosen = left.choose("gauche", 5000);
+    g.at(500, press(line, bb));
+    const bool rightChosen = right.choose("droite", 5000);
+    return leftChosen && rightChosen;
+}
+
+static void test_destroyed_objects_free_their_modules_for_choose() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice aa = keycap(A);
+    FakeJacdacDevice bb = keycap(B);
+    line.plug(aa);
+    line.plug(bb);
+    TEST_ASSERT_TRUE(chooseRound(g, line, aa, bb));
+    TEST_ASSERT_TRUE(chooseRound(g, line, aa, bb));
+}
+
 static void test_late_repeat_of_the_choosing_press() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -303,6 +328,7 @@ int main() {
     RUN_TEST(test_choose_prints_the_text_and_waits_for_a_press);
     RUN_TEST(test_choose_waits_even_with_one_module);
     RUN_TEST(test_second_choose_skips_the_taken_button);
+    RUN_TEST(test_destroyed_objects_free_their_modules_for_choose);
     RUN_TEST(test_late_repeat_of_the_choosing_press);
     RUN_TEST(test_choose_reminds_every_5s);
     RUN_TEST(test_timed_out_object_stays_missing);
