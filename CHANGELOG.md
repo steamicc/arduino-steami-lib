@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.78.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.77.1...v0.78.0) (2026-12-17)
+
+### Features
+
+* **board:** Say in the banner when the board config has no revision. ([#564](https://github.com/steamicc/arduino-steami-lib/issues/564)) ([be38e56](https://github.com/steamicc/arduino-steami-lib/commit/be38e5653d352bffca6bc33f6a0794cb1dbcfa03)), closes [#563](https://github.com/steamicc/arduino-steami-lib/issues/563)
+
 ## [0.77.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.77.0...v0.77.1) (2026-12-12)
 
 ### Bug Fixes
