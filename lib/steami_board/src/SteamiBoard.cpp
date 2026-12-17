@@ -396,7 +396,9 @@ bool SteamiBoard::detectFromConfig() {
     SteamiConfig& cfg = *_config.get();
     int32_t rev = -1;
     if (!cfg.boardRevision(rev)) {
-        return false;  // no revision written: probe, without a message
+        // No revision written: probe, without a message; the banner says it.
+        _configWithoutRevision = true;
+        return false;
     }
     _revision = rev;
     const SteamiRevisionInfo info = steamiDecodeRevision(rev);
@@ -465,6 +467,15 @@ void SteamiBoard::formatBanner(char* line, size_t size) const {
         default:
             snprintf(line, size, "[STeaMi] Board %s (nothing detected)", name);
             break;
+    }
+    const bool probedOrNone = _origin == SteamiOrigin::PROBE || _origin == SteamiOrigin::NONE;
+    if (probedOrNone && _configWithoutRevision) {
+        // Tells an empty zone from a board without one (the same probe otherwise): the
+        // ", no revision in the board config" goes before the closing parenthesis.
+        const size_t length = strlen(line);
+        if (length > 0 && line[length - 1] == ')') {
+            snprintf(line + length - 1, size - (length - 1), ", no revision in the board config)");
+        }
     }
 }
 
@@ -796,6 +807,7 @@ void SteamiBoard::end() {
     _release = SteamiRelease::UNKNOWN;
     _origin = SteamiOrigin::NONE;
     _revision = -1;
+    _configWithoutRevision = false;
     _probedChip = SteamiChip::NONE;
     _lastError[0] = '\0';
     _bannerDelivered = false;

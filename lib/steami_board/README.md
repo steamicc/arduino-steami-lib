@@ -198,8 +198,13 @@ schematic index (0 = prototype).
 | 131  | V1c, index 1 (C1) |
 
 `steamiDecodeRevision()` decodes a code (valid codes are 100 to 999 with
-generation 1 and release 1 to 3). A missing revision is silent: the sensors
-are probed instead. An invalid one (for example the old example value `3`)
+generation 1 and release 1 to 3). A missing revision gives no error code: the
+sensors are probed instead, and the banner ends with
+`, no revision in the board config`, for example
+`[STeaMi] Board V1c (detected: BME280 at 0x76, no revision in the board config)`,
+so an unconfigured board is told apart from a DAPLink without a config zone.
+Writing the revision with `steami_config` makes the board read its release
+from the zone. An invalid one (for example the old example value `3`)
 gives `E02`, then the sensors are probed.
 
 ## Forcing a release

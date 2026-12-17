@@ -403,6 +403,44 @@ static void test_missing_revision_probes_silently(void) {
     TEST_ASSERT_EQUAL_INT32(-1, board.revision());
 }
 
+// A zone read without "rev" and no zone at all both end in probing: the banner tells them apart,
+// as in MicroPython (micropython-steami-lib#780).
+static void test_banner_says_the_config_has_no_revision(void) {
+    attachFirmware();
+    fw.store("{\"name\":\"x\"}");
+    presentBme280();
+    board.begin();
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] Board V1c (detected: BME280 at 0x76, no revision in the board config)",
+        g_lines.back().c_str());
+
+    restart();
+    attachFirmware();
+    fw.store("");
+    presentBme280();
+    board.begin();
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] Board V1c (detected: BME280 at 0x76, no revision in the board config)",
+        g_lines.back().c_str());
+
+    restart();
+    attachFirmware();
+    fw.store("{\"name\":\"x\"}");
+    board.begin();
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] Board unknown (nothing detected, no revision in the board config)",
+        g_lines.back().c_str());
+
+    // E02 already says why the code was not used: the probe text stays short.
+    restart();
+    attachFirmware();
+    fw.store("{\"rev\":42}");
+    presentBme280();
+    board.begin();
+    TEST_ASSERT_EQUAL_STRING("[STeaMi] Board V1c (detected: BME280 at 0x76)",
+                             g_lines.back().c_str());
+}
+
 static void test_legacy_firmware_never_gets_a_config_command(void) {
     attachFirmware();
     fw.legacyFirmware = true;
@@ -1143,6 +1181,7 @@ int main(void) {
     RUN_TEST(test_revision_accessors_detect_on_first_call);
     RUN_TEST(test_invalid_revision_reports_e02_and_probes);
     RUN_TEST(test_missing_revision_probes_silently);
+    RUN_TEST(test_banner_says_the_config_has_no_revision);
     RUN_TEST(test_legacy_firmware_never_gets_a_config_command);
     RUN_TEST(test_bridge_absent_probes);
     RUN_TEST(test_probe_matrix);
