@@ -246,6 +246,7 @@ class SteamiBoard {
     SteamiRelease _release = SteamiRelease::UNKNOWN;
     SteamiOrigin _origin = SteamiOrigin::NONE;
     int32_t _revision = -1;
+    bool _configWithoutRevision = false;  // a config zone was read, with no "rev"
     SteamiChip _probedChip = SteamiChip::NONE;
     SteamiLazy<SteamiDaplinkBridge> _bridge;
     SteamiLazy<SteamiConfig> _config;
