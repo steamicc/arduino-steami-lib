@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.79.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.78.0...v0.79.0) (2026-12-18)
+
+### Features
+
+* **jacdac:** Add the Jacdac kit A modules. ([#562](https://github.com/steamicc/arduino-steami-lib/issues/562)) ([e017ec3](https://github.com/steamicc/arduino-steami-lib/commit/e017ec3c2898b49520753b6c5c433d95a99faebd))
+
 # [0.78.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.77.1...v0.78.0) (2026-12-17)
 
 ### Features
