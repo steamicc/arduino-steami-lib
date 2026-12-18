@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Jacdac module model, ported from test_jacdac_model_mock.py (micropython-steami-lib).
+
+#include <unity.h>
+
+#include "../../jacdac_emulator/ModuleModel.cpp"
+
+static const std::array<uint8_t, 8> ID = {1, 2, 3, 4, 5, 6, 7, 8};
+
+void setUp() {}
+void tearDown() {}
+
+static ModuleModel make(const char* kind) {
+    return ModuleModel(ID, *findKind(kind));
+}
+
+static std::vector<OutPacket> send(ModuleModel& m, uint8_t flags, uint8_t index, uint16_t command,
+                                   const Bytes& payload = Bytes(), uint16_t crc = 0) {
+    return m.handle(flags, ID.data(), index, command, payload.data(), payload.size(), crc);
+}
+
+static void test_kinds_match_the_micropython_table() {
+    const char* names[] = {"keycap", "rotary", "slider", "light", "magnet", "ring"};
+    const uint32_t products[] = {926152985, 984959466, 1054684252, 973683863, 881631743, 924243657};
+    const size_t nservices[] = {1, 2, 1, 1, 1, 1};
+    for (int i = 0; i < 6; i++) {
+        const KindInfo* k = findKind(names[i]);
+        TEST_ASSERT_NOT_NULL(k);
+        TEST_ASSERT_EQUAL_INT(i + 1, k->number);
+        TEST_ASSERT_EQUAL_UINT32(products[i], k->product);
+        TEST_ASSERT_EQUAL_UINT(nservices[i], k->services.size());
+        ModuleModel m(ID, *k);
+        Bytes p = {static_cast<uint8_t>(products[i]), static_cast<uint8_t>(products[i] >> 8),
+                   static_cast<uint8_t>(products[i] >> 16),
+                   static_cast<uint8_t>(products[i] >> 24)};
+        TEST_ASSERT_TRUE(p == m.registers.at({0, 0x181}));
+    }
+    TEST_ASSERT_NULL(findKind("nope"));
+    TEST_ASSERT_EQUAL_HEX32(0x10FA29C9, findKind("rotary")->services[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x1473A263, findKind("rotary")->services[1]);
+    TEST_ASSERT_EQUAL_HEX32(0x1F274746, findKind("slider")->services[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x17DC9A1C, findKind("light")->services[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x12FE180F, findKind("magnet")->services[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x1609D4F0, findKind("ring")->services[0]);
+    ModuleModel ring = make("ring");
+    TEST_ASSERT_TRUE((Bytes{0x08, 0x00}) == ring.registers.at({1, 0x182}));
+    TEST_ASSERT_TRUE((Bytes{0x00, 0x00}) == ring.registers.at({1, 0x001}));
+    TEST_ASSERT_TRUE(Bytes(24, 0) == ring.registers.at({1, 0x002}));
+    TEST_ASSERT_TRUE((Bytes{0xC8, 0x00}) == ring.registers.at({1, 0x007}));
+    ModuleModel rotary = make("rotary");
+    TEST_ASSERT_TRUE((Bytes{0, 0, 0, 0}) == rotary.registers.at({1, 0x101}));
+    TEST_ASSERT_TRUE((Bytes{0, 0}) == rotary.registers.at({2, 0x101}));
+    TEST_ASSERT_TRUE((Bytes{0, 0}) == make("keycap").registers.at({1, 0x101}));
+}
+
+static void test_announce_payload_carries_the_restart_counter_and_services() {
+    ModuleModel m = make("rotary");
+    m.restarts = 3;
+    Bytes want = {0x03, 0x00, 0x00, 0x00, 0xC9, 0x29, 0xFA, 0x10, 0x63, 0xA2, 0x73, 0x14};
+    TEST_ASSERT_TRUE(want == m.announcePayload());
+}
+
+static void test_climb_stops_at_15() {
+    ModuleModel m = make("keycap");
+    for (int i = 0; i < 20; i++)
+        m.climb();
+    TEST_ASSERT_EQUAL_INT(15, m.restarts);
+    TEST_ASSERT_EQUAL_HEX8(15, m.announcePayload()[0]);
+}
+
+static void test_frames_without_the_command_flag_are_ignored() {
+    ModuleModel m = make("keycap");
+    TEST_ASSERT_TRUE(send(m, 0x00, 1, 0x1101).empty());
+    TEST_ASSERT_TRUE(send(m, 0x00, 1, 0x1555).empty());
+    TEST_ASSERT_TRUE(m.commands.empty());
+}
+
+static void test_broadcast_is_dropped_without_the_aa_mark_and_ignored_with_it() {
+    ModuleModel m = make("keycap");
+    uint8_t plain[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t marked[8] = {0, 0, 0, 0, 0xAA, 0xAA, 0xAA, 0xAA};
+    TEST_ASSERT_TRUE(m.handle(0x05, plain, 0, 0x0000, nullptr, 0, 0).empty());
+    TEST_ASSERT_TRUE(m.handle(0x05, marked, 0, 0x0000, nullptr, 0, 0).empty());
+    TEST_ASSERT_TRUE(m.commands.empty());
+    TEST_ASSERT_TRUE(m.writes.empty());
+}
+
+static void test_get_answers_the_register_and_mute_get_silences_it() {
+    ModuleModel m = make("keycap");
+    std::vector<OutPacket> out = send(m, 0x01, 1, 0x1101);
+    TEST_ASSERT_EQUAL_UINT(1, out.size());
+    TEST_ASSERT_EQUAL_UINT8(1, out[0].index);
+    TEST_ASSERT_EQUAL_HEX16(0x1101, out[0].command);
+    TEST_ASSERT_TRUE((Bytes{0, 0}) == out[0].payload);
+    m.answersGets = false;
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x1101).empty());
+    // a mute get does not stop the acks of sets
+    TEST_ASSERT_EQUAL_UINT(1, send(m, 0x03, 1, 0x2101, {1, 0}, 7).size());
+}
+
+static void test_set_records_the_write_and_acks_only_when_asked() {
+    ModuleModel m = make("ring");
+    std::vector<OutPacket> out = send(m, 0x03, 1, 0x2001, {0x10, 0x00}, 0xBEEF);
+    TEST_ASSERT_EQUAL_UINT(1, out.size());
+    TEST_ASSERT_EQUAL_HEX8(0x3F, out[0].index);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, out[0].command);
+    TEST_ASSERT_TRUE(out[0].payload.empty());
+    TEST_ASSERT_TRUE((Bytes{0x10, 0x00}) == m.registers.at({1, 0x001}));
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x2001, {0x20, 0x00}, 0xBEEF).empty());  // no ack flag
+    m.acks = false;
+    TEST_ASSERT_TRUE(send(m, 0x03, 1, 0x2001, {0x30, 0x00}, 0xBEEF).empty());
+    TEST_ASSERT_EQUAL_UINT(3, m.writes.size());
+    TEST_ASSERT_EQUAL_UINT8(1, m.writes[0].index);
+    TEST_ASSERT_EQUAL_HEX16(0x001, m.writes[0].code);
+    TEST_ASSERT_TRUE((Bytes{0x10, 0x00}) == m.writes[0].payload);
+    TEST_ASSERT_TRUE((Bytes{0x20, 0x00}) == m.writes[1].payload);
+    TEST_ASSERT_TRUE((Bytes{0x30, 0x00}) == m.writes[2].payload);
+    m.resetRegisters();
+    TEST_ASSERT_TRUE((Bytes{0x00, 0x00}) == m.registers.at({1, 0x001}));
+}
+
+static void test_silent_module_answers_nothing() {
+    ModuleModel m = make("ring");
+    m.silent = true;
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x1182).empty());
+    TEST_ASSERT_TRUE(send(m, 0x03, 1, 0x2001, {1, 0}, 1).empty());
+    TEST_ASSERT_TRUE(m.writes.empty());
+    TEST_ASSERT_TRUE(m.commands.empty());
+}
+
+static void test_a_frame_for_another_device_is_ignored() {
+    ModuleModel m = make("keycap");
+    uint8_t other[8] = {9, 9, 9, 9, 9, 9, 9, 9};
+    TEST_ASSERT_TRUE(m.handle(0x01, other, 1, 0x1101, nullptr, 0, 0).empty());
+    TEST_ASSERT_TRUE(m.commands.empty());
+}
+
+static void test_other_commands_are_logged() {
+    ModuleModel m = make("keycap");
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x1555).empty());  // get of an unknown register
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x0080, {0xAB}).empty());
+    TEST_ASSERT_EQUAL_UINT(2, m.commands.size());
+    TEST_ASSERT_EQUAL_UINT8(1, m.commands[0].index);
+    TEST_ASSERT_EQUAL_HEX16(0x1555, m.commands[0].code);
+    TEST_ASSERT_TRUE(m.commands[0].payload.empty());
+    TEST_ASSERT_EQUAL_HEX16(0x0080, m.commands[1].code);
+    TEST_ASSERT_TRUE((Bytes{0xAB}) == m.commands[1].payload);
+}
+
+static void test_event_counter_runs_1_to_127_then_wraps_to_1() {
+    ModuleModel m = make("keycap");
+    std::vector<OutPacket> events;
+    for (int i = 0; i < 128; i++)
+        events.push_back(m.event(1, 1));
+    TEST_ASSERT_EQUAL_UINT8(1, events[0].index);
+    TEST_ASSERT_EQUAL_HEX16(0x8000 | 1 << 8 | 1, events[0].command);
+    TEST_ASSERT_EQUAL_HEX16(0x8000 | 127 << 8 | 1, events[126].command);
+    TEST_ASSERT_EQUAL_HEX16(0x8000 | 1 << 8 | 1, events[127].command);
+    TEST_ASSERT_TRUE(events[0].payload.empty());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_kinds_match_the_micropython_table);
+    RUN_TEST(test_announce_payload_carries_the_restart_counter_and_services);
+    RUN_TEST(test_climb_stops_at_15);
+    RUN_TEST(test_frames_without_the_command_flag_are_ignored);
+    RUN_TEST(test_broadcast_is_dropped_without_the_aa_mark_and_ignored_with_it);
+    RUN_TEST(test_get_answers_the_register_and_mute_get_silences_it);
+    RUN_TEST(test_set_records_the_write_and_acks_only_when_asked);
+    RUN_TEST(test_silent_module_answers_nothing);
+    RUN_TEST(test_a_frame_for_another_device_is_ignored);
+    RUN_TEST(test_other_commands_are_logged);
+    RUN_TEST(test_event_counter_runs_1_to_127_then_wraps_to_1);
+    return UNITY_END();
+}
