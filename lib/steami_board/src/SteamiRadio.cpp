@@ -273,8 +273,8 @@ bool SteamiRadio::begin() {
             _status = SteamiStatus::NOT_RESPONDING;
             _board->report("SteamiRadio", _status,
                            "the BLE radio of the STM32WB55 did not start. Install the BLE HCI "
-                           "Layer wireless stack: https://steamicc.github.io/steami-tools/"
-                           "webusb-wireless-stack/index.html",
+                           "Layer wireless stack: "
+                           "https://wiki.steami.cc/docs/software/preparer/pile-radio",
                            STEAMI_E_NOT_ANSWERING);
             return false;
         }
