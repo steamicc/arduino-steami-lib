@@ -33,14 +33,20 @@ under test. Never use `pio upload` on the bench: it picks a board by itself.
 
 ## Run the scenario suite
 
-From micropython-steami-lib:
+From micropython-steami-lib, with the client of
+https://github.com/steamicc/micropython-steami-lib/pull/788 or later (it detects
+`"impl": "arduino"` in the `hello` answer):
 
 ```sh
 make test-jacdac-emulated PORT=<tested board> EMULATOR_PORT=<this board>
 ```
 
+Ctrl-C is ignored by the emulator: after a run the modules stay plugged and keep announcing until
+the next `reset` command or a reflash. A large `state` answer blocks the loop while it prints
+(same as the MicroPython emulator).
+
 ## Limit
 
 The emulator follows the Jacdac specification, not the firmware of the KittenBot modules (their
-quirks are in micropython-steami-lib#784). A run on real modules stays required before each
+quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on real modules stays required before each
 release.
