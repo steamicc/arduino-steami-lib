@@ -24,13 +24,33 @@ FrameScanner scanner;
 LineReader reader;
 uint32_t lastRx = 0;
 
+// The line busy wait of the library (JacdacBus::write) and of the MicroPython emulator, before
+// EACH frame: a few tries to let a frame being received end, draining the port into the scanner.
+// Safe while due() is iterated: receive() only appends to the answers, never to the vector that
+// due() returned.
+void waitLineFree() {
+    for (uint8_t k = 0; k < JACDAC_BUSY_TRIES; k++) {
+        uint8_t chunk[PORT_CHUNK];
+        size_t n;
+        while ((n = port.read(chunk, sizeof(chunk))) > 0) {
+            scanner.feed(chunk, n, emulator, millis());
+            lastRx = millis();
+        }
+        if (!port.receiving()) {
+            break;
+        }
+        delayMicroseconds(JACDAC_BUSY_WAIT_US);
+    }
+}
+
 void sendDue(uint32_t now) {
-    uint8_t frame[256];  // 12 byte header, 236 byte payload at most, 2 byte CRC
+    uint8_t frame[256];  // 12 byte header (CRC included), 240 byte payload at most: 252 bytes
     for (const DuePacket& p : emulator.due(now)) {
         const size_t n =
             jacdacPackFrame(frame, sizeof(frame), p.id.data(), 0x00, p.index, p.command,
                             p.payload.data(), static_cast<uint8_t>(p.payload.size()));
         if (n > 0) {
+            waitLineFree();
             port.send(frame, n);
         }
     }
