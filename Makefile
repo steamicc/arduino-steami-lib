@@ -127,8 +127,15 @@ ruff: .venv/bin/ruff ## Lint the Python tooling with ruff (settings in ruff.toml
 # --- Build ---
 
 .PHONY: build
-build: .venv/bin/pio ## Build with PlatformIO
+build: .venv/bin/pio jacdac-emulator ## Build with PlatformIO (and the Jacdac emulator sketch)
 	$(PIO) run
+
+# The Jacdac module emulator of tests/jacdac_emulator, a firmware for a bench board. Own build
+# directory, so that it does not replace the .pio/build output of the other targets.
+.PHONY: jacdac-emulator
+jacdac-emulator: .venv/bin/pio ## Build the Jacdac module emulator firmware (tests/jacdac_emulator)
+	PLATFORMIO_SRC_DIR=tests/jacdac_emulator PLATFORMIO_BUILD_DIR=.pio/build-jacdac-emulator $(PIO) run -e steami
+	@echo "Firmware: .pio/build-jacdac-emulator/steami/firmware.bin"
 
 .PHONY: upload
 upload: .venv/bin/pio ## Upload to board

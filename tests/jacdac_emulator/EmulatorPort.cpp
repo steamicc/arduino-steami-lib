@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "EmulatorPort.h"
+
+#include <Arduino.h>
+
+#include "SteamiJacdac_const.h"
+
+namespace {
+
+constexpr uint32_t TX_MODER_SHIFT = 12;  // PB6, 2 bits per pin
+constexpr uint32_t MODER_MASK = 3U;
+constexpr uint32_t MODER_OUTPUT = 1U;
+constexpr uint32_t MODER_ALTERNATE = 2U;
+constexpr uint32_t TX_BIT = 1U << 6;
+
+// Same as lowFor() of JacdacUartPort.cpp (private to that file): PB6 driven low by the GPIO
+// for `us` microseconds, then back to the USART.
+void lowFor(uint32_t us) {
+    GPIOB->BSRR = TX_BIT << 16;
+    GPIOB->MODER =
+        (GPIOB->MODER & ~(MODER_MASK << TX_MODER_SHIFT)) | (MODER_OUTPUT << TX_MODER_SHIFT);
+    delayMicroseconds(us);
+    GPIOB->BSRR = TX_BIT;
+    GPIOB->MODER =
+        (GPIOB->MODER & ~(MODER_MASK << TX_MODER_SHIFT)) | (MODER_ALTERNATE << TX_MODER_SHIFT);
+}
+
+}  // namespace
+
+// The register sequence of JacdacUartPort::send(), without noInterrupts()/interrupts(). The
+// library cuts the interrupts for the whole frame, which is fine for a sketch that talks only
+// to the modules. The emulator also takes commands on Serial (LPUART1, no FIFO at 115200
+// baud): a character that arrives while the interrupts are off is overrun, and a frame lasts
+// long enough to lose command characters. The line is timed by the USART and the delays, not
+// by the interrupts, so a frame survives an interrupt in the middle.
+void EmulatorPort::send(const uint8_t* frame, size_t n) {
+    GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
+    lowFor(JACDAC_BREAK_US);
+    delayMicroseconds(JACDAC_GAP_US);
+    for (size_t i = 0; i < n; ++i) {
+        while ((USART1->ISR & USART_ISR_TXE) == 0) {
+        }
+        USART1->TDR = frame[i];
+    }
+    while ((USART1->ISR & USART_ISR_TC) == 0) {
+    }
+    lowFor(JACDAC_FINAL_BREAK_US);  // end of frame for the STM32 receivers of the modules
+    GPIOB->OTYPER |= TX_BIT;
+}
