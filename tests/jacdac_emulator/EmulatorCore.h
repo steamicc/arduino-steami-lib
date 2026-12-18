@@ -19,6 +19,13 @@
 
 static const size_t MAX_LINE = 256;  // a longer command line is dropped without an answer
 static const size_t MAX_LOG = 32;
+static const uint32_t ANNOUNCE_MS = 500;
+static const int EVENT_COPIES = 3;
+static const uint32_t EVENT_SPACING_MS = 20;
+static const uint32_t CLICK_DOWN_MS = 50;
+static const uint32_t CLICK_PERIOD_MS = 100;
+static const uint16_t BUTTON_PRESSURE = 0x101;
+static const char NOT_VISIBLE[] = "restart not visible yet";
 
 // Assembles pieces of text into complete lines (without the line end). Ctrl-C (0x03) is
 // dropped. A line over MAX_LINE characters is dropped whole, without an answer; the lines
@@ -59,7 +66,10 @@ class Emulator {
     std::string execute(const std::string& line, uint32_t nowMs);
     void receive(uint8_t flags, const uint8_t* deviceId, const std::vector<JacdacPacket>& packets,
                  uint16_t crc, uint32_t nowMs);
+    // The packets to send now: answers, then announces, then events due. Idle: a shared empty
+    // vector, nothing allocated. The result is valid until the next call.
     const std::vector<DuePacket>& due(uint32_t nowMs);
+    size_t delayedCount() const { return delayed_.size(); }
     void badCrc(uint32_t n = 1) { badCrcs_ += n; }
 
     std::map<std::array<uint8_t, 8>, Slot> slots;  // plugged modules by device id
@@ -82,6 +92,15 @@ class Emulator {
     bool cmdReplug(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdState(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdStats(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdPress(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdRelease(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdClick(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdTurn(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdLevel(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdMute(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdAfter(const Words& args, uint32_t nowMs, Json& out, std::string& err);
 
     // Helpers; false with `err` set on a refusal.
     static bool argumentCount(const Words& args, size_t low, size_t high, std::string& err);
@@ -89,8 +108,34 @@ class Emulator {
     Slot* findSlot(const std::string& text, std::string& err);
     static void trim(Slot& slot);
     void resetStats();
+    void runDelayed(uint32_t nowMs);
+    void wake(uint32_t when);
+    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs);
+    static bool buttonIndex(const Slot& slot, uint8_t& index, std::string& err);
+    bool press(Slot& slot, bool down, uint32_t nowMs, std::string& err);
+    void later(uint32_t when, const std::string& line, uint32_t nowMs);
+    static bool parseInt(const std::string& text, int64_t& value, std::string& err);
+    static bool parsePercent(const std::string& text, double low, double& value, std::string& err);
+
+    struct Event {
+        uint32_t due;
+        std::array<uint8_t, 8> id;
+        uint8_t index;
+        uint16_t command;
+        Bytes payload;
+    };
+    struct Delayed {
+        uint32_t due;
+        std::string line;
+    };
 
     std::string impl_;
     std::map<std::string, int> order_;  // kind -> modules plugged since the last reset
+    std::vector<DuePacket> answers_, out_;
+    std::vector<Event> events_;
+    std::vector<Delayed> delayed_;
+    bool hasNext_ = false;  // an announce is due at nextAnnounce_
+    uint32_t nextAnnounce_ = 0;
+    uint32_t resets_ = 0;  // counts `reset`, so that a delayed one is noticed by runDelayed()
     uint32_t frames_ = 0, gets_ = 0, sets_ = 0, commands_ = 0, badCrcs_ = 0;
 };

@@ -3,7 +3,11 @@
 #include "EmulatorCore.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 std::vector<std::string> LineReader::feed(const char* data, size_t n) {
     std::vector<std::string> lines;
@@ -35,7 +39,11 @@ const Emulator::Command Emulator::COMMANDS[] = {
     {"hello", &Emulator::cmdHello},   {"reset", &Emulator::cmdReset},
     {"plug", &Emulator::cmdPlug},     {"unplug", &Emulator::cmdUnplug},
     {"replug", &Emulator::cmdReplug}, {"state", &Emulator::cmdState},
-    {"stats", &Emulator::cmdStats},
+    {"stats", &Emulator::cmdStats},   {"restart", &Emulator::cmdRestart},
+    {"press", &Emulator::cmdPress},   {"release", &Emulator::cmdRelease},
+    {"click", &Emulator::cmdClick},   {"turn", &Emulator::cmdTurn},
+    {"level", &Emulator::cmdLevel},   {"magnet", &Emulator::cmdMagnet},
+    {"mute", &Emulator::cmdMute},     {"after", &Emulator::cmdAfter},
 };
 
 Emulator::Emulator(const char* impl) : impl_(impl) {}
@@ -77,12 +85,155 @@ std::string Emulator::execute(const std::string& line, uint32_t nowMs) {
 
 // Packets (Task 3)
 
-void Emulator::receive(uint8_t, const uint8_t*, const std::vector<JacdacPacket>&, uint16_t,
-                       uint32_t) {}
+static bool reached(uint32_t now, uint32_t when) {
+    return static_cast<int32_t>(now - when) >= 0;
+}
 
-const std::vector<DuePacket>& Emulator::due(uint32_t) {
+void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
+                       const std::vector<JacdacPacket>& packets, uint16_t crc, uint32_t) {
+    if (flags & 0x01)  // not the emulator's own echo, nor another module's frame
+        frames_++;
+    for (const JacdacPacket& packet : packets) {
+        if (flags & 0x01) {
+            uint16_t type = packet.command & 0xF000;
+            if (type == 0x1000)
+                gets_++;
+            else if (type == 0x2000)
+                sets_++;
+            else
+                commands_++;
+        }
+        for (auto& entry : slots) {
+            Slot& slot = entry.second;
+            bool addressed = (flags & 0x01) && memcmp(entry.first.data(), deviceId, 8) == 0 &&
+                             !slot.model.silent;
+            if (addressed && (packet.command & 0xF000) == 0x1000)
+                slot.gets++;
+            for (OutPacket& answer :
+                 slot.model.handle(flags, deviceId, packet.serviceIndex, packet.command,
+                                   packet.payload, packet.len, crc))
+                answers_.push_back({entry.first, answer.index, answer.command, answer.payload});
+        }
+    }
+    for (auto& entry : slots)
+        trim(entry.second);
+}
+
+const std::vector<DuePacket>& Emulator::due(uint32_t nowMs) {
     static const std::vector<DuePacket> nothing;
-    return nothing;
+    if (!(!answers_.empty() || !events_.empty() || !delayed_.empty() ||
+          (hasNext_ && reached(nowMs, nextAnnounce_))))
+        return nothing;
+    if (!delayed_.empty())
+        runDelayed(nowMs);
+    out_.clear();
+    out_.swap(answers_);
+    bool upcoming = false;
+    uint32_t soonest = 0;
+    for (auto& entry : slots) {
+        Slot& slot = entry.second;
+        if (!slot.announcing)
+            continue;
+        if (reached(nowMs, slot.nextAnnounce)) {
+            slot.announced = slot.model.restarts;
+            out_.push_back({entry.first, 0, 0x0000, slot.model.announcePayload()});
+            slot.model.climb();
+            slot.nextAnnounce += ANNOUNCE_MS;
+            if (reached(nowMs, slot.nextAnnounce))
+                slot.nextAnnounce = nowMs + ANNOUNCE_MS;
+        }
+        if (!upcoming || static_cast<int32_t>(slot.nextAnnounce - soonest) < 0) {
+            upcoming = true;
+            soonest = slot.nextAnnounce;
+        }
+    }
+    hasNext_ = upcoming;
+    nextAnnounce_ = soonest;
+    if (!events_.empty()) {
+        size_t kept = 0;
+        for (size_t i = 0; i < events_.size(); i++) {
+            Event& item = events_[i];
+            if (reached(nowMs, item.due)) {
+                auto found = slots.find(item.id);
+                if (found != slots.end() && !found->second.model.silent)
+                    out_.push_back({item.id, item.index, item.command, std::move(item.payload)});
+            } else {
+                if (kept != i)
+                    events_[kept] = std::move(item);
+                kept++;
+            }
+        }
+        events_.resize(kept);
+    }
+    return out_.empty() ? nothing : out_;
+}
+
+// A delayed command may add actions (click) or clear them (reset): take the list first; the
+// actions not yet due are put back unless a reset ran.
+void Emulator::runDelayed(uint32_t nowMs) {
+    std::vector<Delayed> pending;
+    pending.swap(delayed_);
+    uint32_t resets = resets_;
+    std::vector<Delayed> later;
+    for (Delayed& item : pending) {
+        if (resets_ != resets)
+            return;  // a reset ran: the older actions are gone
+        if (reached(nowMs, item.due))
+            execute(item.line, nowMs);
+        else
+            later.push_back(std::move(item));
+    }
+    if (resets_ == resets && !later.empty()) {
+        later.insert(later.end(), std::make_move_iterator(delayed_.begin()),
+                     std::make_move_iterator(delayed_.end()));
+        delayed_.swap(later);
+    }
+}
+
+// An announce is due at `when`: due() must not skip it.
+void Emulator::wake(uint32_t when) {
+    if (!hasNext_ || static_cast<int32_t>(when - nextAnnounce_) < 0) {
+        hasNext_ = true;
+        nextAnnounce_ = when;
+    }
+}
+
+void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs) {
+    OutPacket packet = slot.model.event(index, code);
+    for (int copy = 0; copy < EVENT_COPIES; copy++)
+        events_.push_back({nowMs + copy * EVENT_SPACING_MS, slot.model.id, packet.index,
+                           packet.command, packet.payload});
+}
+
+bool Emulator::buttonIndex(const Slot& slot, uint8_t& index, std::string& err) {
+    std::string kind = slot.model.kind->name;
+    if (kind == "keycap")
+        index = 1;
+    else if (kind == "rotary")
+        index = 2;
+    else {
+        err = kind + " has no button";
+        return false;
+    }
+    return true;
+}
+
+bool Emulator::press(Slot& slot, bool down, uint32_t nowMs, std::string& err) {
+    uint8_t index;
+    if (!buttonIndex(slot, index, err))
+        return false;
+    uint16_t pressure = down ? 65535 : 0;
+    slot.model.registers[{index, BUTTON_PRESSURE}] = {static_cast<uint8_t>(pressure & 0xFF),
+                                                      static_cast<uint8_t>(pressure >> 8)};
+    sendEvent(slot, index, down ? 0x01 : 0x02, nowMs);
+    return true;
+}
+
+void Emulator::later(uint32_t when, const std::string& line, uint32_t nowMs) {
+    if (when == nowMs)
+        execute(line, nowMs);
+    else
+        delayed_.push_back({when, line});
 }
 
 // Helpers
@@ -92,6 +243,35 @@ bool Emulator::argumentCount(const Words& args, size_t low, size_t high, std::st
         err = "wrong number of arguments";
         return false;
     }
+    return true;
+}
+
+bool Emulator::parseInt(const std::string& text, int64_t& value, std::string& err) {
+    char* end = nullptr;
+    errno = 0;
+    long long parsed = strtoll(text.c_str(), &end, 10);
+    if (text.empty() || *end != '\0' || errno == ERANGE) {
+        err = "invalid number " + text;
+        return false;
+    }
+    value = parsed;
+    return true;
+}
+
+bool Emulator::parsePercent(const std::string& text, double low, double& value, std::string& err) {
+    char* end = nullptr;
+    double parsed = strtod(text.c_str(), &end);
+    // Decimal only: strtod would also take hex floats, "nan" and "infinity".
+    bool plain = text.find_first_not_of("+-.0123456789eE") == std::string::npos;
+    if (text.empty() || !plain || *end != '\0' || !std::isfinite(parsed)) {
+        err = "invalid number " + text;
+        return false;
+    }
+    if (parsed < low || parsed > 100) {
+        err = "percent out of range";
+        return false;
+    }
+    value = parsed;
     return true;
 }
 
@@ -154,6 +334,11 @@ bool Emulator::cmdHello(const Words&, uint32_t, Json& out, std::string&) {
 bool Emulator::cmdReset(const Words&, uint32_t, Json& out, std::string&) {
     slots.clear();
     order_.clear();
+    answers_.clear();
+    events_.clear();
+    delayed_.clear();
+    hasNext_ = false;
+    resets_++;
     out.beginObject().endObject();
     return true;
 }
@@ -183,6 +368,7 @@ bool Emulator::cmdPlug(const Words& args, uint32_t nowMs, Json& out, std::string
     }
     order_[args[0]] = order;
     slots.emplace(id, Slot(id, *kind, nowMs));
+    wake(nowMs);
     out.beginObject().key("id").hex(Bytes(id.begin(), id.end())).endObject();
     return true;
 }
@@ -208,6 +394,7 @@ bool Emulator::cmdReplug(const Words& args, uint32_t nowMs, Json& out, std::stri
     slot->announcing = true;
     slot->nextAnnounce = nowMs;
     slot->model.silent = false;
+    wake(nowMs);
     out.beginObject().endObject();
     return true;
 }
@@ -262,5 +449,192 @@ bool Emulator::cmdStats(const Words&, uint32_t, Json& out, std::string&) {
         .integer(badCrcs_)
         .endObject();
     resetStats();
+    return true;
+}
+
+bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (!argumentCount(args, 1, 1, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    if (slot->announced <= 1) {
+        err = NOT_VISIBLE;
+        return false;
+    }
+    if (!slot->announcing) {
+        err = "module is unplugged";
+        return false;
+    }
+    slot->model.restarts = 1;
+    slot->model.counter = 0;
+    slot->model.resetRegisters();
+    slot->announced = 0;
+    slot->nextAnnounce = nowMs;
+    wake(nowMs);
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdPress(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (!argumentCount(args, 1, 1, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr || !press(*slot, true, nowMs, err))
+        return false;
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdRelease(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (!argumentCount(args, 1, 1, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr || !press(*slot, false, nowMs, err))
+        return false;
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdClick(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (!argumentCount(args, 1, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    uint8_t index;
+    if (!buttonIndex(*slot, index, err))
+        return false;
+    int64_t count = 1;
+    if (args.size() == 2 && !parseInt(args[1], count, err))
+        return false;
+    if (count < 1) {
+        err = "count must be at least 1";
+        return false;
+    }
+    for (int64_t n = 0; n < count; n++) {
+        uint32_t start = nowMs + static_cast<uint32_t>(n) * CLICK_PERIOD_MS;
+        later(start, "press " + args[0], nowMs);
+        later(start + CLICK_DOWN_MS, "release " + args[0], nowMs);
+    }
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdTurn(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    if (strcmp(slot->model.kind->name, "rotary") != 0) {
+        err = "turn needs a rotary";
+        return false;
+    }
+    int64_t clicks;
+    if (!parseInt(args[1], clicks, err))
+        return false;
+    Bytes& value = slot->model.registers[{1, BUTTON_PRESSURE}];
+    uint32_t raw =
+        value[0] | value[1] << 8 | value[2] << 16 | static_cast<uint32_t>(value[3]) << 24;
+    // Modulo 2^32, like the Python wrap into the int32 range.
+    raw += static_cast<uint32_t>(static_cast<uint64_t>(clicks));
+    for (int i = 0; i < 4; i++)
+        value[i] = (raw >> (8 * i)) & 0xFF;
+    out.beginObject().key("position").integer(static_cast<int32_t>(raw)).endObject();
+    return true;
+}
+
+bool Emulator::cmdLevel(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    std::string kind = slot->model.kind->name;
+    double percent;
+    int32_t raw;  // the 16-bit register value, read as unsigned or signed by the kind
+    if (kind == "light") {
+        if (!parsePercent(args[1], 0, percent, err))
+            return false;
+        raw = static_cast<int32_t>(std::nearbyint(percent * 65535 / 100));
+    } else if (kind == "slider") {
+        if (!parsePercent(args[1], 0, percent, err))
+            return false;
+        raw = static_cast<int32_t>(std::nearbyint(percent * 255 / 100)) << 8;
+    } else if (kind == "magnet") {
+        if (!parsePercent(args[1], -100, percent, err))
+            return false;
+        raw = static_cast<int32_t>(std::nearbyint(percent * 32767 / 100));
+    } else {
+        err = kind + " has no level";
+        return false;
+    }
+    slot->model.registers[{1, BUTTON_PRESSURE}] = {static_cast<uint8_t>(raw & 0xFF),
+                                                   static_cast<uint8_t>((raw >> 8) & 0xFF)};
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    if (strcmp(slot->model.kind->name, "magnet") != 0) {
+        err = "magnet needs a magnet module";
+        return false;
+    }
+    if (args[1] == "in") {
+        int16_t near = static_cast<int16_t>(std::nearbyint(50.0 * 32767 / 100));
+        slot->model.registers[{1, BUTTON_PRESSURE}] = {static_cast<uint8_t>(near & 0xFF),
+                                                       static_cast<uint8_t>((near >> 8) & 0xFF)};
+        sendEvent(*slot, 1, 0x01, nowMs);
+    } else if (args[1] == "out") {
+        slot->model.registers[{1, BUTTON_PRESSURE}] = {0, 0};
+        sendEvent(*slot, 1, 0x02, nowMs);
+    } else {
+        err = "magnet takes in or out";
+        return false;
+    }
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdMute(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    const std::string& what = args[1];
+    if (what != "get" && what != "ack" && what != "none") {
+        err = "mute takes get, ack or none";
+        return false;
+    }
+    slot->model.answersGets = what != "get";
+    slot->model.acks = what != "ack";
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdAfter(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (args.size() < 2) {
+        err = "after takes a delay and a command";
+        return false;
+    }
+    int64_t delay;
+    if (!parseInt(args[0], delay, err))
+        return false;
+    if (delay < 0) {
+        err = "delay must not be negative";
+        return false;
+    }
+    std::string line = args[1];
+    for (size_t i = 2; i < args.size(); i++)
+        line += " " + args[i];
+    delayed_.push_back({nowMs + static_cast<uint32_t>(delay), line});
+    out.beginObject().endObject();
     return true;
 }

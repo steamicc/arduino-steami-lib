@@ -148,7 +148,7 @@ static void test_malformed_commands_answer_err() {
         assertErr(emu, line);
     TEST_ASSERT_EQUAL_STRING("ERR empty command", emu.execute("", 0).c_str());
     TEST_ASSERT_EQUAL_STRING("ERR unknown command nonsense", emu.execute("nonsense", 0).c_str());
-    TEST_ASSERT_EQUAL_STRING("ERR unknown command press", emu.execute("press x", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR an id is 16 hex digits", emu.execute("press x", 0).c_str());
     TEST_ASSERT_EQUAL_STRING("ERR unknown kind lamp", emu.execute("plug lamp", 0).c_str());
     TEST_ASSERT_EQUAL_STRING("ERR wrong number of arguments", emu.execute("plug", 0).c_str());
     TEST_ASSERT_EQUAL_STRING("ERR an id is 16 hex digits", emu.execute("state 0102", 0).c_str());
@@ -288,14 +288,567 @@ static void test_stats_counts_and_resets() {
     TEST_ASSERT_TRUE(contains(run(emu, "stats"), "\"bad_crc\": 0"));
 }
 
-static void test_the_other_commands_are_unknown_for_now() {
-    Emulator emu;
-    for (const char* word :
-         {"press", "release", "click", "turn", "level", "magnet", "mute", "restart", "after"}) {
-        std::string answer = emu.execute(std::string(word) + " x", 0);
-        TEST_ASSERT_EQUAL_STRING((std::string("ERR unknown command ") + word).c_str(),
-                                 answer.c_str());
+// Packets, timing and the input commands
+
+using Packets = std::vector<DuePacket>;
+
+static void recv(Emulator& emu, uint8_t flags, const std::string& ident, uint8_t index,
+                 uint16_t command, const Bytes& payload, uint16_t crc, uint32_t now) {
+    std::array<uint8_t, 8> id = idOf(ident);
+    JacdacPacket packet{flags,   id.data(),      index,
+                        command, payload.data(), static_cast<uint8_t>(payload.size())};
+    emu.receive(flags, id.data(), std::vector<JacdacPacket>{packet}, crc, now);
+}
+
+static void get(Emulator& emu, const std::string& ident, uint8_t index, uint16_t reg,
+                uint32_t now) {
+    recv(emu, 0x01, ident, index, 0x1000 | reg, Bytes(), 0, now);
+}
+
+static Packets other(const Packets& packets) {
+    Packets out;
+    for (const DuePacket& p : packets) {
+        if (!(p.index == 0 && p.command == 0))
+            out.push_back(p);
     }
+    return out;
+}
+
+static std::string reg(Emulator& emu, const std::string& ident, const char* key) {
+    std::string state = run(emu, "state " + ident);
+    size_t at = state.find(std::string("\"") + key + "\": \"");
+    TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, key);
+    at += strlen(key) + 5;
+    return state.substr(at, state.find('"', at) - at);
+}
+
+// Times (relative to `from`) of the non-announce packets with the given low command byte.
+static std::vector<uint32_t> times(Emulator& emu, uint32_t from, uint32_t to, uint8_t code) {
+    std::vector<uint32_t> out;
+    for (uint32_t t = from; t < to; t++) {
+        for (const DuePacket& p : other(emu.due(t))) {
+            if ((p.command & 0xFF) == code)
+                out.push_back(t - from);
+        }
+    }
+    return out;
+}
+
+static void assertTimes(const std::vector<uint32_t>& got, std::vector<uint32_t> want) {
+    TEST_ASSERT_EQUAL_UINT(want.size(), got.size());
+    for (size_t i = 0; i < want.size(); i++)
+        TEST_ASSERT_EQUAL_UINT32(want[i], got[i]);
+}
+
+static void test_announces_at_plug_time_and_every_500_ms() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap", 100);
+    std::vector<uint32_t> at;
+    std::vector<uint8_t> counters;
+    for (uint32_t t = 100; t < 1700; t += 10) {
+        for (const DuePacket& p : emu.due(t)) {
+            at.push_back(t);
+            counters.push_back(p.payload[0] & 0x0F);
+            TEST_ASSERT_TRUE(p.id == idOf(ident));
+            TEST_ASSERT_EQUAL_UINT8(0, p.index);
+            TEST_ASSERT_EQUAL_UINT16(0, p.command);
+            TEST_ASSERT_EQUAL_UINT8(0x63, p.payload[4]);  // 0x1473A263 little endian
+        }
+    }
+    assertTimes(at, {100, 600, 1100, 1600});
+    TEST_ASSERT_EQUAL_UINT8(1, counters[0]);
+    TEST_ASSERT_EQUAL_UINT8(4, counters[3]);
+}
+
+static void test_counter_climbs_to_15_and_state_shows_the_last_announced() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    for (uint32_t t = 0; t < 20 * 500; t += 500) {
+        Packets packets = emu.due(t);
+        TEST_ASSERT_EQUAL_UINT(1, packets.size());
+        TEST_ASSERT_EQUAL_UINT8(std::min<uint32_t>(t / 500 + 1, 15), packets[0].payload[0] & 0x0F);
+    }
+    TEST_ASSERT_TRUE(contains(run(emu, "state " + ident), "\"restarts\": 15"));
+}
+
+static void test_each_module_announces_from_its_own_plug_time() {
+    Emulator emu;
+    plug(emu, "keycap", 0);
+    plug(emu, "slider", 200);
+    std::vector<uint32_t> at;
+    for (uint32_t t = 0; t < 800; t += 10) {
+        for (size_t n = emu.due(t).size(); n > 0; n--)
+            at.push_back(t);
+    }
+    assertTimes(at, {0, 200, 500, 700});
+}
+
+static void test_announces_survive_the_clock_wrap() {
+    Emulator emu;
+    plug(emu, "keycap", 0xFFFFFF00u);
+    std::vector<uint32_t> at;
+    uint32_t t = 0xFFFFFF00u;
+    for (int n = 0; n < 2000; n++, t++) {
+        if (!emu.due(t).empty())
+            at.push_back(t - 0xFFFFFF00u);
+    }
+    assertTimes(at, {0, 500, 1000, 1500});
+}
+
+static void test_unplug_stops_announcing_and_replug_resumes_at_once() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "unplug " + ident, 100);
+    TEST_ASSERT_TRUE(emu.due(600).empty());
+    get(emu, ident, 1, 0x101, 650);
+    TEST_ASSERT_TRUE(emu.due(650).empty());
+    run(emu, "replug " + ident, 700);
+    Packets packets = emu.due(700);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
+    TEST_ASSERT_EQUAL_UINT8(2, packets[0].payload[0] & 0x0F);
+}
+
+static void test_get_is_answered_after_receive() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    get(emu, ident, 1, 0x101, 10);
+    Packets packets = emu.due(10);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_TRUE(packets[0].id == idOf(ident));
+    TEST_ASSERT_EQUAL_UINT8(1, packets[0].index);
+    TEST_ASSERT_EQUAL_UINT16(0x1101, packets[0].command);
+    TEST_ASSERT_TRUE((packets[0].payload == Bytes{0, 0}));
+    TEST_ASSERT_TRUE(emu.due(11).empty());
+}
+
+static void test_set_is_acked_and_listed_by_state() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{0x10, 0x00}, 0xBEEF, 5);
+    Packets packets = other(emu.due(5));
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT8(0x3F, packets[0].index);
+    TEST_ASSERT_EQUAL_UINT16(0xBEEF, packets[0].command);
+    TEST_ASSERT_TRUE(packets[0].payload.empty());
+    std::string state = run(emu, "state " + ident);
+    TEST_ASSERT_TRUE(contains(state, "\"writes\": [[1, 1, \"1000\"]]"));
+    TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"1000\""));
+    TEST_ASSERT_TRUE(contains(run(emu, "state " + ident), "\"writes\": []"));
+}
+
+static void test_receive_counts_only_frames_with_flag_1() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    recv(emu, 0x00, ident, 0, 0x0000, Bytes{1, 0, 0, 0}, 0, 0);  // an echo: not counted
+    std::array<uint8_t, 8> id = idOf(ident);
+    Bytes none;
+    std::vector<JacdacPacket> two = {{0x01, id.data(), 1, 0x1001, none.data(), 0},
+                                     {0x01, id.data(), 1, 0x1002, none.data(), 0}};
+    emu.receive(0x01, id.data(), two, 0, 0);
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{0, 0}, 3, 0);
+    recv(emu, 0x01, ident, 0, 0x0081, Bytes(), 0, 0);
+    emu.badCrc();
+    emu.badCrc(2);
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"frames\": 3, \"gets\": 2, \"sets\": 1, \"commands\": 1, \"bad_crc\": 3}",
+        run(emu, "stats").c_str());
+    TEST_ASSERT_TRUE(contains(run(emu, "stats"), "\"frames\": 0"));
+}
+
+static void test_state_counts_gets_and_caps_the_logs() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    std::array<uint8_t, 8> id = idOf(ident);
+    Bytes none;
+    std::vector<JacdacPacket> two = {{0x01, id.data(), 1, 0x1001, none.data(), 0},
+                                     {0x01, id.data(), 1, 0x1001, none.data(), 0}};
+    emu.receive(0x01, id.data(), two, 0, 0);
+    recv(emu, 0x01, ident, 0, 0x0081, Bytes(), 0, 0);
+    for (int n = 0; n < 40; n++)
+        recv(emu, 0x01, ident, 1, 0x2001, Bytes{static_cast<uint8_t>(n), 0}, 0, 0);
+    std::string state = run(emu, "state " + ident);
+    TEST_ASSERT_TRUE(contains(state, "\"gets\": 2"));
+    TEST_ASSERT_TRUE(contains(state, "\"commands\": [[0, 129, \"\"]]"));
+    TEST_ASSERT_TRUE(contains(state, "\"dropped\": 8"));
+    TEST_ASSERT_TRUE(contains(state, "[[1, 1, \"0800\"], "));
+}
+
+static void test_press_and_release_set_pressure_and_send_event_copies() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "press " + ident, 1000);
+    std::vector<uint32_t> at;
+    for (uint32_t t = 1000; t < 1100; t += 5) {
+        for (const DuePacket& p : other(emu.due(t))) {
+            at.push_back(t);
+            TEST_ASSERT_EQUAL_UINT8(1, p.index);
+            TEST_ASSERT_EQUAL_UINT16(0x8101, p.command);
+            TEST_ASSERT_TRUE(p.payload.empty());
+        }
+    }
+    assertTimes(at, {1000, 1020, 1040});
+    TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, ident, "1:101").c_str());
+    run(emu, "release " + ident, 2000);
+    size_t n = 0;
+    for (uint32_t t = 2000; t < 2100; t += 5) {
+        for (const DuePacket& p : other(emu.due(t))) {
+            n++;
+            TEST_ASSERT_EQUAL_UINT16(0x8202, p.command);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT(3, n);
+    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, ident, "1:101").c_str());
+}
+
+static void test_event_counter_wraps_after_127() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    Packets packets;
+    for (uint32_t n = 0; n < 128; n++) {
+        run(emu, "press " + ident, n * 1000);
+        packets = emu.due(n * 1000 + 100);
+        TEST_ASSERT_FALSE(packets.empty());
+    }
+    TEST_ASSERT_EQUAL_UINT16(1, (packets.back().command >> 8) & 0x7F);
+}
+
+static void test_click_timing_down_0_20_40_up_50_70_90() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "click " + ident, 1000);
+    std::vector<uint32_t> downs, ups;
+    for (uint32_t t = 1000; t < 1300; t++) {
+        for (const DuePacket& p : other(emu.due(t)))
+            ((p.command & 0xFF) == 1 ? downs : ups).push_back(t - 1000);
+    }
+    assertTimes(downs, {0, 20, 40});
+    assertTimes(ups, {50, 70, 90});
+}
+
+static void test_click_n_repeats_every_100_ms() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "click " + ident + " 3", 1000);
+    std::vector<uint32_t> downs, ups;
+    for (uint32_t t = 1000; t < 1500; t++) {
+        for (const DuePacket& p : other(emu.due(t)))
+            ((p.command & 0xFF) == 1 ? downs : ups).push_back(t - 1000);
+    }
+    assertTimes(downs, {0, 20, 40, 100, 120, 140, 200, 220, 240});
+    assertTimes(ups, {50, 70, 90, 150, 170, 190, 250, 270, 290});
+}
+
+static void test_rotary_button_is_service_2() {
+    Emulator emu;
+    std::string ident = plug(emu, "rotary");
+    emu.due(0);
+    run(emu, "press " + ident, 10);
+    Packets packets = emu.due(10);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT8(2, packets[0].index);
+    TEST_ASSERT_EQUAL_UINT16(0x8101, packets[0].command);
+    TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, ident, "2:101").c_str());
+    run(emu, "click " + ident, 100);
+}
+
+static void test_press_on_other_kinds_is_an_error() {
+    Emulator emu;
+    std::string ident = plug(emu, "slider");
+    TEST_ASSERT_EQUAL_STRING("ERR slider has no button", emu.execute("press " + ident, 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR slider has no button", emu.execute("click " + ident, 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR count must be at least 1",
+                             emu.execute("click " + plug(emu, "keycap") + " 0", 0).c_str());
+}
+
+static void test_turn_adds_signed_clicks_and_wraps() {
+    Emulator emu;
+    std::string ident = plug(emu, "rotary");
+    TEST_ASSERT_EQUAL_STRING("{\"position\": 5}", run(emu, "turn " + ident + " 5").c_str());
+    TEST_ASSERT_EQUAL_STRING("{\"position\": -3}", run(emu, "turn " + ident + " -8").c_str());
+    TEST_ASSERT_EQUAL_STRING("fdffffff", reg(emu, ident, "1:101").c_str());
+    TEST_ASSERT_EQUAL_UINT16(0, emu.due(0)[0].command);  // only the announce
+    TEST_ASSERT_TRUE(emu.due(10).empty());
+    TEST_ASSERT_EQUAL_STRING("{\"position\": -2147483648}",
+                             run(emu, "turn " + ident + " 2147483651").c_str());
+    TEST_ASSERT_EQUAL_STRING("{\"position\": 2147483647}",
+                             run(emu, "turn " + ident + " -1").c_str());
+    TEST_ASSERT_EQUAL_STRING("{\"position\": -2147483648}",
+                             run(emu, "turn " + ident + " 1").c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR turn needs a rotary",
+                             emu.execute("turn " + plug(emu, "keycap") + " 1", 0).c_str());
+}
+
+static void test_level_conversions() {
+    Emulator emu;
+    std::string light = plug(emu, "light"), slider = plug(emu, "slider"),
+                magnet = plug(emu, "magnet");
+    run(emu, "level " + light + " 50");
+    TEST_ASSERT_EQUAL_STRING("0080", reg(emu, light, "1:101").c_str());
+    run(emu, "level " + light + " 100");
+    TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, light, "1:101").c_str());
+    run(emu, "level " + slider + " 50");
+    TEST_ASSERT_EQUAL_STRING("0080", reg(emu, slider, "1:101").c_str());
+    run(emu, "level " + slider + " 100");
+    TEST_ASSERT_EQUAL_STRING("00ff", reg(emu, slider, "1:101").c_str());
+    run(emu, "level " + magnet + " 50");
+    TEST_ASSERT_EQUAL_STRING("0040", reg(emu, magnet, "1:101").c_str());
+    run(emu, "level " + magnet + " -100");
+    TEST_ASSERT_EQUAL_STRING("0180", reg(emu, magnet, "1:101").c_str());
+}
+
+static void test_level_rounds_ties_to_even() {
+    Emulator emu;
+    std::string light = plug(emu, "light"), slider = plug(emu, "slider");
+    run(emu, "level " + light + " 30");  // 19660.5 -> 19660, not 19661
+    TEST_ASSERT_EQUAL_STRING("cc4c", reg(emu, light, "1:101").c_str());
+    run(emu, "level " + slider + " 50");  // 127.5 -> 128
+    TEST_ASSERT_EQUAL_STRING("0080", reg(emu, slider, "1:101").c_str());
+}
+
+static void test_level_rejects_bad_values_and_kinds() {
+    Emulator emu;
+    std::string light = plug(emu, "light"), magnet = plug(emu, "magnet");
+    TEST_ASSERT_EQUAL_STRING("ERR percent out of range",
+                             emu.execute("level " + light + " 101", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR percent out of range",
+                             emu.execute("level " + light + " -1", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR percent out of range",
+                             emu.execute("level " + magnet + " -101", 0).c_str());
+    assertErr(emu, "level " + light + " abc");
+    TEST_ASSERT_EQUAL_STRING("ERR keycap has no level",
+                             emu.execute("level " + plug(emu, "keycap") + " 5", 0).c_str());
+}
+
+static void test_bad_numbers_are_errors() {
+    Emulator emu;
+    std::string light = plug(emu, "light"), rotary = plug(emu, "rotary");
+    std::string keycap = plug(emu, "keycap");
+    for (const char* bad : {"abc", "1e400", "nan", "inf", "-inf", "3.5", "", "5x", "0x10"}) {
+        assertErr(emu, "turn " + rotary + " " + bad);
+        if (*bad != '\0')  // "click <id> " is a single click
+            assertErr(emu, "click " + keycap + " " + bad);
+        assertErr(emu, "after " + std::string(bad) + " hello");
+        if (std::string(bad) != "3.5")  // a fine percentage
+            assertErr(emu, "level " + light + " " + bad);
+    }
+    assertErr(emu, "level " + light + " 1e400");
+    assertErr(emu, "turn " + rotary + " 99999999999999999999");
+    assertErr(emu, "after 99999999999999999999 hello");
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("level " + light + " 1e1", 0).c_str());
+}
+
+static void test_magnet_in_out() {
+    Emulator emu;
+    std::string ident = plug(emu, "magnet");
+    emu.due(0);
+    run(emu, "magnet " + ident + " in", 100);
+    Packets packets = emu.due(100);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT8(1, packets[0].index);
+    TEST_ASSERT_EQUAL_UINT16(0x8101, packets[0].command);
+    TEST_ASSERT_EQUAL_STRING("0040", reg(emu, ident, "1:101").c_str());
+    emu.due(200);
+    run(emu, "magnet " + ident + " out", 500);
+    packets = other(emu.due(500));
+    TEST_ASSERT_EQUAL_UINT16(0x8202, packets[0].command);
+    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, ident, "1:101").c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR magnet takes in or out",
+                             emu.execute("magnet " + ident + " up", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR magnet needs a magnet module",
+                             emu.execute("magnet " + plug(emu, "keycap") + " in", 0).c_str());
+}
+
+static void test_mute_get_ack_none() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    emu.due(0);
+    run(emu, "mute " + ident + " get");
+    get(emu, ident, 1, 1, 1);
+    TEST_ASSERT_TRUE(emu.due(1).empty());
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{1, 0}, 7, 2);
+    TEST_ASSERT_EQUAL_UINT(1, emu.due(2).size());
+    run(emu, "mute " + ident + " ack");
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{2, 0}, 8, 3);
+    TEST_ASSERT_TRUE(emu.due(3).empty());
+    get(emu, ident, 1, 1, 4);
+    TEST_ASSERT_EQUAL_UINT(1, emu.due(4).size());
+    run(emu, "mute " + ident + " none");
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{3, 0}, 9, 5);
+    TEST_ASSERT_EQUAL_UINT(1, emu.due(5).size());
+    TEST_ASSERT_EQUAL_STRING("ERR mute takes get, ack or none",
+                             emu.execute("mute " + ident + " loud", 0).c_str());
+}
+
+static void test_restart_refused_until_a_counter_above_1_was_announced() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    run(emu, "plug light");
+    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
+                             emu.execute("restart " + ident, 0).c_str());
+    emu.due(0);
+    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
+                             emu.execute("restart " + ident, 10).c_str());
+    emu.due(500);
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{9, 0}, 1, 510);
+    emu.due(510);
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("restart " + ident, 520).c_str());
+    Packets packets = emu.due(520);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
+    TEST_ASSERT_EQUAL_UINT8(1, packets[0].payload[0] & 0x0F);
+    std::string state = run(emu, "state " + ident);
+    TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"0000\""));
+    TEST_ASSERT_TRUE(contains(state, "\"restarts\": 1"));
+    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
+                             emu.execute("restart " + ident, 530).c_str());
+}
+
+static void test_restart_resets_the_event_counter() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    emu.due(500);
+    run(emu, "press " + ident, 600);
+    emu.due(600);
+    run(emu, "restart " + ident, 700);
+    run(emu, "press " + ident, 800);
+    Packets packets = emu.due(800);
+    size_t n = 0;
+    for (const DuePacket& p : packets) {
+        if (p.index == 1) {
+            n++;
+            TEST_ASSERT_EQUAL_UINT16(0x8101, p.command);  // counter back at 1
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT(3, n);  // two copies left from the first press, one of the new
+}
+
+static void test_restart_of_an_unplugged_module_is_an_error() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    emu.due(500);
+    run(emu, "unplug " + ident, 600);
+    TEST_ASSERT_EQUAL_STRING("ERR module is unplugged",
+                             emu.execute("restart " + ident, 700).c_str());
+}
+
+static void test_announce_wakes_up_after_plug_replug_and_restart() {
+    Emulator emu;
+    TEST_ASSERT_TRUE(emu.due(0).empty());
+    std::string ident = plug(emu, "keycap", 10);
+    TEST_ASSERT_EQUAL_UINT(1, emu.due(10).size());
+    emu.due(510);
+    run(emu, "unplug " + ident, 600);
+    TEST_ASSERT_TRUE(emu.due(1010).empty());
+    run(emu, "replug " + ident, 1100);
+    TEST_ASSERT_EQUAL_UINT(1, emu.due(1100).size());
+    run(emu, "restart " + ident, 1200);
+    TEST_ASSERT_EQUAL_UINT8(1, emu.due(1200)[0].payload[0] & 0x0F);
+}
+
+static void test_after_runs_later_and_drops_the_answer() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("after 300 release " + ident, 1000).c_str());
+    run(emu, "press " + ident, 1000);
+    Packets packets = other(emu.due(1000));
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0x8101, packets[0].command);
+    TEST_ASSERT_EQUAL_UINT(2, other(emu.due(1200)).size());
+    packets = other(emu.due(1300));
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0x8202, packets[0].command);
+    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, ident, "1:101").c_str());
+}
+
+static void test_after_and_reset_clear_delayed_actions() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    run(emu, "after 100 press " + ident);
+    run(emu, "reset");
+    TEST_ASSERT_EQUAL_UINT(0, emu.delayedCount());
+    TEST_ASSERT_TRUE(emu.due(500).empty());
+}
+
+static void test_reset_drops_answers_events_and_announces() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    get(emu, ident, 1, 0x101, 0);   // an answer queued
+    run(emu, "press " + ident, 0);  // events queued
+    run(emu, "reset");
+    TEST_ASSERT_TRUE(emu.due(0).empty());
+    TEST_ASSERT_TRUE(emu.due(1000).empty());
+}
+
+static void test_delayed_reset_does_not_bring_back_older_actions() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    run(emu, "after 100 reset");
+    run(emu, "after 200 plug slider");
+    emu.due(100);
+    TEST_ASSERT_TRUE(emu.slots.empty());
+    TEST_ASSERT_EQUAL_UINT(0, emu.delayedCount());
+    TEST_ASSERT_TRUE(emu.due(300).empty());
+    assertErr(emu, "state " + ident);
+}
+
+static void test_delayed_click_keeps_its_timing() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "after 100 click " + ident + " 2");
+    std::vector<uint32_t> downs, ups;
+    for (uint32_t t = 0; t < 500; t++) {
+        for (const DuePacket& p : other(emu.due(t)))
+            ((p.command & 0xFF) == 1 ? downs : ups).push_back(t);
+    }
+    assertTimes(downs, {100, 120, 140, 200, 220, 240});
+    assertTimes(ups, {150, 170, 190, 250, 270, 290});
+    TEST_ASSERT_EQUAL_UINT(0, emu.delayedCount());
+}
+
+static void test_after_rejects_bad_arguments() {
+    Emulator emu;
+    assertErr(emu, "after x press 1");
+    TEST_ASSERT_EQUAL_STRING("ERR after takes a delay and a command",
+                             emu.execute("after 100", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR delay must not be negative",
+                             emu.execute("after -1 hello", 0).c_str());
+}
+
+static void test_idle_due_returns_the_shared_empty_vector() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    run(emu, "press " + ident, 0);
+    emu.due(0);
+    emu.due(20);
+    emu.due(40);  // the announce and the three event copies are out
+    const Packets* first = &emu.due(41);
+    TEST_ASSERT_TRUE(first->empty());
+    for (uint32_t t = 42; t < 500; t++) {
+        const Packets& idle = emu.due(t);
+        TEST_ASSERT_TRUE(idle.empty());
+        TEST_ASSERT_TRUE(&idle == first);
+    }
+    TEST_ASSERT_FALSE(emu.due(500).empty());  // the next announce is still due on time
+}
+
+static void test_events_of_a_silent_module_are_dropped() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "press " + ident, 100);
+    run(emu, "unplug " + ident, 100);
+    TEST_ASSERT_TRUE(emu.due(100).empty());
+    TEST_ASSERT_TRUE(emu.due(200).empty());
 }
 
 static void test_every_kind_plugs() {
@@ -327,7 +880,40 @@ int main() {
     RUN_TEST(test_state_lists_logs_then_clears_them);
     RUN_TEST(test_state_caps_the_logs_at_32);
     RUN_TEST(test_stats_counts_and_resets);
-    RUN_TEST(test_the_other_commands_are_unknown_for_now);
     RUN_TEST(test_every_kind_plugs);
+    RUN_TEST(test_announces_at_plug_time_and_every_500_ms);
+    RUN_TEST(test_counter_climbs_to_15_and_state_shows_the_last_announced);
+    RUN_TEST(test_each_module_announces_from_its_own_plug_time);
+    RUN_TEST(test_announces_survive_the_clock_wrap);
+    RUN_TEST(test_unplug_stops_announcing_and_replug_resumes_at_once);
+    RUN_TEST(test_get_is_answered_after_receive);
+    RUN_TEST(test_set_is_acked_and_listed_by_state);
+    RUN_TEST(test_receive_counts_only_frames_with_flag_1);
+    RUN_TEST(test_state_counts_gets_and_caps_the_logs);
+    RUN_TEST(test_press_and_release_set_pressure_and_send_event_copies);
+    RUN_TEST(test_event_counter_wraps_after_127);
+    RUN_TEST(test_click_timing_down_0_20_40_up_50_70_90);
+    RUN_TEST(test_click_n_repeats_every_100_ms);
+    RUN_TEST(test_rotary_button_is_service_2);
+    RUN_TEST(test_press_on_other_kinds_is_an_error);
+    RUN_TEST(test_turn_adds_signed_clicks_and_wraps);
+    RUN_TEST(test_level_conversions);
+    RUN_TEST(test_level_rounds_ties_to_even);
+    RUN_TEST(test_level_rejects_bad_values_and_kinds);
+    RUN_TEST(test_bad_numbers_are_errors);
+    RUN_TEST(test_magnet_in_out);
+    RUN_TEST(test_mute_get_ack_none);
+    RUN_TEST(test_restart_refused_until_a_counter_above_1_was_announced);
+    RUN_TEST(test_restart_resets_the_event_counter);
+    RUN_TEST(test_restart_of_an_unplugged_module_is_an_error);
+    RUN_TEST(test_announce_wakes_up_after_plug_replug_and_restart);
+    RUN_TEST(test_after_runs_later_and_drops_the_answer);
+    RUN_TEST(test_after_and_reset_clear_delayed_actions);
+    RUN_TEST(test_reset_drops_answers_events_and_announces);
+    RUN_TEST(test_delayed_reset_does_not_bring_back_older_actions);
+    RUN_TEST(test_delayed_click_keeps_its_timing);
+    RUN_TEST(test_after_rejects_bad_arguments);
+    RUN_TEST(test_idle_due_returns_the_shared_empty_vector);
+    RUN_TEST(test_events_of_a_silent_module_are_dropped);
     return UNITY_END();
 }
