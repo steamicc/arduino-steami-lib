@@ -100,6 +100,19 @@ tests/native/test_jacdac_emulator/test_main.cpp
   MicroPython emulator, only frames with the command flag count as received commands, so the
   emulator's own announces, reports and acks are ignored.
 
+## Differences from the MicroPython emulator
+
+- **Bounds on `click` and `after` (ruling R4).** `click` takes a count of 100 at most (`ERR count
+  too large`). The list of delayed actions holds 256 entries at most (`ERR too many delayed
+  actions`, for `click` and `after`; a `click` that would pass the cap adds nothing). `after`
+  refuses a delay above 2147483647 ms (`ERR delay too large`). The MicroPython emulator has no
+  cap but answers `ERR` on `MemoryError`; the Arduino build has no exceptions and cannot recover
+  from heap exhaustion (about 185 KB, each delayed action costs about 64 bytes): the board would
+  abort and stop answering.
+- **Slot order (ruling R5).** Slots are a map sorted by id, where Python keeps insertion order.
+  No visible effect: an answer comes only from the addressed slot and the library sorts devices
+  by id.
+
 ## Build and flash
 
 - `make jacdac-emulator` builds the sketch for the `steami` env with
