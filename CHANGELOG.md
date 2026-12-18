@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.0...v0.79.1) (2026-12-18)
+
+### Bug Fixes
+
+* **board:** Point the radio error to the wiki wireless stack page. ([#566](https://github.com/steamicc/arduino-steami-lib/issues/566)) ([7473f51](https://github.com/steamicc/arduino-steami-lib/commit/7473f510224e968c0a27163bdbd819d46e8ccbb4)), closes [#565](https://github.com/steamicc/arduino-steami-lib/issues/565)
+
 # [0.79.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.78.0...v0.79.0) (2026-12-18)
 
 ### Features
