@@ -21,6 +21,7 @@ module.exports = {
         'gc9a01',
         'im34dt05',
         'ism330dl',
+        'jacdac',
         'lis2mdl',
         'mcp23009e',
         'ssd1327',

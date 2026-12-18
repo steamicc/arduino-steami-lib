@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Jacdac bus: one shared instance, `Jacdac`. It sends frames, decodes what it receives,
+// keeps the table of the devices seen in announces, answers gets and acked sets, and hands
+// events to the objects subscribed to them.
+#pragma once
+
+#include <Print.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include <initializer_list>
+
+#include "JacdacPort.h"
+#include "SteamiJacdac_const.h"
+
+constexpr uint8_t JACDAC_MAX_DEVICES = 16;
+constexpr uint8_t JACDAC_MAX_SERVICES = 8;
+constexpr uint8_t JACDAC_MAX_SUBSCRIPTIONS = 16;
+constexpr uint8_t JACDAC_MAX_HOLDERS = 16;
+
+class JacdacModule;
+
+/// False if one of the values is NAN or infinite: the call that got it is ignored.
+bool jacdacAllFinite(std::initializer_list<float> values);
+
+/// Writes the 16 hexadecimal digits of a device id and a final NUL.
+void jacdacHexId(const uint8_t id[JACDAC_ID_SIZE], char out[2 * JACDAC_ID_SIZE + 1]);
+
+/// The default logger: prints the line on Serial (nothing in the native tests).
+void jacdacSerialLog(const char* line);
+
+/// One device seen in announces.
+struct JacdacDevice {
+    uint8_t id[JACDAC_ID_SIZE];
+    uint32_t services[JACDAC_MAX_SERVICES];
+    uint8_t serviceCount;
+    uint8_t restarts;     // climbs to 15 after a reset, then stays
+    uint32_t seen;        // millis() of the last announce
+    uint16_t generation;  // changes when the device restarted (a new entry)
+    bool mute;            // a get or set got no answer since the last announce
+
+    /// Service index (1-based, as in the announce) of the class, or -1.
+    int index(uint32_t serviceClass) const;
+};
+
+/// Called with the event code and its payload. `ctx` is the subscriber.
+using JacdacHandler = void (*)(void* ctx, uint8_t code, const uint8_t* payload, uint8_t len);
+
+class JacdacBus {
+   public:
+    JacdacBus() = default;
+    JacdacBus(const JacdacBus&) = delete;
+    JacdacBus& operator=(const JacdacBus&) = delete;
+
+    /// Uses `port` and forgets everything known so far.
+    void attach(JacdacPort& port);
+
+    bool started() const { return _started; }
+
+    /// Starts the port, asks every module to announce and listens for 600 ms.
+    void start();
+
+    /// Drains the port, decodes the frames, forgets the devices gone.
+    void poll();
+
+    /// poll() from an interrupt: does nothing while a public method holds the bus.
+    void pollFromIsr();
+
+    /// Held by every public method of the modules: keeps pollFromIsr() out.
+    class Guard {
+       public:
+        explicit Guard(JacdacBus& bus) : _bus(bus) { _bus._busy = _bus._busy + 1; }
+        ~Guard() { _bus._busy = _bus._busy - 1; }
+        Guard(const Guard&) = delete;
+        Guard& operator=(const Guard&) = delete;
+
+       private:
+        JacdacBus& _bus;
+    };
+
+    /// Reads register `reg` of a service. On success `len` holds the payload length (it is
+    /// the capacity of `out` on entry).
+    bool get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out, uint8_t& len);
+
+    /// Writes register `reg` and waits for the acknowledgement.
+    bool set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
+             uint8_t len);
+
+    /// Sends a command, without acknowledgement.
+    void command(const JacdacDevice& d, uint8_t index, uint16_t command,
+                 const uint8_t* payload = nullptr, uint8_t len = 0);
+
+    /// Sends a command to every service of a class.
+    void broadcast(uint32_t serviceClass, uint16_t command);
+
+    bool subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, JacdacHandler handler,
+                   void* ctx);
+    void unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+
+    const JacdacDevice* find(const uint8_t id[JACDAC_ID_SIZE]) const;
+
+    /// The devices on the bus, sorted by device id.
+    size_t deviceCount() const { return _count; }
+    const JacdacDevice& device(size_t i) const { return _devices[_order[i]]; }
+
+    /// The device `module` is bound to, a free one of its kind, or nullptr.
+    const JacdacDevice* claim(JacdacModule& module);
+    /// Gives back the device `module` holds.
+    void release(JacdacModule& module);
+    /// How many devices of the kind of `module` no object holds.
+    size_t ignored(const JacdacModule& module) const;
+
+    /// Where the coded messages go: a line without its end. nullptr: nowhere.
+    void setLogger(void (*log)(const char* line)) { _log = log; }
+    /// Sends "[STeaMi] <who>: <detail> (<code>)" to the logger.
+    void say(const char* who, const char* detail, const char* code);
+
+    /// Sends a plain line to the logger (the sentence of choose()).
+    void log(const char* line) {
+        if (_log != nullptr) {
+            _log(line);
+        }
+    }
+
+    /// For choose(): the last event counter heard on a subscription, and setting it.
+    bool counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value);
+    void setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t value);
+    /// For choose(): whether an object holds the device, and holding it for one.
+    bool held(const uint8_t id[JACDAC_ID_SIZE]) const;
+    bool hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int number);
+    /// Number of event subscriptions (diagnostics).
+    size_t subscriptionCount() const;
+
+    /// Prints one line per module on the bus: its device id and its name. Returns how many.
+    size_t printDevices(Print& out);
+
+   private:
+    struct Holder {
+        uint8_t id[JACDAC_ID_SIZE];
+        const char* kind;
+        int number;
+        bool used;
+    };
+
+    struct Subscription {
+        uint8_t id[JACDAC_ID_SIZE];
+        uint8_t index;
+        JacdacHandler handler;
+        void* ctx;
+        bool used;
+        bool counterKnown;
+        uint8_t counter;
+    };
+
+    void write(const uint8_t* frame, size_t n);
+    void scan();
+    void packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t command,
+                const uint8_t* payload, uint8_t len);
+    void announce(const uint8_t* id, const uint8_t* payload, uint8_t len);
+    void forget(uint32_t now);
+    void sortDevices();
+    bool wait(uint32_t timeoutMs, const volatile bool& done);
+    JacdacDevice* findMutable(const uint8_t id[JACDAC_ID_SIZE]);
+    Subscription* findSubscription(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+    Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
+    const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
+
+    JacdacPort* _port = nullptr;
+    bool _started = false;
+    volatile uint8_t _busy = 0;
+
+    uint8_t _rx[JACDAC_RX_SIZE] = {};
+    size_t _rxLen = 0;
+
+    JacdacDevice _devices[JACDAC_MAX_DEVICES] = {};
+    bool _used[JACDAC_MAX_DEVICES] = {};
+    uint8_t _order[JACDAC_MAX_DEVICES] = {};
+    size_t _count = 0;
+    uint16_t _generation = 0;
+    uint32_t _checked = 0;
+
+    Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
+    Holder _holders[JACDAC_MAX_HOLDERS] = {};
+    void (*_log)(const char* line) = &jacdacSerialLog;
+
+    // The pending get.
+    bool _wanted = false;
+    uint8_t _wantedId[JACDAC_ID_SIZE] = {};
+    uint8_t _wantedIndex = 0;
+    uint16_t _wantedCommand = 0;
+    volatile bool _replied = false;
+    uint8_t _reply[JACDAC_MAX_SIZE] = {};
+    uint8_t _replyLen = 0;
+
+    // The pending acked set.
+    bool _ackPending = false;
+    uint8_t _ackId[JACDAC_ID_SIZE] = {};
+    uint16_t _ackCrc = 0;
+    volatile bool _acked = false;
+};
+
+/// The bus of the Jacdac connector.
+extern JacdacBus Jacdac;

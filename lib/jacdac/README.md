@@ -1,0 +1,161 @@
+# Jacdac
+
+Arduino/C++ client for the Jacdac modules of the KittenBot kit A, plugged into the Jacdac
+connector of the STeaMi board. One class per module, named after it; the library finds the module
+on the bus by itself. Same API as the MicroPython
+[`jacdac`](https://github.com/steamicc/micropython-steami-lib/tree/main/lib/jacdac) package of
+micropython-steami-lib, in camelCase.
+
+```cpp
+#include <Arduino.h>
+#include <STeaMi.h>
+#include <SteamiJacdac.h>
+
+JacdacLightSensor sensor;
+JacdacRgbRing ring;
+
+void setup() {
+    Serial.begin(115200);
+}
+
+void loop() {
+    ring.fill(0, 0, sensor.lightLevel() * 255 / 100);
+    delay(100);
+}
+```
+
+Design:
+[docs/superpowers/specs/2026-12-15-jacdac-design.md](https://github.com/steamicc/micropython-steami-lib/blob/main/docs/superpowers/specs/2026-12-15-jacdac-design.md)
+(micropython-steami-lib).
+
+## Hardware
+
+- Jacdac connector of the STeaMi board: one data line, half duplex, 1 Mbaud.
+- `JACDAC_DATA_TX` (PB6) and `JACDAC_DATA_RX` (PB7) of USART1, tied together on the board; TX is
+  open drain at rest.
+- Reception by DMA1 channel 2 (channel 1 belongs to the microphone), into a 512-byte ring.
+- STeaMi releases: V1c (tested); V1a and V1b on a best-effort basis.
+
+## Modules
+
+| Class | Module | Methods |
+| --- | --- | --- |
+| `JacdacKeycapButton(number = 0)` | Keycap Button | `isPressed()`, `wasPressed()`, `wasReleased()`, `getPresses()` |
+| `JacdacLightSensor(number = 0)` | Light Sensor | `lightLevel()`: percent, 0 to 100 |
+| `JacdacMagnetSensor(number = 0)` | Magnet Sensor | `strength()`: percent, 0 to 100 (0 below about 12 %); `isDetected()`, `wasDetected()` |
+| `JacdacRotaryButton(number = 0)` | Rotary Button | `position()`: clicks, 20 per turn, counting up clockwise; and the Keycap Button methods |
+| `JacdacSlider(number = 0)` | Slider | `position()`: percent, 0 to 100 |
+| `JacdacRgbRing(number = 0)` | RGB Ring | `fill(r, g, b)`, `clear()`, `setPixel(i, r, g, b)`, `show()`, `setBrightness(percent)`, `numPixels()` |
+
+Every module class also has `isConnected()`, `identify()` (the module blinks its status LED, if
+it has one) and `deviceId()` (a `String`, empty without the module).
+`Jacdac.printDevices(Serial)` prints the modules on the bus and returns how many it printed.
+
+- Button presses are heard in the background from the first call of one of the object's methods
+  on, as with the board's own buttons: `wasPressed()` and `wasReleased()` are true once per press
+  or release since the last call, and `getPresses()` gives the presses since its last call (at
+  most 255). A press made during a `delay()` counts; call `isConnected()` in `setup()` in a
+  sketch that waits before it reads the button.
+- Colours are three numbers, red, green and blue, 0 to 255; values out of range are clamped.
+- `fill()` and `clear()` light the ring at once; `setPixel()` changes a buffer that `show()`
+  sends.
+- The ring starts at about 10 % brightness, and its LED current is capped (60 mA shared between
+  the rings): the connector gives 100 mA in all.
+- Several modules of the same kind: `JacdacRgbRing ring0(0)` and `JacdacRgbRing ring1(1)` are two
+  rings, taken in the order of their device identifiers. An object keeps its module as long as it
+  answers.
+- The Magnet Sensor tells when a magnet comes and goes: `wasDetected()` is true once per arrival
+  since the last call, even during a `delay()`.
+- Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
+  It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
+  the Slider) on a module no other object holds, even when only one is plugged in:
+
+  ```cpp
+  JacdacKeycapButton left;
+  JacdacKeycapButton right;
+
+  void setup() {
+      Serial.begin(115200);
+      left.choose("Press the left button");
+      right.choose("Press the right button");
+  }
+  ```
+
+  It waits as long as it takes and reminds every 5 s while no free module of the kind is on the
+  bus (J04); `choose(text, 10000)` gives up after 10 s, returns `false`, and the object then
+  behaves as a missing module.
+
+## Missing module
+
+A sketch never stops because a module is missing or unplugged: reads give `NAN` (printed `nan`),
+actions do nothing, and one line is printed per object:
+
+| Code | Meaning |
+| --- | --- |
+| J01 | The module is not on the Jacdac bus. |
+| J02 | Several modules of that kind are on the bus; the message says which one is used. |
+| J04 | `choose()` waits for a module of its kind that no other object holds. |
+
+Methods that take numbers ignore a call with a `NAN` value, so
+`ring.fill(0, 0, sensor.lightLevel())` does nothing while the sensor is unplugged. (J03 exists
+only in MicroPython: it is about precompiled `.mpy` files.)
+
+The lines go to `Serial` once `Serial.begin()` has been called (before, they are lost).
+`Jacdac.setLogger(function)` sends them elsewhere, for example to the screen:
+
+```cpp
+void toScreen(const char* line) { /* draw the line */ }
+
+void setup() {
+    Jacdac.setLogger(toScreen);
+}
+```
+
+## Power
+
+The connector supply is always on and has no current limiter. Servos, relays, LED strips and
+several rings need kit B's Power module.
+
+## Differences from MicroPython
+
+The same classes and the same behaviour, with these changes for C++:
+
+1. Colours are three `float` arguments: `fill(r, g, b)` and `setPixel(i, r, g, b)` instead of a
+   tuple.
+2. `choose()` is a method of an object declared beforehand, and returns `true` once bound
+   (`false` after its timeout): `left.choose("...")` instead of `left = KeycapButton.choose(...)`.
+3. The J01/J02/J04 lines go to a logger, `Serial` by default (`Jacdac.setLogger()`).
+4. `Jacdac.printDevices(Print&)` instead of `jacdac.devices()`.
+5. Background listening runs in the DMA interrupts (every half ring), with no timer: presses
+   made during a `delay()` are kept.
+6. `deviceId()` returns a `String`.
+
+## Interrupts
+
+The DMA half and complete interrupts of DMA1 channel 2, at the lowest priority, read the line.
+The library defines `DMA1_Channel2_IRQHandler()`. A sketch or library that needs that interrupt
+for itself defines `STEAMI_JACDAC_NO_DMA_IRQ_HANDLER` (in `build_opt.h` or `build_flags`) and
+calls `JacdacUartPort::handleDmaInterrupt()` from its own handler. Frames are sent with
+interrupts off, for at most about 3 ms.
+
+## Service classes
+
+The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
+`JacdacLedService`, `JacdacButtonService`, `JacdacRotaryEncoderService`,
+`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`), bound to a device and a service
+index, with `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
+are internal, but reach a module the library does not know yet.
+
+## Examples
+
+| Example | What it shows |
+| --- | --- |
+| `LightSensor` | the light level, twice a second |
+| `RgbRing` | red, green, blue, then one pixel after the other |
+| `LightToRing` | the more light, the bluer the ring |
+| `KeycapButton` | presses counted during a `delay()` |
+| `RotaryButton` | position and presses |
+| `Slider` | the slider sets the blue of the ring |
+| `MagnetSensor` | a magnet comes near, and its strength |
+| `TwoButtons` | `choose()`: which button is left, which is right |
+| `Devices` | the modules on the bus, by name |

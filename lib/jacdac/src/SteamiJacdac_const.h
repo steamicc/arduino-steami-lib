@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Jacdac protocol values and the timings measured on the V1c bench.
+#pragma once
+
+#include <stdint.h>
+
+// Frame flags.
+constexpr uint8_t JACDAC_CMD_FLAG = 0x01;
+constexpr uint8_t JACDAC_ACK_FLAG = 0x02;
+constexpr uint8_t JACDAC_CLASS_FLAG = 0x04;
+
+// Service indexes and commands.
+constexpr uint8_t JACDAC_CONTROL = 0;
+constexpr uint8_t JACDAC_BROADCAST = 0x3D;
+constexpr uint8_t JACDAC_ACK_INDEX = 0x3F;
+constexpr uint16_t JACDAC_GET = 0x1000;
+constexpr uint16_t JACDAC_SET = 0x2000;
+constexpr uint16_t JACDAC_EVENT = 0x8000;
+constexpr uint16_t JACDAC_ANNOUNCE = 0x0000;
+constexpr uint16_t JACDAC_IDENTIFY = 0x0081;
+constexpr uint16_t JACDAC_REG_READING = 0x101;
+constexpr uint16_t JACDAC_REG_PRODUCT = 0x181;
+
+// Frame layout.
+constexpr uint8_t JACDAC_HEADER_SIZE = 12;
+constexpr uint8_t JACDAC_MIN_SIZE = 4;
+constexpr uint8_t JACDAC_MAX_SIZE = 240;
+constexpr uint8_t JACDAC_ID_SIZE = 8;
+
+// Timings (ms) from the spec and the MicroPython reference.
+constexpr uint32_t JACDAC_DISCOVERY_MS = 600;  // KittenBot modules ignore the announce request
+constexpr uint32_t JACDAC_GONE_MS = 2000;
+constexpr uint32_t JACDAC_CHECK_MS = 200;
+constexpr uint32_t JACDAC_TIMEOUT_MS = 30;
+constexpr uint8_t JACDAC_RETRIES = 2;
+
+// Physical layer (µs), measured on the bench.
+constexpr uint32_t JACDAC_BREAK_US = 11;
+constexpr uint32_t JACDAC_GAP_US = 60;
+constexpr uint32_t JACDAC_FINAL_BREAK_US = 12;
+constexpr uint8_t JACDAC_BUSY_TRIES = 3;
+constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
+
+// Receive buffers.
+constexpr uint16_t JACDAC_RX_SIZE = 768;
+constexpr uint16_t JACDAC_KEEP = 512;
+constexpr uint16_t JACDAC_DMA_RING = 512;         // USART1 RX ring (JacdacUartPort)
+constexpr uint32_t JACDAC_DMA_IRQ_PRIORITY = 15;  // the lowest
+
+// Event counter rule: kept if unknown, or 0 < (counter - last) & 0x7F < 64.
+constexpr uint8_t JACDAC_COUNTER_MASK = 0x7F;
+constexpr uint8_t JACDAC_COUNTER_WINDOW = 64;

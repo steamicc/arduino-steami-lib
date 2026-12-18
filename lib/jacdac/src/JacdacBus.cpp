@@ -1,0 +1,551 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "JacdacBus.h"
+
+#include <Arduino.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "JacdacFrame.h"
+#include "JacdacModule.h"
+
+JacdacBus Jacdac;
+
+#ifdef UNIT_TEST
+void jacdacSerialLog(const char*) {}
+#else
+void jacdacSerialLog(const char* line) {
+    if (Serial) {
+        Serial.println(line);
+    }
+}
+#endif
+
+void jacdacHexId(const uint8_t id[JACDAC_ID_SIZE], char out[2 * JACDAC_ID_SIZE + 1]) {
+    static const char digits[] = "0123456789abcdef";
+    size_t at = 0;
+    for (size_t i = 0; i < JACDAC_ID_SIZE; i++) {
+        out[at++] = digits[id[i] >> 4];
+        out[at++] = digits[id[i] & 0x0F];
+    }
+    out[at] = '\0';
+}
+
+bool jacdacAllFinite(std::initializer_list<float> values) {
+    for (float v : values) {
+        if (!isfinite(v)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+namespace {
+constexpr uint8_t BROADCAST_MARK = 0xAA;  // bytes 4-7 of a broadcast device id (jacdac-c)
+constexpr size_t FRAME_CAP = JACDAC_HEADER_SIZE + 4 + JACDAC_MAX_SIZE;
+}  // namespace
+
+int JacdacDevice::index(uint32_t serviceClass) const {
+    for (uint8_t i = 0; i < serviceCount; i++) {
+        if (services[i] == serviceClass) {
+            return i + 1;
+        }
+    }
+    return -1;
+}
+
+void JacdacBus::attach(JacdacPort& port) {
+    _port = &port;
+    _started = false;
+    _rxLen = 0;
+    memset(_used, 0, sizeof(_used));
+    _count = 0;
+    memset(_subscriptions, 0, sizeof(_subscriptions));
+    memset(_holders, 0, sizeof(_holders));
+    _wanted = false;
+    _ackPending = false;
+    _checked = millis();
+}
+
+void JacdacBus::start() {
+    if (_port == nullptr) {
+        JacdacPort* port = jacdacDefaultPort();
+        if (port == nullptr) {
+            return;
+        }
+        attach(*port);
+    }
+    _started = true;
+    _port->begin();
+    broadcast(0, JACDAC_ANNOUNCE);  // the control service class is 0
+    const uint32_t t0 = millis();
+    while (millis() - t0 < JACDAC_DISCOVERY_MS) {
+        poll();
+        delay(5);
+    }
+}
+
+// -- sending
+
+void JacdacBus::write(const uint8_t* frame, size_t n) {
+    if (_port == nullptr) {
+        return;
+    }
+    for (uint8_t k = 0; k < JACDAC_BUSY_TRIES; k++) {  // let a frame being received end first
+        poll();
+        if (!_port->receiving()) {
+            break;
+        }
+        delayMicroseconds(JACDAC_BUSY_WAIT_US);
+    }
+    _port->send(frame, n);
+}
+
+void JacdacBus::command(const JacdacDevice& d, uint8_t index, uint16_t command,
+                        const uint8_t* payload, uint8_t len) {
+    uint8_t frame[FRAME_CAP];
+    const size_t n =
+        jacdacPackFrame(frame, sizeof(frame), d.id, JACDAC_CMD_FLAG, index, command, payload, len);
+    if (n) {
+        write(frame, n);
+    }
+}
+
+void JacdacBus::broadcast(uint32_t serviceClass, uint16_t command) {
+    uint8_t id[JACDAC_ID_SIZE];
+    for (uint8_t i = 0; i < 4; i++) {
+        id[i] = static_cast<uint8_t>(serviceClass >> (8 * i));
+        id[4 + i] = BROADCAST_MARK;
+    }
+    uint8_t frame[JACDAC_HEADER_SIZE + 4];
+    const size_t n = jacdacPackFrame(frame, sizeof(frame), id, JACDAC_CMD_FLAG | JACDAC_CLASS_FLAG,
+                                     JACDAC_BROADCAST, command, nullptr, 0);
+    write(frame, n);
+}
+
+bool JacdacBus::wait(uint32_t timeoutMs, const volatile bool& done) {
+    const uint32_t t0 = millis();
+    while (millis() - t0 < timeoutMs) {
+        poll();
+        if (done) {
+            return true;
+        }
+        delay(1);
+    }
+    return false;
+}
+
+bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out,
+                    uint8_t& len) {
+    // `d` may move or go while waiting: only its id and mute flag are used, read first.
+    uint8_t id[JACDAC_ID_SIZE];
+    memcpy(id, d.id, sizeof(id));
+    const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;  // mute: probably unplugged
+    const uint16_t command = JACDAC_GET | reg;
+    uint8_t frame[JACDAC_HEADER_SIZE + 4];
+    const size_t n =
+        jacdacPackFrame(frame, sizeof(frame), id, JACDAC_CMD_FLAG, index, command, nullptr, 0);
+    memcpy(_wantedId, id, sizeof(id));
+    _wantedIndex = index;
+    _wantedCommand = command;
+    _wanted = true;
+    bool ok = false;
+    for (uint8_t k = 0; k < tries && !ok; k++) {
+        _replied = false;
+        write(frame, n);
+        ok = wait(JACDAC_TIMEOUT_MS, _replied);
+    }
+    _wanted = false;
+    if (!ok) {
+        JacdacDevice* device = findMutable(id);
+        if (device != nullptr) {
+            device->mute = true;
+        }
+        return false;
+    }
+    const uint8_t copied = _replyLen < len ? _replyLen : len;
+    memcpy(out, _reply, copied);
+    len = copied;
+    return true;
+}
+
+bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
+                    uint8_t len) {
+    uint8_t id[JACDAC_ID_SIZE];
+    memcpy(id, d.id, sizeof(id));
+    const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;
+    uint8_t frame[FRAME_CAP];
+    const size_t n = jacdacPackFrame(frame, sizeof(frame), id, JACDAC_CMD_FLAG | JACDAC_ACK_FLAG,
+                                     index, JACDAC_SET | reg, payload, len);
+    if (!n) {
+        return false;
+    }
+    memcpy(_ackId, id, sizeof(id));
+    _ackCrc = static_cast<uint16_t>(frame[0] | frame[1] << 8);
+    _ackPending = true;
+    bool ok = false;
+    for (uint8_t k = 0; k < tries && !ok; k++) {
+        _acked = false;
+        write(frame, n);
+        ok = wait(JACDAC_TIMEOUT_MS, _acked);
+    }
+    _ackPending = false;
+    if (!ok) {
+        JacdacDevice* device = findMutable(id);
+        if (device != nullptr) {
+            device->mute = true;
+        }
+    }
+    return ok;
+}
+
+// -- events
+
+JacdacBus::Subscription* JacdacBus::findSubscription(const uint8_t id[JACDAC_ID_SIZE],
+                                                     uint8_t index) {
+    for (Subscription& s : _subscriptions) {
+        if (s.used && s.index == index && memcmp(s.id, id, JACDAC_ID_SIZE) == 0) {
+            return &s;
+        }
+    }
+    return nullptr;
+}
+
+bool JacdacBus::subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, JacdacHandler handler,
+                          void* ctx) {
+    Subscription* s = findSubscription(id, index);
+    if (s == nullptr) {
+        for (Subscription& free : _subscriptions) {
+            if (!free.used) {
+                s = &free;
+                memcpy(s->id, id, JACDAC_ID_SIZE);
+                s->index = index;
+                s->counterKnown = false;
+                break;
+            }
+        }
+    }
+    if (s == nullptr) {
+        return false;
+    }
+    s->handler = handler;
+    s->ctx = ctx;
+    s->used = true;
+    return true;
+}
+
+void JacdacBus::unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+    Subscription* s = findSubscription(id, index);
+    if (s != nullptr) {
+        s->used = false;
+    }
+}
+
+// -- receiving
+
+void JacdacBus::pollFromIsr() {
+    if (_busy) {
+        return;
+    }
+    poll();
+}
+
+void JacdacBus::poll() {
+    if (_port == nullptr) {
+        return;
+    }
+    Guard guard(*this);
+    size_t got;
+    do {  // a full buffer is scanned, then read again
+        got = _port->read(_rx + _rxLen, sizeof(_rx) - _rxLen);
+        if (got) {
+            _rxLen += got;
+            scan();
+        }
+    } while (got && _rxLen < sizeof(_rx));
+    const uint32_t now = millis();
+    if (now - _checked >= JACDAC_CHECK_MS) {  // after reading: fresh announces
+        _checked = now;
+        forget(now);
+    }
+}
+
+void JacdacBus::scan() {
+    const size_t n = _rxLen;
+    size_t i = 0;
+    long pending = -1;  // first place where a frame may still be arriving
+    while (i + JACDAC_HEADER_SIZE <= n) {
+        const int end = jacdacFrameEnd(_rx, i, n);
+        if (end < 0) {
+            const uint8_t size = _rx[i + 2];
+            if (pending < 0 && size >= JACDAC_MIN_SIZE && size <= JACDAC_MAX_SIZE &&
+                i + JACDAC_HEADER_SIZE + size > n) {
+                pending = static_cast<long>(i);
+            }
+            i++;
+            continue;
+        }
+        size_t pos = i + JACDAC_HEADER_SIZE;
+        JacdacPacket p;
+        while (jacdacNextPacket(_rx, i, end, pos, p)) {
+            packet(p.flags, p.deviceId, p.serviceIndex, p.command, p.payload, p.len);
+        }
+        i = static_cast<size_t>(end);
+        pending = -1;  // a whole frame after it: that start was noise
+    }
+    if (pending >= 0) {
+        i = static_cast<size_t>(pending);
+    }
+    if (n > JACDAC_KEEP && i < n - JACDAC_KEEP) {
+        i = n - JACDAC_KEEP;
+    }
+    memmove(_rx, _rx + i, n - i);
+    _rxLen = n - i;
+}
+
+void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t command,
+                       const uint8_t* payload, uint8_t len) {
+    if (flags & JACDAC_CMD_FLAG) {
+        return;  // a command: the board's own echo, or between other devices
+    }
+    if (index == JACDAC_CONTROL && command == JACDAC_ANNOUNCE && len >= 4) {
+        announce(id, payload, len);
+    } else if (index == JACDAC_ACK_INDEX) {
+        if (_ackPending && command == _ackCrc && memcmp(id, _ackId, JACDAC_ID_SIZE) == 0) {
+            _acked = true;
+        }
+    } else if (command & JACDAC_EVENT) {
+        Subscription* s = findSubscription(id, index);
+        const uint8_t counter = (command >> 8) & JACDAC_COUNTER_MASK;
+        if (s == nullptr) {
+            return;
+        }
+        const uint8_t ahead = (counter - s->counter) & JACDAC_COUNTER_MASK;
+        // A repeat, or a late repeat of an older event (counter behind): dropped.
+        if (!s->counterKnown || (ahead > 0 && ahead < JACDAC_COUNTER_WINDOW)) {
+            s->counterKnown = true;
+            s->counter = counter;
+            s->handler(s->ctx, command & 0xFF, payload, len);
+        }
+    } else if (_wanted && index == _wantedIndex && command == _wantedCommand &&
+               memcmp(id, _wantedId, JACDAC_ID_SIZE) == 0) {
+        memcpy(_reply, payload, len);
+        _replyLen = len;
+        _replied = true;
+    }
+}
+
+void JacdacBus::announce(const uint8_t* id, const uint8_t* payload, uint8_t len) {
+    JacdacDevice* d = findMutable(id);
+    const uint8_t restarts = payload[0] & 0x0F;
+    if (d == nullptr || restarts < d->restarts) {  // new, or reset: configure again
+        if (d == nullptr) {
+            for (uint8_t k = 0; k < JACDAC_MAX_DEVICES; k++) {
+                if (!_used[k]) {
+                    _used[k] = true;
+                    d = &_devices[k];
+                    break;
+                }
+            }
+            if (d == nullptr) {
+                return;  // table full
+            }
+        }
+        memset(d, 0, sizeof(*d));
+        memcpy(d->id, id, JACDAC_ID_SIZE);
+        d->generation = ++_generation;
+        for (Subscription& s : _subscriptions) {
+            if (s.used && memcmp(s.id, id, JACDAC_ID_SIZE) == 0) {
+                s.counterKnown = false;  // its events are counted from 1 again
+            }
+        }
+        sortDevices();
+    }
+    d->restarts = restarts;
+    d->serviceCount = 0;
+    for (uint8_t i = 4; i + 3 < len && d->serviceCount < JACDAC_MAX_SERVICES; i += 4) {
+        d->services[d->serviceCount++] = payload[i] | payload[i + 1] << 8 | payload[i + 2] << 16 |
+                                         static_cast<uint32_t>(payload[i + 3]) << 24;
+    }
+    d->seen = millis();
+    d->mute = false;
+}
+
+void JacdacBus::forget(uint32_t now) {
+    bool changed = false;
+    for (uint8_t k = 0; k < JACDAC_MAX_DEVICES; k++) {
+        if (_used[k] && now - _devices[k].seen > JACDAC_GONE_MS) {
+            _used[k] = false;  // its holder keeps it: plugged back, it is its again
+            changed = true;
+        }
+    }
+    if (changed) {
+        sortDevices();
+    }
+}
+
+void JacdacBus::sortDevices() {
+    _count = 0;
+    for (uint8_t k = 0; k < JACDAC_MAX_DEVICES; k++) {
+        if (!_used[k]) {
+            continue;
+        }
+        size_t at = _count;
+        while (at > 0 && memcmp(_devices[_order[at - 1]].id, _devices[k].id, JACDAC_ID_SIZE) > 0) {
+            _order[at] = _order[at - 1];
+            at--;
+        }
+        _order[at] = k;
+        _count++;
+    }
+}
+
+const JacdacDevice* JacdacBus::find(const uint8_t id[JACDAC_ID_SIZE]) const {
+    for (uint8_t k = 0; k < JACDAC_MAX_DEVICES; k++) {
+        if (_used[k] && memcmp(_devices[k].id, id, JACDAC_ID_SIZE) == 0) {
+            return &_devices[k];
+        }
+    }
+    return nullptr;
+}
+
+JacdacDevice* JacdacBus::findMutable(const uint8_t id[JACDAC_ID_SIZE]) {
+    return const_cast<JacdacDevice*>(find(id));
+}
+
+// -- binding modules
+
+JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) {
+    for (Holder& h : _holders) {
+        if (h.used && memcmp(h.id, id, JACDAC_ID_SIZE) == 0) {
+            return &h;
+        }
+    }
+    return nullptr;
+}
+
+const JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) const {
+    return const_cast<JacdacBus*>(this)->holderOf(id);
+}
+
+const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
+    if (module._bound) {
+        const JacdacDevice* current = find(module._id);
+        if (current != nullptr) {
+            return current;
+        }
+    }
+    const JacdacDevice* pick = nullptr;
+    const JacdacDevice* firstFree = nullptr;
+    int candidate = 0;
+    for (size_t i = 0; i < _count; i++) {
+        const JacdacDevice& d = device(i);
+        if (!module.matches(d)) {
+            continue;
+        }
+        const Holder* h = holderOf(d.id);
+        if (h != nullptr && module.isKey(h->kind, h->number)) {
+            return &d;  // an object with the same number holds it
+        }
+        if (h == nullptr) {
+            if (firstFree == nullptr) {
+                firstFree = &d;
+            }
+            if (!module._bound && !module._boundOnce && candidate == module._number) {
+                pick = &d;  // first binding: the n-th of the kind, if free
+            }
+        }
+        candidate++;
+    }
+    if (pick == nullptr) {
+        pick = firstFree;
+    }
+    if (pick != nullptr) {
+        for (Holder& h : _holders) {
+            if (!h.used) {
+                memcpy(h.id, pick->id, JACDAC_ID_SIZE);
+                h.kind = module.kind();
+                h.number = module._number;
+                h.used = true;
+                break;
+            }
+        }
+    }
+    return pick;
+}
+
+void JacdacBus::release(JacdacModule& module) {
+    if (!module._bound) {
+        return;
+    }
+    Holder* h = holderOf(module._id);
+    if (h != nullptr && module.isKey(h->kind, h->number)) {
+        h->used = false;
+    }
+}
+
+size_t JacdacBus::ignored(const JacdacModule& module) const {
+    size_t n = 0;
+    for (size_t i = 0; i < _count; i++) {
+        if (module.matches(device(i)) && holderOf(device(i).id) == nullptr) {
+            n++;
+        }
+    }
+    return n;
+}
+
+void JacdacBus::say(const char* who, const char* detail, const char* code) {
+    if (_log == nullptr) {
+        return;
+    }
+    char line[128];
+    snprintf(line, sizeof(line), "[STeaMi] %s: %s (%s)", who, detail, code);
+    _log(line);
+}
+
+bool JacdacBus::counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value) {
+    const Subscription* s = findSubscription(id, index);
+    if (s == nullptr || !s->counterKnown) {
+        return false;
+    }
+    value = s->counter;
+    return true;
+}
+
+void JacdacBus::setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t value) {
+    Subscription* s = findSubscription(id, index);
+    if (s != nullptr) {
+        s->counterKnown = true;
+        s->counter = value;
+    }
+}
+
+bool JacdacBus::held(const uint8_t id[JACDAC_ID_SIZE]) const {
+    return holderOf(id) != nullptr;
+}
+
+bool JacdacBus::hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int number) {
+    Holder* h = holderOf(id);
+    for (size_t k = 0; h == nullptr && k < JACDAC_MAX_HOLDERS; k++) {
+        if (!_holders[k].used) {
+            h = &_holders[k];
+        }
+    }
+    if (h == nullptr) {
+        return false;
+    }
+    memcpy(h->id, id, JACDAC_ID_SIZE);
+    h->kind = kind;
+    h->number = number;
+    h->used = true;
+    return true;
+}
+
+size_t JacdacBus::subscriptionCount() const {
+    size_t n = 0;
+    for (const Subscription& s : _subscriptions) {
+        n += s.used ? 1 : 0;
+    }
+    return n;
+}
