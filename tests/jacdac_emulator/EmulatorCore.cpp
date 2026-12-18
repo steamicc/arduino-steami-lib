@@ -535,6 +535,10 @@ bool Emulator::cmdTurn(const Words& args, uint32_t, Json& out, std::string& err)
     if (!parseInt(args[1], clicks, err))
         return false;
     Bytes& value = slot->model.registers[{1, BUTTON_PRESSURE}];
+    if (value.size() != 4) {  // a SET of another length can resize any register
+        err = "position register is not 4 bytes";
+        return false;
+    }
     uint32_t raw =
         value[0] | value[1] << 8 | value[2] << 16 | static_cast<uint32_t>(value[3]) << 24;
     // Modulo 2^32, like the Python wrap into the int32 range.

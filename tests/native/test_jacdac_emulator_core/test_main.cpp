@@ -584,6 +584,19 @@ static void test_turn_adds_signed_clicks_and_wraps() {
                              emu.execute("turn " + plug(emu, "keycap") + " 1", 0).c_str());
 }
 
+static void test_turn_refuses_a_position_that_is_not_4_bytes() {
+    Emulator emu;
+    std::string ident = plug(emu, "rotary");
+    for (size_t len : {size_t(0), size_t(2), size_t(5)}) {
+        recv(emu, 0x01, ident, 1, 0x2101, Bytes(len, 1), 0, 0);
+        TEST_ASSERT_EQUAL_STRING("ERR position register is not 4 bytes",
+                                 emu.execute("turn " + ident + " 5", 0).c_str());
+    }
+    recv(emu, 0x01, ident, 1, 0x2101, Bytes(4, 0), 0, 0);
+    TEST_ASSERT_EQUAL_STRING("OK {\"position\": 5}",
+                             emu.execute("turn " + ident + " 5", 0).c_str());
+}
+
 static void test_level_conversions() {
     Emulator emu;
     std::string light = plug(emu, "light"), slider = plug(emu, "slider"),
@@ -897,6 +910,7 @@ int main() {
     RUN_TEST(test_rotary_button_is_service_2);
     RUN_TEST(test_press_on_other_kinds_is_an_error);
     RUN_TEST(test_turn_adds_signed_clicks_and_wraps);
+    RUN_TEST(test_turn_refuses_a_position_that_is_not_4_bytes);
     RUN_TEST(test_level_conversions);
     RUN_TEST(test_level_rounds_ties_to_even);
     RUN_TEST(test_level_rejects_bad_values_and_kinds);
