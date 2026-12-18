@@ -32,8 +32,7 @@ void capture(const char* line) {
 
 constexpr const char* kE10 =
     "[STeaMi] SteamiRadio: the BLE radio of the STM32WB55 did not start. Install the BLE HCI "
-    "Layer wireless stack: https://steamicc.github.io/steami-tools/"
-    "webusb-wireless-stack/index.html (E10)";
+    "Layer wireless stack: https://wiki.steami.cc/docs/software/preparer/pile-radio (E10)";
 
 // Unique ID of a V1c, its name with MicroPython: STeaMi-2C72 (MAC 02:07:53:e0:2c:72).
 const uint8_t kUid[12] = {0x1c, 0x00, 0x2c, 0x00, 0x15, 0x50, 0x30, 0x4e, 0x43, 0x35, 0x37, 0x20};

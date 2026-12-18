@@ -619,7 +619,8 @@ return `false`.
 boards, without connection, on every release. It is the twin of `steami.Radio`
 of [micropython-steami-lib](https://github.com/steamicc/micropython-steami-lib):
 the boards of the two languages hear each other. It needs the BLE HCI Layer
-wireless stack on the STM32WB55 (`E10` without it) and the
+wireless stack on the STM32WB55 (`E10` without it,
+[how to install it](https://wiki.steami.cc/docs/software/preparer/pile-radio)) and the
 [STM32duinoBLE](https://github.com/stm32duino/STM32duinoBLE) library, which
 the `STeaMi` package depends on and `platformio.ini` declares.
 
