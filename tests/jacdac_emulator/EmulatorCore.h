@@ -24,6 +24,9 @@ static const int EVENT_COPIES = 3;
 static const uint32_t EVENT_SPACING_MS = 20;
 static const uint32_t CLICK_DOWN_MS = 50;
 static const uint32_t CLICK_PERIOD_MS = 100;
+// Bounds: the board cannot recover from heap exhaustion (no exceptions), see the design.
+static const int64_t MAX_CLICKS = 100;
+static const size_t MAX_DELAYED = 256;
 static const uint16_t BUTTON_PRESSURE = 0x101;
 static const char NOT_VISIBLE[] = "restart not visible yet";
 
@@ -72,6 +75,8 @@ class Emulator {
     size_t delayedCount() const { return delayed_.size(); }
     void badCrc(uint32_t n = 1) { badCrcs_ += n; }
 
+    // Sorted by id, where the Python emulator keeps insertion order. No visible effect: an
+    // answer comes only from the addressed slot and the library sorts devices by id (R5).
     std::map<std::array<uint8_t, 8>, Slot> slots;  // plugged modules by device id
 
    private:

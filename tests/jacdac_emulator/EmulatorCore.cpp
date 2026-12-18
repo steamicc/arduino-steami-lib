@@ -512,6 +512,15 @@ bool Emulator::cmdClick(const Words& args, uint32_t nowMs, Json& out, std::strin
         err = "count must be at least 1";
         return false;
     }
+    if (count > MAX_CLICKS) {
+        err = "count too large";
+        return false;
+    }
+    // Each click adds two entries at most; a click that would pass the cap adds nothing.
+    if (delayed_.size() + 2 * static_cast<size_t>(count) > MAX_DELAYED) {
+        err = "too many delayed actions";
+        return false;
+    }
     for (int64_t n = 0; n < count; n++) {
         uint32_t start = nowMs + static_cast<uint32_t>(n) * CLICK_PERIOD_MS;
         later(start, "press " + args[0], nowMs);
@@ -534,7 +543,8 @@ bool Emulator::cmdTurn(const Words& args, uint32_t, Json& out, std::string& err)
     int64_t clicks;
     if (!parseInt(args[1], clicks, err))
         return false;
-    Bytes& value = slot->model.registers[{1, BUTTON_PRESSURE}];
+    const uint16_t REG_READING = 0x101;  // the rotary position is its reading register
+    Bytes& value = slot->model.registers[{1, REG_READING}];
     if (value.size() != 4) {  // a SET of another length can resize any register
         err = "position register is not 4 bytes";
         return false;
@@ -633,6 +643,14 @@ bool Emulator::cmdAfter(const Words& args, uint32_t nowMs, Json& out, std::strin
         return false;
     if (delay < 0) {
         err = "delay must not be negative";
+        return false;
+    }
+    if (delay > INT32_MAX) {
+        err = "delay too large";
+        return false;
+    }
+    if (delayed_.size() >= MAX_DELAYED) {
+        err = "too many delayed actions";
         return false;
     }
     std::string line = args[1];

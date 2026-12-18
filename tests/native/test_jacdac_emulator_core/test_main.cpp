@@ -566,6 +566,42 @@ static void test_press_on_other_kinds_is_an_error() {
                              emu.execute("click " + plug(emu, "keycap") + " 0", 0).c_str());
 }
 
+static void test_click_count_is_capped_at_100() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    TEST_ASSERT_EQUAL_STRING("ERR count too large",
+                             emu.execute("click " + ident + " 101", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR count too large",
+                             emu.execute("click " + ident + " 9999999999", 0).c_str());
+    TEST_ASSERT_EQUAL_UINT32(0, emu.delayedCount());
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("click " + ident + " 100", 0).c_str());
+}
+
+static void test_delayed_list_is_capped_at_256() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    // Two clicks of 100 would need 400 entries: the second adds nothing.
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("click " + ident + " 100", 0).c_str());
+    size_t before = emu.delayedCount();
+    TEST_ASSERT_EQUAL_STRING("ERR too many delayed actions",
+                             emu.execute("click " + ident + " 100", 0).c_str());
+    TEST_ASSERT_EQUAL_UINT32(before, emu.delayedCount());
+    // `after` fills the list up to 256, then refuses.
+    while (emu.delayedCount() < 256)
+        TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("after 1000 stats", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR too many delayed actions",
+                             emu.execute("after 1000 stats", 0).c_str());
+    TEST_ASSERT_EQUAL_UINT32(256, emu.delayedCount());
+}
+
+static void test_after_refuses_a_delay_above_int32_max() {
+    Emulator emu;
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("after 2147483647 stats", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR delay too large",
+                             emu.execute("after 2147483648 stats", 0).c_str());
+    TEST_ASSERT_EQUAL_UINT32(1, emu.delayedCount());
+}
+
 static void test_turn_adds_signed_clicks_and_wraps() {
     Emulator emu;
     std::string ident = plug(emu, "rotary");
@@ -909,6 +945,9 @@ int main() {
     RUN_TEST(test_click_n_repeats_every_100_ms);
     RUN_TEST(test_rotary_button_is_service_2);
     RUN_TEST(test_press_on_other_kinds_is_an_error);
+    RUN_TEST(test_click_count_is_capped_at_100);
+    RUN_TEST(test_delayed_list_is_capped_at_256);
+    RUN_TEST(test_after_refuses_a_delay_above_int32_max);
     RUN_TEST(test_turn_adds_signed_clicks_and_wraps);
     RUN_TEST(test_turn_refuses_a_position_that_is_not_4_bytes);
     RUN_TEST(test_level_conversions);
