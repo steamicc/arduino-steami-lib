@@ -94,16 +94,16 @@ in method names when they carry ambiguity, no `read` / `get` prefix.
 
 | Method | Description |
 |--------|-------------|
-| `SteamiLIS2MDL(TwoWire& wire = Wire, uint8_t address = LIS2MDL_I2C_ADDR, uint8_t odrHz = 10, bool tempComp = true, bool lowPower = false, bool drdyEnable = false)` | Construct. Defaults to global `Wire`, address `0x1E`, 10 Hz ODR, temperature compensation enabled. |
-| `bool begin()` | Probe `WHO_AM_I`, configure the sensor, leave it in continuous mode. Returns `false` if the sensor is not detected. |
+| `SteamiLIS2MDL(TwoWire& wire = Wire, uint8_t address = LIS2MDL_I2C_ADDR, int odrHz = 10, bool tempComp = true, bool lowPower = false, bool drdyEnable = false)` | Construct. Defaults to global `Wire`, address `0x1E`, 10 Hz ODR, temperature compensation enabled. `odrHz` is 10, 20, 50, or 100. |
+| `bool begin()` | Probe `WHO_AM_I`, configure the sensor, leave it in continuous mode. Returns `false`, before it writes any register, if the sensor is not detected or if `odrHz` is not a known rate. |
 | `uint8_t deviceId()` | Reads `WHO_AM_I` (always `0x40`). |
 | `void softReset(uint16_t waitMs = 10)` | Software reset via `SOFT_RST` bit in `CFG_REG_A`. |
 | `void reboot(uint16_t waitMs = 10)` | Reload internal registers via `REBOOT` bit in `CFG_REG_A`. |
-| `void powerOn(const char* mode = "continuous")` | Exit idle mode. Pass `"continuous"` or `"single"`. |
+| `bool powerOn(const char* mode = "continuous")` | Exit idle mode. Pass `"continuous"` or `"single"`; any other mode writes nothing and returns `false`. |
 | `void powerOff()` | Switch to idle mode (low power). |
 | `bool isIdle()` | Returns `true` if `MD1..0 == 0b11`. |
 | `const char* getMode()` | Returns `"continuous"`, `"single"`, or `"idle"`. |
-| `void setMode(const char* mode)` | Write the `MD` bits of `CFG_REG_A`: `"continuous"`, `"single"` or `"idle"` (as in MicroPython and `getMode()`); `"powerdown"` is a synonym of `"idle"`, anything else selects continuous mode. |
+| `bool setMode(const char* mode)` | Write the `MD` bits of `CFG_REG_A`: `"continuous"`, `"single"` or `"idle"` (as in MicroPython and `getMode()`); `"powerdown"` is a synonym of `"idle"`. Any other mode writes nothing and returns `false`. |
 
 ### Reading
 
@@ -153,10 +153,10 @@ correction: `setTemperatureOffset()` resets the gain to 1.0.
 
 | Method | Description |
 |--------|-------------|
-| `void setContinuous(uint8_t hz = 10)` | Continuous mode at the given ODR (10, 20, 50, or 100 Hz). |
+| `bool setContinuous(int hz = 10)` | Continuous mode at the given ODR (10, 20, 50, or 100 Hz). Any other rate writes nothing, keeps the mode and returns `false`. |
 | `void triggerOneShot()` | Non-blocking: start a single conversion. |
 | `MagneticField readOneShot()` | Trigger + wait + return. Returns `{0, 0, 0}` on timeout. |
-| `void setOdr(int hz)` | Set ODR bits only, without changing mode. |
+| `bool setOdr(int hz)` | Set ODR bits only (10, 20, 50, or 100 Hz), without changing mode. Any other rate writes nothing and returns `false`. |
 
 ### Calibration
 
