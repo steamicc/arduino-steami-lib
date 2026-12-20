@@ -83,6 +83,25 @@ Json& Json::boolean(bool value) {
     return *this;
 }
 
+Json& Json::centi(int64_t hundredths) {
+    before();
+    const bool negative = hundredths < 0;
+    const uint64_t magnitude =
+        negative ? 0 - static_cast<uint64_t>(hundredths) : static_cast<uint64_t>(hundredths);
+    char buf[32];
+    snprintf(buf, sizeof buf, "%s%llu.%02u", negative ? "-" : "",
+             static_cast<unsigned long long>(magnitude / 100),
+             static_cast<unsigned>(magnitude % 100));
+    out_ += buf;
+    return *this;
+}
+
+Json& Json::null() {
+    before();
+    out_ += "null";
+    return *this;
+}
+
 Json& Json::hex(const std::vector<uint8_t>& bytes) {
     static const char digits[] = "0123456789abcdef";
     std::string s;

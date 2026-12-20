@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "PhysicalCheck.h"
+
+#include <errno.h>
+#include <stdlib.h>
+
+#include "PhysicalConst.h"
+
+static const size_t MAX_ENTRIES = 64;
+static const char* const DROP_NAMES[] = {"", "timeout", "short", "crc", "size", "uart"};
+
+static bool isCommand(const std::vector<uint8_t>& bytes) {
+    return bytes.size() >= 4 && (bytes[3] & 0x01);
+}
+
+static bool older(uint32_t now, uint32_t then, uint32_t ms) {
+    return static_cast<int32_t>(now - then) > static_cast<int32_t>(ms);
+}
+
+uint32_t PhysicalCheck::keyOf(const uint8_t* f) {
+    return static_cast<uint32_t>(f[0]) | static_cast<uint32_t>(f[1]) << 8 |
+           static_cast<uint32_t>(f[2]) << 16 | static_cast<uint32_t>(f[3]) << 24;
+}
+
+void PhysicalCheck::prune(uint32_t nowMs) {
+    size_t kept = 0;
+    for (size_t i = 0; i < entries_.size(); i++) {
+        if (!older(nowMs, entries_[i].ms, VERDICT_MS))
+            entries_[kept++] = entries_[i];
+    }
+    entries_.resize(kept);
+}
+
+// The oldest verdict with this key, removed: two identical frames take two verdicts.
+bool PhysicalCheck::take(uint32_t key, Verdict& verdict) {
+    for (size_t i = 0; i < entries_.size(); i++) {
+        if (entries_[i].key == key) {
+            verdict = entries_[i].verdict;
+            entries_.erase(entries_.begin() + static_cast<long>(i));
+            return true;
+        }
+    }
+    return false;
+}
+
+void PhysicalCheck::settle(const uint8_t* f, size_t n, const Verdict& verdict, uint32_t nowMs) {
+    counters_.frames++;
+    if (verdict.wouldPanic)
+        counters_.wouldPanic++;
+    if (verdict.drop == Drop::None) {
+        deliverFrame(emulator_, f, n, nowMs);
+        return;
+    }
+    counters_.dropped++;
+    counters_.drop[static_cast<size_t>(verdict.drop)]++;
+}
+
+void PhysicalCheck::frame(const uint8_t* f, size_t n, uint32_t nowMs) {
+    if (!on_ || n < 4 || !(f[3] & 0x01)) {  // the emulator's own frames, or the check is off
+        deliverFrame(emulator_, f, n, nowMs);
+        return;
+    }
+    prune(nowMs);
+    Verdict verdict;
+    if (take(keyOf(f), verdict))
+        settle(f, n, verdict, nowMs);
+    else
+        held_.push_back({std::vector<uint8_t>(f, f + n), nowMs});
+}
+
+void PhysicalCheck::releaseHeld(uint32_t nowMs, bool all) {
+    std::vector<Held> pending;
+    pending.swap(held_);
+    for (Held& h : pending) {
+        Verdict verdict;
+        if (!all && take(keyOf(h.data.data()), verdict)) {
+            settle(h.data.data(), h.data.size(), verdict, h.since);
+        } else if (all || older(nowMs, h.since, HOLD_MS - 1)) {
+            if (!all)
+                counters_.unmeasured++;
+            deliverFrame(emulator_, h.data.data(), h.data.size(), h.since);
+        } else {
+            held_.push_back(std::move(h));
+        }
+    }
+}
+
+void PhysicalCheck::poll(uint32_t nowMs) {
+    if (!on_ || held_.empty())
+        return;
+    prune(nowMs);
+    releaseHeld(nowMs, false);
+}
+
+void PhysicalCheck::shapes(const std::vector<FrameShape>& list, uint32_t nowMs) {
+    if (!on_)
+        return;
+    for (const FrameShape& s : list) {
+        const bool command = isCommand(s.bytes);
+        if (command) {
+            Counters& c = counters_;
+            if (s.startPulse < SPEC_START_PULSE_MIN || s.startPulse > SPEC_START_PULSE_MAX)
+                c.startPulse++;
+            if (s.startGap < SPEC_START_GAP_MIN || s.startGap > SPEC_START_GAP_MAX)
+                c.startGap++;
+            if (s.maxByteGap > SPEC_BYTE_GAP_MAX)
+                c.byteGap++;
+            if (!s.hasEnd || s.endGap > SPEC_END_GAP_MAX)
+                c.endGap++;
+            if (!s.hasEnd || s.endPulse < SPEC_END_PULSE_MIN || s.endPulse > SPEC_END_PULSE_MAX)
+                c.endPulse++;
+            if (prevCommand_ && s.hasFrameGap && s.frameGap < SPEC_FRAME_GAP_MIN)
+                c.frameGap++;
+            last_.any = true;
+            last_.shape = s;
+            last_.shape.bytes.clear();  // the measures only
+            last_.shape.runs.clear();
+            if (entries_.size() >= MAX_ENTRIES)
+                entries_.erase(entries_.begin());
+            entries_.push_back({keyOf(s.bytes.data()), nowMs, judgeFrame(s, settings_)});
+        }
+        prevCommand_ = command;
+    }
+    prune(nowMs);
+    if (!held_.empty())
+        releaseHeld(nowMs, false);
+}
+
+bool PhysicalCheck::start(std::string& err) {
+    if (!on_) {
+        if (!line_.start()) {
+            err = "cannot start the sampler";
+            return false;
+        }
+        on_ = true;
+    }
+    counters_ = Counters();
+    entries_.clear();
+    prevCommand_ = false;
+    lostBase_ = line_.lostSamples();
+    return true;
+}
+
+void PhysicalCheck::stop() {
+    if (!on_)
+        return;
+    releaseHeld(0, true);
+    entries_.clear();
+    line_.stop();
+    on_ = false;
+}
+
+void PhysicalCheck::reset(uint32_t) {
+    stop();
+    settings_ = ReceiverSettings();
+    counters_ = Counters();
+    last_ = Measures();
+    prevCommand_ = false;
+}
+
+bool PhysicalCheck::setting(const std::string& text, int64_t high, uint32_t& target,
+                            std::string& err) {
+    char* end = nullptr;
+    errno = 0;
+    long long value = strtoll(text.c_str(), &end, 10);
+    if (text.empty() || *end != '\0' || errno == ERANGE) {
+        err = "invalid number " + text;
+        return false;
+    }
+    if (value < 0 || value > high) {
+        err = "value out of range";
+        return false;
+    }
+    target = static_cast<uint32_t>(value);
+    return true;
+}
+
+bool PhysicalCheck::command(const std::vector<std::string>& args, Json& out, std::string& err) {
+    if (args.empty()) {
+        write(out);
+        return true;
+    }
+    const std::string& what = args[0];
+    if (what == "on" || what == "off") {
+        if (args.size() != 1) {
+            err = "wrong number of arguments";
+            return false;
+        }
+        if (what == "on") {
+            if (!start(err))
+                return false;
+        } else {
+            stop();
+        }
+    } else if (what == "rx_ready" || what == "panic_window") {
+        if (args.size() != 2) {
+            err = "wrong number of arguments";
+            return false;
+        }
+        bool rx = what == "rx_ready";
+        if (!setting(args[1], rx ? 200 : 20, rx ? settings_.rxReadyUs : settings_.panicWindowUs,
+                     err))
+            return false;
+    } else {
+        err = "unknown physical option " + what;
+        return false;
+    }
+    out.beginObject().endObject();
+    return true;
+}
+
+// Reads and clears the counters, not the settings nor the last measures.
+void PhysicalCheck::write(Json& out) {
+    const Counters& c = counters_;
+    uint64_t lost = 0;
+    if (on_) {
+        uint64_t now = line_.lostSamples();
+        lost = now - lostBase_;
+        lostBase_ = now;
+    }
+    out.beginObject();
+    out.key("on").boolean(on_);
+    out.key("rx_ready_us").integer(settings_.rxReadyUs);
+    out.key("panic_window_us").integer(settings_.panicWindowUs);
+    out.key("frames").integer(c.frames);
+    out.key("unmeasured").integer(c.unmeasured);
+    out.key("lost_samples").integer(static_cast<int64_t>(lost));
+    out.key("dropped").integer(c.dropped);
+    out.key("would_panic").integer(c.wouldPanic);
+    out.key("drop").beginObject();
+    for (size_t i = 1; i < 6; i++)
+        out.key(DROP_NAMES[i]).integer(c.drop[i]);
+    out.endObject();
+    out.key("out_of_spec").beginObject();
+    out.key("start_pulse").integer(c.startPulse);
+    out.key("start_gap").integer(c.startGap);
+    out.key("byte_gap").integer(c.byteGap);
+    out.key("end_gap").integer(c.endGap);
+    out.key("end_pulse").integer(c.endPulse);
+    out.key("frame_gap").integer(c.frameGap);
+    out.endObject();
+    out.key("last").beginObject();
+    const FrameShape& s = last_.shape;
+    auto measure = [&out](const char* name, bool present, uint32_t ticks) {
+        out.key(name);
+        if (present)
+            out.centi(static_cast<int64_t>(ticks) * 25);  // a tick is 0.25 us
+        else
+            out.null();
+    };
+    measure("start_pulse_us", last_.any, s.startPulse);
+    measure("start_gap_us", last_.any, s.startGap);
+    measure("byte_gap_us", last_.any, s.maxByteGap);
+    measure("end_gap_us", last_.any && s.hasEnd, s.endGap);
+    measure("end_pulse_us", last_.any && s.hasEnd, s.endPulse);
+    measure("frame_gap_us", last_.any && s.hasFrameGap, s.frameGap);
+    out.endObject();
+    out.endObject();
+    counters_ = Counters();
+}
