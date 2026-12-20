@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.1...v0.79.2) (2026-12-20)
+
+### Bug Fixes
+
+* **lis2mdl:** Reject an unknown mode or data rate. ([#570](https://github.com/steamicc/arduino-steami-lib/issues/570)) ([339b748](https://github.com/steamicc/arduino-steami-lib/commit/339b748973d47885c1c453e747e20293e6266a56))
+
 ## [0.79.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.0...v0.79.1) (2026-12-18)
 
 ### Bug Fixes
