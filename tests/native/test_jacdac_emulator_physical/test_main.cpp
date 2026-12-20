@@ -393,6 +393,56 @@ void test_old_verdicts_are_forgotten() {
     TEST_ASSERT_EQUAL(1, numberOf(rig.physical(), "unmeasured"));
 }
 
+// A verdict no scanner frame takes (the emulator's USART lost the frame too) is counted when it
+// expires, as if a frame had taken it.
+void test_expired_drop_verdict_is_counted() {
+    Rig rig;
+    rig.emu.execute("physical on", 0);
+    rig.emu.execute("physical rx_ready 30", 0);
+    shapes(rig.check, shapeOf(getFrame(), after785()), 0);
+    rig.check.poll(5);  // not expired yet: nothing counted
+    TEST_ASSERT_EQUAL(0, numberOf(rig.emu.execute("physical", 5), "dropped"));
+    rig.check.poll(11);
+    TEST_ASSERT_EQUAL_UINT32(0, rig.gets());
+    std::string answer = rig.physical();
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "frames"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "dropped"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "short"));
+    TEST_ASSERT_EQUAL(0, numberOf(answer, "unmeasured"));
+}
+
+void test_expired_would_panic_verdict_is_counted() {
+    Rig rig;
+    rig.emu.execute("physical on", 0);
+    Bytes f(252, 0x55);
+    f[2] = 240;
+    f[3] = 0x01;
+    f[12] = 100;
+    uint16_t crc = jacdacCrc16(f.data(), 2, f.size());
+    f[0] = crc & 0xff;
+    f[1] = crc >> 8;
+    shapes(rig.check, shapeOf(f), 0);
+    rig.check.poll(11);
+    std::string answer = rig.physical();
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "would_panic"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "dropped"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "uart"));
+}
+
+void test_a_verdict_taken_by_a_frame_is_counted_once() {
+    Rig rig;
+    rig.emu.execute("physical on", 0);
+    rig.emu.execute("physical rx_ready 30", 0);
+    shapes(rig.check, shapeOf(getFrame(), after785()), 0);
+    frame(rig.check, getFrame(), 1);
+    rig.check.poll(50);  // far past the expiry
+    rig.check.shapes(std::vector<FrameShape>(), 100);
+    std::string answer = rig.physical();
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "frames"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "dropped"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "short"));
+}
+
 void test_lost_samples_never_underflow() {  // the count goes 5, then 4: 0, not a huge number
     Rig rig;
     rig.line.lost = 5;
@@ -444,6 +494,9 @@ int main() {
     RUN_TEST(test_old_verdicts_are_forgotten);
     RUN_TEST(test_json_centi_and_null);
     RUN_TEST(test_json_centi_large_and_negative);
+    RUN_TEST(test_expired_drop_verdict_is_counted);
+    RUN_TEST(test_expired_would_panic_verdict_is_counted);
+    RUN_TEST(test_a_verdict_taken_by_a_frame_is_counted_once);
     RUN_TEST(test_lost_samples_never_underflow);
     return UNITY_END();
 }

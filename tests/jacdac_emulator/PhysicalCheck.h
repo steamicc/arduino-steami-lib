@@ -68,6 +68,7 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     static uint32_t keyOf(const uint8_t* f);
     void prune(uint32_t nowMs);
     bool take(uint32_t key, Verdict& verdict);
+    bool count(const Verdict& verdict);
     void settle(const uint8_t* f, size_t n, const Verdict& verdict, uint32_t nowMs);
     void releaseHeld(uint32_t nowMs, bool all);
     bool start(std::string& err);

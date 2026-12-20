@@ -28,6 +28,8 @@ void PhysicalCheck::prune(uint32_t nowMs) {
     for (size_t i = 0; i < entries_.size(); i++) {
         if (!older(nowMs, entries_[i].ms, VERDICT_MS))
             entries_[kept++] = entries_[i];
+        else
+            count(entries_[i].verdict);  // no frame took it: its drop and panic still count
     }
     entries_.resize(kept);
 }
@@ -44,16 +46,22 @@ bool PhysicalCheck::take(uint32_t key, Verdict& verdict) {
     return false;
 }
 
-void PhysicalCheck::settle(const uint8_t* f, size_t n, const Verdict& verdict, uint32_t nowMs) {
+// Counts a judged frame; true when it is dropped. A verdict is counted once: when a frame takes
+// it (settle) or when it expires unclaimed (prune), never both, since take() removes it.
+bool PhysicalCheck::count(const Verdict& verdict) {
     counters_.frames++;
     if (verdict.wouldPanic)
         counters_.wouldPanic++;
-    if (verdict.drop == Drop::None) {
-        deliverFrame(emulator_, f, n, nowMs);
-        return;
-    }
+    if (verdict.drop == Drop::None)
+        return false;
     counters_.dropped++;
     counters_.drop[static_cast<size_t>(verdict.drop)]++;
+    return true;
+}
+
+void PhysicalCheck::settle(const uint8_t* f, size_t n, const Verdict& verdict, uint32_t nowMs) {
+    if (!count(verdict))
+        deliverFrame(emulator_, f, n, nowMs);
 }
 
 void PhysicalCheck::frame(const uint8_t* f, size_t n, uint32_t nowMs) {
@@ -87,9 +95,11 @@ void PhysicalCheck::releaseHeld(uint32_t nowMs, bool all) {
 }
 
 void PhysicalCheck::poll(uint32_t nowMs) {
-    if (!on_ || held_.empty())
+    if (!on_)
         return;
     prune(nowMs);
+    if (held_.empty())
+        return;
     releaseHeld(nowMs, false);
 }
 
