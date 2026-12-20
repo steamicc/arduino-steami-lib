@@ -31,9 +31,13 @@ struct FrameShape {
 
 // A shape is emitted once its end pulse, or 200 us of high line after its last byte, has been
 // seen. The state is carried across feed() calls, whatever the split of the runs.
+// Every run fed is finished (a run is emitted at the next level change), so an end pulse closes
+// its frame at its rising edge. `open` is the run still in progress on the line, if any
+// (RunExtractor::openRun): it lets the time bounds (200 us after the last byte, 1 ms after a
+// start pulse) and the bits of the last byte be judged before the next edge comes.
 class LineDecoder {
    public:
-    void feed(const Run* runs, size_t n, std::vector<FrameShape>& out);
+    void feed(const Run* runs, size_t n, std::vector<FrameShape>& out, const Run* open = nullptr);
     void reset();
 
    private:
@@ -45,14 +49,19 @@ class LineDecoder {
     enum class State : uint8_t { Idle, Frame };
 
     void append(const Run& run);
+    Item at(size_t k) const;  // buf_[k], or the open run at buf_.size()
     bool stepIdle();
     bool stepFrame(std::vector<FrameShape>& out);
     void emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick, std::vector<FrameShape>& out);
     void abandon();
     void goIdle(size_t at);
 
+    size_t total() const { return buf_.size() + (openTicks_ > 0 ? 1 : 0); }
+
     std::vector<Item> buf_;  // merged runs; the last one may still grow
     uint64_t clock_ = 0;     // absolute tick at the end of buf_
+    uint8_t openLevel_ = 0;  // the run in progress, from clock_ on, as of the last feed()
+    uint32_t openTicks_ = 0;
     State state_ = State::Idle;
     size_t ri_ = 0;          // Idle: next run to examine
     uint8_t prevLevel_ = 0;  // the run before buf_[ri_]

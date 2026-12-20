@@ -217,7 +217,7 @@ void PhysicalCheck::write(Json& out) {
     uint64_t lost = 0;
     if (on_) {
         uint64_t now = line_.lostSamples();
-        lost = now - lostBase_;
+        lost = now > lostBase_ ? now - lostBase_ : 0;  // the raw count may jitter down
         lostBase_ = now;
     }
     out.beginObject();

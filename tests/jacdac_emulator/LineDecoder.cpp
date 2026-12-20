@@ -12,6 +12,8 @@ constexpr uint32_t BYTE_BITS = 10;              // start, 8 data, stop
 void LineDecoder::reset() {
     buf_.clear();
     clock_ = 0;
+    openLevel_ = 0;
+    openTicks_ = 0;
     state_ = State::Idle;
     ri_ = 0;
     prevLevel_ = 0;
@@ -36,9 +38,19 @@ void LineDecoder::append(const Run& run) {
     clock_ += run.ticks;
 }
 
-void LineDecoder::feed(const Run* runs, size_t n, std::vector<FrameShape>& out) {
+LineDecoder::Item LineDecoder::at(size_t k) const {
+    return k < buf_.size() ? buf_[k] : Item{openLevel_, openTicks_, clock_};
+}
+
+void LineDecoder::feed(const Run* runs, size_t n, std::vector<FrameShape>& out, const Run* open) {
     for (size_t i = 0; i < n; ++i) {
         append(runs[i]);
+    }
+    // Same level as the last run (only when the caller split a run): it is one run.
+    openLevel_ = open ? open->level : 0;
+    openTicks_ = open ? open->ticks : 0;
+    if (openTicks_ > 0 && !buf_.empty() && buf_.back().level == openLevel_) {
+        openTicks_ = 0;  // cannot be told from the finished run growing: wait for it
     }
     for (bool progress = true; progress;) {
         progress = state_ == State::Idle ? stepIdle() : stepFrame(out);
@@ -53,7 +65,7 @@ void LineDecoder::feed(const Run* runs, size_t n, std::vector<FrameShape>& out) 
 
 // A start pulse is a low run longer than the minimum, after a high run of at least the idle time.
 bool LineDecoder::stepIdle() {
-    if (ri_ + 1 >= buf_.size()) {  // the run must be finished
+    if (ri_ >= buf_.size()) {
         return false;
     }
     const Item& it = buf_[ri_];
@@ -95,11 +107,12 @@ void LineDecoder::abandon() {
 void LineDecoder::emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick,
                        std::vector<FrameShape>& out) {
     const uint64_t frameStart = buf_[frameIdx_].start;
-    for (size_t k = frameIdx_; k < buf_.size() && buf_[k].start < endTick; ++k) {
-        const uint64_t from = std::max(buf_[k].start, frameStart);
-        const uint64_t to = std::min(buf_[k].start + buf_[k].ticks, endTick);
+    for (size_t k = frameIdx_; k < total() && at(k).start < endTick; ++k) {
+        const Item it = at(k);
+        const uint64_t from = std::max(it.start, frameStart);
+        const uint64_t to = std::min(it.start + it.ticks, endTick);
         if (to > from && shape_.runs.size() < SHAPE_RUNS_MAX) {
-            shape_.runs.push_back(Run{buf_[k].level, static_cast<uint32_t>(to - from)});
+            shape_.runs.push_back(Run{it.level, static_cast<uint32_t>(to - from)});
         }
     }
     haveLastEnd_ = true;
@@ -111,15 +124,15 @@ void LineDecoder::emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick,
 
 bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
     // The run holding the cursor.
-    while (cur_ < buf_.size() && buf_[cur_].start + buf_[cur_].ticks <= cursor_) {
+    while (cur_ < total() && at(cur_).start + at(cur_).ticks <= cursor_) {
         ++cur_;
     }
-    if (cur_ >= buf_.size()) {
+    if (cur_ >= total()) {
         return false;
     }
-    // The low run that comes next (its falling edge), once it is finished.
+    // The low run that comes next (its falling edge), which has to be in buf_ (finished).
     size_t li;
-    const Item& holder = buf_[cur_];
+    const Item holder = at(cur_);
     if (holder.level == 1) {
         const uint32_t bound = firstByte_ ? FIRST_EDGE_MAX_TICKS : END_SEARCH_TICKS;
         if (holder.start + holder.ticks - cursor_ >= bound) {  // no edge coming
@@ -131,12 +144,12 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
             }
             return true;
         }
-        if (cur_ + 2 >= buf_.size()) {
+        if (cur_ + 1 >= buf_.size()) {
             return false;
         }
         li = cur_ + 1;
     } else {
-        if (cur_ + 1 >= buf_.size()) {
+        if (cur_ >= buf_.size()) {  // the low run in progress: its length is not known yet
             return false;
         }
         li = cur_;
@@ -164,25 +177,25 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
 
     // A byte: each bit read at its middle.
     const uint64_t t = low.start;
-    const Item& last = buf_.back();
+    const uint64_t dataEnd = clock_ + openTicks_;
     const uint64_t stopMid = t + (BYTE_BITS - 1) * BIT_TICKS + BIT_TICKS / 2;
-    if (last.start + last.ticks <= stopMid) {
+    if (dataEnd <= stopMid) {
         return false;
     }
     uint8_t value = 0;
     size_t k = li;
     for (uint32_t bit = 1; bit < BYTE_BITS - 1; ++bit) {
         const uint64_t mid = t + bit * BIT_TICKS + BIT_TICKS / 2;
-        while (buf_[k].start + buf_[k].ticks <= mid) {
+        while (at(k).start + at(k).ticks <= mid) {
             ++k;
         }
-        value |= static_cast<uint8_t>(buf_[k].level << (bit - 1));
+        value |= static_cast<uint8_t>(at(k).level << (bit - 1));
     }
-    while (buf_[k].start + buf_[k].ticks <= stopMid) {
+    while (at(k).start + at(k).ticks <= stopMid) {
         ++k;
     }
-    const bool stopLow = buf_[k].level == 0;
-    if (stopLow && k + 1 >= buf_.size()) {  // the end pulse must be finished
+    const bool stopLow = at(k).level == 0;
+    if (stopLow && k >= buf_.size()) {  // the end pulse is still in progress
         return false;
     }
 

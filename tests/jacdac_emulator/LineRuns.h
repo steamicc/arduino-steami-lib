@@ -22,6 +22,16 @@ class RunExtractor {
     void feed(const uint8_t* samples, size_t n, std::vector<Run>& out);
     void reset();
 
+    // The run in progress (not emitted yet): false when there is none. Its start is the end of
+    // the last emitted run.
+    bool openRun(Run& run) const {
+        if (!open_) {
+            return false;
+        }
+        run = Run{level_, ticks_};
+        return true;
+    }
+
     // Same, calling emit(Run) for each finished run: no allocation, usable in an interrupt.
     template <typename Emit>
     void feedEach(const uint8_t* samples, size_t n, Emit emit) {

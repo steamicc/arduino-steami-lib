@@ -176,6 +176,61 @@ void test_shape_storage_is_capped() {  // 300 bytes: the shape keeps 256 bytes, 
     TEST_ASSERT_TRUE(s[0].runs.size() <= SHAPE_RUNS_MAX);
 }
 
+// The runs of a frame as the extractor emits them live: the end pulse's low run is the last one
+// (the run after it is still open).
+static std::vector<Run> withoutTrailingIdle(std::vector<Run> runs) {
+    while (!runs.empty() && runs.back().level == 1) {
+        runs.pop_back();
+    }
+    return runs;
+}
+
+void test_end_pulse_closes_the_frame_at_its_rising_edge() {
+    auto runs = withoutTrailingIdle(synthFrame(getFrame16(), LineTiming{}));
+    TEST_ASSERT_EQUAL(0, runs.back().level);
+    auto s = decodeAll(runs);
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    assertBytes(getFrame16(), s[0]);
+}
+
+void test_open_idle_run_closes_a_frame_without_end_pulse() {
+    LineTiming t;
+    t.endPulse = -1;
+    auto runs = withoutTrailingIdle(synthFrame(getFrame16(), t));
+    LineDecoder dec;
+    std::vector<FrameShape> out;
+    dec.feed(runs.data(), runs.size(), out);  // the last bits of the last byte are in the open run
+    Run open{1, 100};
+    dec.feed(nullptr, 0, out, &open);
+    TEST_ASSERT_EQUAL(0, out.size());  // 25 us of idle: not yet
+    open.ticks = END_SEARCH_TICKS + 4;
+    dec.feed(nullptr, 0, out, &open);
+    TEST_ASSERT_EQUAL(1, out.size());
+    TEST_ASSERT_FALSE(out[0].hasEnd);
+    assertBytes(getFrame16(), out[0]);
+}
+
+void test_open_run_gives_the_last_byte_its_stop_bit() {  // a last byte ending low then high
+    Bytes frame = {0x00};  // data bits all low, stop bit high: the stop bit is in the open run
+    LineTiming t;
+    t.endPulse = -1;
+    auto runs = synthFrame(frame, t);
+    while (runs.back().level == 1) {
+        runs.pop_back();  // the stop bit and the idle after it
+    }
+    LineDecoder dec;
+    std::vector<FrameShape> out;
+    dec.feed(runs.data(), runs.size(), out);
+    Run open{1, 30};
+    dec.feed(nullptr, 0, out, &open);
+    open.ticks = END_SEARCH_TICKS + 40;
+    dec.feed(nullptr, 0, out, &open);
+    TEST_ASSERT_EQUAL(1, out.size());
+    assertBytes(frame, out[0]);
+}
+
 void test_resync_after_noise() {  // 2 us low glitches, then a frame: the frame is measured
     std::vector<Run> runs = {{1, 400}, {0, 8}, {1, 200}, {0, 8}, {1, 30}, {0, 8}};
     std::vector<Run> frame = synthFrame(getFrame16(), LineTiming{});
@@ -302,17 +357,8 @@ static void checkEverySplit(const std::vector<Run>& runs) {
         std::vector<Run> a(runs.begin(), runs.begin() + k), b(runs.begin() + k, runs.end());
         assertSameAll(whole, decodeSplit(a, b));
     }
-    for (size_t k = 0; k < runs.size(); ++k) {  // inside a run, by halving it
-        if (runs[k].ticks < 2) {
-            continue;
-        }
-        const uint32_t half = runs[k].ticks / 2;
-        std::vector<Run> a(runs.begin(), runs.begin() + k);
-        a.push_back(Run{runs[k].level, half});
-        std::vector<Run> b = {Run{runs[k].level, runs[k].ticks - half}};
-        b.insert(b.end(), runs.begin() + k + 1, runs.end());
-        assertSameAll(whole, decodeSplit(a, b));
-    }
+    // No split inside a run: every run fed is finished (the extractor emits a run at its level
+    // change), so a run is never fed in two pieces.
     // One run at a time.
     LineDecoder dec;
     std::vector<FrameShape> out;
@@ -350,6 +396,9 @@ int main(int, char**) {
     RUN_TEST(test_frame_gap_between_two_frames);
     RUN_TEST(test_long_frame);
     RUN_TEST(test_shape_storage_is_capped);
+    RUN_TEST(test_end_pulse_closes_the_frame_at_its_rising_edge);
+    RUN_TEST(test_open_idle_run_closes_a_frame_without_end_pulse);
+    RUN_TEST(test_open_run_gives_the_last_byte_its_stop_bit);
     RUN_TEST(test_resync_after_noise);
     RUN_TEST(test_pulse_without_idle_is_not_a_start);
     RUN_TEST(test_late_data_start);

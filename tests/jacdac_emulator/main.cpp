@@ -64,7 +64,10 @@ void measureLine() {
     runs.clear();
     shapes.clear();
     line.sampler.drain(extractor, runs);
-    decoder.feed(runs.data(), runs.size(), shapes);
+    // The run in progress tells the decoder how long the line has been quiet since the last edge.
+    Run open;
+    const bool hasOpen = extractor.openRun(open);
+    decoder.feed(runs.data(), runs.size(), shapes, hasOpen ? &open : nullptr);
     physical.shapes(shapes, millis());
 }
 

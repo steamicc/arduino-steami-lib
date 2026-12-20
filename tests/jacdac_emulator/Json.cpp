@@ -88,11 +88,25 @@ Json& Json::centi(int64_t hundredths) {
     const bool negative = hundredths < 0;
     const uint64_t magnitude =
         negative ? 0 - static_cast<uint64_t>(hundredths) : static_cast<uint64_t>(hundredths);
-    char buf[32];
-    snprintf(buf, sizeof buf, "%s%llu.%02u", negative ? "-" : "",
-             static_cast<unsigned long long>(magnitude / 100),
-             static_cast<unsigned>(magnitude % 100));
-    out_ += buf;
+    // No 64-bit printf: newlib-nano of the board does not support %llu. The integer part is
+    // written digit by digit.
+    char digits[24];
+    size_t count = 0;
+    uint64_t whole = magnitude / 100;
+    do {
+        digits[count++] = static_cast<char>('0' + whole % 10);
+        whole /= 10;
+    } while (whole > 0);
+    if (negative) {
+        out_ += '-';
+    }
+    while (count > 0) {
+        out_ += digits[--count];
+    }
+    const unsigned frac = static_cast<unsigned>(magnitude % 100);
+    out_ += '.';
+    out_ += static_cast<char>('0' + frac / 10);
+    out_ += static_cast<char>('0' + frac % 10);
     return *this;
 }
 

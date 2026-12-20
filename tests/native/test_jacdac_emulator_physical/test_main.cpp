@@ -393,6 +393,27 @@ void test_old_verdicts_are_forgotten() {
     TEST_ASSERT_EQUAL(1, numberOf(rig.physical(), "unmeasured"));
 }
 
+void test_lost_samples_never_underflow() {  // the count goes 5, then 4: 0, not a huge number
+    Rig rig;
+    rig.line.lost = 5;
+    rig.emu.execute("physical on", 0);
+    rig.line.lost = 4;
+    TEST_ASSERT_EQUAL(0, numberOf(rig.physical(), "lost_samples"));
+    rig.line.lost = 6;
+    TEST_ASSERT_EQUAL(2, numberOf(rig.physical(), "lost_samples"));
+}
+
+void test_json_centi_large_and_negative() {
+    Json json;
+    json.beginArray()
+        .centi(1025)
+        .centi(0)
+        .centi(1234567890123LL)
+        .centi(-1234567890123LL)
+        .endArray();
+    TEST_ASSERT_EQUAL_STRING("[10.25, 0.00, 12345678901.23, -12345678901.23]", json.text().c_str());
+}
+
 void test_json_centi_and_null() {
     Json json;
     json.beginArray().centi(2425).centi(1000).centi(5).centi(0).centi(-25).null().endArray();
@@ -422,5 +443,7 @@ int main() {
     RUN_TEST(test_on_twice_keeps_one_start);
     RUN_TEST(test_old_verdicts_are_forgotten);
     RUN_TEST(test_json_centi_and_null);
+    RUN_TEST(test_json_centi_large_and_negative);
+    RUN_TEST(test_lost_samples_never_underflow);
     return UNITY_END();
 }
