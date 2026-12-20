@@ -132,6 +132,10 @@ void SteamiWsenPads::triggerOneShot() {
     // power-down first. Non-blocking: callers that need to wait for the
     // result poll dataReady() (or use readOneShot()).
     powerOff();
+    // Read the outputs to clear P_DA and T_DA, as the WSEN-HIDS driver does
+    // (to confirm on this chip): a sample left unread must not be taken for
+    // the new one.
+    (void)readSensorData();
     updateReg(REG_CTRL_2, CTRL2_ONE_SHOT, CTRL2_ONE_SHOT);
 }
 

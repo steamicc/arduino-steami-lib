@@ -37,6 +37,8 @@ class SteamiWsenPads {
 
     // --- Modes ---
     void setContinuous(uint8_t odr);
+    // Non-blocking: poll dataReady() before reading. A sample left unread
+    // before the call is dropped.
     void triggerOneShot();
     ReadResult readOneShot();
 

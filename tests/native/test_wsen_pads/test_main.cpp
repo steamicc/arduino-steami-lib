@@ -2,6 +2,8 @@
 
 #include <unity.h>
 
+#include <vector>
+
 #include "SteamiWsenPads.h"
 #include "SteamiWsenPads_const.h"
 #include "Wire.h"
@@ -232,6 +234,161 @@ void test_reboot_writes_ctrl2_boot(void) {
     TEST_ASSERT_TRUE(sawBootSet);
 }
 
+// --- One-shot with a sample left unread (#571) ---
+
+// Register model of the chip. The register map of the Wire mock cannot show a
+// sample left unread: here P_DA and T_DA stay set until the outputs are read
+// (to confirm on the chip), and a conversion ends some time after ONE_SHOT.
+class FakePads : public I2CDevice {
+   public:
+    static constexpr uint32_t CONVERSION_MS = 5;
+    static constexpr float OLD_HPA = 900.0f;
+    static constexpr float OLD_C = 10.0f;
+    static constexpr float NEW_HPA = 1013.25f;
+    static constexpr float NEW_C = 25.0f;
+
+    bool converts = true;  // false: a one-shot never ends
+
+    FakePads() { regs_[REG_DEVICE_ID] = WSEN_PADS_DEVICE_ID; }
+
+    uint8_t reg(uint8_t address) const { return regs_[address]; }
+
+    // End of a conversion: new outputs, ready bits set.
+    void store(float pressureHpa, float tempC) {
+        const int32_t p = static_cast<int32_t>(lroundf(pressureHpa * 4096.0f));
+        const int32_t t = static_cast<int32_t>(lroundf(tempC * 100.0f));
+        regs_[REG_DATA_P_XL] = p & 0xFF;
+        regs_[REG_DATA_P_L] = (p >> 8) & 0xFF;
+        regs_[REG_DATA_P_H] = (p >> 16) & 0xFF;
+        regs_[REG_DATA_T_L] = t & 0xFF;
+        regs_[REG_DATA_T_H] = (t >> 8) & 0xFF;
+        regs_[REG_STATUS] = STATUS_P_DA | STATUS_T_DA;
+    }
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        if (frame.empty()) {
+            return 0;
+        }
+        pointer_ = frame[0];
+        for (size_t i = 1; i < frame.size(); ++i) {
+            uint8_t value = frame[i];
+            if (pointer_ == REG_CTRL_2 && (value & CTRL2_ONE_SHOT)) {
+                // Only effective in power-down; the bit clears itself.
+                if ((regs_[REG_CTRL_1] & CTRL1_ODR_MASK) == 0) {
+                    converting_ = true;
+                    start_ = millis();
+                }
+                value &= static_cast<uint8_t>(~CTRL2_ONE_SHOT);
+            }
+            regs_[pointer_++] = value;
+        }
+        return 0;
+    }
+
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        if (converting_ && converts && millis() - start_ >= CONVERSION_MS) {
+            converting_ = false;
+            store(NEW_HPA, NEW_C);
+        }
+        std::vector<uint8_t> data;
+        for (size_t i = 0; i < quantity; ++i) {
+            data.push_back(regs_[pointer_]);
+            // Reading the last byte of an output clears its ready bit.
+            if (pointer_ == REG_DATA_P_H) {
+                regs_[REG_STATUS] &= static_cast<uint8_t>(~STATUS_P_DA);
+            } else if (pointer_ == REG_DATA_T_H) {
+                regs_[REG_STATUS] &= static_cast<uint8_t>(~STATUS_T_DA);
+            }
+            ++pointer_;
+        }
+        return data;
+    }
+
+   private:
+    uint8_t regs_[256] = {};
+    uint8_t pointer_ = 0;
+    bool converting_ = false;
+    uint32_t start_ = 0;
+};
+
+// Sensor in power-down, with a sample left unread.
+static void beginWithUnreadSample(FakePads& chip) {
+    Wire.attachDevice(ADDR, &chip);
+    TEST_ASSERT_TRUE(sensor.begin());
+    chip.store(FakePads::OLD_HPA, FakePads::OLD_C);
+}
+
+static void assertNewSample(const SteamiWsenPads::ReadResult& r) {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, FakePads::NEW_HPA, r.pressure);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, FakePads::NEW_C, r.temperature);
+}
+
+void test_read_one_shot_drops_an_unread_sample(void) {
+    FakePads chip;
+    beginWithUnreadSample(chip);
+    assertNewSample(sensor.readOneShot());
+}
+
+void test_read_one_shot_drops_the_last_continuous_sample(void) {
+    FakePads chip;
+    Wire.attachDevice(ADDR, &chip);
+    TEST_ASSERT_TRUE(sensor.begin());
+    sensor.setContinuous(ODR_10_HZ);
+    chip.store(FakePads::OLD_HPA, FakePads::OLD_C);
+    assertNewSample(sensor.readOneShot());
+    TEST_ASSERT_EQUAL(0, chip.reg(REG_CTRL_1) & CTRL1_ODR_MASK);
+}
+
+void test_read_drops_an_unread_sample_when_powered_down(void) {
+    FakePads chip;
+    beginWithUnreadSample(chip);
+    assertNewSample(sensor.read());
+}
+
+// pressureRaw() and temperatureRaw() are private: seen through their callers.
+void test_pressure_drops_an_unread_sample_when_powered_down(void) {
+    FakePads chip;
+    beginWithUnreadSample(chip);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, FakePads::NEW_HPA, sensor.pressureHpa());
+}
+
+void test_temperature_drops_an_unread_sample_when_powered_down(void) {
+    FakePads chip;
+    beginWithUnreadSample(chip);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, FakePads::NEW_C, sensor.temperature());
+}
+
+void test_one_shot_reads_time_out_despite_an_unread_sample(void) {
+    FakePads chip;
+    chip.converts = false;
+    beginWithUnreadSample(chip);
+    SteamiWsenPads::ReadResult r = sensor.readOneShot();
+    TEST_ASSERT_TRUE(isnan(r.pressure));
+    TEST_ASSERT_TRUE(isnan(r.temperature));
+
+    chip.store(FakePads::OLD_HPA, FakePads::OLD_C);
+    r = sensor.read();
+    TEST_ASSERT_TRUE(isnan(r.pressure));
+    TEST_ASSERT_TRUE(isnan(r.temperature));
+
+    chip.store(FakePads::OLD_HPA, FakePads::OLD_C);
+    TEST_ASSERT_TRUE(isnan(sensor.pressureHpa()));
+
+    chip.store(FakePads::OLD_HPA, FakePads::OLD_C);
+    TEST_ASSERT_TRUE(isnan(sensor.temperature()));
+}
+
+void test_trigger_one_shot_is_not_ready_before_the_conversion_ends(void) {
+    FakePads chip;
+    beginWithUnreadSample(chip);
+    const uint32_t start = millis();
+    sensor.triggerOneShot();
+    TEST_ASSERT_EQUAL_UINT32(start, millis());  // non-blocking
+    TEST_ASSERT_FALSE(sensor.dataReady());
+    delay(FakePads::CONVERSION_MS);
+    TEST_ASSERT_TRUE(sensor.dataReady());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -256,5 +413,12 @@ int main(void) {
     RUN_TEST(test_calibrate_temperature_replaces_offset);
     RUN_TEST(test_read_applies_the_same_calibration);
     RUN_TEST(test_reboot_writes_ctrl2_boot);
+    RUN_TEST(test_read_one_shot_drops_an_unread_sample);
+    RUN_TEST(test_read_one_shot_drops_the_last_continuous_sample);
+    RUN_TEST(test_read_drops_an_unread_sample_when_powered_down);
+    RUN_TEST(test_pressure_drops_an_unread_sample_when_powered_down);
+    RUN_TEST(test_temperature_drops_an_unread_sample_when_powered_down);
+    RUN_TEST(test_one_shot_reads_time_out_despite_an_unread_sample);
+    RUN_TEST(test_trigger_one_shot_is_not_ready_before_the_conversion_ends);
     return UNITY_END();
 }
