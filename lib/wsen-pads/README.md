@@ -116,7 +116,7 @@ check with `isnan()`.
 | Method | Description |
 |--------|-------------|
 | `void setContinuous(uint8_t odr)` | Continuous mode. Pass one of the `ODR_*` constants (1 / 10 / 25 / 50 / 75 / 100 / 200 Hz). |
-| `void triggerOneShot()` | Non-blocking: power-down + arm `CTRL2.ONE_SHOT`. Pair with `dataReady()` polling, or just call `readOneShot()`. |
+| `void triggerOneShot()` | Non-blocking: power-down + arm `CTRL2.ONE_SHOT`. A sample left unread before the call is dropped. Pair with `dataReady()` polling, or just call `readOneShot()`. |
 | `ReadResult readOneShot()` | Trigger + wait for `dataReady` + read + return. Returns `{NaN, NaN}` on timeout. |
 
 ### Calibration
