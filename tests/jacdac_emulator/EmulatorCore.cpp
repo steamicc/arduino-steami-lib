@@ -36,14 +36,15 @@ std::vector<std::string> LineReader::feed(const char* data, size_t n) {
 }
 
 const Emulator::Command Emulator::COMMANDS[] = {
-    {"hello", &Emulator::cmdHello},   {"reset", &Emulator::cmdReset},
-    {"plug", &Emulator::cmdPlug},     {"unplug", &Emulator::cmdUnplug},
-    {"replug", &Emulator::cmdReplug}, {"state", &Emulator::cmdState},
-    {"stats", &Emulator::cmdStats},   {"restart", &Emulator::cmdRestart},
-    {"press", &Emulator::cmdPress},   {"release", &Emulator::cmdRelease},
-    {"click", &Emulator::cmdClick},   {"turn", &Emulator::cmdTurn},
-    {"level", &Emulator::cmdLevel},   {"magnet", &Emulator::cmdMagnet},
-    {"mute", &Emulator::cmdMute},     {"after", &Emulator::cmdAfter},
+    {"hello", &Emulator::cmdHello},       {"reset", &Emulator::cmdReset},
+    {"plug", &Emulator::cmdPlug},         {"unplug", &Emulator::cmdUnplug},
+    {"replug", &Emulator::cmdReplug},     {"state", &Emulator::cmdState},
+    {"stats", &Emulator::cmdStats},       {"restart", &Emulator::cmdRestart},
+    {"press", &Emulator::cmdPress},       {"release", &Emulator::cmdRelease},
+    {"click", &Emulator::cmdClick},       {"turn", &Emulator::cmdTurn},
+    {"level", &Emulator::cmdLevel},       {"magnet", &Emulator::cmdMagnet},
+    {"mute", &Emulator::cmdMute},         {"after", &Emulator::cmdAfter},
+    {"physical", &Emulator::cmdPhysical},
 };
 
 Emulator::Emulator(const char* impl) : impl_(impl) {}
@@ -327,11 +328,16 @@ void Emulator::trim(Slot& slot) {
 // Commands
 
 bool Emulator::cmdHello(const Words&, uint32_t, Json& out, std::string&) {
-    out.beginObject().key("protocol").integer(1).key("impl").str(impl_).endObject();
+    out.beginObject().key("protocol").integer(1).key("impl").str(impl_);
+    if (physical_ != nullptr)
+        out.key("physical").boolean(true);
+    out.endObject();
     return true;
 }
 
-bool Emulator::cmdReset(const Words&, uint32_t, Json& out, std::string&) {
+bool Emulator::cmdReset(const Words&, uint32_t nowMs, Json& out, std::string&) {
+    if (physical_ != nullptr)
+        physical_->reset(nowMs);
     slots.clear();
     order_.clear();
     answers_.clear();
@@ -341,6 +347,14 @@ bool Emulator::cmdReset(const Words&, uint32_t, Json& out, std::string&) {
     resets_++;
     out.beginObject().endObject();
     return true;
+}
+
+bool Emulator::cmdPhysical(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (physical_ == nullptr) {
+        err = "unknown command physical";
+        return false;
+    }
+    return physical_->command(args, out, err);
 }
 
 bool Emulator::cmdPlug(const Words& args, uint32_t nowMs, Json& out, std::string& err) {

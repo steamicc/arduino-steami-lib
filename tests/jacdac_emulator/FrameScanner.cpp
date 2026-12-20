@@ -2,7 +2,36 @@
 
 #include "FrameScanner.h"
 
+void deliverFrame(Emulator& emulator, const uint8_t* f, size_t n, uint32_t nowMs) {
+    std::vector<JacdacPacket> packets;
+    JacdacPacket packet;
+    size_t pos = JACDAC_HEADER_SIZE;
+    while (jacdacNextPacket(f, 0, n, pos, packet))
+        packets.push_back(packet);
+    emulator.receive(f[3], f + 4, packets, static_cast<uint16_t>(f[0] | f[1] << 8), nowMs);
+}
+
+namespace {
+// Straight to the emulator, as the scanner did before the physical check.
+class DirectSink : public FrameSink {
+   public:
+    explicit DirectSink(Emulator& e) : emulator_(e) {}
+    void frame(const uint8_t* f, size_t n, uint32_t nowMs) override {
+        deliverFrame(emulator_, f, n, nowMs);
+    }
+    void badCrc() override { emulator_.badCrc(); }
+
+   private:
+    Emulator& emulator_;
+};
+}  // namespace
+
 void FrameScanner::feed(const uint8_t* data, size_t n, Emulator& emulator, uint32_t nowMs) {
+    DirectSink sink(emulator);
+    feed(data, n, sink, nowMs);
+}
+
+void FrameScanner::feed(const uint8_t* data, size_t n, FrameSink& sink, uint32_t nowMs) {
     buf_.insert(buf_.end(), data, data + n);
     const uint8_t* buf = buf_.data();
     const size_t total = buf_.size();
@@ -27,16 +56,10 @@ void FrameScanner::feed(const uint8_t* data, size_t n, Emulator& emulator, uint3
             continue;
         }
         if (dirty) {  // one run of skipped bytes, one count
-            emulator.badCrc();
+            sink.badCrc();
             dirty = false;
         }
-        std::vector<JacdacPacket> packets;
-        JacdacPacket packet;
-        size_t pos = i + JACDAC_HEADER_SIZE;
-        while (jacdacNextPacket(buf, i, static_cast<size_t>(end), pos, packet))
-            packets.push_back(packet);
-        emulator.receive(buf[i + 3], buf + i + 4, packets,
-                         static_cast<uint16_t>(buf[i] | buf[i + 1] << 8), nowMs);
+        sink.frame(buf + i, static_cast<size_t>(end) - i, nowMs);
         i = static_cast<size_t>(end);
         havePending = false;  // a whole frame after it: that start was noise
     }

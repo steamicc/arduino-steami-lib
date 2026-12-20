@@ -61,6 +61,15 @@ struct DuePacket {
     Bytes payload;
 };
 
+// What the emulator needs of the physical check (PhysicalCheck.h): the core links without it, so
+// that a core with no check attached answers `physical` like an unknown command.
+class PhysicalHook {
+   public:
+    virtual ~PhysicalHook() = default;
+    virtual bool command(const std::vector<std::string>& args, Json& out, std::string& err) = 0;
+    virtual void reset(uint32_t nowMs) = 0;
+};
+
 class Emulator {
    public:
     explicit Emulator(const char* impl = "arduino");
@@ -74,6 +83,9 @@ class Emulator {
     const std::vector<DuePacket>& due(uint32_t nowMs);
     size_t delayedCount() const { return delayed_.size(); }
     void badCrc(uint32_t n = 1) { badCrcs_ += n; }
+    // With a check attached, `hello` has the capability, `physical` is its command and `reset`
+    // turns it off. Not owned.
+    void attachPhysical(PhysicalHook* p) { physical_ = p; }
 
     // Sorted by id, where the Python emulator keeps insertion order. No visible effect: an
     // answer comes only from the addressed slot and the library sorts devices by id (R5).
@@ -105,6 +117,7 @@ class Emulator {
     bool cmdLevel(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMute(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdPhysical(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdAfter(const Words& args, uint32_t nowMs, Json& out, std::string& err);
 
     // Helpers; false with `err` set on a refusal.
@@ -135,6 +148,7 @@ class Emulator {
     };
 
     std::string impl_;
+    PhysicalHook* physical_ = nullptr;
     std::map<std::string, int> order_;  // kind -> modules plugged since the last reset
     std::vector<DuePacket> answers_, out_;
     std::vector<Event> events_;

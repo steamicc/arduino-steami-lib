@@ -45,6 +45,40 @@ Ctrl-C is ignored by the emulator: after a run the modules stay plugged and keep
 the next `reset` command or a reflash. A large `state` answer blocks the loop while it prints
 (same as the MicroPython emulator).
 
+## Physical layer check
+
+`physical on` samples the Jacdac line (PB7) at 4 MHz by DMA and measures every frame the board
+under test sends: start pulse, start gap, byte gaps, end gap, end pulse and the gap since the
+previous frame. A frame is then accepted or dropped by a model of the receiver of a real module
+(USART ready `rx_ready` after the start pulse, a falling edge within `panic_window` after a framing
+error would make the module panic), so a frame a real module would not receive never reaches the
+emulated modules. `would_panic` only counts the frames that would make a real module panic: the
+emulator does not restart its modules. With the check off (the default) the sampler is not
+started and frames go straight to the emulator. `reset` turns the check off.
+
+```text
+physical                  answer the counters and the last measures, and clear the counters
+physical on | off
+physical rx_ready <us>    default 10, from 0 to 200
+physical panic_window <us>  default 1, from 0 to 20
+```
+
+The `physical` answer holds `on`, the two settings (`rx_ready_us`, `panic_window_us`), `frames`,
+`unmeasured` (frames delivered without a verdict), `lost_samples` (timer requests the DMA did not
+serve: it should stay 0), `dropped` with its causes in `drop`, `would_panic`, the counters
+`out_of_spec` per measure, and `last` with the measures of the last command frame in
+microseconds. Reading it clears the counters, not the settings nor `last`.
+
+The `out_of_spec` counters are measures against the windows of the specification, not verdicts on
+a module: the KittenBot modules themselves sit outside the start-data window (their gap is 46 us,
+the specification says 60 to 89 us), see
+https://github.com/steamicc/micropython-steami-lib/issues/784.
+
+The emulator board runs at 64 MHz (its own `SystemClock_Config()`, the clock of
+https://github.com/stm32duino/Arduino_Core_STM32/pull/3126): the 4 MHz sampler loses 0.5 to 1 %
+of its samples at 32 MHz.
+The library is unchanged.
+
 ## Limit
 
 The emulator follows the Jacdac specification, not the firmware of the KittenBot modules (their
