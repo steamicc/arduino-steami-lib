@@ -85,6 +85,12 @@ void test_784_frames_accepted_by_default() {
     }
 }
 
+// Times in us after the end of the start pulse. Gap 24: byte 0 (0x72) spans 24-34, byte 1 (0x6c)
+// 34-44, byte 2 (0x04) 44-54. Te = 30 is inside byte 0, whose first fall after 30 is bit 7 at 32.
+// The USART starts there and reads 0xb1 (stop bit at 41.5 is high: a good byte). The next fall is
+// byte 1's bit 7 at 42: it reads 0x11, and its stop bit at 51.5 is byte 2's bit 7 (low), a
+// framing error. Two bytes with byte 2 of the frame (the size) at 0: Short. Byte 3 falls at 54,
+// outside the 1 us window: no panic.
 void test_short_gap_dropped_when_not_ready() {
     LineTiming after;
     after.startPulse = 10;
@@ -93,8 +99,7 @@ void test_short_gap_dropped_when_not_ready() {
     after.endPulse = 25;
     ReceiverSettings s;
     s.rxReadyUs = 30;
-    Verdict v = judgeFrame(shapeOf(getFrame16(), after), s);
-    TEST_ASSERT_NOT_EQUAL(static_cast<int>(Drop::None), static_cast<int>(v.drop));
+    assertVerdict(Drop::Short, false, judgeFrame(shapeOf(getFrame16(), after), s));
 }
 
 void test_no_end_pulse_times_out() {
@@ -113,6 +118,20 @@ void test_long_start_pulse_times_out() {
     LineTiming t;
     t.startPulse = 1100;
     assertVerdict(Drop::Timeout, false, judgeFrame(shapeOf(getFrame16(), t), {}));
+}
+
+// rx_timeout() runs between target_disable_irq() and target_enable_irq() (jd_physical.c): the
+// "receiving" flag is cleared before any EXTI can run, so an edge latched meanwhile starts a new
+// reception instead of panicking. A timeout never panics, even with bytes still on the line.
+void test_timeout_with_edge_in_window_does_not_panic() {
+    // Te = 10 us, so the timer fires 260 us after the pulse, inside byte 0 (255-265 us): no byte
+    // has landed yet. Byte 0 (0x72) falls again at 262 us, within the 20 us window.
+    LineTiming t;
+    t.startGap = 255;
+    FrameShape shape = shapeOf(getFrame16(), t);
+    ReceiverSettings s;
+    s.panicWindowUs = 20;
+    assertVerdict(Drop::Timeout, false, judgeFrame(shape, s));
 }
 
 void test_bad_crc_dropped() {
@@ -174,6 +193,7 @@ int main() {
     RUN_TEST(test_no_end_pulse_times_out);
     RUN_TEST(test_late_data_times_out);
     RUN_TEST(test_long_start_pulse_times_out);
+    RUN_TEST(test_timeout_with_edge_in_window_does_not_panic);
     RUN_TEST(test_bad_crc_dropped);
     RUN_TEST(test_truncated_frame_is_short);
     RUN_TEST(test_zero_size_is_short);

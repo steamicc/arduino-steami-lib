@@ -124,6 +124,8 @@ Drop checkFrame(const Reception& rx) {
 }  // namespace
 
 Verdict judgeFrame(const FrameShape& shape, const ReceiverSettings& s) {
+    // A timeout never panics: rx_timeout() runs with interrupts disabled, so the "receiving"
+    // flag is cleared before any EXTI can run; a latched edge then starts a new reception.
     const Verdict timeout{Drop::Timeout, false};
     if (shape.runs.empty() || shape.runs[0].ticks > START_PULSE_MAX_TICKS) {
         return timeout;
