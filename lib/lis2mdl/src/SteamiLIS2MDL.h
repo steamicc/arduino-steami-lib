@@ -50,15 +50,19 @@ class SteamiLIS2MDL {
     float yScale = 1.0f;
     float zScale = 1.0f;
 
-    SteamiLIS2MDL(TwoWire& wire = Wire, uint8_t address = LIS2MDL_I2C_ADDR, uint8_t odrHz = 10,
+    SteamiLIS2MDL(TwoWire& wire = Wire, uint8_t address = LIS2MDL_I2C_ADDR, int odrHz = 10,
                   bool tempComp = true, bool lowPower = false, bool drdyEnable = false);
 
+    // Returns false, before any register is written, if the sensor is not detected or if the
+    // odrHz of the constructor is not 10, 20, 50 or 100.
     bool begin();
-    // "continuous", "single" or "idle" ("powerdown" is a synonym of "idle"); any other string
-    // selects continuous mode.
-    void setMode(const char* mode);
-    void setOdr(int hz);
-    void setContinuous(uint8_t hz = 10);
+    // setMode(), setOdr(), setContinuous() and powerOn() write nothing and return false for a
+    // value they do not know. true does not tell that the I2C write succeeded.
+    // "continuous", "single" or "idle" ("powerdown" is a synonym of "idle").
+    bool setMode(const char* mode);
+    // 10, 20, 50 or 100 Hz.
+    bool setOdr(int hz);
+    bool setContinuous(int hz = 10);
     void triggerOneShot();
     MagneticField readOneShot();
     void setLowPower(bool enabled);
@@ -134,7 +138,8 @@ class SteamiLIS2MDL {
     const char* directionLabel(float angle = -1.0f);
     const char* getMode();
     void powerOff();
-    void powerOn(const char* mode = "continuous");
+    // "continuous" or "single".
+    bool powerOn(const char* mode = "continuous");
     void softReset(uint16_t waitMs = 10);
     void reboot(uint16_t waitMs = 10);
     bool isIdle();
@@ -142,7 +147,7 @@ class SteamiLIS2MDL {
    private:
     TwoWire* _wire;
     uint8_t _address;
-    uint8_t _odrHz;
+    uint8_t _odrHz;  // 0 when the rate given to the constructor does not fit; begin() rejects it
     bool _tempComp;
     bool _lowPower;
     bool _drdyEnable;

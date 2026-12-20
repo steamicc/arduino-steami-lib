@@ -15,11 +15,11 @@
 #define degrees(rad) ((rad) * 180.0f / M_PI)
 #endif
 
-SteamiLIS2MDL::SteamiLIS2MDL(TwoWire& wire, uint8_t address, uint8_t odrHz, bool tempComp,
+SteamiLIS2MDL::SteamiLIS2MDL(TwoWire& wire, uint8_t address, int odrHz, bool tempComp,
                              bool lowPower, bool drdyEnable)
     : _wire(&wire),
       _address(address),
-      _odrHz(odrHz),
+      _odrHz(odrHz >= 0 && odrHz <= UINT8_MAX ? static_cast<uint8_t>(odrHz) : 0),
       _tempComp(tempComp),
       _lowPower(lowPower),
       _drdyEnable(drdyEnable) {}
@@ -29,11 +29,11 @@ bool SteamiLIS2MDL::begin() {
         return false;
     }
 
-    writeReg(LIS2MDL_CFG_REG_A, 0x20);
-    delay(10);
-
     uint8_t odrBits;
     switch (_odrHz) {
+        case 10:
+            odrBits = 0b00;
+            break;
         case 20:
             odrBits = 0b01;
             break;
@@ -44,9 +44,11 @@ bool SteamiLIS2MDL::begin() {
             odrBits = 0b11;
             break;
         default:
-            odrBits = 0b00;
-            break;
+            return false;
     }
+
+    writeReg(LIS2MDL_CFG_REG_A, 0x20);
+    delay(10);
 
     uint8_t comp = _tempComp ? 1 : 0;
     uint8_t lp = _lowPower ? 1 : 0;
@@ -65,22 +67,30 @@ bool SteamiLIS2MDL::begin() {
 // -------------------- SET functions --------------------
 //--------------------------------------------------------
 
-void SteamiLIS2MDL::setMode(const char* mode) {
+bool SteamiLIS2MDL::setMode(const char* mode) {
     // "idle" is the name getMode() returns and MicroPython set_mode() takes; "powerdown" is
     // its former Arduino spelling, kept as a synonym.
-    uint8_t md = 0b00;
-    if (strcmp(mode, "single") == 0) {
+    if (mode == nullptr) {
+        return false;
+    }
+    uint8_t md;
+    if (strcmp(mode, "continuous") == 0) {
+        md = 0b00;
+    } else if (strcmp(mode, "single") == 0) {
         md = 0b01;
     } else if (strcmp(mode, "idle") == 0 || strcmp(mode, "powerdown") == 0) {
         md = 0b11;
+    } else {
+        return false;
     }
 
     uint8_t reg = readReg(LIS2MDL_CFG_REG_A);
     reg = (reg & ~0b11) | md;
     writeReg(LIS2MDL_CFG_REG_A, reg);
+    return true;
 }
 
-void SteamiLIS2MDL::setOdr(int hz) {
+bool SteamiLIS2MDL::setOdr(int hz) {
     uint8_t odrBits;
     switch (hz) {
         case 10:
@@ -96,18 +106,17 @@ void SteamiLIS2MDL::setOdr(int hz) {
             odrBits = 0b11;
             break;
         default:
-            odrBits = 0b00;
-            break;
+            return false;
     }
 
     uint8_t reg = readReg(LIS2MDL_CFG_REG_A);
     reg = (reg & ~(0b11 << 2)) | (odrBits << 2);
     writeReg(LIS2MDL_CFG_REG_A, reg);
+    return true;
 }
 
-void SteamiLIS2MDL::setContinuous(uint8_t hz) {
-    setOdr(hz);
-    setMode("continuous");
+bool SteamiLIS2MDL::setContinuous(int hz) {
+    return setOdr(hz) && setMode("continuous");
 }
 
 void SteamiLIS2MDL::triggerOneShot() {
@@ -814,17 +823,23 @@ void SteamiLIS2MDL::powerOff() {
     writeReg(LIS2MDL_CFG_REG_A, r);
 }
 
-void SteamiLIS2MDL::powerOn(const char* mode) {
+bool SteamiLIS2MDL::powerOn(const char* mode) {
     // Power on the sensor: 'continuous' (default) or 'single'.
+    if (mode == nullptr) {
+        return false;
+    }
     uint8_t md;
-    if (mode != nullptr && strcmp(mode, "single") == 0) {
+    if (strcmp(mode, "continuous") == 0) {
+        md = 0b00;
+    } else if (strcmp(mode, "single") == 0) {
         md = 0b01;
     } else {
-        md = 0b00;
+        return false;
     }
     uint8_t r = readReg(LIS2MDL_CFG_REG_A);
     r = (r & ~0b11) | md;
     writeReg(LIS2MDL_CFG_REG_A, r);
+    return true;
 }
 
 void SteamiLIS2MDL::softReset(uint16_t waitMs) {

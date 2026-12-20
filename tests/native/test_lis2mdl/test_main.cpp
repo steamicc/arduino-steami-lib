@@ -1045,6 +1045,114 @@ void test_set_mode_idle_matches_get_mode(void) {
     TEST_ASSERT_EQUAL_STRING("idle", sensor.getMode());
 }
 
+// CFG_REG_A with every field away from its reset value: temperature compensation, low power,
+// 50 Hz, single mode. An accepted call must only change its own bits.
+constexpr uint8_t CFG_A_BEFORE = 0b10011001;
+
+static uint8_t cfgA() {
+    return Wire.getRegister(ADDR, LIS2MDL_CFG_REG_A);
+}
+
+static void preloadCfgA() {
+    Wire.setRegister(ADDR, LIS2MDL_CFG_REG_A, CFG_A_BEFORE);
+    Wire.clearWrites();
+}
+
+static void assertNothingWritten() {
+    TEST_ASSERT_EQUAL_size_t(0, Wire.getWrites().size());
+    TEST_ASSERT_EQUAL_HEX8(CFG_A_BEFORE, cfgA());
+}
+
+void test_set_mode_accepts_each_known_mode(void) {
+    const std::map<const char*, uint8_t> modes = {
+        {"continuous", 0b00}, {"single", 0b01}, {"idle", 0b11}, {"powerdown", 0b11}};
+    for (const auto& mode : modes) {
+        preloadCfgA();
+        TEST_ASSERT_TRUE_MESSAGE(sensor.setMode(mode.first), mode.first);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE((CFG_A_BEFORE & ~0b11) | mode.second, cfgA(), mode.first);
+    }
+}
+
+void test_set_mode_rejects_unknown_mode(void) {
+    for (const char* mode : {"Idle", "", "continuous ", static_cast<const char*>(nullptr)}) {
+        preloadCfgA();
+        TEST_ASSERT_FALSE(sensor.setMode(mode));
+        assertNothingWritten();
+    }
+}
+
+void test_set_odr_accepts_each_known_rate(void) {
+    const std::map<int, uint8_t> rates = {{10, 0b00}, {20, 0b01}, {50, 0b10}, {100, 0b11}};
+    for (const auto& rate : rates) {
+        preloadCfgA();
+        TEST_ASSERT_TRUE(sensor.setOdr(rate.first));
+        TEST_ASSERT_EQUAL_HEX8((CFG_A_BEFORE & ~0b1100) | (rate.second << 2), cfgA());
+    }
+}
+
+void test_set_odr_rejects_unknown_rate(void) {
+    for (int hz : {25, 0, -10, 266}) {
+        preloadCfgA();
+        TEST_ASSERT_FALSE(sensor.setOdr(hz));
+        assertNothingWritten();
+    }
+}
+
+void test_set_continuous_accepts_each_known_rate(void) {
+    const std::map<int, uint8_t> rates = {{10, 0b00}, {20, 0b01}, {50, 0b10}, {100, 0b11}};
+    for (const auto& rate : rates) {
+        preloadCfgA();
+        TEST_ASSERT_TRUE(sensor.setContinuous(rate.first));
+        TEST_ASSERT_EQUAL_HEX8((CFG_A_BEFORE & ~0b1111) | (rate.second << 2), cfgA());
+    }
+}
+
+void test_set_continuous_rejects_unknown_rate(void) {
+    // 266 is 10 once cut to 8 bits: it must not pass for 10 Hz.
+    for (int hz : {25, 0, 266}) {
+        preloadCfgA();
+        TEST_ASSERT_FALSE(sensor.setContinuous(hz));
+        assertNothingWritten();
+    }
+}
+
+void test_power_on_accepts_each_known_mode(void) {
+    const std::map<const char*, uint8_t> modes = {{"continuous", 0b00}, {"single", 0b01}};
+    for (const auto& mode : modes) {
+        preloadCfgA();
+        TEST_ASSERT_TRUE_MESSAGE(sensor.powerOn(mode.first), mode.first);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE((CFG_A_BEFORE & ~0b11) | mode.second, cfgA(), mode.first);
+    }
+}
+
+void test_power_on_rejects_unknown_mode(void) {
+    for (const char* mode : {"Single", "idle", "", static_cast<const char*>(nullptr)}) {
+        preloadCfgA();
+        TEST_ASSERT_FALSE(sensor.powerOn(mode));
+        assertNothingWritten();
+    }
+}
+
+void test_begin_accepts_each_known_rate(void) {
+    const std::map<int, uint8_t> rates = {{10, 0b00}, {20, 0b01}, {50, 0b10}, {100, 0b11}};
+    for (const auto& rate : rates) {
+        preloadCfgA();
+        SteamiLIS2MDL other(Wire, ADDR, rate.first);
+        TEST_ASSERT_TRUE(other.begin());
+        TEST_ASSERT_EQUAL_HEX8(0b10000000 | (rate.second << 2), cfgA());
+    }
+}
+
+void test_begin_rejects_unknown_rate(void) {
+    // 266 is 10 once cut to 8 bits: it must not pass for 10 Hz.
+    for (int hz : {25, 0, 266}) {
+        preloadCfgA();
+        SteamiLIS2MDL other(Wire, ADDR, hz);
+        TEST_ASSERT_FALSE(other.begin());
+        assertNothingWritten();
+    }
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -1124,5 +1232,15 @@ int main(void) {
     RUN_TEST(test_get_mode_returns_correct_string);
     RUN_TEST(test_is_idle_returns_true_when_md_bits_are_11);
     RUN_TEST(test_set_mode_idle_matches_get_mode);
+    RUN_TEST(test_set_mode_accepts_each_known_mode);
+    RUN_TEST(test_set_mode_rejects_unknown_mode);
+    RUN_TEST(test_set_odr_accepts_each_known_rate);
+    RUN_TEST(test_set_odr_rejects_unknown_rate);
+    RUN_TEST(test_set_continuous_accepts_each_known_rate);
+    RUN_TEST(test_set_continuous_rejects_unknown_rate);
+    RUN_TEST(test_power_on_accepts_each_known_mode);
+    RUN_TEST(test_power_on_rejects_unknown_mode);
+    RUN_TEST(test_begin_accepts_each_known_rate);
+    RUN_TEST(test_begin_rejects_unknown_rate);
     return UNITY_END();
 }
