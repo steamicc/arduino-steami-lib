@@ -203,8 +203,8 @@ A pure function of the FrameShape's runs and two settings:
 It replays points 1 to 5 above on the runs, following the code literally: the USART starts at
 `rx_ready_us` on the next falling edge, reads bytes, stops at the first framing error. The 250 µs
 timer starts at the same point as in the code (when the USART is enabled, so `rx_ready_us` after
-the pulse ends), and its test is the code's: the first four received bytes all zero counts as
-"no data". The checks of `jd_rx_completed()` follow. The verdict is one of: accepted; dropped, with the reason (`timeout`,
+the pulse ends), and its test is the code's: the first eight bytes of the receive buffer all zero (two `uint32_t`
+words) counts as "no data". The checks of `jd_rx_completed()` follow. The verdict is one of: accepted; dropped, with the reason (`timeout`,
 `short`, `crc`, `size`, `uart`); and, separately, `would_panic` when a falling edge falls within
 `panic_window_us` after a framing error that was not the end pulse.
 
@@ -247,7 +247,7 @@ protocol number stays 1: nothing existing changes.
 
 ```json
 {"on": true, "rx_ready_us": 40, "panic_window_us": 1,
- "frames": 120, "unmeasured": 0, "dropped": 118, "would_panic": 3,
+ "frames": 120, "unmeasured": 0, "lost_samples": 0, "dropped": 118, "would_panic": 3,
  "drop": {"timeout": 0, "short": 0, "crc": 118, "size": 0, "uart": 0},
  "out_of_spec": {"start_pulse": 120, "start_gap": 120, "byte_gap": 0, "end_gap": 120,
                  "end_pulse": 120, "frame_gap": 0},
@@ -255,7 +255,9 @@ protocol number stays 1: nothing existing changes.
           "end_gap_us": 92.0, "end_pulse_us": 25.0, "frame_gap_us": 9811.5}}
 ```
 
-Counters, like those of `stats`, count since the previous `physical` (or since `physical on`):
+`lost_samples` counts the timer requests the DMA did not serve, found by comparing the samples
+written with the CPU cycle counter (DWT) over the same time; it must stay 0, since one lost sample
+shifts every later measure. Counters, like those of `stats`, count since the previous `physical` (or since `physical on`):
 reading them clears them. The settings and `last` are not cleared. `physical` with the check off
 answers the same object with `"on": false` and zero counters. `reset` turns the check off and
 puts the settings back to their defaults. A measure missing from the last frame is `null`.
@@ -266,7 +268,7 @@ puts the settings back to their defaults. A measure missing from the last frame 
 - One new scenario, `test_frame_shape_hardware`: skipped when the emulator lacks `physical`.
   Otherwise: `physical on`, the traffic of the existing traffic scenario, then `physical`. It
   prints the measures and the out-of-spec counters, and asserts `unmeasured == 0`,
-  `dropped == 0` and `would_panic == 0`.
+  `lost_samples == 0`, `dropped == 0` and `would_panic == 0`.
 - The out-of-spec counters are printed, not asserted: the KittenBot modules themselves are out
   of window B, and the STeaMi is out of A, B, D and E today. Whether to assert some of them is
   decided once #784 has settled what really matters to the modules.
