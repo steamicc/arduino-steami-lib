@@ -98,7 +98,7 @@ void LineDecoder::emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick,
     for (size_t k = frameIdx_; k < buf_.size() && buf_[k].start < endTick; ++k) {
         const uint64_t from = std::max(buf_[k].start, frameStart);
         const uint64_t to = std::min(buf_[k].start + buf_[k].ticks, endTick);
-        if (to > from) {
+        if (to > from && shape_.runs.size() < SHAPE_RUNS_MAX) {
             shape_.runs.push_back(Run{buf_[k].level, static_cast<uint32_t>(to - from)});
         }
     }
@@ -192,7 +192,9 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
     } else {
         shape_.maxByteGap = std::max(shape_.maxByteGap, static_cast<uint32_t>(gap));
     }
-    shape_.bytes.push_back(value);
+    if (shape_.bytes.size() < SHAPE_BYTES_MAX) {
+        shape_.bytes.push_back(value);
+    }
     if (stopLow) {  // the stop bit read low is the end pulse
         const uint64_t stopStart = t + (BYTE_BITS - 1) * BIT_TICKS;
         const uint64_t pulseEnd = buf_[k].start + buf_[k].ticks;

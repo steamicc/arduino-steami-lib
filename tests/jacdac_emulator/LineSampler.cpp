@@ -162,6 +162,8 @@ size_t LineSampler::drain(RunExtractor& ex, std::vector<Run>& out) {
     return out.size() - before;
 }
 
+constexpr uint64_t LOST_TOLERANCE_SAMPLES = 2;
+
 uint64_t LineSampler::lostSamples() {
     if (!active) {
         return 0;
@@ -176,7 +178,10 @@ uint64_t LineSampler::lostSamples() {
     const uint64_t extra = lostExtra;
     __set_PRIMASK(primask);
     const uint64_t expected = elapsed * SAMPLE_HZ / SystemCoreClock;
-    return (expected > written ? expected - written : 0) + extra;
+    const uint64_t raw = (expected > written ? expected - written : 0) + extra;
+    // A constant offset of 1 or 2 samples is not a loss: a DMA transfer in flight, and the skew
+    // between reading the DMA position and the cycle count. A real loss keeps growing.
+    return raw > LOST_TOLERANCE_SAMPLES ? raw - LOST_TOLERANCE_SAMPLES : 0;
 }
 
 // The library's JacdacUartPort uses DMA1 channel 2; this is DMA2 channel 1.

@@ -10,6 +10,12 @@
 
 #include "LineRuns.h"
 
+// What a shape keeps of a frame, so that a noisy line cannot grow it without bound: a Jacdac frame
+// is at most 252 bytes; one frame of 256 bytes needs at most 2 runs per bit edge, 10 bits a byte.
+// The measures and the verdict are not affected for the kept bytes.
+constexpr size_t SHAPE_BYTES_MAX = 256;
+constexpr size_t SHAPE_RUNS_MAX = SHAPE_BYTES_MAX * 10 * 2;
+
 // All durations in ticks of the sampling clock.
 struct FrameShape {
     uint32_t startPulse = 0, startGap = 0, maxByteGap = 0;

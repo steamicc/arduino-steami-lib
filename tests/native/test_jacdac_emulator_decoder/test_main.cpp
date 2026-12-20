@@ -160,6 +160,22 @@ void test_long_frame() {  // 252 bytes, byteGap 3 us -> maxByteGap 12, all bytes
     assertBytes(frame, s[0]);
 }
 
+void test_shape_storage_is_capped() {  // 300 bytes: the shape keeps 256 bytes, still delivered
+    Bytes frame;
+    for (int i = 0; i < 300; ++i) {
+        frame.push_back(static_cast<uint8_t>(i * 7 + 3));
+    }
+    auto s = decodeAll(synthFrame(frame, LineTiming{}));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(44, s[0].startPulse);
+    TEST_ASSERT_EQUAL(240, s[0].startGap);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    TEST_ASSERT_EQUAL(SHAPE_BYTES_MAX, s[0].bytes.size());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(frame.data(), s[0].bytes.data(), SHAPE_BYTES_MAX);
+    TEST_ASSERT_TRUE(s[0].runs.size() <= SHAPE_RUNS_MAX);
+}
+
 void test_resync_after_noise() {  // 2 us low glitches, then a frame: the frame is measured
     std::vector<Run> runs = {{1, 400}, {0, 8}, {1, 200}, {0, 8}, {1, 30}, {0, 8}};
     std::vector<Run> frame = synthFrame(getFrame16(), LineTiming{});
@@ -333,6 +349,7 @@ int main(int, char**) {
     RUN_TEST(test_runs_of_a_frame);
     RUN_TEST(test_frame_gap_between_two_frames);
     RUN_TEST(test_long_frame);
+    RUN_TEST(test_shape_storage_is_capped);
     RUN_TEST(test_resync_after_noise);
     RUN_TEST(test_pulse_without_idle_is_not_a_start);
     RUN_TEST(test_late_data_start);
