@@ -51,9 +51,10 @@ the next `reset` command or a reflash. A large `state` answer blocks the loop wh
 under test sends: start pulse, start gap, byte gaps, end gap, end pulse and the gap since the
 previous frame. A frame is then accepted or dropped by a model of the receiver of a real module
 (USART ready `rx_ready` after the start pulse, a falling edge within `panic_window` after a framing
-error panics the module), so a frame a real module would not receive never reaches the emulated
-modules. With the check off (the default) the sampler is not started and frames go straight to the
-emulator. `reset` turns the check off.
+error would make the module panic), so a frame a real module would not receive never reaches the
+emulated modules. `would_panic` only counts the frames that would make a real module panic: the
+emulator does not restart its modules. With the check off (the default) the sampler is not
+started and frames go straight to the emulator. `reset` turns the check off.
 
 ```text
 physical                  answer the counters and the last measures, and clear the counters
@@ -74,7 +75,8 @@ the specification says 60 to 89 us), see
 https://github.com/steamicc/micropython-steami-lib/issues/784.
 
 The emulator board runs at 64 MHz (its own `SystemClock_Config()`, the clock of
-stm32duino/Arduino_Core_STM32#3126): the 4 MHz sampler loses 0.5 to 1 % of its samples at 32 MHz.
+https://github.com/stm32duino/Arduino_Core_STM32/pull/3126): the 4 MHz sampler loses 0.5 to 1 %
+of its samples at 32 MHz.
 The library is unchanged.
 
 ## Limit

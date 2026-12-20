@@ -78,8 +78,9 @@ the would-panic frames of the reference firmware; it does not act on them.
   - the frames it could not measure.
 - `physical` reports these counters and the measures of the last frame, over the serial protocol.
 - Host tests of the measurement and of the receiver model, on synthetic line recordings.
-- Bench: the measures of a V1c match the #784 table to within 0.5 µs, and the 15 scenarios still
-  pass with the check off.
+- Bench: the measurement resolution (0.25 µs) is pinned by the host tests on synthetic recordings;
+  on the board the measures of a V1c are reported and compared with the #784 table, with no
+  tolerance asserted; the 15 scenarios still pass with the check off.
 
 ## Non-goals
 
@@ -284,8 +285,9 @@ puts the settings back to their defaults. A measure missing from the last frame 
   `rx_ready_us`; with `rx_ready_us` 30 the 24 µs gap is dropped); a 0x00 payload is not a start pulse; a frame with no end pulse
   (timeout); a long frame (252 bytes) split across two ring halves; the edge extractor on a ring
   that wraps.
-- **Bench** (V1b emulator, V1c tested, cable without 5 V): the measures of a MicroPython V1c match
-  the #784 table to within 0.5 µs; `unmeasured` stays 0 over 1,000 frames; the new scenario passes
+- **Bench** (V1b emulator, V1c tested, cable without 5 V): the measures of a MicroPython V1c are
+  reported and compared with the #784 table, with no tolerance asserted (the resolution of 0.25 µs
+  is pinned by the host tests); `unmeasured` stays 0 over 1,000 frames; the new scenario passes
   with the MicroPython library and prints its deviations; the 15 scenarios with the check off pass
   15/15.
 
@@ -297,6 +299,9 @@ puts the settings back to their defaults. A measure missing from the last frame 
 - Not one lost sample over 10 s is the bar for 4 MHz; the 64 MHz sketch is the first fallback.
 - The receiver model follows the module code literally (timer start, zero-bytes test).
 - Reading `physical` clears its counters, as `stats` does.
+- Ruling R11: the two bench criteria "within 0.5 µs of the #784 table" are reworded as above: that
+  table was measured on another MicroPython build, and the tested board itself varies by several µs
+  between runs on the same firmware (start gap 27.00 vs 24.25 µs).
 
 ## Left to the builder
 

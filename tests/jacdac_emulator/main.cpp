@@ -146,8 +146,9 @@ void loop() {
 }
 
 // The emulator board runs at 64 MHz from the PLL (HSI16 / 2 * 16 / 2), the clock that
-// stm32duino/Arduino_Core_STM32#3126 selects; the variant's WEAK version keeps HSE at 32 MHz. The
-// 4 MHz line sampler loses samples at 32 MHz. This board only: the library is unchanged.
+// https://github.com/stm32duino/Arduino_Core_STM32/pull/3126 selects; the variant's WEAK version
+// keeps HSE at 32 MHz. The 4 MHz line sampler loses samples at 32 MHz. This board only: the
+// library is unchanged.
 #include "lock_resource.h"
 extern "C" void SystemClock_Config(void) {
     RCC_OscInitTypeDef osc = {};
