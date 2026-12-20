@@ -147,6 +147,7 @@ void PhysicalCheck::stop() {
         return;
     releaseHeld(0, true);
     entries_.clear();
+    counters_ = Counters();  // while off, `physical` answers zero counters
     line_.stop();
     on_ = false;
 }

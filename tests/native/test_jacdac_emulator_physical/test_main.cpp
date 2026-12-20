@@ -352,6 +352,24 @@ void test_off_and_reset_release_held_frames() {
     TEST_ASSERT_EQUAL(10, numberOf(rig.physical(), "rx_ready_us"));  // defaults back
 }
 
+void test_physical_while_off_answers_zero_counters() {
+    Rig rig;
+    rig.emu.execute("physical on", 0);
+    rig.emu.execute("physical rx_ready 30", 0);
+    shapes(rig.check, shapeOf(getFrame(), after785()), 0);
+    frame(rig.check, getFrame(), 1);
+    rig.line.lost = 4;
+    rig.emu.execute("physical off", 2);
+    std::string answer = rig.physical();
+    TEST_ASSERT_TRUE(contains(answer, "\"on\": false"));
+    for (const char* key : {"frames", "unmeasured", "lost_samples", "dropped", "would_panic",
+                            "timeout", "short", "crc", "size", "uart", "start_pulse", "start_gap",
+                            "byte_gap", "end_gap", "end_pulse", "frame_gap"})
+        TEST_ASSERT_EQUAL_MESSAGE(0, numberOf(answer, key), key);
+    TEST_ASSERT_EQUAL(30, numberOf(answer, "rx_ready_us"));       // settings kept
+    TEST_ASSERT_EQUAL(10.0, numberOf(answer, "start_pulse_us"));  // last kept
+}
+
 void test_on_twice_keeps_one_start() {
     Rig rig;
     rig.emu.execute("physical on", 0);
@@ -400,6 +418,7 @@ int main() {
     RUN_TEST(test_core_without_a_check_answers_unknown_command);
     RUN_TEST(test_settings_range);
     RUN_TEST(test_off_and_reset_release_held_frames);
+    RUN_TEST(test_physical_while_off_answers_zero_counters);
     RUN_TEST(test_on_twice_keeps_one_start);
     RUN_TEST(test_old_verdicts_are_forgotten);
     RUN_TEST(test_json_centi_and_null);
