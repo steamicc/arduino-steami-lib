@@ -7,7 +7,6 @@
 namespace {
 constexpr uint32_t BIT_TICKS = SAMPLES_PER_US;  // 1 Mbit/s
 constexpr uint32_t BYTE_BITS = 10;              // start, 8 data, stop
-constexpr uint32_t END_SEARCH_TICKS = 200 * SAMPLES_PER_US;
 }  // namespace
 
 void LineDecoder::reset() {
@@ -93,7 +92,8 @@ void LineDecoder::abandon() {
 
 // Finishes the shape at endTick (end of the end pulse, or of the last stop bit) and resumes at the
 // run holding endTick, or after it when the shape has an end pulse in endIdx.
-void LineDecoder::emit(size_t endIdx, uint64_t endTick, std::vector<FrameShape>& out) {
+void LineDecoder::emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick,
+                       std::vector<FrameShape>& out) {
     const uint64_t frameStart = buf_[frameIdx_].start;
     for (size_t k = frameIdx_; k < buf_.size() && buf_[k].start < endTick; ++k) {
         const uint64_t from = std::max(buf_[k].start, frameStart);
@@ -103,7 +103,7 @@ void LineDecoder::emit(size_t endIdx, uint64_t endTick, std::vector<FrameShape>&
         }
     }
     haveLastEnd_ = true;
-    lastEnd_ = endTick;
+    lastEnd_ = lastEndTick;
     const size_t resume = shape_.hasEnd ? endIdx + 1 : endIdx;
     out.push_back(std::move(shape_));
     goIdle(resume);
@@ -121,11 +121,13 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
     size_t li;
     const Item& holder = buf_[cur_];
     if (holder.level == 1) {
-        if (holder.start + holder.ticks - cursor_ >= END_SEARCH_TICKS) {  // no edge coming
-            if (firstByte_) {
-                abandon();
+        const uint32_t bound = firstByte_ ? FIRST_EDGE_MAX_TICKS : END_SEARCH_TICKS;
+        if (holder.start + holder.ticks - cursor_ >= bound) {  // no edge coming
+            if (firstByte_) {  // a lone start pulse: the gap saturates at the bound
+                shape_.startGap = bound;
+                emit(cur_, cursor_ + bound, cursor_, out);
             } else {
-                emit(cur_, cursor_, out);
+                emit(cur_, cursor_, cursor_, out);
             }
             return true;
         }
@@ -144,13 +146,19 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
 
     if (low.ticks > START_PULSE_MIN_TICKS) {  // where a start bit is expected: the end pulse
         if (firstByte_) {
-            abandon();
+            // After an idle-long high this is a new start pulse: the first one stays alone.
+            if (gap >= IDLE_MIN_TICKS) {
+                shape_.startGap = static_cast<uint32_t>(gap);
+                emit(li, low.start, cursor_, out);
+            } else {
+                abandon();
+            }
             return true;
         }
         shape_.hasEnd = true;
         shape_.endGap = static_cast<uint32_t>(gap);
         shape_.endPulse = low.ticks;
-        emit(li, low.start + low.ticks, out);
+        emit(li, low.start + low.ticks, low.start + low.ticks, out);
         return true;
     }
 
@@ -191,7 +199,7 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
         shape_.hasEnd = true;
         shape_.endGap = 0;
         shape_.endPulse = static_cast<uint32_t>(pulseEnd - stopStart);
-        emit(k, pulseEnd, out);
+        emit(k, pulseEnd, pulseEnd, out);
         return true;
     }
     cursor_ = t + BYTE_BITS * BIT_TICKS;

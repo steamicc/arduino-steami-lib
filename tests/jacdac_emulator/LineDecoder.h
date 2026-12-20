@@ -41,7 +41,7 @@ class LineDecoder {
     void append(const Run& run);
     bool stepIdle();
     bool stepFrame(std::vector<FrameShape>& out);
-    void emit(size_t endIdx, uint64_t endTick, std::vector<FrameShape>& out);
+    void emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick, std::vector<FrameShape>& out);
     void abandon();
     void goIdle(size_t at);
 

@@ -24,3 +24,8 @@ constexpr uint32_t SPEC_END_GAP_MAX = 320;
 constexpr uint32_t SPEC_END_PULSE_MIN = 44;
 constexpr uint32_t SPEC_END_PULSE_MAX = 60;
 constexpr uint32_t SPEC_FRAME_GAP_MIN = 800;
+
+// The decoder waits up to 1 ms of high line for the first data edge after a start pulse, and 200 us
+// after the last stop bit for an end pulse.
+constexpr uint32_t FIRST_EDGE_MAX_TICKS = 1000 * SAMPLES_PER_US;
+constexpr uint32_t END_SEARCH_TICKS = 200 * SAMPLES_PER_US;

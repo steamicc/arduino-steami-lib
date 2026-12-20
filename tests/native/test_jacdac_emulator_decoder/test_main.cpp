@@ -39,7 +39,9 @@ static uint32_t ticks(double us) {
 
 static void assertBytes(const Bytes& want, const FrameShape& got) {
     TEST_ASSERT_EQUAL(want.size(), got.bytes.size());
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(want.data(), got.bytes.data(), want.size());
+    if (!want.empty()) {
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(want.data(), got.bytes.data(), want.size());
+    }
 }
 
 void test_spec_frame_measured() {  // 11 / 60 / 0 / 0 / 12 us -> 44 / 240 / 0 / 0 / 48 ticks
@@ -179,6 +181,72 @@ void test_pulse_without_idle_is_not_a_start() {  // a low run after only 10 us o
     assertBytes(getFrame16(), s[0]);
 }
 
+void test_late_data_start() {  // data 300 us after the start pulse: decoded, startGap kept
+    LineTiming t;
+    t.startGap = 300;
+    auto s = decodeAll(synthFrame(getFrame16(), t));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_UINT32_WITHIN(1, 1200, s[0].startGap);
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    assertBytes(getFrame16(), s[0]);
+}
+
+static std::vector<Run> loneStartPulse() {  // pulse, then 1.5 ms of high: no data edge
+    LineTiming t;
+    t.startGap = 1500;
+    t.endPulse = -1;
+    return synthFrame(Bytes(), t);
+}
+
+void test_no_data_edge_emits_lone_pulse() {
+    auto s = decodeAll(loneStartPulse());
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_EQUAL(44, s[0].startPulse);
+    TEST_ASSERT_EQUAL(FIRST_EDGE_MAX_TICKS, s[0].startGap);
+    TEST_ASSERT_EQUAL(0, s[0].bytes.size());
+    TEST_ASSERT_FALSE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(2, s[0].runs.size());
+    TEST_ASSERT_EQUAL(0, s[0].runs[0].level);
+    TEST_ASSERT_EQUAL(44, s[0].runs[0].ticks);
+    TEST_ASSERT_EQUAL(1, s[0].runs[1].level);
+    TEST_ASSERT_EQUAL(FIRST_EDGE_MAX_TICKS, s[0].runs[1].ticks);
+}
+
+// A second pulse where the first start bit is expected, after 100 us of high: a new start pulse.
+static std::vector<Run> pulseThenFrame() {
+    std::vector<Run> runs = {{1, 1200}, {0, 44}, {1, 400}};
+    LineTiming t;
+    t.idleBefore = 0;
+    std::vector<Run> frame = synthFrame(getFrame16(), t);
+    runs.insert(runs.end(), frame.begin(), frame.end());
+    return runs;
+}
+
+void test_second_pulse_after_idle_restarts() {
+    auto s = decodeAll(pulseThenFrame());
+    TEST_ASSERT_EQUAL(2, s.size());
+    TEST_ASSERT_EQUAL(44, s[0].startPulse);
+    TEST_ASSERT_EQUAL(400, s[0].startGap);
+    TEST_ASSERT_EQUAL(0, s[0].bytes.size());
+    TEST_ASSERT_FALSE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(2, s[0].runs.size());
+    TEST_ASSERT_TRUE(s[1].hasFrameGap);
+    TEST_ASSERT_EQUAL(400, s[1].frameGap);
+    TEST_ASSERT_TRUE(s[1].hasEnd);
+    assertBytes(getFrame16(), s[1]);
+}
+
+void test_second_pulse_too_close_is_noise() {  // only 10 us of high before it: abandoned
+    std::vector<Run> runs = {{1, 1200}, {0, 44}, {1, 40}, {0, 44}};
+    std::vector<Run> frame = synthFrame(getFrame16(), LineTiming{});
+    runs.insert(runs.end(), frame.begin(), frame.end());
+    auto s = decodeAll(runs);
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_FALSE(s[0].hasFrameGap);
+    assertBytes(getFrame16(), s[0]);
+}
+
 static void assertSame(const FrameShape& want, const FrameShape& got) {
     TEST_ASSERT_EQUAL(want.startPulse, got.startPulse);
     TEST_ASSERT_EQUAL(want.startGap, got.startGap);
@@ -252,6 +320,8 @@ void test_split_feeds_same_shape() {  // every split point of the run list: same
     noEnd.endPulse = -1;
     checkEverySplit(twoFrames(getFrame16(), noEnd, getFrame16(), gapped));
     checkEverySplit(synthFrame(getFrame16(), LineTiming{}));
+    checkEverySplit(loneStartPulse());
+    checkEverySplit(pulseThenFrame());
 }
 
 int main(int, char**) {
@@ -265,6 +335,10 @@ int main(int, char**) {
     RUN_TEST(test_long_frame);
     RUN_TEST(test_resync_after_noise);
     RUN_TEST(test_pulse_without_idle_is_not_a_start);
+    RUN_TEST(test_late_data_start);
+    RUN_TEST(test_no_data_edge_emits_lone_pulse);
+    RUN_TEST(test_second_pulse_after_idle_restarts);
+    RUN_TEST(test_second_pulse_too_close_is_noise);
     RUN_TEST(test_split_feeds_same_shape);
     return UNITY_END();
 }
