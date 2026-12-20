@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.2...v0.79.3) (2026-12-20)
+
+### Bug Fixes
+
+* **wsen-pads:** Drop an unread sample before a one-shot. ([#572](https://github.com/steamicc/arduino-steami-lib/issues/572)) ([6e2c8af](https://github.com/steamicc/arduino-steami-lib/commit/6e2c8afada653825c02cb73f542d25edce9d6a81)), closes [#571](https://github.com/steamicc/arduino-steami-lib/issues/571)
+
 ## [0.79.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.1...v0.79.2) (2026-12-20)
 
 ### Bug Fixes
