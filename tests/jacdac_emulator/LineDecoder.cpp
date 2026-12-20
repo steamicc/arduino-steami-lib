@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "LineDecoder.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace {
+constexpr uint32_t BIT_TICKS = SAMPLES_PER_US;  // 1 Mbit/s
+constexpr uint32_t BYTE_BITS = 10;              // start, 8 data, stop
+constexpr uint32_t END_SEARCH_TICKS = 200 * SAMPLES_PER_US;
+}  // namespace
+
+void LineDecoder::reset() {
+    buf_.clear();
+    clock_ = 0;
+    state_ = State::Idle;
+    ri_ = 0;
+    prevLevel_ = 0;
+    prevTicks_ = 0;
+    frameIdx_ = cur_ = 0;
+    cursor_ = 0;
+    firstByte_ = true;
+    shape_ = FrameShape();
+    haveLastEnd_ = false;
+    lastEnd_ = 0;
+}
+
+void LineDecoder::append(const Run& run) {
+    if (run.ticks == 0) {
+        return;
+    }
+    if (!buf_.empty() && buf_.back().level == run.level) {
+        buf_.back().ticks += run.ticks;
+    } else {
+        buf_.push_back(Item{run.level, run.ticks, clock_});
+    }
+    clock_ += run.ticks;
+}
+
+void LineDecoder::feed(const Run* runs, size_t n, std::vector<FrameShape>& out) {
+    for (size_t i = 0; i < n; ++i) {
+        append(runs[i]);
+    }
+    for (bool progress = true; progress;) {
+        progress = state_ == State::Idle ? stepIdle() : stepFrame(out);
+    }
+    // Drop what is behind us.
+    size_t keep = std::min(state_ == State::Idle ? ri_ : frameIdx_, buf_.size());
+    buf_.erase(buf_.begin(), buf_.begin() + keep);
+    ri_ -= std::min(ri_, keep);
+    frameIdx_ -= std::min(frameIdx_, keep);
+    cur_ -= std::min(cur_, keep);
+}
+
+// A start pulse is a low run longer than the minimum, after a high run of at least the idle time.
+bool LineDecoder::stepIdle() {
+    if (ri_ + 1 >= buf_.size()) {  // the run must be finished
+        return false;
+    }
+    const Item& it = buf_[ri_];
+    const bool idleBefore = prevLevel_ == 1 && prevTicks_ >= IDLE_MIN_TICKS;
+    if (it.level == 0 && it.ticks > START_PULSE_MIN_TICKS && idleBefore) {
+        shape_ = FrameShape();
+        shape_.startPulse = it.ticks;
+        if (haveLastEnd_) {
+            shape_.hasFrameGap = true;
+            shape_.frameGap = static_cast<uint32_t>(it.start - lastEnd_);
+        }
+        frameIdx_ = ri_;
+        cur_ = ri_ + 1;
+        cursor_ = it.start + it.ticks;
+        firstByte_ = true;
+        state_ = State::Frame;
+        return true;
+    }
+    prevLevel_ = it.level;
+    prevTicks_ = it.ticks;
+    ++ri_;
+    return true;
+}
+
+void LineDecoder::goIdle(size_t at) {
+    state_ = State::Idle;
+    ri_ = at;
+    prevLevel_ = buf_[at - 1].level;
+    prevTicks_ = buf_[at - 1].ticks;
+    shape_ = FrameShape();
+}
+
+void LineDecoder::abandon() {
+    goIdle(frameIdx_ + 1);
+}
+
+// Finishes the shape at endTick (end of the end pulse, or of the last stop bit) and resumes at the
+// run holding endTick, or after it when the shape has an end pulse in endIdx.
+void LineDecoder::emit(size_t endIdx, uint64_t endTick, std::vector<FrameShape>& out) {
+    const uint64_t frameStart = buf_[frameIdx_].start;
+    for (size_t k = frameIdx_; k < buf_.size() && buf_[k].start < endTick; ++k) {
+        const uint64_t from = std::max(buf_[k].start, frameStart);
+        const uint64_t to = std::min(buf_[k].start + buf_[k].ticks, endTick);
+        if (to > from) {
+            shape_.runs.push_back(Run{buf_[k].level, static_cast<uint32_t>(to - from)});
+        }
+    }
+    haveLastEnd_ = true;
+    lastEnd_ = endTick;
+    const size_t resume = shape_.hasEnd ? endIdx + 1 : endIdx;
+    out.push_back(std::move(shape_));
+    goIdle(resume);
+}
+
+bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
+    // The run holding the cursor.
+    while (cur_ < buf_.size() && buf_[cur_].start + buf_[cur_].ticks <= cursor_) {
+        ++cur_;
+    }
+    if (cur_ >= buf_.size()) {
+        return false;
+    }
+    // The low run that comes next (its falling edge), once it is finished.
+    size_t li;
+    const Item& holder = buf_[cur_];
+    if (holder.level == 1) {
+        if (holder.start + holder.ticks - cursor_ >= END_SEARCH_TICKS) {  // no edge coming
+            if (firstByte_) {
+                abandon();
+            } else {
+                emit(cur_, cursor_, out);
+            }
+            return true;
+        }
+        if (cur_ + 2 >= buf_.size()) {
+            return false;
+        }
+        li = cur_ + 1;
+    } else {
+        if (cur_ + 1 >= buf_.size()) {
+            return false;
+        }
+        li = cur_;
+    }
+    const Item& low = buf_[li];
+    const uint64_t gap = low.start > cursor_ ? low.start - cursor_ : 0;
+
+    if (low.ticks > START_PULSE_MIN_TICKS) {  // where a start bit is expected: the end pulse
+        if (firstByte_) {
+            abandon();
+            return true;
+        }
+        shape_.hasEnd = true;
+        shape_.endGap = static_cast<uint32_t>(gap);
+        shape_.endPulse = low.ticks;
+        emit(li, low.start + low.ticks, out);
+        return true;
+    }
+
+    // A byte: each bit read at its middle.
+    const uint64_t t = low.start;
+    const Item& last = buf_.back();
+    const uint64_t stopMid = t + (BYTE_BITS - 1) * BIT_TICKS + BIT_TICKS / 2;
+    if (last.start + last.ticks <= stopMid) {
+        return false;
+    }
+    uint8_t value = 0;
+    size_t k = li;
+    for (uint32_t bit = 1; bit < BYTE_BITS - 1; ++bit) {
+        const uint64_t mid = t + bit * BIT_TICKS + BIT_TICKS / 2;
+        while (buf_[k].start + buf_[k].ticks <= mid) {
+            ++k;
+        }
+        value |= static_cast<uint8_t>(buf_[k].level << (bit - 1));
+    }
+    while (buf_[k].start + buf_[k].ticks <= stopMid) {
+        ++k;
+    }
+    const bool stopLow = buf_[k].level == 0;
+    if (stopLow && k + 1 >= buf_.size()) {  // the end pulse must be finished
+        return false;
+    }
+
+    if (firstByte_) {
+        shape_.startGap = static_cast<uint32_t>(gap);
+        firstByte_ = false;
+    } else {
+        shape_.maxByteGap = std::max(shape_.maxByteGap, static_cast<uint32_t>(gap));
+    }
+    shape_.bytes.push_back(value);
+    if (stopLow) {  // the stop bit read low is the end pulse
+        const uint64_t stopStart = t + (BYTE_BITS - 1) * BIT_TICKS;
+        const uint64_t pulseEnd = buf_[k].start + buf_[k].ticks;
+        shape_.hasEnd = true;
+        shape_.endGap = 0;
+        shape_.endPulse = static_cast<uint32_t>(pulseEnd - stopStart);
+        emit(k, pulseEnd, out);
+        return true;
+    }
+    cursor_ = t + BYTE_BITS * BIT_TICKS;
+    cur_ = li;
+    return true;
+}

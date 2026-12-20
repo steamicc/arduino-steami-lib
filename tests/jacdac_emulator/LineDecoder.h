@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Measures the frames on the Jacdac line from its runs: start pulse, start gap, byte gaps, end gap
+// and end pulse, plus the bytes. No Arduino header: it builds in the native env.
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include <vector>
+
+#include "LineRuns.h"
+
+// All durations in ticks of the sampling clock.
+struct FrameShape {
+    uint32_t startPulse = 0, startGap = 0, maxByteGap = 0;
+    bool hasEnd = false;
+    uint32_t endGap = 0, endPulse = 0;
+    bool hasFrameGap = false;
+    uint32_t frameGap = 0;  // end of the previous frame's end pulse -> this start pulse
+    std::vector<uint8_t> bytes;
+    // From the start of the start pulse to the end of the end pulse (or of the last stop bit when
+    // hasEnd is false).
+    std::vector<Run> runs;
+};
+
+// A shape is emitted once its end pulse, or 200 us of high line after its last byte, has been
+// seen. The state is carried across feed() calls, whatever the split of the runs.
+class LineDecoder {
+   public:
+    void feed(const Run* runs, size_t n, std::vector<FrameShape>& out);
+    void reset();
+
+   private:
+    struct Item {
+        uint8_t level;
+        uint32_t ticks;
+        uint64_t start;  // absolute tick
+    };
+    enum class State : uint8_t { Idle, Frame };
+
+    void append(const Run& run);
+    bool stepIdle();
+    bool stepFrame(std::vector<FrameShape>& out);
+    void emit(size_t endIdx, uint64_t endTick, std::vector<FrameShape>& out);
+    void abandon();
+    void goIdle(size_t at);
+
+    std::vector<Item> buf_;  // merged runs; the last one may still grow
+    uint64_t clock_ = 0;     // absolute tick at the end of buf_
+    State state_ = State::Idle;
+    size_t ri_ = 0;          // Idle: next run to examine
+    uint8_t prevLevel_ = 0;  // the run before buf_[ri_]
+    uint32_t prevTicks_ = 0;
+    size_t frameIdx_ = 0;  // Frame: the start pulse
+    size_t cur_ = 0;       // Frame: run holding cursor_
+    uint64_t cursor_ = 0;  // Frame: end of the last stop bit (end of the start pulse at first)
+    bool firstByte_ = true;
+    FrameShape shape_;
+    bool haveLastEnd_ = false;
+    uint64_t lastEnd_ = 0;
+};

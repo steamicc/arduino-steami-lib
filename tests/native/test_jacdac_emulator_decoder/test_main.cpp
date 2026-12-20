@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Shape of the frames measured from the runs of the Jacdac line.
+
+#include <unity.h>
+
+#include <string>
+#include <vector>
+
+#include "../../jacdac_emulator/LineDecoder.cpp"
+#include "../../jacdac_emulator/LineRuns.cpp"
+#include "JacdacFrame.h"
+#include "JacdacLineSynth.h"
+
+static const uint8_t ID[8] = {0xee, 0x01, 0, 0, 0, 0, 0, 0x01};
+
+void setUp() {}
+void tearDown() {}
+
+using Bytes = std::vector<uint8_t>;
+
+// A get frame (flag 0x01, service 1, command 0x1101, no payload): 16 bytes.
+static Bytes getFrame16() {
+    uint8_t buf[32];
+    size_t n = jacdacPackFrame(buf, sizeof buf, ID, 0x01, 1, 0x1101, nullptr, 0);
+    return Bytes(buf, buf + n);
+}
+
+static std::vector<FrameShape> decodeAll(const std::vector<Run>& runs) {
+    LineDecoder dec;
+    std::vector<FrameShape> out;
+    dec.feed(runs.data(), runs.size(), out);
+    return out;
+}
+
+// Ticks of a duration in microseconds, as the synth rounds it.
+static uint32_t ticks(double us) {
+    return static_cast<uint32_t>(lround(us * SAMPLES_PER_US));
+}
+
+static void assertBytes(const Bytes& want, const FrameShape& got) {
+    TEST_ASSERT_EQUAL(want.size(), got.bytes.size());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(want.data(), got.bytes.data(), want.size());
+}
+
+void test_spec_frame_measured() {  // 11 / 60 / 0 / 0 / 12 us -> 44 / 240 / 0 / 0 / 48 ticks
+    auto runs = synthFrame(getFrame16(), LineTiming{});
+    auto s = decodeAll(runs);
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_EQUAL(44, s[0].startPulse);
+    TEST_ASSERT_EQUAL(240, s[0].startGap);
+    TEST_ASSERT_EQUAL(0, s[0].maxByteGap);
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(0, s[0].endGap);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    TEST_ASSERT_FALSE(s[0].hasFrameGap);
+    TEST_ASSERT_EQUAL(16, s[0].bytes.size());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(getFrame16().data(), s[0].bytes.data(), 16);
+}
+
+static void checkColumn(double startPulse, double startGap, double endGap, double endPulse) {
+    LineTiming t;
+    t.startPulse = startPulse;
+    t.startGap = startGap;
+    t.endGap = endGap;
+    t.endPulse = endPulse;
+    auto s = decodeAll(synthFrame(getFrame16(), t));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_UINT32_WITHIN(1, ticks(startPulse), s[0].startPulse);
+    TEST_ASSERT_UINT32_WITHIN(1, ticks(startGap), s[0].startGap);
+    TEST_ASSERT_UINT32_WITHIN(1, 0, s[0].maxByteGap);
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_UINT32_WITHIN(1, ticks(endGap), s[0].endGap);
+    TEST_ASSERT_UINT32_WITHIN(1, ticks(endPulse), s[0].endPulse);
+    assertBytes(getFrame16(), s[0]);
+}
+
+void test_784_columns() {         // the three columns of the spec's #784 table
+    checkColumn(11, 46, 0, 12);   // module
+    checkColumn(10, 85, 92, 36);  // MicroPython before #785
+    checkColumn(10, 24, 92, 25);  // MicroPython after #785
+}
+
+void test_zero_payload_not_a_pulse() {  // a set frame whose payload is 8 x 0x00
+    uint8_t payload[8] = {0};
+    uint8_t buf[64];
+    size_t n = jacdacPackFrame(buf, sizeof buf, ID, 0x01, 1, 0x2101, payload, sizeof payload);
+    Bytes frame(buf, buf + n);
+    TEST_ASSERT_EQUAL(24, frame.size());
+    auto s = decodeAll(synthFrame(frame, LineTiming{}));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    assertBytes(frame, s[0]);
+}
+
+void test_no_end_pulse() {  // endPulse = -1 -> hasEnd false, bytes complete
+    LineTiming t;
+    t.endPulse = -1;
+    auto s = decodeAll(synthFrame(getFrame16(), t));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_FALSE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(0, s[0].endGap);
+    TEST_ASSERT_EQUAL(0, s[0].endPulse);
+    TEST_ASSERT_EQUAL(44, s[0].startPulse);
+    TEST_ASSERT_EQUAL(240, s[0].startGap);
+    assertBytes(getFrame16(), s[0]);
+    // The runs end with the last stop bit: 16 bytes of 10 bits at 4 ticks, after the start gap.
+    uint64_t total = 0;
+    for (const Run& r : s[0].runs) {
+        total += r.ticks;
+    }
+    TEST_ASSERT_EQUAL(44 + 240 + 16 * 40, total);
+}
+
+void test_runs_of_a_frame() {  // from the start pulse to the end of the end pulse
+    auto s = decodeAll(synthFrame(getFrame16(), LineTiming{}));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_EQUAL(0, s[0].runs.front().level);
+    TEST_ASSERT_EQUAL(44, s[0].runs.front().ticks);
+    TEST_ASSERT_EQUAL(0, s[0].runs.back().level);
+    TEST_ASSERT_EQUAL(48, s[0].runs.back().ticks);
+}
+
+// Frame a, then frame b whose idle before is gapUs: the trailing idle of a is dropped.
+static std::vector<Run> twoFrames(const Bytes& a, const LineTiming& ta, const Bytes& b,
+                                  const LineTiming& tb) {
+    std::vector<Run> runs = synthFrame(a, ta);
+    runs.pop_back();
+    std::vector<Run> second = synthFrame(b, tb);
+    runs.insert(runs.end(), second.begin(), second.end());
+    return runs;
+}
+
+void test_frame_gap_between_two_frames() {  // two frames 250 us apart -> frameGap 1000 ticks
+    LineTiming second;
+    second.idleBefore = 250;
+    auto s = decodeAll(twoFrames(getFrame16(), LineTiming{}, getFrame16(), second));
+    TEST_ASSERT_EQUAL(2, s.size());
+    TEST_ASSERT_FALSE(s[0].hasFrameGap);
+    TEST_ASSERT_TRUE(s[1].hasFrameGap);
+    TEST_ASSERT_EQUAL(1000, s[1].frameGap);
+    assertBytes(getFrame16(), s[0]);
+    assertBytes(getFrame16(), s[1]);
+}
+
+void test_long_frame() {  // 252 bytes, byteGap 3 us -> maxByteGap 12, all bytes
+    Bytes frame;
+    for (int i = 0; i < 252; ++i) {
+        frame.push_back(static_cast<uint8_t>(i * 7 + 3));
+    }
+    LineTiming t;
+    t.byteGap = 3;
+    auto s = decodeAll(synthFrame(frame, t));
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_EQUAL(12, s[0].maxByteGap);
+    TEST_ASSERT_TRUE(s[0].hasEnd);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    assertBytes(frame, s[0]);
+}
+
+void test_resync_after_noise() {  // 2 us low glitches, then a frame: the frame is measured
+    std::vector<Run> runs = {{1, 400}, {0, 8}, {1, 200}, {0, 8}, {1, 30}, {0, 8}};
+    std::vector<Run> frame = synthFrame(getFrame16(), LineTiming{});
+    runs.insert(runs.end(), frame.begin(), frame.end());
+    auto s = decodeAll(runs);
+    TEST_ASSERT_EQUAL(1, s.size());
+    TEST_ASSERT_EQUAL(44, s[0].startPulse);
+    TEST_ASSERT_EQUAL(240, s[0].startGap);
+    TEST_ASSERT_EQUAL(48, s[0].endPulse);
+    assertBytes(getFrame16(), s[0]);
+}
+
+void test_pulse_without_idle_is_not_a_start() {  // a low run after only 10 us of high
+    std::vector<Run> runs = {{1, 400}, {0, 8}, {1, 40}, {0, 44}, {1, 240}};
+    std::vector<Run> frame = synthFrame(getFrame16(), LineTiming{});
+    runs.insert(runs.end(), frame.begin(), frame.end());
+    auto s = decodeAll(runs);
+    TEST_ASSERT_EQUAL(1, s.size());
+    assertBytes(getFrame16(), s[0]);
+}
+
+static void assertSame(const FrameShape& want, const FrameShape& got) {
+    TEST_ASSERT_EQUAL(want.startPulse, got.startPulse);
+    TEST_ASSERT_EQUAL(want.startGap, got.startGap);
+    TEST_ASSERT_EQUAL(want.maxByteGap, got.maxByteGap);
+    TEST_ASSERT_EQUAL(want.hasEnd, got.hasEnd);
+    TEST_ASSERT_EQUAL(want.endGap, got.endGap);
+    TEST_ASSERT_EQUAL(want.endPulse, got.endPulse);
+    TEST_ASSERT_EQUAL(want.hasFrameGap, got.hasFrameGap);
+    TEST_ASSERT_EQUAL(want.frameGap, got.frameGap);
+    assertBytes(want.bytes, got);
+    TEST_ASSERT_EQUAL(want.runs.size(), got.runs.size());
+    for (size_t i = 0; i < want.runs.size(); ++i) {
+        TEST_ASSERT_EQUAL(want.runs[i].level, got.runs[i].level);
+        TEST_ASSERT_EQUAL(want.runs[i].ticks, got.runs[i].ticks);
+    }
+}
+
+static void assertSameAll(const std::vector<FrameShape>& want, const std::vector<FrameShape>& got) {
+    TEST_ASSERT_EQUAL(want.size(), got.size());
+    for (size_t i = 0; i < want.size(); ++i) {
+        assertSame(want[i], got[i]);
+    }
+}
+
+static std::vector<FrameShape> decodeSplit(const std::vector<Run>& a, const std::vector<Run>& b) {
+    LineDecoder dec;
+    std::vector<FrameShape> out;
+    dec.feed(a.data(), a.size(), out);
+    dec.feed(b.data(), b.size(), out);
+    return out;
+}
+
+static void checkEverySplit(const std::vector<Run>& runs) {
+    const std::vector<FrameShape> whole = decodeAll(runs);
+    TEST_ASSERT_TRUE(whole.size() >= 1);
+    for (size_t k = 0; k <= runs.size(); ++k) {  // between two runs
+        std::vector<Run> a(runs.begin(), runs.begin() + k), b(runs.begin() + k, runs.end());
+        assertSameAll(whole, decodeSplit(a, b));
+    }
+    for (size_t k = 0; k < runs.size(); ++k) {  // inside a run, by halving it
+        if (runs[k].ticks < 2) {
+            continue;
+        }
+        const uint32_t half = runs[k].ticks / 2;
+        std::vector<Run> a(runs.begin(), runs.begin() + k);
+        a.push_back(Run{runs[k].level, half});
+        std::vector<Run> b = {Run{runs[k].level, runs[k].ticks - half}};
+        b.insert(b.end(), runs.begin() + k + 1, runs.end());
+        assertSameAll(whole, decodeSplit(a, b));
+    }
+    // One run at a time.
+    LineDecoder dec;
+    std::vector<FrameShape> out;
+    for (const Run& r : runs) {
+        dec.feed(&r, 1, out);
+    }
+    assertSameAll(whole, out);
+}
+
+void test_split_feeds_same_shape() {  // every split point of the run list: same FrameShape
+    LineTiming mp;                    // MicroPython before #785, with byte gaps
+    mp.startPulse = 10;
+    mp.startGap = 85;
+    mp.byteGap = 2;
+    mp.endGap = 92;
+    mp.endPulse = 36;
+    LineTiming gapped;
+    gapped.idleBefore = 250;
+    checkEverySplit(twoFrames(getFrame16(), mp, getFrame16(), gapped));
+    LineTiming noEnd;
+    noEnd.endPulse = -1;
+    checkEverySplit(twoFrames(getFrame16(), noEnd, getFrame16(), gapped));
+    checkEverySplit(synthFrame(getFrame16(), LineTiming{}));
+}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_spec_frame_measured);
+    RUN_TEST(test_784_columns);
+    RUN_TEST(test_zero_payload_not_a_pulse);
+    RUN_TEST(test_no_end_pulse);
+    RUN_TEST(test_runs_of_a_frame);
+    RUN_TEST(test_frame_gap_between_two_frames);
+    RUN_TEST(test_long_frame);
+    RUN_TEST(test_resync_after_noise);
+    RUN_TEST(test_pulse_without_idle_is_not_a_start);
+    RUN_TEST(test_split_feeds_same_shape);
+    return UNITY_END();
+}
