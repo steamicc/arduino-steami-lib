@@ -7,14 +7,16 @@ class FakeSerial:
 
     The responder is called as `responder(serial, data)` and appends its answer to
     `serial.incoming`. Breaks are recorded in `breaks` as the values given to
-    `break_condition`.
+    `break_condition`; `on_break(serial)` is called when a break ends, as the DAPLink then
+    resets the target.
     """
 
-    def __init__(self, responder=None):
+    def __init__(self, responder=None, on_break=None):
         self.incoming = b""
         self.written = []
         self.breaks = []
         self.responder = responder or (lambda serial, data: None)
+        self.on_break = on_break
         self.closed = False
         self._break = False
 
@@ -40,8 +42,11 @@ class FakeSerial:
 
     @break_condition.setter
     def break_condition(self, value):
+        ended = self._break and not value
         self._break = value
         self.breaks.append(value)
+        if ended and self.on_break is not None:
+            self.on_break(self)
 
     def close(self):
         self.closed = True
