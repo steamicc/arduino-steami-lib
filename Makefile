@@ -131,15 +131,21 @@ ruff: .venv/bin/ruff ## Lint the Python tooling with ruff (settings in ruff.toml
 # --- Build ---
 
 .PHONY: build
-build: .venv/bin/pio jacdac-emulator ## Build with PlatformIO (and the Jacdac emulator sketch)
+build: .venv/bin/pio jacdac-emulator jacdac-scenarios ## Build with PlatformIO (and the Jacdac emulator and scenario sketches)
 	$(PIO) run
 
 # The Jacdac module emulator of tests/jacdac_emulator, a firmware for a bench board. Own build
-# directory, so that it does not replace the .pio/build output of the other targets.
+# directory, so that it does not replace the .pio/build output of the other targets. With
+# .ONESHELL only the last command's status counts: the echo is chained, so a failed build fails.
 .PHONY: jacdac-emulator
 jacdac-emulator: .venv/bin/pio ## Build the Jacdac module emulator firmware (tests/jacdac_emulator)
-	PLATFORMIO_SRC_DIR=tests/jacdac_emulator PLATFORMIO_BUILD_DIR=.pio/build-jacdac-emulator $(PIO) run -e steami
-	@echo "Firmware: .pio/build-jacdac-emulator/steami/firmware.bin"
+	PLATFORMIO_SRC_DIR=tests/jacdac_emulator PLATFORMIO_BUILD_DIR=.pio/build-jacdac-emulator $(PIO) run -e steami \
+	  && echo "Firmware: .pio/build-jacdac-emulator/steami/firmware.bin"
+
+.PHONY: jacdac-scenarios
+jacdac-scenarios: .venv/bin/pio ## Build the emulated Jacdac scenario firmware (tests/jacdac_scenarios)
+	PLATFORMIO_SRC_DIR=tests/jacdac_scenarios PLATFORMIO_BUILD_DIR=.pio/build-jacdac-scenarios $(PIO) run -e steami \
+	  && echo "Firmware: .pio/build-jacdac-scenarios/steami/firmware.bin"
 
 .PHONY: upload
 upload: .venv/bin/pio ## Upload to board
