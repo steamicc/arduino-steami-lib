@@ -44,6 +44,10 @@ node_modules/.package-lock.json: package.json package-lock.json
 	.venv/bin/pip install -c requirements.txt ruff
 	@test -x $@ && touch $@
 
+.venv/bin/pytest: requirements.txt | .venv
+	.venv/bin/pip install -c requirements.txt pytest pyserial
+	@test -x $@ && touch $@
+
 .PHONY: install-pio
 install-pio: .venv/bin/pio ## Install PlatformIO in the local venv
 
@@ -327,6 +331,10 @@ $(foreach k,$(ALL_TEST_KEYS),$(eval $(call COMPOSITE_TEST_RULE,$(k))))
 test-tooling: ## Run the Python tooling unit tests
 	@python3 -m unittest discover -s scripts/tests
 
+.PHONY: test-jacdac-host
+test-jacdac-host: .venv/bin/pytest ## Run the host tests of the emulated Jacdac scenarios (no board)
+	.venv/bin/pytest tests/jacdac_emulated -q -k host
+
 .PHONY: list-tests
 list-tests: ## List ready-to-run test targets
 	@for k in $(NATIVE_TEST_KEYS); do printf 'test-native/%s\n' "$$k"; done
@@ -366,7 +374,7 @@ $(foreach drv,$(QUALIFY_DRIVERS),$(eval $(call QUALIFY_template,$(drv))))
 # --- CI ---
 
 .PHONY: ci
-ci: lint build test-native test-examples test-tooling ## Run all CI checks (lint + build + native tests + examples + tooling tests, no board required)
+ci: lint build test-native test-examples test-tooling test-jacdac-host ## Run all CI checks (lint + build + native tests + examples + tooling tests + Jacdac scenario host tests, no board required)
 
 # --- Utilities ---
 
