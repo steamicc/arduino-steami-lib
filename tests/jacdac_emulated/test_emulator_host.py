@@ -184,3 +184,12 @@ def test_helpers_send_the_exact_command_text():
     assert client.physical("rx_ready", 30) == {}
     assert client.physical() == {"on": True, "frames": 3}
     client.stop()
+
+
+def test_a_blocked_write_raises_emulator_error():
+    client, port = make_client(arduino_responder)
+    client.start()
+    port.write_error = OSError("Write timeout")
+    with pytest.raises(EmulatorError, match="/dev/fake-emulator"):
+        client.command("stats")
+    client.stop()

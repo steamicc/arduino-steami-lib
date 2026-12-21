@@ -68,8 +68,9 @@ includes them).
 
 Run the MicroPython suite on the same bench first (same emulator, same cable). If the
 MicroPython library passes and the Arduino one fails, it is a bug of the Arduino library: it gets
-its own issue, and its fix its own pull request. Never shorten a wait or loosen an expected
-value to get a green run.
+its own issue, and its fix its own pull request, merged first. If the fix is large, the scenario
+is marked `xfail` with the issue link meanwhile. Never shorten a wait or loosen an expected value
+to get a green run.
 
 ## Limits
 

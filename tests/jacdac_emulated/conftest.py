@@ -42,11 +42,14 @@ def jacdac_emulator(request):
 @pytest.fixture(scope="session")
 def scenario_board(request):
     """The tested board, flashed once with the scenario firmware (skipped without --port)."""
-    from board import ScenarioBoard
+    from board import ScenarioBoard, check_distinct_boards
 
     port = request.config.getoption("--port")
     if not port:
         pytest.skip("needs --port (the tested board)")
+    emulator_port = request.config.getoption("--emulator-port")
+    if emulator_port:
+        check_distinct_boards(port, emulator_port)  # never flash the emulator board
     board = ScenarioBoard(port)
     try:
         if not request.config.getoption("--no-flash"):

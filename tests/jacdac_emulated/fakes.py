@@ -11,12 +11,14 @@ class FakeSerial:
     resets the target.
     """
 
-    def __init__(self, responder=None, on_break=None):
+    def __init__(self, responder=None, on_break=None, on_hold=None):
         self.incoming = b""
         self.written = []
         self.breaks = []
         self.responder = responder or (lambda serial, data: None)
         self.on_break = on_break
+        self.on_hold = on_hold  # called when a break starts
+        self.write_error = None  # an exception write() raises, as a wedged port would
         self.closed = False
         self._break = False
 
@@ -29,6 +31,8 @@ class FakeSerial:
         return data
 
     def write(self, data):
+        if self.write_error is not None:
+            raise self.write_error
         self.written.append(bytes(data))
         self.responder(self, bytes(data))
         return len(data)
@@ -43,8 +47,11 @@ class FakeSerial:
     @break_condition.setter
     def break_condition(self, value):
         ended = self._break and not value
+        started = value and not self._break
         self._break = value
         self.breaks.append(value)
+        if started and self.on_hold is not None:
+            self.on_hold(self)
         if ended and self.on_break is not None:
             self.on_break(self)
 

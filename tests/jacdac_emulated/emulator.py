@@ -17,6 +17,7 @@ POLL_INTERVAL = 0.002
 # The probe: the leading line end ends whatever a previous user left on the line.
 PROBE = b"\nhello\n"
 LATE_ANSWER_WAIT = 0.1  # seconds spent dropping a late answer after a timeout
+WRITE_TIMEOUT = 2.0  # seconds: a wedged DAPLink must not block a write forever
 FLASH_HINT = "flash it with make jacdac-emulator (tests/jacdac_emulator/README.md)"
 
 
@@ -27,7 +28,7 @@ class EmulatorError(Exception):
 def _default_serial(port):
     import serial
 
-    return serial.Serial(port, 115200, timeout=0)
+    return serial.Serial(port, 115200, timeout=0, write_timeout=WRITE_TIMEOUT)
 
 
 class JacdacEmulator:
@@ -80,6 +81,12 @@ class JacdacEmulator:
             if not self._pump():
                 time.sleep(POLL_INTERVAL)
 
+    def _write(self, data):
+        try:
+            self._serial.write(data)
+        except OSError as err:  # serial.SerialTimeoutException is one
+            raise EmulatorError(f"{self.port}: cannot write {data!r}: {err}") from err
+
     def _recent_text(self):
         return " | ".join(self._recent) if self._recent else "(none)"
 
@@ -107,7 +114,7 @@ class JacdacEmulator:
         self.capabilities = {}
         self._serial = self._factory(self.port)
         try:
-            self._serial.write(PROBE)
+            self._write(PROBE)
             line = self._next_line("OK ", timeout)
             hello = None
             if line is not None:
@@ -144,7 +151,7 @@ class JacdacEmulator:
         if self._serial is None:
             raise EmulatorError("not started")
         self._purge()
-        self._serial.write((line + "\n").encode("utf-8"))
+        self._write((line + "\n").encode("utf-8"))
         answer = self._next_line(("OK ", "ERR "), timeout)
         if answer is None:
             self._purge(LATE_ANSWER_WAIT)

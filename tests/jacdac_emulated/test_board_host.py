@@ -5,7 +5,7 @@ import time
 
 import board as board_module
 import pytest
-from board import BoardError, ScenarioBoard, find_volume
+from board import BoardError, ScenarioBoard, check_distinct_boards, find_volume, mount_id
 from fakes import FakeSerial
 
 SERIAL = "0670FF3433324B4E43205819"
@@ -146,25 +146,106 @@ def test_run_does_not_take_a_stale_result_for_its_own(no_break_wait):
     assert result == "fresh"
 
 
-def test_flash_copies_to_the_volume_and_reports_fail_txt(tmp_path, no_break_wait):
+class MountStates:
+    """Mount ids the fake volume goes through, one per call; the last one stays."""
+
+    def __init__(self, *states):
+        self.states = list(states)
+        self.calls = 0
+
+    def __call__(self, path):
+        self.calls += 1
+        return self.states[min(self.calls, len(self.states)) - 1]
+
+
+def make_flash(tmp_path, mounts, ready=READY):
     volume = make_volume(tmp_path, "STEAMI", SERIAL)
     firmware = tmp_path / "firmware.bin"
     firmware.write_bytes(b"\x00\x01firmware")
-    fake = FakeBoard()
-    board = make_board(fake, volume_finder=lambda serial: volume, remount_delay=0)
+    fake = FakeBoard(ready=ready)
+    board = make_board(fake, volume_finder=lambda serial: volume, mount_reader=mounts)
+    return board, fake, volume, firmware
+
+
+def test_flash_copies_to_the_volume_and_reports_fail_txt(tmp_path, no_break_wait):
+    board, fake, volume, firmware = make_flash(tmp_path, MountStates(183, None, 183))
     board.flash(firmware, timeout=1.0)
     assert (volume / "firmware.bin").read_bytes() == b"\x00\x01firmware"
     assert fake.port.breaks == [True, False]  # READY checked after the flash
 
     (volume / "FAIL.TXT").write_text("The interface firmware FAILED to reset/halt the target MCU")
+    board._mount_reader = MountStates(183, None, 183)
     with pytest.raises(BoardError, match="FAILED to reset"):
         board.flash(firmware, timeout=1.0)
+
+
+def test_flash_waits_for_the_volume_to_go_and_come_back(tmp_path, no_break_wait):
+    # Measured on the bench: the volume stays mounted for about 2.5 s after the copy, is gone
+    # for about 3.7 s, and comes back with the same mount id (Linux reuses free ids).
+    mounts = MountStates(183, 183, 183, 183, None, None, 183)
+    board, _, _, firmware = make_flash(tmp_path, mounts)
+    board.flash(firmware, timeout=1.0)
+    assert mounts.calls >= 7
+
+
+def test_flash_fails_when_the_volume_never_goes(tmp_path, no_break_wait):
+    board, _, _, firmware = make_flash(tmp_path, MountStates(183))
+    began = time.monotonic()
+    with pytest.raises(BoardError, match="never went away"):
+        board.flash(firmware, timeout=0.3)
+    assert time.monotonic() - began < 2.0
+
+
+def test_flash_fails_when_the_volume_never_comes_back(tmp_path, no_break_wait):
+    board, _, _, firmware = make_flash(tmp_path, MountStates(183, None))
+    with pytest.raises(BoardError, match="did not come back"):
+        board.flash(firmware, timeout=0.3)
+
+
+def test_mount_id_reads_mountinfo(tmp_path):
+    mountinfo = tmp_path / "mountinfo"
+    mountinfo.write_text(
+        "22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n"
+        "812 30 8:65 / /run/media/me/STeaMi\\040x rw shared:400 - vfat /dev/sde rw\n"
+        "813 30 8:81 / /run/media/me/STeaMi2 rw shared:401 - vfat /dev/sdf rw\n"
+    )
+    assert mount_id("/run/media/me/STeaMi2", mountinfo) == 813
+    assert mount_id("/run/media/me/STeaMi x", mountinfo) == 812
+    assert mount_id("/run/media/me/STeaMi3", mountinfo) is None
+
+
+def test_check_distinct_boards_refuses_one_board_twice(tmp_path):
+    link = tmp_path / "by-id"
+    link.symlink_to("/dev/ttyACM0")
+    with pytest.raises(BoardError, match="same board"):
+        check_distinct_boards(str(link), "/dev/ttyACM0", serial_number=lambda port: port)
+    with pytest.raises(BoardError, match="same board"):
+        check_distinct_boards("/dev/ttyACM0", "/dev/ttyACM1", serial_number=lambda port: "x")
+    check_distinct_boards("/dev/ttyACM0", "/dev/ttyACM1", serial_number=lambda port: port)
 
 
 def test_flash_refuses_a_missing_firmware(tmp_path):
     board = make_board(FakeBoard(), volume_finder=lambda serial: tmp_path)
     with pytest.raises(BoardError, match="make jacdac-scenarios"):
         board.flash(tmp_path / "firmware.bin")
+
+
+def test_reset_drops_a_ready_arriving_while_the_break_holds(no_break_wait):
+    fake = FakeBoard(ready=b'READY {"scenarios":["new"]}\r\n')
+
+    def late(serial):  # bytes the DAPLink already had, delivered after the first flush
+        serial.incoming += b'READY {"scenarios":["stale"]}\r\n'
+
+    fake.port.on_hold = late
+    assert make_board(fake).reset() == ["new"]
+
+
+def test_a_blocked_write_raises_board_error(no_break_wait):
+    fake = FakeBoard()
+    board = make_board(fake)
+    fake.port.write_error = OSError("Write timeout")
+    with pytest.raises(BoardError, match="/dev/fake-board"):
+        board.run("a")
 
 
 def test_close_is_safe_twice(no_break_wait):
