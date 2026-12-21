@@ -38,6 +38,25 @@ const JacdacDevice* deviceById(const uint8_t id[JACDAC_ID_SIZE]);
 /// Starts the bus unless it is started (MicroPython `jacdac.get_bus()`).
 void startBus();
 
+/// A rotary position in clicks, or null when it is NaN.
+void jsonClicks(Json& out, float value);
+
 // -- scenarios ------------------------------------------------------------------------------
 
 void scenarioLineScan(const char* arg, Json& out);
+void scenarioDiscovery(const char* arg, Json& out);
+void scenarioKeycap(const char* arg, Json& out);
+void scenarioRotary(const char* arg, Json& out);
+void scenarioSliderAndLight(const char* arg, Json& out);
+void scenarioMagnet(const char* arg, Json& out);
+void scenarioRing(const char* arg, Json& out);
+void scenarioRestartClicks(const char* arg, Json& out);
+void scenarioRestartedRing(const char* arg, Json& out);
+void scenarioUnplug(const char* arg, Json& out);
+void scenarioTwoOfAKind(const char* arg, Json& out);
+void scenarioChoose(const char* arg, Json& out);
+void scenarioMuteGet(const char* arg, Json& out);
+void scenarioMuteAck(const char* arg, Json& out);
+void scenarioIdentify(const char* arg, Json& out);
+void scenarioTraffic(const char* arg, Json& out);
+void scenarioFrameShape(const char* arg, Json& out);

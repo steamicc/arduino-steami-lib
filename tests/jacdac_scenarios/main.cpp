@@ -13,6 +13,22 @@
 #include "Scenarios.h"
 
 const Scenario SCENARIOS[] = {
+    {"discovery_names_the_six_modules", scenarioDiscovery},
+    {"keycap_press_count_and_hold", scenarioKeycap},
+    {"rotary_position_and_push_button", scenarioRotary},
+    {"slider_and_light_readings", scenarioSliderAndLight},
+    {"magnet_events_and_strength", scenarioMagnet},
+    {"ring_pixels_brightness_and_power_share", scenarioRing},
+    {"restart_between_two_clicks_counts_both", scenarioRestartClicks},
+    {"restarted_ring_gets_brightness_and_cap_again", scenarioRestartedRing},
+    {"unplug_then_replug", scenarioUnplug},
+    {"two_of_a_kind_get_different_ids", scenarioTwoOfAKind},
+    {"choose_binds_the_clicked_one", scenarioChoose},
+    {"faults_mute_get_gives_nan_until_next_announce", scenarioMuteGet},
+    {"faults_mute_ack_makes_set_fail", scenarioMuteAck},
+    {"identify_reaches_the_module", scenarioIdentify},
+    {"traffic_of_a_reading_loop_is_printed", scenarioTraffic},
+    {"frame_shape_of_a_reading_loop", scenarioFrameShape},
     {"line_scan", scenarioLineScan},
 };
 const size_t SCENARIO_COUNT = sizeof(SCENARIOS) / sizeof(SCENARIOS[0]);

@@ -341,6 +341,15 @@ test-tooling: ## Run the Python tooling unit tests
 test-jacdac-host: .venv/bin/pytest ## Run the host tests of the emulated Jacdac scenarios (no board)
 	.venv/bin/pytest tests/jacdac_emulated -q -k host
 
+# The 16 scenarios of tests/jacdac_emulated against the Arduino Jacdac emulator: two STeaMi wired
+# Jacdac to Jacdac (tests/jacdac_scenarios/README.md). PORT: the tested board, flashed with the
+# scenario firmware; EMULATOR_PORT: the board running make jacdac-emulator.
+.PHONY: test-jacdac-emulated
+test-jacdac-emulated: .venv/bin/pytest jacdac-scenarios ## Run the emulated Jacdac scenarios (PORT= tested board, EMULATOR_PORT= emulator board)
+	@test -n "$(EMULATOR_PORT)" || { echo "EMULATOR_PORT=<emulator board> is required"; exit 1; }
+	.venv/bin/pytest tests/jacdac_emulated/test_jacdac_emulated_hardware.py --port "$(PORT)" \
+	  --emulator-port "$(EMULATOR_PORT)" -v -s
+
 .PHONY: list-tests
 list-tests: ## List ready-to-run test targets
 	@for k in $(NATIVE_TEST_KEYS); do printf 'test-native/%s\n' "$$k"; done

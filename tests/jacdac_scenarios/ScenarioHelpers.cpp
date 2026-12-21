@@ -23,6 +23,14 @@ void jsonPercent(Json& out, float value) {
     }
 }
 
+void jsonClicks(Json& out, float value) {
+    if (isnan(value)) {
+        out.null();
+    } else {
+        out.integer(lroundf(value));
+    }
+}
+
 namespace {
 
 int hexDigit(char c) {
