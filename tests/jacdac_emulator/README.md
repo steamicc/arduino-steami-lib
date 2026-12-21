@@ -33,7 +33,10 @@ under test. Never use `pio upload` on the bench: it picks a board by itself.
 
 ## Run the scenario suite
 
-From micropython-steami-lib, with the client of
+Against the Arduino library of this repository: see
+[tests/jacdac_scenarios/README.md](../jacdac_scenarios/README.md).
+
+Against the MicroPython library, from micropython-steami-lib, with the client of
 https://github.com/steamicc/micropython-steami-lib/pull/788 or later (it detects
 `"impl": "arduino"` in the `hello` answer):
 

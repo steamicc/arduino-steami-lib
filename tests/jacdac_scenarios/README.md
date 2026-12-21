@@ -1,0 +1,78 @@
+# Emulated Jacdac scenarios (Arduino library)
+
+The 16 scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_hardware.py` of
+micropython-steami-lib), run against `lib/jacdac` of this repository: a STeaMi under test faces
+the Jacdac module emulator of [tests/jacdac_emulator](../jacdac_emulator/README.md), with nobody
+at the bench. Both libraries are held to the same behaviour, and the frames of the Arduino
+library meet the physical layer check of the emulator.
+
+Design: [docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md](../../docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md)
+(issue [arduino-steami-lib#575](https://github.com/steamicc/arduino-steami-lib/issues/575)).
+
+Two parts:
+
+- this folder, the **scenario firmware** of the board under test: every scenario body in C++,
+  the board script of its MicroPython twin statement for statement;
+- [tests/jacdac_emulated](../jacdac_emulated), the **PC side** in pytest: it flashes the
+  firmware, drives the emulator and checks each result, line for line like the MicroPython
+  file.
+
+## Build
+
+```sh
+make jacdac-scenarios
+```
+
+The firmware is `.pio/build-jacdac-scenarios/steami/firmware.bin`. `make build` builds it too,
+so the CI keeps it compiling.
+
+## Serial protocol
+
+115200 baud, one line per message. One scenario per boot: the PC resets the board with a serial
+break of 1 s before each one, so every scenario starts from a fresh library.
+
+| Board → PC | When |
+| --- | --- |
+| `READY {"scenarios":[...]}` | at boot, with every scenario name |
+| `SYNC <x>` | the scenario is ready for the emulator actions `x` |
+| `RESULT <json>` then `DONE` | the scenario ended; the JSON has the shape of the MicroPython `result` |
+| `ERR unknown scenario <name>`, `ERR reset first`, `ERR unknown command` | refused command |
+
+The PC sends `run <name>` or `run <name> <id>` (the two `faults_mute_*` scenarios take the
+module id). Lines of the library (`[STeaMi] … (J01)`) come in between, as on any sketch.
+
+## Run
+
+The bench of [tests/jacdac_emulator](../jacdac_emulator/README.md#bench-rules): two STeaMi
+wired Jacdac to Jacdac with the cable whose 5 V wire is cut, nothing else on the line, the
+emulator flashed on one of them (`make jacdac-emulator`). Then:
+
+```sh
+make test-jacdac-emulated PORT=<tested board> EMULATOR_PORT=<emulator board>
+```
+
+The tested board is flashed by a copy onto its own DAPLink volume, found by the Unique ID of its
+`DETAILS.TXT` (the USB serial number of `PORT`), never by `pio upload`. To keep the firmware it
+already runs:
+
+```sh
+.venv/bin/pytest tests/jacdac_emulated/test_jacdac_emulated_hardware.py \
+  --port <tested board> --emulator-port <emulator board> -v -s --no-flash
+```
+
+A scenario missing from `READY` fails with "rebuild and flash": the board runs an older
+firmware. `make test-jacdac-host` runs the host tests of the PC side, with no board (`make ci`
+includes them).
+
+## When a scenario fails
+
+Run the MicroPython suite on the same bench first (same emulator, same cable). If the
+MicroPython library passes and the Arduino one fails, it is a bug of the Arduino library: it gets
+its own issue, and its fix its own pull request, merged first. If the fix is large, the scenario
+is marked `xfail` with the issue link meanwhile. Never shorten a wait or loosen an expected value
+to get a green run.
+
+## Limits
+
+Those of the MicroPython suite: the emulator follows the Jacdac specification, not the KittenBot
+firmware, and a run on real modules stays required before each release of `lib/jacdac`.

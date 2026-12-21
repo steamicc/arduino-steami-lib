@@ -44,6 +44,10 @@ node_modules/.package-lock.json: package.json package-lock.json
 	.venv/bin/pip install -c requirements.txt ruff
 	@test -x $@ && touch $@
 
+.venv/bin/pytest: requirements.txt | .venv
+	.venv/bin/pip install -c requirements.txt pytest pyserial
+	@test -x $@ && touch $@
+
 .PHONY: install-pio
 install-pio: .venv/bin/pio ## Install PlatformIO in the local venv
 
@@ -127,15 +131,21 @@ ruff: .venv/bin/ruff ## Lint the Python tooling with ruff (settings in ruff.toml
 # --- Build ---
 
 .PHONY: build
-build: .venv/bin/pio jacdac-emulator ## Build with PlatformIO (and the Jacdac emulator sketch)
+build: .venv/bin/pio jacdac-emulator jacdac-scenarios ## Build with PlatformIO (and the Jacdac emulator and scenario sketches)
 	$(PIO) run
 
 # The Jacdac module emulator of tests/jacdac_emulator, a firmware for a bench board. Own build
-# directory, so that it does not replace the .pio/build output of the other targets.
+# directory, so that it does not replace the .pio/build output of the other targets. With
+# .ONESHELL only the last command's status counts: the echo is chained, so a failed build fails.
 .PHONY: jacdac-emulator
 jacdac-emulator: .venv/bin/pio ## Build the Jacdac module emulator firmware (tests/jacdac_emulator)
-	PLATFORMIO_SRC_DIR=tests/jacdac_emulator PLATFORMIO_BUILD_DIR=.pio/build-jacdac-emulator $(PIO) run -e steami
-	@echo "Firmware: .pio/build-jacdac-emulator/steami/firmware.bin"
+	PLATFORMIO_SRC_DIR=tests/jacdac_emulator PLATFORMIO_BUILD_DIR=.pio/build-jacdac-emulator $(PIO) run -e steami \
+	  && echo "Firmware: .pio/build-jacdac-emulator/steami/firmware.bin"
+
+.PHONY: jacdac-scenarios
+jacdac-scenarios: .venv/bin/pio ## Build the emulated Jacdac scenario firmware (tests/jacdac_scenarios)
+	PLATFORMIO_SRC_DIR=tests/jacdac_scenarios PLATFORMIO_BUILD_DIR=.pio/build-jacdac-scenarios $(PIO) run -e steami \
+	  && echo "Firmware: .pio/build-jacdac-scenarios/steami/firmware.bin"
 
 .PHONY: upload
 upload: .venv/bin/pio ## Upload to board
@@ -327,6 +337,20 @@ $(foreach k,$(ALL_TEST_KEYS),$(eval $(call COMPOSITE_TEST_RULE,$(k))))
 test-tooling: ## Run the Python tooling unit tests
 	@python3 -m unittest discover -s scripts/tests
 
+.PHONY: test-jacdac-host
+test-jacdac-host: .venv/bin/pytest ## Run the host tests of the emulated Jacdac scenarios (no board)
+	.venv/bin/pytest tests/jacdac_emulated -q -k host
+
+# The 16 scenarios of tests/jacdac_emulated against the Arduino Jacdac emulator: two STeaMi wired
+# Jacdac to Jacdac (tests/jacdac_scenarios/README.md). PORT: the tested board, flashed with the
+# scenario firmware; EMULATOR_PORT: the board running make jacdac-emulator.
+.PHONY: test-jacdac-emulated
+test-jacdac-emulated: .venv/bin/pytest jacdac-scenarios ## Run the emulated Jacdac scenarios (PORT= tested board, EMULATOR_PORT= emulator board)
+	@test "$(origin PORT)" != file || { echo "PORT=<tested board> is required"; exit 1; }
+	test -n "$(EMULATOR_PORT)" || { echo "EMULATOR_PORT=<emulator board> is required"; exit 1; }
+	.venv/bin/pytest tests/jacdac_emulated/test_jacdac_emulated_hardware.py --port "$(PORT)" \
+	  --emulator-port "$(EMULATOR_PORT)" -v -s
+
 .PHONY: list-tests
 list-tests: ## List ready-to-run test targets
 	@for k in $(NATIVE_TEST_KEYS); do printf 'test-native/%s\n' "$$k"; done
@@ -366,7 +390,7 @@ $(foreach drv,$(QUALIFY_DRIVERS),$(eval $(call QUALIFY_template,$(drv))))
 # --- CI ---
 
 .PHONY: ci
-ci: lint build test-native test-examples test-tooling ## Run all CI checks (lint + build + native tests + examples + tooling tests, no board required)
+ci: lint build test-native test-examples test-tooling test-jacdac-host ## Run all CI checks (lint + build + native tests + examples + tooling tests + Jacdac scenario host tests, no board required)
 
 # --- Utilities ---
 
