@@ -19,7 +19,9 @@
 
 static const size_t MAX_LINE = 256;  // a longer command line is dropped without an answer
 static const size_t MAX_LOG = 32;
-static const uint32_t ANNOUNCE_MS = 500;
+static const uint32_t ANNOUNCE_MS = 523;  // the kit modules: 522 to 524
+// Between two readings sent by a module, whatever streaming_interval says.
+static const uint32_t STREAM_MS = 102;
 static const int EVENT_COPIES = 3;
 static const uint32_t EVENT_SPACING_MS = 20;
 static const uint32_t CLICK_DOWN_MS = 50;
@@ -55,6 +57,7 @@ struct Slot {
     uint32_t gets = 0, dropped = 0;
     bool held = false;  // the button is down since pressedAt
     uint32_t pressedAt = 0, nextHold = 0;
+    std::map<uint8_t, uint32_t> streams;  // service index -> when its next reading is due
 };
 
 struct DuePacket {
@@ -81,8 +84,8 @@ class Emulator {
     std::string execute(const std::string& line, uint32_t nowMs);
     void receive(uint8_t flags, const uint8_t* deviceId, const std::vector<JacdacPacket>& packets,
                  uint16_t crc, uint32_t nowMs);
-    // The packets to send now: answers, then announces, then events due. Idle: a shared empty
-    // vector, nothing allocated. The result is valid until the next call.
+    // The packets to send now: answers, then announces, events and readings due. Idle: a shared
+    // empty vector, nothing allocated. The result is valid until the next call.
     const std::vector<DuePacket>& due(uint32_t nowMs);
     size_t delayedCount() const { return delayed_.size(); }
     void badCrc(uint32_t n = 1) { badCrcs_ += n; }
@@ -132,6 +135,9 @@ class Emulator {
     void runDelayed(uint32_t nowMs);
     void sendHolds(uint32_t nowMs);
     void planHolds();
+    void stream(Slot& slot, uint8_t index, uint32_t nowMs);
+    void sendReadings(uint32_t nowMs);
+    void planStreams();
     void wake(uint32_t when);
     void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs,
                    const Bytes& payload = Bytes());
@@ -163,6 +169,8 @@ class Emulator {
     uint32_t nextAnnounce_ = 0;
     bool hasHold_ = false;  // a hold event is due at nextHold_
     uint32_t nextHold_ = 0;
+    bool hasStream_ = false;  // a reading is due at nextStream_
+    uint32_t nextStream_ = 0;
     uint32_t resets_ = 0;  // counts `reset`, so that a delayed one is noticed by runDelayed()
     uint32_t frames_ = 0, gets_ = 0, sets_ = 0, commands_ = 0, badCrcs_ = 0;
 };

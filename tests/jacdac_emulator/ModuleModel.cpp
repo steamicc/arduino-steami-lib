@@ -8,22 +8,36 @@
 namespace {
 
 const uint32_t BUTTON = 0x1473A263;
-// Read on the kit Light Sensor: status light 0x10, acks 0x100 and broadcast 0x200 supported.
+// Read on the kit: status light 0x10, acks 0x100 and broadcast 0x200 supported.
 const uint16_t ANNOUNCE_FLAGS = 0x0310;
 
-// The values read on the kit A. The kit Rotary Button and RGB Ring gave no product id: theirs
-// come from the Jacdac catalog.
+// The registers a sensor service of the kit answers, reading included.
+std::map<RegKey, Bytes> sensor(uint8_t index, const Bytes& reading,
+                               const std::map<uint16_t, Bytes>& extra = {}) {
+    std::map<RegKey, Bytes> out = {{{index, STREAMING_SAMPLES}, {0x00}},
+                                   {{index, 0x004}, {100, 0, 0, 0}},  // streaming_interval, ms
+                                   {{index, READING}, reading}};
+    for (const auto& e : extra)
+        out[{index, e.first}] = e.second;
+    return out;
+}
+
+std::map<RegKey, Bytes> rotary() {
+    // Encoder: 20 clicks per turn.
+    std::map<RegKey, Bytes> out = sensor(1, {0, 0, 0, 0}, {{0x180, {20, 0}}, {0x181, {0x01}}});
+    for (const auto& r : sensor(2, {0, 0}, {{0x180, {0x00}}}))
+        out.insert(r);
+    return out;
+}
+
+// The values read on the kit A. The variant of the Light Sensor was not read: it has none here.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
-        {"keycap", 1, {BUTTON}, 926152985, {{{1, 0x101}, {0x00, 0x00}}}},
-        {"rotary",
-         2,
-         {0x10FA29C9, BUTTON},
-         984959466,
-         {{{1, 0x101}, {0, 0, 0, 0}}, {{2, 0x101}, {0, 0}}}},
-        {"slider", 3, {0x1F274746}, 1054684252, {{{1, 0x101}, {0x00, 0x00}}}},
-        {"light", 4, {0x17DC9A1C}, 1017391393, {{{1, 0x101}, {0x00, 0x00}}}},
-        {"magnet", 5, {0x12FE180F}, 1018441315, {{{1, 0x101}, {0x00, 0x00}}}},
+        {"keycap", 1, {BUTTON}, 926152985, sensor(1, {0, 0}, {{0x180, {0x00}}})},
+        {"rotary", 2, {0x10FA29C9, BUTTON}, 984959466, rotary()},
+        {"slider", 3, {0x1F274746}, 1054684252, sensor(1, {0, 0}, {{0x107, {0x01}}})},
+        {"light", 4, {0x17DC9A1C}, 1017391393, sensor(1, {0, 0})},
+        {"magnet", 5, {0x12FE180F}, 1018441315, sensor(1, {0, 0}, {{0x107, {0x01}}})},
         {"ring",
          6,
          {0x1609D4F0},
@@ -32,7 +46,8 @@ const std::vector<KindInfo>& kinds() {
           {{1, 0x001}, {0x64}},  // brightness, u0.8
           {{1, 0x002}, Bytes(24, 0)},
           {{1, 0x007}, {0x4B, 0x00}},  // max_power, 75 mA
-          {{1, 0x107}, {0x02}}}},      // variant
+          {{1, 0x107}, {0x02}},        // variant
+          {{1, 0x180}, {0x64}}}},      // actual brightness
     };
     return table;
 }
@@ -97,7 +112,11 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
             out.push_back({index, command, it->second});
     } else if (type == 0x2000) {
         writes.push_back({index, reg, data});
-        registers[{index, reg}] = data;
+        if (it != registers.end()) {  // else acked and dropped, as the kit does
+            it->second = data;
+            if (reg == 0x001 && strcmp(kind->name, "ring") == 0)
+                registers[{1, 0x180}] = data;  // the power cap is not modelled
+        }
         if ((flags & 0x02) && acks)
             out.push_back({0x3F, crc, Bytes()});
     } else {
