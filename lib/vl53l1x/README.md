@@ -54,11 +54,11 @@ void loop() {
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`BasicDistance`](examples/BasicDistance/) | Print the measured distance in millimetres to the Serial Monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x#basicdistance) |
-| [`ObjectCounter`](examples/ObjectCounter/) | Measure the background distance, then count each object passing in front of the sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x#objectcounter) |
-| [`GestureDetection`](examples/GestureDetection/) | Toggle the LED when a hand waves quickly in front of the sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x#gesturedetection) |
+| [`BasicDistance`](examples/BasicDistance/) | Print the measured distance in millimetres to the Serial Monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/vl53l1x#basicdistance) |
+| [`ObjectCounter`](examples/ObjectCounter/) | Measure the background distance, then count each object passing in front of the sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/vl53l1x#objectcounter) |
+| [`GestureDetection`](examples/GestureDetection/) | Toggle the LED when a hand waves quickly in front of the sensor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/vl53l1x#gesturedetection) |
 
-Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/vl53l1x).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/vl53l1x).
 
 ### Building an example
 

@@ -56,8 +56,8 @@ See [examples/bridge_info/](examples/bridge_info/) for the full sketch.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`bridge_info`](examples/bridge_info/) | Print WHO_AM_I, the busy flag, the error register, the config zone support and the text stored in the zone. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-bridge#bridge_info) |
-| [`firmware_version`](examples/firmware_version/) | Print the DAPLink firmware release (`2026-11-29.5`, `dev` for a local build), or say that the firmware is too old to report it. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-bridge#firmware_version) |
+| [`bridge_info`](examples/bridge_info/) | Print WHO_AM_I, the busy flag, the error register, the config zone support and the text stored in the zone. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-bridge#bridge_info) |
+| [`firmware_version`](examples/firmware_version/) | Print the DAPLink firmware release (`2026-11-29.5`, `dev` for a local build), or say that the firmware is too old to report it. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-bridge#firmware_version) |
 
 ### Building an example
 

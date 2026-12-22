@@ -53,11 +53,11 @@ the other stored settings are lost.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`show_config`](examples/show_config/) | Load and print the stored board information, calibrations and boot count, without writing anything. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#show_config) |
-| [`calibrate_temperature`](examples/calibrate_temperature/) | Align every temperature sensor on the reference of the release (BME280 on a V1c, WSEN-HIDS on a V1a/V1b) and save the offsets (`tc`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_temperature) |
-| [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat, screen up, and save it (`ca`); refuses a tilted or upside-down board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#calibrate_accelerometer) |
+| [`show_config`](examples/show_config/) | Load and print the stored board information, calibrations and boot count, without writing anything. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-config#show_config) |
+| [`calibrate_temperature`](examples/calibrate_temperature/) | Align every temperature sensor on the reference of the release (BME280 on a V1c, WSEN-HIDS on a V1a/V1b) and save the offsets (`tc`). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-config#calibrate_temperature) |
+| [`calibrate_accelerometer`](examples/calibrate_accelerometer/) | Measure the ISM330DL bias with the board flat, screen up, and save it (`ca`); refuses a tilted or upside-down board. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-config#calibrate_accelerometer) |
 | [`calibrate_microphone`](examples/calibrate_microphone/) | Average the IMP34DT05 level for 5 s against a steady sound measured by a reference sound level meter (`REFERENCE_DB_SPL`, 70 dB SPL to edit) and save the dB offset (`mi`). | — |
-| [`erase_config`](examples/erase_config/) | Erase the whole config zone after a press on A (B, or no press for 10 s, cancels); the way out of a zone that does not hold valid JSON. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config#erase_config) |
+| [`erase_config`](examples/erase_config/) | Erase the whole config zone after a press on A (B, or no press for 10 s, cancels); the way out of a zone that does not hold valid JSON. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-config#erase_config) |
 | [`boot_counter`](examples/boot_counter/) | Add one to the boot counter (`bc`) at each start, save the zone and print the count. Rewrites the whole zone at every start: do not leave it on the board. | — |
 | [`populate_demo_config`](examples/populate_demo_config/) | Replace the whole config zone with fictitious demo values (revision 131, name, calibrations, boot count 42) after a press on A (B, or no press for 10 s, cancels). Test boards only. | — |
 
@@ -96,7 +96,7 @@ what it prints. They mirror `boot_counter.py` and `populate_demo_config.py`
 of the MicroPython `steami_config` library; the MicroPython examples do not
 have these checks, and `populate_demo_config.py` writes without asking.
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/steami-config).
+Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-config).
 
 ### Building an example
 

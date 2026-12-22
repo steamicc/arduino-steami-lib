@@ -110,17 +110,17 @@ See [examples/](examples/) for full sketches.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`framebuf_pixels`](examples/framebuf_pixels/) | Draw single pixels in different colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#framebuf_pixels) |
-| [`framebuf_lines`](examples/framebuf_lines/) | Draw a star pattern of coloured lines. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#framebuf_lines) |
-| [`framebuf_rects`](examples/framebuf_rects/) | Draw nested filled squares in different colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#framebuf_rects) |
-| [`framebuf_text`](examples/framebuf_text/) | Render centred text lines in different colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#framebuf_text) |
-| [`framebuf_scroll`](examples/framebuf_scroll/) | Scroll text up with `scroll()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#framebuf_scroll) |
-| [`invert`](examples/invert/) | Toggle the display between normal and inverted colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#invert) |
-| [`rotation`](examples/rotation/) | Demonstrate 180° display rotation. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#rotation) |
-| [`color_palette`](examples/color_palette/) | Show the named colours and red, green, blue and grey gradients built with `color565()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#color_palette) |
-| [`random_pixels`](examples/random_pixels/) | Add randomly placed pixels of random colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01#random_pixels) |
+| [`framebuf_pixels`](examples/framebuf_pixels/) | Draw single pixels in different colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#framebuf_pixels) |
+| [`framebuf_lines`](examples/framebuf_lines/) | Draw a star pattern of coloured lines. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#framebuf_lines) |
+| [`framebuf_rects`](examples/framebuf_rects/) | Draw nested filled squares in different colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#framebuf_rects) |
+| [`framebuf_text`](examples/framebuf_text/) | Render centred text lines in different colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#framebuf_text) |
+| [`framebuf_scroll`](examples/framebuf_scroll/) | Scroll text up with `scroll()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#framebuf_scroll) |
+| [`invert`](examples/invert/) | Toggle the display between normal and inverted colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#invert) |
+| [`rotation`](examples/rotation/) | Demonstrate 180° display rotation. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#rotation) |
+| [`color_palette`](examples/color_palette/) | Show the named colours and red, green, blue and grey gradients built with `color565()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#color_palette) |
+| [`random_pixels`](examples/random_pixels/) | Add randomly placed pixels of random colours. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01#random_pixels) |
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/gc9a01).
+Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/gc9a01).
 
 ### Building an example
 

@@ -93,22 +93,22 @@ See [examples/](examples/) for full sketches.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`framebuf_pixels`](examples/framebuf_pixels/) | Draw individual pixel at various positions and grayscale levels. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#framebuf_pixels) |
-| [`framebuf_lines`](examples/framebuf_lines/) | Draw diagonal and intersecting lines across the display. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#framebuf_lines) |
-| [`framebuf_rects`](examples/framebuf_rects/) | Draw filled and outlined rectangles using different grayscale levels. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#framebuf_rects) |
-| [`framebuf_text`](examples/framebuf_text/) | Render text strings at different positions on the display. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#framebuf_text) |
-| [`framebuf_scroll`](examples/framebuf_scroll/) | Demonstrate software scrolling of the framebuffer with text. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#framebuf_scroll) |
-| [`invert`](examples/invert/) | Toggle the display between normal and inverted modes. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#invert) |
-| [`rotation`](examples/rotation/) | Demonstrate 180° display rotation. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#rotation) |
-| [`shades`](examples/shades/) | Display vertical bands covering all 16 shades of gray. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#shades) |
-| [`random_pixels`](examples/random_pixels/) | Display one randomly positioned grayscale pixels on each iteration. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#random_pixels) |
-| [`illusion`](examples/illusion/) | Render an optical illusion pattern using alternating squares and horizontal lines. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327#illusion) |
+| [`framebuf_pixels`](examples/framebuf_pixels/) | Draw individual pixel at various positions and grayscale levels. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#framebuf_pixels) |
+| [`framebuf_lines`](examples/framebuf_lines/) | Draw diagonal and intersecting lines across the display. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#framebuf_lines) |
+| [`framebuf_rects`](examples/framebuf_rects/) | Draw filled and outlined rectangles using different grayscale levels. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#framebuf_rects) |
+| [`framebuf_text`](examples/framebuf_text/) | Render text strings at different positions on the display. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#framebuf_text) |
+| [`framebuf_scroll`](examples/framebuf_scroll/) | Demonstrate software scrolling of the framebuffer with text. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#framebuf_scroll) |
+| [`invert`](examples/invert/) | Toggle the display between normal and inverted modes. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#invert) |
+| [`rotation`](examples/rotation/) | Demonstrate 180° display rotation. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#rotation) |
+| [`shades`](examples/shades/) | Display vertical bands covering all 16 shades of gray. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#shades) |
+| [`random_pixels`](examples/random_pixels/) | Display one randomly positioned grayscale pixels on each iteration. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#random_pixels) |
+| [`illusion`](examples/illusion/) | Render an optical illusion pattern using alternating squares and horizontal lines. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327#illusion) |
 | [`hello_world`](examples/hello_world/) | Print "Hello World !" in the middle of the screen. | — |
 | [`micropython_logo`](examples/micropython_logo/) | Draw the MicroPython logo, centered, with filled rectangles. | — |
 | [`bitmap`](examples/bitmap/) | Fill the screen with an 8 x 8 grid of a 16 x 15 smiley stored as a 4-bit grayscale bitmap. | — |
 | [`lookup_table`](examples/lookup_table/) | Show 16 gray bands, load four custom grayscale tables with `lookup()`, then go back to the linear table. | — |
 
-Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/ssd1327).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ssd1327).
 
 ### Building an example
 

@@ -46,9 +46,9 @@ void loop() {
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`battery_status`](examples/battery_status/) | Print voltage, state of charge, remaining capacity and state of health every 3 seconds. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/bq27441#battery_status) |
+| [`battery_status`](examples/battery_status/) | Print voltage, state of charge, remaining capacity and state of health every 3 seconds. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/bq27441#battery_status) |
 
-Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/bq27441).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/bq27441).
 
 ### Building an example
 

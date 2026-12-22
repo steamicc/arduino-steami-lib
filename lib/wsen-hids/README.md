@@ -52,16 +52,16 @@ See [examples/BasicReader/](examples/BasicReader/) for the full sketch.
 
 | Example                                                | What it does                                                                                                                    | Try it                                                                                      |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [`BasicReader`](examples/BasicReader/)                 | Baseline sketch: print temperature and humidity every second.                                                                   | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-hids#basicreader)     |
-| [`DewPointMonitor`](examples/DewPointMonitor/)         | Compute the dew point from T and RH, warn when condensation risk is high (T − Td < 2 °C).                                       | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-hids#dewpointmonitor) |
-| [`ComfortZone`](examples/ComfortZone/)                 | Classify the room as comfortable / too dry / too humid / too cold / too hot.                                                    | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-hids#comfortzone)     |
+| [`BasicReader`](examples/BasicReader/)                 | Baseline sketch: print temperature and humidity every second.                                                                   | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-hids#basicreader)     |
+| [`DewPointMonitor`](examples/DewPointMonitor/)         | Compute the dew point from T and RH, warn when condensation risk is high (T − Td < 2 °C).                                       | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-hids#dewpointmonitor) |
+| [`ComfortZone`](examples/ComfortZone/)                 | Classify the room as comfortable / too dry / too humid / too cold / too hot.                                                    | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-hids#comfortzone)     |
 | [`HumidityTemperature`](examples/HumidityTemperature/) | First example: take one measurement and print the humidity and the temperature once.                                            | —                                                                                           |
 | [`HeaterDemo`](examples/HeaterDemo/)                   | Measure, switch the built-in heater on for 1 s, measure again, and print the change in humidity and temperature.                | —                                                                                           |
 | [`LowPowerSampling`](examples/LowPowerSampling/)       | Every 10 s, power the sensor on, measure once and power it off, and print how long the measurement took.                        | —                                                                                           |
 
 The data logger and the humidity alert live in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/wsen-hids) sketches.
 
-Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-hids).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-hids).
 
 ### Building an example
 
