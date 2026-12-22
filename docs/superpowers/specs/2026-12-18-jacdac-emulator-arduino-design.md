@@ -14,7 +14,7 @@ This step adds the Arduino one.
 `docs/superpowers/specs/2026-12-18-jacdac-emulator-design.md` in micropython-steami-lib. It defines
 the serial control protocol (commands, `OK <json>` / `ERR <msg>` answers, line rules), the module
 model (six kinds, registers, events, restart counter, ids) and the timing rules (announces every
-500 ms, 2 ms quiet rule, answer order). This document adds only what is specific to Arduino. Where
+523 ms, 2 ms quiet rule, answer order). This document adds only what is specific to Arduino. Where
 they differ, that design wins, except where this document says otherwise and gives the reason.
 
 ## Goals

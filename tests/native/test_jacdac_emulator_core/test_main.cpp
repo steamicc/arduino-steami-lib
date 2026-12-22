@@ -341,12 +341,12 @@ static void assertTimes(const std::vector<uint32_t>& got, std::vector<uint32_t> 
         TEST_ASSERT_EQUAL_UINT32(want[i], got[i]);
 }
 
-static void test_announces_at_plug_time_and_every_500_ms() {
+static void test_announces_at_plug_time_and_every_523_ms() {
     Emulator emu;
     std::string ident = plug(emu, "keycap", 100);
     std::vector<uint32_t> at;
     std::vector<uint8_t> counters;
-    for (uint32_t t = 100; t < 1700; t += 10) {
+    for (uint32_t t = 100; t < 1700; t++) {
         for (const DuePacket& p : emu.due(t)) {
             at.push_back(t);
             counters.push_back(p.payload[0] & 0x0F);
@@ -356,7 +356,7 @@ static void test_announces_at_plug_time_and_every_500_ms() {
             TEST_ASSERT_EQUAL_UINT8(0x63, p.payload[4]);  // 0x1473A263 little endian
         }
     }
-    assertTimes(at, {100, 600, 1100, 1600});
+    assertTimes(at, {100, 623, 1146, 1669});
     TEST_ASSERT_EQUAL_UINT8(1, counters[0]);
     TEST_ASSERT_EQUAL_UINT8(4, counters[3]);
 }
@@ -364,10 +364,10 @@ static void test_announces_at_plug_time_and_every_500_ms() {
 static void test_counter_climbs_to_15_and_state_shows_the_last_announced() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
-    for (uint32_t t = 0; t < 20 * 500; t += 500) {
+    for (uint32_t t = 0; t < 20 * 523; t += 523) {
         Packets packets = emu.due(t);
         TEST_ASSERT_EQUAL_UINT(1, packets.size());
-        TEST_ASSERT_EQUAL_UINT8(std::min<uint32_t>(t / 500 + 1, 15), packets[0].payload[0] & 0x0F);
+        TEST_ASSERT_EQUAL_UINT8(std::min<uint32_t>(t / 523 + 1, 15), packets[0].payload[0] & 0x0F);
     }
     TEST_ASSERT_TRUE(contains(run(emu, "state " + ident), "\"restarts\": 15"));
 }
@@ -377,11 +377,11 @@ static void test_each_module_announces_from_its_own_plug_time() {
     plug(emu, "keycap", 0);
     plug(emu, "slider", 200);
     std::vector<uint32_t> at;
-    for (uint32_t t = 0; t < 800; t += 10) {
+    for (uint32_t t = 0; t < 800; t++) {
         for (size_t n = emu.due(t).size(); n > 0; n--)
             at.push_back(t);
     }
-    assertTimes(at, {0, 200, 500, 700});
+    assertTimes(at, {0, 200, 523, 723});
 }
 
 static void test_announces_survive_the_clock_wrap() {
@@ -393,7 +393,7 @@ static void test_announces_survive_the_clock_wrap() {
         if (!emu.due(t).empty())
             at.push_back(t - 0xFFFFFF00u);
     }
-    assertTimes(at, {0, 500, 1000, 1500});
+    assertTimes(at, {0, 523, 1046, 1569});
 }
 
 static void test_unplug_stops_announcing_and_replug_resumes_at_once() {
@@ -555,6 +555,114 @@ static void test_click_is_too_short_for_a_hold_and_gives_its_duration() {
     TEST_ASSERT_TRUE(ms(50) == got[3].payload);
 }
 
+static void subscribe(Emulator& emu, const std::string& ident, uint8_t index, uint8_t samples,
+                      uint32_t now) {
+    recv(emu, 0x03, ident, index, 0x2003, Bytes{samples}, 0xBEEF, now);
+}
+
+// The readings the modules send by themselves from `from` up to `to` (excluded), with times.
+struct Reading {
+    uint32_t at;
+    uint8_t index;
+    Bytes payload;
+};
+
+static std::vector<Reading> readings(Emulator& emu, uint32_t from, uint32_t to) {
+    std::vector<Reading> out;
+    for (uint32_t t = from; t != to; t++) {
+        for (const DuePacket& p : emu.due(t)) {
+            if (p.command == 0x1101)
+                out.push_back({t, p.index, p.payload});
+        }
+    }
+    return out;
+}
+
+static void test_streaming_sends_the_asked_samples_every_102_ms_then_stops() {
+    Emulator emu;
+    std::string ident = plug(emu, "slider");
+    run(emu, "level " + ident + " 50");
+    emu.due(0);
+    subscribe(emu, ident, 1, 3, 1000);
+    std::vector<Reading> got = readings(emu, 1000, 1200);
+    TEST_ASSERT_EQUAL_UINT(1, got.size());
+    TEST_ASSERT_EQUAL_UINT32(1102, got[0].at);
+    TEST_ASSERT_TRUE((Bytes{0x00, 0x80}) == got[0].payload);
+    TEST_ASSERT_EQUAL_STRING("02", reg(emu, ident, "1:003").c_str());  // the samples left
+    run(emu, "level " + ident + " 100");                               // the current value is sent
+    got = readings(emu, 1200, 3000);
+    TEST_ASSERT_EQUAL_UINT(2, got.size());
+    TEST_ASSERT_EQUAL_UINT32(1204, got[0].at);
+    TEST_ASSERT_EQUAL_UINT32(1306, got[1].at);
+    TEST_ASSERT_TRUE((Bytes{0x00, 0xFF}) == got[1].payload);
+    TEST_ASSERT_EQUAL_STRING("00", reg(emu, ident, "1:003").c_str());
+}
+
+static void test_streaming_runs_per_service_and_zero_stops_it() {
+    Emulator emu;
+    std::string ident = plug(emu, "rotary");
+    emu.due(0);
+    subscribe(emu, ident, 1, 255, 1000);
+    subscribe(emu, ident, 2, 255, 1050);
+    std::vector<Reading> got = readings(emu, 1000, 1250);
+    const uint32_t at[] = {1102, 1152, 1204};
+    const uint8_t index[] = {1, 2, 1};
+    TEST_ASSERT_EQUAL_UINT(3, got.size());
+    for (size_t i = 0; i < 3; i++) {
+        TEST_ASSERT_EQUAL_UINT32(at[i], got[i].at);
+        TEST_ASSERT_EQUAL_UINT8(index[i], got[i].index);
+        TEST_ASSERT_EQUAL_UINT(index[i] == 1 ? 4 : 2, got[i].payload.size());
+    }
+    subscribe(emu, ident, 1, 0, 1250);
+    got = readings(emu, 1250, 1500);
+    TEST_ASSERT_EQUAL_UINT(3, got.size());
+    for (const Reading& reading : got)
+        TEST_ASSERT_EQUAL_UINT8(2, reading.index);
+}
+
+static void test_a_restart_or_an_unplugged_module_sends_no_reading() {
+    Emulator emu;
+    std::string ident = plug(emu, "slider");
+    emu.due(0);
+    emu.due(523);
+    subscribe(emu, ident, 1, 255, 600);
+    run(emu, "unplug " + ident, 650);
+    TEST_ASSERT_TRUE(readings(emu, 650, 900).empty());
+    run(emu, "replug " + ident, 900);
+    TEST_ASSERT_FALSE(readings(emu, 900, 1100).empty());
+    run(emu, "restart " + ident, 1100);
+    TEST_ASSERT_TRUE(readings(emu, 1100, 2000).empty());
+    TEST_ASSERT_EQUAL_STRING("00", reg(emu, ident, "1:003").c_str());
+    subscribe(emu, ident, 1, 255, 2000);
+    run(emu, "reset", 2050);
+    for (uint32_t t = 2050; t < 3000; t++)
+        TEST_ASSERT_TRUE(emu.due(t).empty());
+}
+
+static void test_streaming_survives_the_clock_wrap() {
+    Emulator emu;
+    uint32_t start = 0xFFFFFFC0;  // 64 ms before the wrap
+    std::string ident = plug(emu, "slider", start);
+    emu.due(start);
+    subscribe(emu, ident, 1, 2, start);
+    std::vector<Reading> got = readings(emu, start, start + 500);
+    TEST_ASSERT_EQUAL_UINT(2, got.size());
+    TEST_ASSERT_EQUAL_UINT32(102, got[0].at - start);
+    TEST_ASSERT_EQUAL_UINT32(204, got[1].at - start);
+}
+
+static void test_ring_acks_a_streaming_request_and_sends_nothing() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    emu.due(0);
+    subscribe(emu, ident, 1, 255, 10);
+    Packets packets = emu.due(10);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT8(0x3F, packets[0].index);
+    TEST_ASSERT_TRUE(readings(emu, 11, 500).empty());
+    TEST_ASSERT_FALSE(contains(run(emu, "state " + ident), "\"1:003\""));
+}
+
 static void test_two_held_buttons_keep_their_own_time() {
     Emulator emu;
     std::string first = plug(emu, "keycap"), second = plug(emu, "keycap");
@@ -593,7 +701,7 @@ static void test_restart_and_reset_end_a_hold() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
     emu.due(0);
-    emu.due(500);
+    emu.due(523);
     run(emu, "press " + ident, 600);
     events(emu, 600, 700);
     run(emu, "restart " + ident, 700);
@@ -843,11 +951,11 @@ static void test_restart_refused_until_a_counter_above_1_was_announced() {
     emu.due(0);
     TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
                              emu.execute("restart " + ident, 10).c_str());
-    emu.due(500);
-    recv(emu, 0x03, ident, 1, 0x2001, Bytes{9, 0}, 1, 510);
-    emu.due(510);
-    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("restart " + ident, 520).c_str());
-    Packets packets = emu.due(520);
+    emu.due(523);
+    recv(emu, 0x03, ident, 1, 0x2001, Bytes{9, 0}, 1, 530);
+    emu.due(530);
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("restart " + ident, 540).c_str());
+    Packets packets = emu.due(540);
     TEST_ASSERT_EQUAL_UINT(1, packets.size());
     TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
     TEST_ASSERT_EQUAL_UINT8(1, packets[0].payload[0] & 0x0F);
@@ -855,14 +963,14 @@ static void test_restart_refused_until_a_counter_above_1_was_announced() {
     TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"64\""));
     TEST_ASSERT_TRUE(contains(state, "\"restarts\": 1"));
     TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
-                             emu.execute("restart " + ident, 530).c_str());
+                             emu.execute("restart " + ident, 550).c_str());
 }
 
 static void test_restart_resets_the_event_counter() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
     emu.due(0);
-    emu.due(500);
+    emu.due(523);
     run(emu, "press " + ident, 600);
     emu.due(600);
     run(emu, "restart " + ident, 700);
@@ -882,7 +990,7 @@ static void test_restart_of_an_unplugged_module_is_an_error() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
     emu.due(0);
-    emu.due(500);
+    emu.due(523);
     run(emu, "unplug " + ident, 600);
     TEST_ASSERT_EQUAL_STRING("ERR module is unplugged",
                              emu.execute("restart " + ident, 700).c_str());
@@ -893,7 +1001,7 @@ static void test_announce_wakes_up_after_plug_replug_and_restart() {
     TEST_ASSERT_TRUE(emu.due(0).empty());
     std::string ident = plug(emu, "keycap", 10);
     TEST_ASSERT_EQUAL_UINT(1, emu.due(10).size());
-    emu.due(510);
+    emu.due(533);
     run(emu, "unplug " + ident, 600);
     TEST_ASSERT_TRUE(emu.due(1010).empty());
     run(emu, "replug " + ident, 1100);
@@ -980,14 +1088,18 @@ static void test_idle_due_returns_the_shared_empty_vector() {
     emu.due(0);
     emu.due(20);
     emu.due(40);  // the announce and the three event copies are out
-    const Packets* first = &emu.due(41);
+    run(emu, "release " + ident, 40);
+    emu.due(40);
+    emu.due(60);
+    emu.due(80);  // and those of the up
+    const Packets* first = &emu.due(81);
     TEST_ASSERT_TRUE(first->empty());
-    for (uint32_t t = 42; t < 500; t++) {
+    for (uint32_t t = 82; t < 523; t++) {
         const Packets& idle = emu.due(t);
         TEST_ASSERT_TRUE(idle.empty());
         TEST_ASSERT_TRUE(&idle == first);
     }
-    TEST_ASSERT_FALSE(emu.due(500).empty());  // the next announce is still due on time
+    TEST_ASSERT_FALSE(emu.due(523).empty());  // the next announce is still due on time
 }
 
 static void test_events_of_a_silent_module_are_dropped() {
@@ -1030,7 +1142,7 @@ int main() {
     RUN_TEST(test_state_caps_the_logs_at_32);
     RUN_TEST(test_stats_counts_and_resets);
     RUN_TEST(test_every_kind_plugs);
-    RUN_TEST(test_announces_at_plug_time_and_every_500_ms);
+    RUN_TEST(test_announces_at_plug_time_and_every_523_ms);
     RUN_TEST(test_counter_climbs_to_15_and_state_shows_the_last_announced);
     RUN_TEST(test_each_module_announces_from_its_own_plug_time);
     RUN_TEST(test_announces_survive_the_clock_wrap);
@@ -1042,6 +1154,11 @@ int main() {
     RUN_TEST(test_press_and_release_set_pressure_and_send_event_copies);
     RUN_TEST(test_held_button_sends_a_hold_every_500_ms);
     RUN_TEST(test_click_is_too_short_for_a_hold_and_gives_its_duration);
+    RUN_TEST(test_streaming_sends_the_asked_samples_every_102_ms_then_stops);
+    RUN_TEST(test_streaming_runs_per_service_and_zero_stops_it);
+    RUN_TEST(test_a_restart_or_an_unplugged_module_sends_no_reading);
+    RUN_TEST(test_streaming_survives_the_clock_wrap);
+    RUN_TEST(test_ring_acks_a_streaming_request_and_sends_nothing);
     RUN_TEST(test_two_held_buttons_keep_their_own_time);
     RUN_TEST(test_hold_survives_the_clock_wrap);
     RUN_TEST(test_release_without_a_press_has_a_zero_duration);

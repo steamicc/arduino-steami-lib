@@ -85,10 +85,13 @@ The library is unchanged.
 ## Limit
 
 The emulator follows the Jacdac specification, with the values read on a real kit A (product ids,
-ring defaults, announce flags, button hold events), not the firmware of the KittenBot modules
+registers and their defaults, announce flags and period, button hold events, readings sent after a
+write of `streaming_samples`), not the firmware of the KittenBot modules
 (their quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on
 real modules stays required before each release.
 
 Not measured on the kit: the number and spacing of the copies of an event (3 copies, 20 ms apart
-here), the announce flags of the modules other than the Light Sensor, and the hold events of the
-Rotary Button (taken from the Keycap Button).
+here), the hold events of the Rotary Button (taken from the Keycap Button), the variant of the Light
+Sensor (no answer here), and what a module does with another `streaming_interval` (one reading every
+102 ms here, whatever its value). The `0x180` register of the ring (actual brightness) copies its
+brightness: the power cap is not modelled.

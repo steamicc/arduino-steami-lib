@@ -15,6 +15,9 @@
 using Bytes = std::vector<uint8_t>;
 using RegKey = std::pair<uint8_t, uint16_t>;  // (service index, register)
 
+static const uint16_t STREAMING_SAMPLES = 0x003;
+static const uint16_t READING = 0x101;
+
 struct OutPacket {
     uint8_t index;
     uint16_t command;
@@ -32,7 +35,7 @@ struct KindInfo {
     uint8_t number;
     std::vector<uint32_t> services;
     uint32_t product;
-    std::vector<std::pair<RegKey, Bytes>> registers;
+    std::map<RegKey, Bytes> registers;
 };
 
 // nullptr if the kind is unknown.

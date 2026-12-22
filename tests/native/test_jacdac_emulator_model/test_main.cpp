@@ -129,6 +129,53 @@ static void test_set_records_the_write_and_acks_only_when_asked() {
     TEST_ASSERT_TRUE((Bytes{0x64}) == m.registers.at({1, 0x001}));
 }
 
+static void assertAnswers(const char* kind, uint8_t index, const std::map<uint16_t, Bytes>& want) {
+    ModuleModel m = make(kind);
+    std::map<uint16_t, Bytes> got;
+    for (uint16_t reg = 1; reg < 0x190; reg++) {
+        for (const OutPacket& p : send(m, 0x01, index, 0x1000 | reg))
+            got[reg] = p.payload;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(want == got, kind);
+}
+
+static void test_registers_are_those_the_kit_modules_answer() {
+    const Bytes none = {0x00}, interval = {100, 0, 0, 0}, zero = {0, 0}, one = {0x01};
+    const std::map<uint16_t, Bytes> button = {
+        {0x003, none}, {0x004, interval}, {0x101, zero}, {0x180, none}};
+    const std::map<uint16_t, Bytes> variant = {
+        {0x003, none}, {0x004, interval}, {0x101, zero}, {0x107, one}};
+    assertAnswers("keycap", 1, button);
+    assertAnswers(
+        "rotary", 1,
+        {{0x003, none}, {0x004, interval}, {0x101, {0, 0, 0, 0}}, {0x180, {20, 0}}, {0x181, one}});
+    assertAnswers("rotary", 2, button);
+    assertAnswers("slider", 1, variant);
+    assertAnswers("magnet", 1, variant);
+    // The variant of the kit Light Sensor was not read.
+    assertAnswers("light", 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
+    assertAnswers("ring", 1,
+                  {{0x001, {0x64}},
+                   {0x002, Bytes(24, 0)},
+                   {0x007, {0x4B, 0x00}},
+                   {0x107, {0x02}},
+                   {0x180, {0x64}},
+                   {0x182, {0x08, 0x00}}});
+}
+
+static void test_ring_actual_brightness_follows_the_brightness() {
+    ModuleModel m = make("ring");
+    send(m, 0x01, 1, 0x2001, {0x1A});
+    TEST_ASSERT_TRUE((Bytes{0x1A}) == m.registers.at({1, 0x180}));
+}
+
+static void test_set_of_a_register_the_service_lacks_is_acked_and_dropped() {
+    ModuleModel m = make("ring");
+    TEST_ASSERT_EQUAL_UINT(1, send(m, 0x03, 1, 0x2003, {0xFF}, 0xBEEF).size());
+    TEST_ASSERT_EQUAL_UINT(1, m.writes.size());
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x1003).empty());
+}
+
 static void test_silent_module_answers_nothing() {
     ModuleModel m = make("ring");
     m.silent = true;
@@ -179,6 +226,9 @@ int main() {
     RUN_TEST(test_broadcast_is_dropped_without_the_aa_mark_and_ignored_with_it);
     RUN_TEST(test_get_answers_the_register_and_mute_get_silences_it);
     RUN_TEST(test_set_records_the_write_and_acks_only_when_asked);
+    RUN_TEST(test_registers_are_those_the_kit_modules_answer);
+    RUN_TEST(test_ring_actual_brightness_follows_the_brightness);
+    RUN_TEST(test_set_of_a_register_the_service_lacks_is_acked_and_dropped);
     RUN_TEST(test_silent_module_answers_nothing);
     RUN_TEST(test_a_frame_for_another_device_is_ignored);
     RUN_TEST(test_other_commands_are_logged);

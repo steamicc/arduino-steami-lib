@@ -91,7 +91,7 @@ static bool reached(uint32_t now, uint32_t when) {
 }
 
 void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
-                       const std::vector<JacdacPacket>& packets, uint16_t crc, uint32_t) {
+                       const std::vector<JacdacPacket>& packets, uint16_t crc, uint32_t nowMs) {
     if (flags & 0x01)  // not the emulator's own echo, nor another module's frame
         frames_++;
     for (const JacdacPacket& packet : packets) {
@@ -114,6 +114,8 @@ void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
                  slot.model.handle(flags, deviceId, packet.serviceIndex, packet.command,
                                    packet.payload, packet.len, crc))
                 answers_.push_back({entry.first, answer.index, answer.command, answer.payload});
+            if (addressed && packet.command == (0x2000 | STREAMING_SAMPLES))
+                stream(slot, packet.serviceIndex, nowMs);
         }
     }
     for (auto& entry : slots)
@@ -123,7 +125,8 @@ void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
 const std::vector<DuePacket>& Emulator::due(uint32_t nowMs) {
     static const std::vector<DuePacket> nothing;
     if (!(!answers_.empty() || !events_.empty() || !delayed_.empty() ||
-          (hasNext_ && reached(nowMs, nextAnnounce_)) || (hasHold_ && reached(nowMs, nextHold_))))
+          (hasNext_ && reached(nowMs, nextAnnounce_)) || (hasHold_ && reached(nowMs, nextHold_)) ||
+          (hasStream_ && reached(nowMs, nextStream_))))
         return nothing;
     if (!delayed_.empty())
         runDelayed(nowMs);
@@ -168,6 +171,8 @@ const std::vector<DuePacket>& Emulator::due(uint32_t nowMs) {
         }
         events_.resize(kept);
     }
+    if (hasStream_ && reached(nowMs, nextStream_))
+        sendReadings(nowMs);
     return out_.empty() ? nothing : out_;
 }
 
@@ -219,6 +224,56 @@ void Emulator::planHolds() {
         if (slot.held && (!hasHold_ || static_cast<int32_t>(slot.nextHold - nextHold_) < 0)) {
             hasHold_ = true;
             nextHold_ = slot.nextHold;
+        }
+    }
+}
+
+// The board wrote streaming_samples: readings start one period later, 0 stops them.
+void Emulator::stream(Slot& slot, uint8_t index, uint32_t nowMs) {
+    auto left = slot.model.registers.find({index, STREAMING_SAMPLES});
+    if (left == slot.model.registers.end())
+        return;  // not a sensor service
+    if (!left->second.empty() && left->second[0] != 0)
+        slot.streams[index] = nowMs + STREAM_MS;
+    else
+        slot.streams.erase(index);
+    planStreams();
+}
+
+void Emulator::sendReadings(uint32_t nowMs) {
+    for (auto& entry : slots) {
+        Slot& slot = entry.second;
+        for (auto it = slot.streams.begin(); it != slot.streams.end();) {
+            if (!reached(nowMs, it->second)) {
+                ++it;
+                continue;
+            }
+            const uint8_t index = it->first;
+            if (!slot.model.silent)
+                out_.push_back({entry.first, index, static_cast<uint16_t>(0x1000 | READING),
+                                slot.model.registers[{index, READING}]});
+            Bytes& samples = slot.model.registers[{index, STREAMING_SAMPLES}];
+            const uint8_t left = samples[0] - 1;
+            samples = {left};
+            if (left != 0) {
+                it->second += STREAM_MS;
+                ++it;
+            } else {
+                it = slot.streams.erase(it);
+            }
+        }
+    }
+    planStreams();
+}
+
+void Emulator::planStreams() {
+    hasStream_ = false;
+    for (const auto& entry : slots) {
+        for (const auto& stream : entry.second.streams) {
+            if (!hasStream_ || static_cast<int32_t>(stream.second - nextStream_) < 0) {
+                hasStream_ = true;
+                nextStream_ = stream.second;
+            }
         }
     }
 }
@@ -386,6 +441,7 @@ bool Emulator::cmdReset(const Words&, uint32_t nowMs, Json& out, std::string&) {
     delayed_.clear();
     hasNext_ = false;
     hasHold_ = false;
+    hasStream_ = false;
     resets_++;
     out.beginObject().endObject();
     return true;
@@ -527,6 +583,8 @@ bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::str
     slot->model.resetRegisters();
     slot->held = false;
     planHolds();
+    slot->streams.clear();
+    planStreams();
     slot->announced = 0;
     slot->nextAnnounce = nowMs;
     wake(nowMs);
