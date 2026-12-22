@@ -59,11 +59,11 @@ already started (`nullptr` when it does not answer).
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`dpad_reader`](examples/dpad_reader/) | Print which D-PAD button is currently pressed on the serial monitor. A good first sketch to check the expander and its pull-ups. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e#dpad_reader) |
+| [`dpad_reader`](examples/dpad_reader/) | Print which D-PAD button is currently pressed on the serial monitor. A good first sketch to check the expander and its pull-ups. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/mcp23009e#dpad_reader) |
 | [`BinaryCounter`](examples/BinaryCounter/) | A D-PAD counter on 4 bits (0 to 15): UP adds one, DOWN takes one away, LEFT resets it and RIGHT prints it. The value is also set on the expander outputs GP0..GP3 (pads P28, P29, P24, P25). The outputs are open-drain: an LED from 3V3 to a pad lights for a bit at 0. | — |
 | [`PadsPins`](examples/PadsPins/) | Light the LED on pad P28 while pad P24 is tied to ground, with the `MCP23009Pin` class on the board's shared expander (`Steami.mcp23009e()`). | — |
 
-The examples with a ▶ Try it link are explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/mcp23009e).
+The examples with a ▶ Try it link are explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/mcp23009e).
 
 The D-PAD games and tools (Simon, reaction timer, jukebox, Morse code, combination lock, piano, menu, I2C scan) live in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/mcp23009e) sketches.
 

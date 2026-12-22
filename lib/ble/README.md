@@ -20,8 +20,8 @@ frame of the BLE scenarios, use `SteamiRadio` of the board layer
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`BleBeacon`](examples/BleBeacon/) | Advertise the board name and a live temperature reading, on every release. Set `BEACON_NAME` to `Beacon_M1`..`Beacon_M3` for the room mapping and trilateration sketches of arduino-steami-sample. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blebeacon) |
-| [`BleRssiProximity`](examples/BleRssiProximity/) | Scan for a named BLE beacon and show a proximity gauge on the serial monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/ble#blerssiproximity) |
+| [`BleBeacon`](examples/BleBeacon/) | Advertise the board name and a live temperature reading, on every release. Set `BEACON_NAME` to `Beacon_M1`..`Beacon_M3` for the room mapping and trilateration sketches of arduino-steami-sample. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ble#blebeacon) |
+| [`BleRssiProximity`](examples/BleRssiProximity/) | Scan for a named BLE beacon and show a proximity gauge on the serial monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ble#blerssiproximity) |
 
 The treasure hunt, the room mapper and the trilateration are sketches of
 [arduino-steami-sample](https://github.com/steamicc/arduino-steami-sample)
@@ -29,7 +29,7 @@ The treasure hunt, the room mapper and the trilateration are sketches of
 `activites/ble-trilateration`), with their MicroPython twins in
 [micropython-steami-sample](https://github.com/steamicc/micropython-steami-sample).
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/ble).
+Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/ble).
 
 ### Building an example
 

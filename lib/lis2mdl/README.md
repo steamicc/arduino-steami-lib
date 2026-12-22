@@ -52,8 +52,8 @@ for the full sketch.
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`BasicReader`](examples/BasicReader/) | Read X/Y/Z magnetic field, its strength \|B\| and temperature every 500 ms, then print the values to the Serial Monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#basicreader) |
-| [`MagneticCalibration`](examples/MagneticCalibration/) | Interactive 2D hard-iron calibration: rotate the board flat, then display the offsets and the heading quality before and after with `calibrateQuality()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl#magneticcalibration) |
+| [`BasicReader`](examples/BasicReader/) | Read X/Y/Z magnetic field, its strength \|B\| and temperature every 500 ms, then print the values to the Serial Monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/lis2mdl#basicreader) |
+| [`MagneticCalibration`](examples/MagneticCalibration/) | Interactive 2D hard-iron calibration: rotate the board flat, then display the offsets and the heading quality before and after with `calibrateQuality()`. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/lis2mdl#magneticcalibration) |
 | [`MagnetCompass`](examples/MagnetCompass/) | Minimal console compass: a 3D calibration, then the heading and its direction label every 100 ms. | — |
 | [`DoorSensor`](examples/DoorSensor/) | Detect a door opening and closing with a magnet: closed-door baseline, then a drop of 10 µT opens, a recovery under 6 µT closes. | — |
 | [`FieldMap`](examples/FieldMap/) | Print X, Y, Z and \|B\| as a table every 500 ms, with the min/max range seen on each axis. | — |
@@ -62,7 +62,7 @@ for the full sketch.
 
 The compass on the screen, the metal detector and the field logger live in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/lis2mdl) sketches.
 
-Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/lis2mdl).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/lis2mdl).
 
 ### Building an example
 

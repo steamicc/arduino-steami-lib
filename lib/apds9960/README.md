@@ -54,13 +54,13 @@ example.
 
 | Example                                      | What it does                                                                                                                                                                                | Try it                                                                                    |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`ambient_light`](examples/ambient_light/)   | Read the ambient light and RGB colour channels.                                                                                                                                             | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/apds9960#ambient_light)  |
-| [`proximity`](examples/proximity/)           | Detect nearby objects using the infrared proximity sensor.                                                                                                                                  | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/apds9960#proximity)      |
-| [`gesture`](examples/gesture/)               | Detect left, right, up, down, near and far gestures.                                                                                                                                        | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/apds9960#gesture)        |
+| [`ambient_light`](examples/ambient_light/)   | Read the ambient light and RGB colour channels.                                                                                                                                             | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/apds9960#ambient_light)  |
+| [`proximity`](examples/proximity/)           | Detect nearby objects using the infrared proximity sensor.                                                                                                                                  | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/apds9960#proximity)      |
+| [`gesture`](examples/gesture/)               | Detect left, right, up, down, near and far gestures.                                                                                                                                        | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/apds9960#gesture)        |
 
 The light theremin and the color lamp live in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/apds9960) sketches.
 
-Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/apds9960).
+Each example with a **Try it** link is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/apds9960).
 
 ### Building an example
 

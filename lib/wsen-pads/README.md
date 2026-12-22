@@ -50,9 +50,9 @@ void loop() {
 
 | Example | What it does | Try it |
 |---------|--------------|--------|
-| [`read_pressure_temperature`](examples/read_pressure_temperature/) | Baseline sketch: print pressure (hPa) and temperature (°C) every second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-pads#read_pressure_temperature) |
-| [`altitude`](examples/altitude/) | Estimate altitude from pressure using the international standard atmosphere model. Tunable sea-level reference for local QNH calibration. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-pads#altitude) |
-| [`floor_detector`](examples/floor_detector/) | Calibrate a reference altitude over 10 samples, then report floor changes as the carrier moves. Hysteresis margin avoids oscillating on a boundary. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-pads#floor_detector) |
+| [`read_pressure_temperature`](examples/read_pressure_temperature/) | Baseline sketch: print pressure (hPa) and temperature (°C) every second. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-pads#read_pressure_temperature) |
+| [`altitude`](examples/altitude/) | Estimate altitude from pressure using the international standard atmosphere model. Tunable sea-level reference for local QNH calibration. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-pads#altitude) |
+| [`floor_detector`](examples/floor_detector/) | Calibrate a reference altitude over 10 samples, then report floor changes as the carrier moves. Hysteresis margin avoids oscillating on a boundary. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-pads#floor_detector) |
 | [`continuous_reader`](examples/continuous_reader/) | Continuous mode at 10 Hz: print 10 pressure and temperature readings, every 0.5 s. | — |
 | [`one_shot_reader`](examples/one_shot_reader/) | One-shot mode: 10 single conversions with `readOneShot()`, every 0.5 s. | — |
 | [`altitude_calibration`](examples/altitude_calibration/) | Deduce the sea-level pressure from a known altitude, then print the calibrated altitude every second. | — |
@@ -62,7 +62,7 @@ void loop() {
 
 The weather station lives in the [`arduino-steami-sample`](https://github.com/steamicc/arduino-steami-sample/tree/main/examples/wsen-pads) sketches.
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/wsen-pads).
+Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/wsen-pads).
 
 ### Building an example
 

@@ -59,17 +59,17 @@ only erases the file in the external flash: the name and the config zone
 
 | Example | What it does | Try it |
 |---------|-------------|--------|
-| [`data_logger`](examples/data_logger/data_logger.ino) | Print the file, then append a `seconds,light` line every 10 seconds. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#data_logger) |
-| [`flash_info`](examples/flash_info/flash_info.ino) | Print WHO_AM_I, the busy flag, the error register, the config zone support, the file name and its length. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#flash_info) |
-| [`read_back`](examples/read_back/read_back.ino) | Print the file, then append each line typed in the serial monitor and read it back from the flash to check it. Never erases. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#read_back) |
-| [`gated_clear_flash`](examples/gated_clear_flash/gated_clear_flash.ino) | Print the file name and length, then erase the file only once `ERASE` is typed in the serial monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash#gated_clear_flash) |
+| [`data_logger`](examples/data_logger/data_logger.ino) | Print the file, then append a `seconds,light` line every 10 seconds. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-flash#data_logger) |
+| [`flash_info`](examples/flash_info/flash_info.ino) | Print WHO_AM_I, the busy flag, the error register, the config zone support, the file name and its length. Read only. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-flash#flash_info) |
+| [`read_back`](examples/read_back/read_back.ino) | Print the file, then append each line typed in the serial monitor and read it back from the flash to check it. Never erases. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-flash#read_back) |
+| [`gated_clear_flash`](examples/gated_clear_flash/gated_clear_flash.ino) | Print the file name and length, then erase the file only once `ERASE` is typed in the serial monitor. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-flash#gated_clear_flash) |
 | [`write_csv`](examples/write_csv/write_csv.ino) | Name the file `DATA.CSV`, erase it, write a header and three fixed rows, then print the file. Erases the file at every start-up. | — |
 
 The sensor log sketch (`daplink-flash/sensor-log`: 200 simulated rows written to
 `SENSORS.CSV`, then read back for statistics) is in
 [arduino-steami-sample](https://github.com/steamicc/arduino-steami-sample).
 
-Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/exemples/daplink-flash).
+Each example is explained, and can be flashed from the browser, on the [STeaMi wiki](https://wiki.steami.cc/docs/software/arduino/reference/exemples/daplink-flash).
 
 ### Building an example
 
