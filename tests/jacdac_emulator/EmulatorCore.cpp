@@ -123,10 +123,12 @@ void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
 const std::vector<DuePacket>& Emulator::due(uint32_t nowMs) {
     static const std::vector<DuePacket> nothing;
     if (!(!answers_.empty() || !events_.empty() || !delayed_.empty() ||
-          (hasNext_ && reached(nowMs, nextAnnounce_))))
+          (hasNext_ && reached(nowMs, nextAnnounce_)) || (hasHold_ && reached(nowMs, nextHold_))))
         return nothing;
     if (!delayed_.empty())
         runDelayed(nowMs);
+    if (hasHold_ && reached(nowMs, nextHold_))
+        sendHolds(nowMs);
     out_.clear();
     out_.swap(answers_);
     bool upcoming = false;
@@ -191,6 +193,36 @@ void Emulator::runDelayed(uint32_t nowMs) {
     }
 }
 
+static Bytes le32(uint32_t v) {
+    return {static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16),
+            static_cast<uint8_t>(v >> 24)};
+}
+
+void Emulator::sendHolds(uint32_t nowMs) {
+    for (auto& entry : slots) {
+        Slot& slot = entry.second;
+        uint8_t index;
+        std::string err;
+        if (!slot.held || !reached(nowMs, slot.nextHold) || !buttonIndex(slot, index, err))
+            continue;
+        sendEvent(slot, index, 0x81, nowMs, le32(slot.nextHold - slot.pressedAt));
+        slot.nextHold += HOLD_MS;
+    }
+    planHolds();
+}
+
+// Keep the earliest hold due, so that an idle due() has one time to compare.
+void Emulator::planHolds() {
+    hasHold_ = false;
+    for (const auto& entry : slots) {
+        const Slot& slot = entry.second;
+        if (slot.held && (!hasHold_ || static_cast<int32_t>(slot.nextHold - nextHold_) < 0)) {
+            hasHold_ = true;
+            nextHold_ = slot.nextHold;
+        }
+    }
+}
+
 // An announce is due at `when`: due() must not skip it.
 void Emulator::wake(uint32_t when) {
     if (!hasNext_ || static_cast<int32_t>(when - nextAnnounce_) < 0) {
@@ -199,8 +231,9 @@ void Emulator::wake(uint32_t when) {
     }
 }
 
-void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs) {
-    OutPacket packet = slot.model.event(index, code);
+void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs,
+                         const Bytes& payload) {
+    OutPacket packet = slot.model.event(index, code, payload);
     for (int copy = 0; copy < EVENT_COPIES; copy++)
         events_.push_back({nowMs + copy * EVENT_SPACING_MS, slot.model.id, packet.index,
                            packet.command, packet.payload});
@@ -226,7 +259,15 @@ bool Emulator::press(Slot& slot, bool down, uint32_t nowMs, std::string& err) {
     uint16_t pressure = down ? 65535 : 0;
     slot.model.registers[{index, BUTTON_PRESSURE}] = {static_cast<uint8_t>(pressure & 0xFF),
                                                       static_cast<uint8_t>(pressure >> 8)};
-    sendEvent(slot, index, down ? 0x01 : 0x02, nowMs);
+    if (down) {
+        slot.pressedAt = nowMs;
+        slot.nextHold = nowMs + HOLD_MS;
+        sendEvent(slot, index, 0x01, nowMs);
+    } else {
+        sendEvent(slot, index, 0x02, nowMs, le32(slot.held ? nowMs - slot.pressedAt : 0));
+    }
+    slot.held = down;
+    planHolds();
     return true;
 }
 
@@ -344,6 +385,7 @@ bool Emulator::cmdReset(const Words&, uint32_t nowMs, Json& out, std::string&) {
     events_.clear();
     delayed_.clear();
     hasNext_ = false;
+    hasHold_ = false;
     resets_++;
     out.beginObject().endObject();
     return true;
@@ -483,6 +525,8 @@ bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::str
     slot->model.restarts = 1;
     slot->model.counter = 0;
     slot->model.resetRegisters();
+    slot->held = false;
+    planHolds();
     slot->announced = 0;
     slot->nextAnnounce = nowMs;
     wake(nowMs);

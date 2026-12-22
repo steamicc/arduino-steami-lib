@@ -74,14 +74,17 @@ void scenarioKeycap(const char*, Json& out) {
     const int three = button.getPresses();
     button.wasReleased();  // the clicks' releases are not the hold's
     sync("hold");
-    delay(500);
+    delay(1300);  // two hold events (0x81), neither a press nor a release
     const bool held = button.isPressed();
+    const bool early = button.wasReleased();
     sync("release");
     delay(500);
+    const int presses = button.getPresses();
     const bool after = button.isPressed();
     const bool released = button.wasReleased();
     out.beginObject();
     out.key("first").boolean(first).key("again").boolean(again);
+    out.key("early").boolean(early).key("presses").integer(presses);
     out.key("three").integer(three).key("held").boolean(held);
     out.key("after").boolean(after).key("released").boolean(released);
     out.endObject();

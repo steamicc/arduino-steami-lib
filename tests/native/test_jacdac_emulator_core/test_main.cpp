@@ -221,9 +221,10 @@ static void test_state_of_a_fresh_module() {
     TEST_ASSERT_TRUE(contains(state, "\"kind\": \"ring\""));
     TEST_ASSERT_TRUE(contains(state, "\"plugged\": true"));
     TEST_ASSERT_TRUE(contains(state, "\"restarts\": 0"));
-    TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"0000\""));
+    TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"64\""));
     TEST_ASSERT_TRUE(contains(state, "\"1:002\": \"" + std::string(48, '0') + "\""));
-    TEST_ASSERT_TRUE(contains(state, "\"1:007\": \"c800\""));
+    TEST_ASSERT_TRUE(contains(state, "\"1:007\": \"4b00\""));
+    TEST_ASSERT_TRUE(contains(state, "\"1:107\": \"02\""));
     TEST_ASSERT_TRUE(contains(state, "\"writes\": []"));
     TEST_ASSERT_TRUE(contains(state, "\"commands\": []"));
     TEST_ASSERT_TRUE(contains(state, "\"dropped\": 0"));
@@ -476,6 +477,11 @@ static void test_state_counts_gets_and_caps_the_logs() {
     TEST_ASSERT_TRUE(contains(state, "[[1, 1, \"0800\"], "));
 }
 
+static Bytes ms(uint32_t v) {
+    return {static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16),
+            static_cast<uint8_t>(v >> 24)};
+}
+
 static void test_press_and_release_set_pressure_and_send_event_copies() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
@@ -498,18 +504,112 @@ static void test_press_and_release_set_pressure_and_send_event_copies() {
         for (const DuePacket& p : other(emu.due(t))) {
             n++;
             TEST_ASSERT_EQUAL_UINT16(0x8202, p.command);
+            TEST_ASSERT_TRUE(ms(1000) == p.payload);  // how long it was down
         }
     }
     TEST_ASSERT_EQUAL_UINT(3, n);
     TEST_ASSERT_EQUAL_STRING("0000", reg(emu, ident, "1:101").c_str());
 }
 
-static void test_event_counter_wraps_after_127() {
+// The event copies sent from `from` up to `to` (excluded).
+static Packets events(Emulator& emu, uint32_t from, uint32_t to) {
+    Packets out;
+    for (uint32_t t = from; t != to; t++) {
+        for (const DuePacket& p : other(emu.due(t)))
+            out.push_back(p);
+    }
+    return out;
+}
+
+static void test_held_button_sends_a_hold_every_500_ms() {
+    const char* kinds[] = {"keycap", "rotary"};
+    for (int k = 0; k < 2; k++) {
+        Emulator emu;
+        std::string ident = plug(emu, kinds[k]);
+        emu.due(0);
+        run(emu, "press " + ident, 1000);
+        Packets got = events(emu, 1000, 2200);
+        run(emu, "release " + ident, 2200);
+        for (const DuePacket& p : events(emu, 2200, 4000))
+            got.push_back(p);
+        // Each event has its own counter, shared by its copies; no hold after the release.
+        const uint16_t commands[] = {0x8101, 0x8281, 0x8381, 0x8402};
+        const Bytes payloads[] = {{}, ms(500), ms(1000), ms(1200)};
+        TEST_ASSERT_EQUAL_UINT(12, got.size());
+        for (size_t i = 0; i < got.size(); i++) {
+            TEST_ASSERT_EQUAL_UINT8(k + 1, got[i].index);
+            TEST_ASSERT_EQUAL_HEX16(commands[i / 3], got[i].command);
+            TEST_ASSERT_TRUE(payloads[i / 3] == got[i].payload);
+        }
+    }
+}
+
+static void test_click_is_too_short_for_a_hold_and_gives_its_duration() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "click " + ident, 1000);
+    Packets got = events(emu, 1000, 3000);
+    TEST_ASSERT_EQUAL_UINT(6, got.size());
+    TEST_ASSERT_EQUAL_HEX16(0x8202, got[3].command);
+    TEST_ASSERT_TRUE(ms(50) == got[3].payload);
+}
+
+static void test_two_held_buttons_keep_their_own_time() {
+    Emulator emu;
+    std::string first = plug(emu, "keycap"), second = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "press " + first, 1000);
+    run(emu, "press " + second, 1200);
+    assertTimes(times(emu, 1000, 1800, 0x81), {500, 520, 540, 700, 720, 740});
+    run(emu, "release " + first, 1800);
+    assertTimes(times(emu, 1800, 2300, 0x81), {400, 420, 440});
+}
+
+static void test_hold_survives_the_clock_wrap() {
+    Emulator emu;
+    uint32_t start = 0xFFFFFF00;  // 256 ms before the wrap
+    std::string ident = plug(emu, "keycap", start);
+    emu.due(start);
+    run(emu, "press " + ident, start);
+    Packets got = events(emu, start, start + 700);
+    TEST_ASSERT_EQUAL_UINT(6, got.size());
+    TEST_ASSERT_TRUE(ms(500) == got[3].payload);
+    run(emu, "release " + ident, start + 700);
+    TEST_ASSERT_TRUE(ms(700) == events(emu, start + 700, start + 701)[0].payload);
+}
+
+static void test_release_without_a_press_has_a_zero_duration() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "release " + ident, 1000);
+    Packets got = events(emu, 1000, 1001);
+    TEST_ASSERT_EQUAL_UINT(1, got.size());
+    TEST_ASSERT_TRUE(ms(0) == got[0].payload);
+}
+
+static void test_restart_and_reset_end_a_hold() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    emu.due(500);
+    run(emu, "press " + ident, 600);
+    events(emu, 600, 700);
+    run(emu, "restart " + ident, 700);
+    TEST_ASSERT_TRUE(events(emu, 700, 2000).empty());
+    run(emu, "press " + ident, 2000);
+    run(emu, "reset", 2001);
+    for (uint32_t t = 2001; t < 3000; t++)
+        TEST_ASSERT_TRUE(emu.due(t).empty());
+}
+
+static void test_event_counter_wraps_after_127() {
+    Emulator emu;
+    std::string ident = plug(emu, "magnet");  // no hold events between two gestures
     Packets packets;
     for (uint32_t n = 0; n < 128; n++) {
-        run(emu, "press " + ident, n * 1000);
+        run(emu, "magnet " + ident + " in", n * 1000);
         packets = emu.due(n * 1000 + 100);
         TEST_ASSERT_FALSE(packets.empty());
     }
@@ -752,7 +852,7 @@ static void test_restart_refused_until_a_counter_above_1_was_announced() {
     TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
     TEST_ASSERT_EQUAL_UINT8(1, packets[0].payload[0] & 0x0F);
     std::string state = run(emu, "state " + ident);
-    TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"0000\""));
+    TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"64\""));
     TEST_ASSERT_TRUE(contains(state, "\"restarts\": 1"));
     TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
                              emu.execute("restart " + ident, 530).c_str());
@@ -940,6 +1040,12 @@ int main() {
     RUN_TEST(test_receive_counts_only_frames_with_flag_1);
     RUN_TEST(test_state_counts_gets_and_caps_the_logs);
     RUN_TEST(test_press_and_release_set_pressure_and_send_event_copies);
+    RUN_TEST(test_held_button_sends_a_hold_every_500_ms);
+    RUN_TEST(test_click_is_too_short_for_a_hold_and_gives_its_duration);
+    RUN_TEST(test_two_held_buttons_keep_their_own_time);
+    RUN_TEST(test_hold_survives_the_clock_wrap);
+    RUN_TEST(test_release_without_a_press_has_a_zero_duration);
+    RUN_TEST(test_restart_and_reset_end_a_hold);
     RUN_TEST(test_event_counter_wraps_after_127);
     RUN_TEST(test_click_timing_down_0_20_40_up_50_70_90);
     RUN_TEST(test_click_n_repeats_every_100_ms);

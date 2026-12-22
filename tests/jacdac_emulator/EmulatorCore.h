@@ -24,6 +24,7 @@ static const int EVENT_COPIES = 3;
 static const uint32_t EVENT_SPACING_MS = 20;
 static const uint32_t CLICK_DOWN_MS = 50;
 static const uint32_t CLICK_PERIOD_MS = 100;
+static const uint32_t HOLD_MS = 500;
 // Bounds: the board cannot recover from heap exhaustion (no exceptions), see the design.
 static const int64_t MAX_CLICKS = 100;
 static const size_t MAX_DELAYED = 256;
@@ -52,6 +53,8 @@ struct Slot {
     uint32_t nextAnnounce;
     uint8_t announced = 0;  // restart counter of the last announce sent
     uint32_t gets = 0, dropped = 0;
+    bool held = false;  // the button is down since pressedAt
+    uint32_t pressedAt = 0, nextHold = 0;
 };
 
 struct DuePacket {
@@ -127,8 +130,11 @@ class Emulator {
     static void trim(Slot& slot);
     void resetStats();
     void runDelayed(uint32_t nowMs);
+    void sendHolds(uint32_t nowMs);
+    void planHolds();
     void wake(uint32_t when);
-    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs);
+    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs,
+                   const Bytes& payload = Bytes());
     static bool buttonIndex(const Slot& slot, uint8_t& index, std::string& err);
     bool press(Slot& slot, bool down, uint32_t nowMs, std::string& err);
     void later(uint32_t when, const std::string& line, uint32_t nowMs);
@@ -155,6 +161,8 @@ class Emulator {
     std::vector<Delayed> delayed_;
     bool hasNext_ = false;  // an announce is due at nextAnnounce_
     uint32_t nextAnnounce_ = 0;
+    bool hasHold_ = false;  // a hold event is due at nextHold_
+    uint32_t nextHold_ = 0;
     uint32_t resets_ = 0;  // counts `reset`, so that a delayed one is noticed by runDelayed()
     uint32_t frames_ = 0, gets_ = 0, sets_ = 0, commands_ = 0, badCrcs_ = 0;
 };

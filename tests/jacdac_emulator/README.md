@@ -84,6 +84,11 @@ The library is unchanged.
 
 ## Limit
 
-The emulator follows the Jacdac specification, not the firmware of the KittenBot modules (their
-quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on real modules stays required before each
-release.
+The emulator follows the Jacdac specification, with the values read on a real kit A (product ids,
+ring defaults, announce flags, button hold events), not the firmware of the KittenBot modules
+(their quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on
+real modules stays required before each release.
+
+Not measured on the kit: the number and spacing of the copies of an event (3 copies, 20 ms apart
+here), the announce flags of the modules other than the Light Sensor, and the hold events of the
+Rotary Button (taken from the Keycap Button).

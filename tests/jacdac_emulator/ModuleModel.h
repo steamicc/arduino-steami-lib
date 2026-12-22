@@ -55,5 +55,5 @@ class ModuleModel {
     std::vector<OutPacket> handle(uint8_t flags, const uint8_t* deviceId, uint8_t index,
                                   uint16_t command, const uint8_t* payload, uint8_t len,
                                   uint16_t crc);
-    OutPacket event(uint8_t index, uint8_t code);
+    OutPacket event(uint8_t index, uint8_t code, const Bytes& payload = Bytes());
 };

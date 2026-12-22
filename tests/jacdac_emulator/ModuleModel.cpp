@@ -8,7 +8,11 @@
 namespace {
 
 const uint32_t BUTTON = 0x1473A263;
+// Read on the kit Light Sensor: status light 0x10, acks 0x100 and broadcast 0x200 supported.
+const uint16_t ANNOUNCE_FLAGS = 0x0310;
 
+// The values read on the kit A. The kit Rotary Button and RGB Ring gave no product id: theirs
+// come from the Jacdac catalog.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
         {"keycap", 1, {BUTTON}, 926152985, {{{1, 0x101}, {0x00, 0x00}}}},
@@ -18,16 +22,17 @@ const std::vector<KindInfo>& kinds() {
          984959466,
          {{{1, 0x101}, {0, 0, 0, 0}}, {{2, 0x101}, {0, 0}}}},
         {"slider", 3, {0x1F274746}, 1054684252, {{{1, 0x101}, {0x00, 0x00}}}},
-        {"light", 4, {0x17DC9A1C}, 973683863, {{{1, 0x101}, {0x00, 0x00}}}},
-        {"magnet", 5, {0x12FE180F}, 881631743, {{{1, 0x101}, {0x00, 0x00}}}},
+        {"light", 4, {0x17DC9A1C}, 1017391393, {{{1, 0x101}, {0x00, 0x00}}}},
+        {"magnet", 5, {0x12FE180F}, 1018441315, {{{1, 0x101}, {0x00, 0x00}}}},
         {"ring",
          6,
          {0x1609D4F0},
          924243657,
          {{{1, 0x182}, {0x08, 0x00}},
-          {{1, 0x001}, {0x00, 0x00}},
+          {{1, 0x001}, {0x64}},  // brightness, u0.8
           {{1, 0x002}, Bytes(24, 0)},
-          {{1, 0x007}, {0xC8, 0x00}}}},
+          {{1, 0x007}, {0x4B, 0x00}},  // max_power, 75 mA
+          {{1, 0x107}, {0x02}}}},      // variant
     };
     return table;
 }
@@ -62,7 +67,8 @@ void ModuleModel::resetRegisters() {
 }
 
 Bytes ModuleModel::announcePayload() const {
-    Bytes out = {static_cast<uint8_t>(restarts & 0x0F), 0, 0, 0};
+    const uint16_t flags = ANNOUNCE_FLAGS | (restarts & 0x0F);
+    Bytes out = {static_cast<uint8_t>(flags), static_cast<uint8_t>(flags >> 8), 0, 0};
     for (uint32_t s : kind->services)
         putLe32(out, s);
     return out;
@@ -100,7 +106,7 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
     return out;
 }
 
-OutPacket ModuleModel::event(uint8_t index, uint8_t code) {
+OutPacket ModuleModel::event(uint8_t index, uint8_t code, const Bytes& payload) {
     counter = counter % 127 + 1;
-    return {index, static_cast<uint16_t>(0x8000 | counter << 8 | code), Bytes()};
+    return {index, static_cast<uint16_t>(0x8000 | counter << 8 | code), payload};
 }
