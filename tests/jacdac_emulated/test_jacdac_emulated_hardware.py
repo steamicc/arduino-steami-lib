@@ -166,6 +166,8 @@ def test_keycap_press_count_and_hold_hardware(emu, board):
         "again": False,
         "three": 3,
         "held": True,
+        "early": False,
+        "presses": 1,
         "after": False,
         "released": True,
     }

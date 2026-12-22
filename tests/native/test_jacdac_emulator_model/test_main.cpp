@@ -19,9 +19,11 @@ static std::vector<OutPacket> send(ModuleModel& m, uint8_t flags, uint8_t index,
     return m.handle(flags, ID.data(), index, command, payload.data(), payload.size(), crc);
 }
 
+// The values read on the kit A (steamicc/micropython-steami-lib#831), as in the MicroPython table.
 static void test_kinds_match_the_micropython_table() {
     const char* names[] = {"keycap", "rotary", "slider", "light", "magnet", "ring"};
-    const uint32_t products[] = {926152985, 984959466, 1054684252, 973683863, 881631743, 924243657};
+    const uint32_t products[] = {926152985,  984959466,  1054684252,
+                                 1017391393, 1018441315, 924243657};
     const size_t nservices[] = {1, 2, 1, 1, 1, 1};
     for (int i = 0; i < 6; i++) {
         const KindInfo* k = findKind(names[i]);
@@ -44,9 +46,10 @@ static void test_kinds_match_the_micropython_table() {
     TEST_ASSERT_EQUAL_HEX32(0x1609D4F0, findKind("ring")->services[0]);
     ModuleModel ring = make("ring");
     TEST_ASSERT_TRUE((Bytes{0x08, 0x00}) == ring.registers.at({1, 0x182}));
-    TEST_ASSERT_TRUE((Bytes{0x00, 0x00}) == ring.registers.at({1, 0x001}));
+    TEST_ASSERT_TRUE((Bytes{0x64}) == ring.registers.at({1, 0x001}));
     TEST_ASSERT_TRUE(Bytes(24, 0) == ring.registers.at({1, 0x002}));
-    TEST_ASSERT_TRUE((Bytes{0xC8, 0x00}) == ring.registers.at({1, 0x007}));
+    TEST_ASSERT_TRUE((Bytes{0x4B, 0x00}) == ring.registers.at({1, 0x007}));  // 75 mA
+    TEST_ASSERT_TRUE((Bytes{0x02}) == ring.registers.at({1, 0x107}));
     ModuleModel rotary = make("rotary");
     TEST_ASSERT_TRUE((Bytes{0, 0, 0, 0}) == rotary.registers.at({1, 0x101}));
     TEST_ASSERT_TRUE((Bytes{0, 0}) == rotary.registers.at({2, 0x101}));
@@ -56,7 +59,14 @@ static void test_kinds_match_the_micropython_table() {
 static void test_announce_payload_carries_the_restart_counter_and_services() {
     ModuleModel m = make("rotary");
     m.restarts = 3;
-    Bytes want = {0x03, 0x00, 0x00, 0x00, 0xC9, 0x29, 0xFA, 0x10, 0x63, 0xA2, 0x73, 0x14};
+    Bytes want = {0x13, 0x03, 0x00, 0x00, 0xC9, 0x29, 0xFA, 0x10, 0x63, 0xA2, 0x73, 0x14};
+    TEST_ASSERT_TRUE(want == m.announcePayload());
+}
+
+static void test_announce_payload_is_the_one_of_the_kit_light_sensor() {
+    ModuleModel m = make("light");
+    m.restarts = 15;
+    Bytes want = {0x1F, 0x03, 0x00, 0x00, 0x1C, 0x9A, 0xDC, 0x17};
     TEST_ASSERT_TRUE(want == m.announcePayload());
 }
 
@@ -65,7 +75,7 @@ static void test_climb_stops_at_15() {
     for (int i = 0; i < 20; i++)
         m.climb();
     TEST_ASSERT_EQUAL_INT(15, m.restarts);
-    TEST_ASSERT_EQUAL_HEX8(15, m.announcePayload()[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x1F, m.announcePayload()[0]);
 }
 
 static void test_frames_without_the_command_flag_are_ignored() {
@@ -116,7 +126,7 @@ static void test_set_records_the_write_and_acks_only_when_asked() {
     TEST_ASSERT_TRUE((Bytes{0x20, 0x00}) == m.writes[1].payload);
     TEST_ASSERT_TRUE((Bytes{0x30, 0x00}) == m.writes[2].payload);
     m.resetRegisters();
-    TEST_ASSERT_TRUE((Bytes{0x00, 0x00}) == m.registers.at({1, 0x001}));
+    TEST_ASSERT_TRUE((Bytes{0x64}) == m.registers.at({1, 0x001}));
 }
 
 static void test_silent_module_answers_nothing() {
@@ -163,6 +173,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_kinds_match_the_micropython_table);
     RUN_TEST(test_announce_payload_carries_the_restart_counter_and_services);
+    RUN_TEST(test_announce_payload_is_the_one_of_the_kit_light_sensor);
     RUN_TEST(test_climb_stops_at_15);
     RUN_TEST(test_frames_without_the_command_flag_are_ignored);
     RUN_TEST(test_broadcast_is_dropped_without_the_aa_mark_and_ignored_with_it);
