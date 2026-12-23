@@ -4,6 +4,7 @@
 // events to the objects subscribed to them.
 #pragma once
 
+#include <Arduino.h>
 #include <Print.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -65,6 +66,14 @@ class JacdacBus {
 
     /// poll() from an interrupt: does nothing while a public method holds the bus.
     void pollFromIsr();
+
+    /// True when the client announce of the board is due (every 500 ms once started). Modules
+    /// that hear none for 2 s act as if no brain were connected: slow status LED, restarts.
+    bool announceDue() const { return _started && millis() - _announced >= JACDAC_ANNOUNCE_MS; }
+
+    /// Sends the client announce if it is due, from the lowest priority interrupt. Does nothing
+    /// while a public method holds the bus or a frame is arriving: the next call will do.
+    void announceFromIsr();
 
     /// Held by every public method of the modules: keeps pollFromIsr() out.
     class Guard {
@@ -153,6 +162,9 @@ class JacdacBus {
     };
 
     void write(const uint8_t* frame, size_t n);
+    void transmit(const uint8_t* frame, size_t n);
+    void announceIfDue();
+    size_t packClientAnnounce(uint8_t* frame, size_t cap);
     void scan();
     void packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t command,
                 const uint8_t* payload, uint8_t len);
@@ -178,6 +190,8 @@ class JacdacBus {
     size_t _count = 0;
     uint16_t _generation = 0;
     uint32_t _checked = 0;
+    volatile uint32_t _announced = 0;  // millis() of the last client announce
+    uint8_t _restarts = 0;
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
     Holder _holders[JACDAC_MAX_HOLDERS] = {};

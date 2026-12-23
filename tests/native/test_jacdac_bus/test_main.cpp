@@ -252,7 +252,7 @@ static void test_start_broadcasts_services_and_waits() {
     uint32_t t0 = millis();
     bus.start();
     TEST_ASSERT_TRUE(bus.started());
-    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(3, line.sent.size());  // the request, then two client announces
     Bytes expected = fakeJacdacFrame(fakeJacdacHex("00000000aaaaaaaa"), 0x05, 0x3D, 0x0000);
     TEST_ASSERT_EQUAL_UINT(expected.size(), line.sent[0].size());
     TEST_ASSERT_EQUAL_MEMORY(expected.data(), line.sent[0].data(), expected.size());
@@ -493,6 +493,107 @@ static void test_poll_from_isr_waits_while_busy() {
     TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
 }
 
+// -- client announce: modules that hear none for 2 s act as if no brain were connected
+
+static void test_start_announces_the_board_as_a_client() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();
+    const std::vector<Bytes> announces = line.clientAnnounces();
+    TEST_ASSERT_EQUAL_UINT(2, announces.size());  // at once, then 500 ms later
+    const Bytes board = {0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7};
+    const Bytes first = fakeJacdacFrame(board, 0x00, 0, 0x0000, {1, 0x0F, 1, 0});
+    const Bytes second = fakeJacdacFrame(board, 0x00, 0, 0x0000, {2, 0x0F, 1, 0});
+    TEST_ASSERT_TRUE(first == announces[0]);
+    TEST_ASSERT_TRUE(second == announces[1]);
+}
+
+static void test_client_announce_goes_on_while_the_sketch_waits() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();
+    line.sent.clear();
+    for (int ms = 0; ms < 10000; ms++) {  // the sketch is in delay(): only the interrupt runs
+        delay(1);
+        if (bus.announceDue()) {
+            bus.announceFromIsr();
+        }
+    }
+    const std::vector<Bytes> announces = line.clientAnnounces();
+    TEST_ASSERT_EQUAL_UINT(20, announces.size());
+    TEST_ASSERT_EQUAL_INT(20, line.sentFromIsr);
+    TEST_ASSERT_EQUAL_UINT8(15, announces.back()[16]);  // the restart counter stays at 15
+}
+
+static void test_client_announce_waits_for_a_public_method_and_a_frame() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();
+    line.sent.clear();
+    delay(600);
+    TEST_ASSERT_TRUE(bus.announceDue());
+    {
+        JacdacBus::Guard guard(bus);
+        bus.announceFromIsr();
+        TEST_ASSERT_EQUAL_UINT(0, line.sent.size());
+    }
+    line.receivingFor = 1;
+    bus.announceFromIsr();
+    TEST_ASSERT_EQUAL_UINT(0, line.sent.size());
+    TEST_ASSERT_TRUE(bus.announceDue());  // still due: the next tick will do
+    bus.announceFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    TEST_ASSERT_FALSE(bus.announceDue());
+    bus.announceFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+}
+
+static void test_busy_sketch_announces_before_its_own_frame() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x34, 0x12});
+    line.plug(fake);
+    bus.start();
+    line.sent.clear();
+    delay(600);  // the interrupt never found the bus free
+    uint8_t out[4];
+    uint8_t len = sizeof(out);
+    bus.poll();
+    TEST_ASSERT_TRUE(bus.get(bus.device(0), 1, 0x101, out, len));
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(1, line.clientAnnounces().size());
+    TEST_ASSERT_EQUAL_HEX8(0x0F, line.sent[0][17]);  // the announce, then the get
+    TEST_ASSERT_EQUAL_INT(0, line.sentFromIsr);
+}
+
+static void test_no_client_announce_before_the_bus_is_used() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    TEST_ASSERT_FALSE(bus.announceDue());
+    bus.announceFromIsr();
+    bus.attach(line);
+    delay(5000);
+    TEST_ASSERT_FALSE(bus.announceDue());
+    bus.announceFromIsr();
+    TEST_ASSERT_EQUAL_UINT(0, line.sent.size());
+}
+
+static void test_a_brain_is_not_a_device() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();  // the board hears its own announces
+    FakeJacdacDevice brain("4ce6cf2f4c931c3f", {});
+    line.plug(brain);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_send_writes_the_packed_frame);
@@ -523,5 +624,11 @@ int main() {
     RUN_TEST(test_event_counter_wraps);
     RUN_TEST(test_restart_forgets_the_event_counters);
     RUN_TEST(test_poll_from_isr_waits_while_busy);
+    RUN_TEST(test_start_announces_the_board_as_a_client);
+    RUN_TEST(test_client_announce_goes_on_while_the_sketch_waits);
+    RUN_TEST(test_client_announce_waits_for_a_public_method_and_a_frame);
+    RUN_TEST(test_busy_sketch_announces_before_its_own_frame);
+    RUN_TEST(test_no_client_announce_before_the_bus_is_used);
+    RUN_TEST(test_a_brain_is_not_a_device);
     return UNITY_END();
 }

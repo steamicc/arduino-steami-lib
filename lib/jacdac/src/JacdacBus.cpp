@@ -43,6 +43,7 @@ bool jacdacAllFinite(std::initializer_list<float> values) {
 
 namespace {
 constexpr uint8_t BROADCAST_MARK = 0xAA;  // bytes 4-7 of a broadcast device id (jacdac-c)
+constexpr size_t CLIENT_ANNOUNCE_CAP = JACDAC_HEADER_SIZE + 4 + 4;
 constexpr size_t FRAME_CAP = JACDAC_HEADER_SIZE + 4 + JACDAC_MAX_SIZE;
 }  // namespace
 
@@ -66,6 +67,7 @@ void JacdacBus::attach(JacdacPort& port) {
     _wanted = false;
     _ackPending = false;
     _checked = millis();
+    _restarts = 0;
 }
 
 void JacdacBus::start() {
@@ -76,11 +78,14 @@ void JacdacBus::start() {
         }
         attach(*port);
     }
-    _started = true;
+    const Guard guard(*this);
     _port->begin();
     broadcast(0, JACDAC_ANNOUNCE);  // the control service class is 0
     const uint32_t t0 = millis();
+    _announced = t0 - JACDAC_ANNOUNCE_MS;  // the first client announce goes out now
+    _started = true;
     while (millis() - t0 < JACDAC_DISCOVERY_MS) {
+        announceIfDue();
         poll();
         delay(5);
     }
@@ -92,6 +97,12 @@ void JacdacBus::write(const uint8_t* frame, size_t n) {
     if (_port == nullptr) {
         return;
     }
+    const Guard guard(*this);
+    announceIfDue();  // a sketch that never leaves the bus free
+    transmit(frame, n);
+}
+
+void JacdacBus::transmit(const uint8_t* frame, size_t n) {
     for (uint8_t k = 0; k < JACDAC_BUSY_TRIES; k++) {  // let a frame being received end first
         poll();
         if (!_port->receiving()) {
@@ -100,6 +111,36 @@ void JacdacBus::write(const uint8_t* frame, size_t n) {
         delayMicroseconds(JACDAC_BUSY_WAIT_US);
     }
     _port->send(frame, n);
+}
+
+size_t JacdacBus::packClientAnnounce(uint8_t* frame, size_t cap) {
+    if (_restarts < JACDAC_RESTARTS_MAX) {
+        _restarts++;
+    }
+    uint8_t id[JACDAC_ID_SIZE];
+    _port->boardId(id);
+    const uint8_t payload[] = {_restarts, JACDAC_CLIENT_FLAGS, 1, 0};  // 1: packets sent
+    return jacdacPackFrame(frame, cap, id, 0, JACDAC_CONTROL, JACDAC_ANNOUNCE, payload,
+                           sizeof(payload));
+}
+
+void JacdacBus::announceIfDue() {
+    if (!announceDue()) {
+        return;
+    }
+    _announced = millis();
+    uint8_t frame[CLIENT_ANNOUNCE_CAP];
+    transmit(frame, packClientAnnounce(frame, sizeof(frame)));
+    delayMicroseconds(JACDAC_BUSY_WAIT_US);  // before the next frame
+}
+
+void JacdacBus::announceFromIsr() {
+    if (_busy || _wanted || _ackPending || !announceDue() || _port->receiving()) {
+        return;
+    }
+    _announced = millis();
+    uint8_t frame[CLIENT_ANNOUNCE_CAP];
+    _port->sendFromIsr(frame, packClientAnnounce(frame, sizeof(frame)));
 }
 
 void JacdacBus::command(const JacdacDevice& d, uint8_t index, uint16_t command,
@@ -309,8 +350,10 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
     if (flags & JACDAC_CMD_FLAG) {
         return;  // a command: the board's own echo, or between other devices
     }
-    if (index == JACDAC_CONTROL && command == JACDAC_ANNOUNCE && len >= 4) {
-        announce(id, payload, len);
+    if (index == JACDAC_CONTROL && command == JACDAC_ANNOUNCE) {
+        if (len > 4) {  // no service: another brain, or the board's own echo
+            announce(id, payload, len);
+        }
     } else if (index == JACDAC_ACK_INDEX) {
         if (_ackPending && command == _ackCrc && memcmp(id, _ackId, JACDAC_ID_SIZE) == 0) {
             _acked = true;

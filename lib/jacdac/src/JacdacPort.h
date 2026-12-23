@@ -6,6 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "SteamiJacdac_const.h"
+
 class JacdacPort {
    public:
     virtual ~JacdacPort() = default;
@@ -18,6 +20,13 @@ class JacdacPort {
 
     /// Sends one frame: break, gap, the bytes, final break. Returns once the line is released.
     virtual void send(const uint8_t* frame, size_t n) = 0;
+
+    /// send() from the lowest priority interrupt: the other interrupts keep running, so the
+    /// serial port of the sketch loses nothing.
+    virtual void sendFromIsr(const uint8_t* frame, size_t n) = 0;
+
+    /// Writes the device id of the board.
+    virtual void boardId(uint8_t id[JACDAC_ID_SIZE]) = 0;
 
     /// True while a frame is arriving: the bus waits a little before sending.
     virtual bool receiving() = 0;

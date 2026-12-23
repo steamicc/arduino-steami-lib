@@ -16,6 +16,7 @@
 
 #include "Arduino.h"
 #include "JacdacPort.h"
+#include "SteamiJacdac_const.h"
 
 using Bytes = std::vector<uint8_t>;
 
@@ -167,6 +168,7 @@ class FakeJacdacLine : public JacdacPort {
     std::deque<uint8_t> rx;
     std::vector<FakeJacdacDevice*> devices;
     std::vector<Bytes> sent;
+    int sentFromIsr = 0;   // how many of them went out with interrupts on
     int receivingFor = 0;  // receiving() answers true this many times
     int receivingCalls = 0;
     int reads = 0;
@@ -203,6 +205,28 @@ class FakeJacdacLine : public JacdacPort {
                 inject(answer);
             }
         }
+    }
+
+    void sendFromIsr(const uint8_t* frame, size_t n) override {
+        sentFromIsr++;
+        send(frame, n);
+    }
+
+    void boardId(uint8_t id[JACDAC_ID_SIZE]) override {
+        for (uint8_t i = 0; i < JACDAC_ID_SIZE; i++) {
+            id[i] = static_cast<uint8_t>(0xB0 + i);
+        }
+    }
+
+    /// The client announces the board sent.
+    std::vector<Bytes> clientAnnounces() const {
+        std::vector<Bytes> out;
+        for (const Bytes& f : sent) {
+            if (f[3] == 0 && f[13] == 0 && f[14] == 0 && f[15] == 0 && (f[17] & 0x08)) {
+                out.push_back(f);
+            }
+        }
+        return out;
     }
 
     bool receiving() override {

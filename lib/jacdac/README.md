@@ -59,6 +59,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 - Colours are three numbers, red, green and blue, 0 to 255; values out of range are clamped.
 - `fill()` and `clear()` light the ring at once; `setPixel()` changes a buffer that `show()`
   sends.
+- Once the first module object is used, the status LED of the modules blinks briefly twice a
+  second: they hear the board. A slow glow means that a module does not hear it.
 - The ring starts at about 10 % brightness, and its LED current is capped (60 mA shared between
   the rings): the connector gives 100 mA in all.
 - Several modules of the same kind: `JacdacRgbRing ring0(0)` and `JacdacRgbRing ring1(1)` are two
@@ -126,7 +128,7 @@ The same classes and the same behaviour, with these changes for C++:
    (`false` after its timeout): `left.choose("...")` instead of `left = KeycapButton.choose(...)`.
 3. The J01/J02/J04 lines go to a logger, `Serial` by default (`Jacdac.setLogger()`).
 4. `Jacdac.printDevices(Print&)` instead of `jacdac.devices()`.
-5. Background listening runs in the DMA interrupts (every half ring), with no timer: presses
+5. Background listening runs in the DMA interrupts (every half ring), with no hardware timer: presses
    made during a `delay()` are kept.
 6. `deviceId()` returns a `String`.
 
@@ -137,6 +139,11 @@ The library defines `DMA1_Channel2_IRQHandler()`. A sketch or library that needs
 for itself defines `STEAMI_JACDAC_NO_DMA_IRQ_HANDLER` (in `build_opt.h` or `build_flags`) and
 calls `JacdacUartPort::handleDmaInterrupt()` from its own handler. Frames are sent with
 interrupts off, for at most about 3 ms.
+
+Every 500 ms the system tick raises the same interrupt to send the announce of the board, which
+takes about 0.5 ms with the other interrupts on. The library defines `HAL_SYSTICK_Callback()` for
+that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
+`JacdacUartPort::handleTick()` from its own.
 
 ## Service classes
 

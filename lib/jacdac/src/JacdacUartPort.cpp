@@ -2,6 +2,7 @@
 #include "JacdacUartPort.h"
 
 #include <Arduino.h>
+#include <string.h>
 
 #if defined(ARDUINO_ARCH_STM32) && defined(STM32WBxx) && defined(USART1) && \
     defined(HAL_DMA_MODULE_ENABLED) && !defined(UNIT_TEST)
@@ -114,11 +115,9 @@ bool JacdacUartPort::receiving() {
     return (USART1->ISR & USART_ISR_BUSY) != 0;
 }
 
-void JacdacUartPort::send(const uint8_t* frame, size_t n) {
-    noInterrupts();
-    GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
-    lowFor(JACDAC_BREAK_US);
-    delayMicroseconds(JACDAC_GAP_US);
+namespace {
+
+void sendBytes(const uint8_t* frame, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         while ((USART1->ISR & USART_ISR_TXE) == 0) {
         }
@@ -126,13 +125,49 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     }
     while ((USART1->ISR & USART_ISR_TC) == 0) {
     }
+}
+
+}  // namespace
+
+void JacdacUartPort::send(const uint8_t* frame, size_t n) {
+    noInterrupts();
+    GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
+    lowFor(JACDAC_BREAK_US);
+    delayMicroseconds(JACDAC_GAP_US);
+    sendBytes(frame, n);
     lowFor(JACDAC_FINAL_BREAK_US);  // end of frame for the STM32 receivers of the modules
     GPIOB->OTYPER |= TX_BIT;
     interrupts();
 }
 
+void JacdacUartPort::sendFromIsr(const uint8_t* frame, size_t n) {
+    // Interrupts are off for the two breaks only, 12 us each: their length matters, and a
+    // byte of the serial port lasts 87 us at 115200 baud.
+    noInterrupts();
+    GPIOB->OTYPER &= ~TX_BIT;
+    lowFor(JACDAC_BREAK_US);
+    interrupts();
+    delayMicroseconds(JACDAC_GAP_US);
+    sendBytes(frame, n);
+    noInterrupts();
+    lowFor(JACDAC_FINAL_BREAK_US);
+    GPIOB->OTYPER |= TX_BIT;
+    interrupts();
+}
+
+void JacdacUartPort::boardId(uint8_t id[JACDAC_ID_SIZE]) {
+    memcpy(id, reinterpret_cast<const void*>(UID_BASE), JACDAC_ID_SIZE);  // as in MicroPython
+}
+
 void JacdacUartPort::handleDmaInterrupt() {
     HAL_DMA_IRQHandler(&dmaHandle);
+    Jacdac.announceFromIsr();
+}
+
+void JacdacUartPort::handleTick() {
+    if (Jacdac.announceDue()) {
+        NVIC_SetPendingIRQ(DMA1_Channel2_IRQn);  // sent there, at the lowest priority
+    }
 }
 
 // Every object of the library is linked into every sketch (arduino-cli links library archives
@@ -140,6 +175,12 @@ void JacdacUartPort::handleDmaInterrupt() {
 #ifndef STEAMI_JACDAC_NO_DMA_IRQ_HANDLER
 extern "C" void DMA1_Channel2_IRQHandler(void) {
     JacdacUartPort::handleDmaInterrupt();
+}
+#endif
+
+#ifndef STEAMI_JACDAC_NO_SYSTICK_CALLBACK
+extern "C" void HAL_SYSTICK_Callback(void) {
+    JacdacUartPort::handleTick();
 }
 #endif
 
@@ -155,10 +196,15 @@ size_t JacdacUartPort::read(uint8_t* /*out*/, size_t /*cap*/) {
     return 0;
 }
 void JacdacUartPort::send(const uint8_t* /*frame*/, size_t /*n*/) {}
+void JacdacUartPort::sendFromIsr(const uint8_t* /*frame*/, size_t /*n*/) {}
+void JacdacUartPort::boardId(uint8_t id[JACDAC_ID_SIZE]) {
+    memset(id, 0, JACDAC_ID_SIZE);
+}
 bool JacdacUartPort::receiving() {
     return false;
 }
 void JacdacUartPort::handleDmaInterrupt() {}
+void JacdacUartPort::handleTick() {}
 
 JacdacPort* jacdacDefaultPort() {
     return nullptr;
