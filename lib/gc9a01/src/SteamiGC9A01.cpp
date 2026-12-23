@@ -411,12 +411,47 @@ void GC9A01_SPI::writeCmd(uint8_t cmd) {
     endWrite();
 }
 
+#if defined(ARDUINO_ARCH_STM32) && defined(SPI_SR_FTLVL)
+// Sends 8-bit frames without reading the answers. A 16-bit write puts two
+// frames in the FIFO, the low byte first: the order of the buffer.
+static void transmitOnly(SPI_TypeDef* spi, const uint8_t* data, size_t len) {
+    while (len >= 2) {
+        while ((spi->SR & SPI_SR_TXE) == 0) {
+        }
+        uint16_t pair;
+        memcpy(&pair, data, sizeof(pair));
+        *reinterpret_cast<volatile uint16_t*>(&spi->DR) = pair;
+        data += 2;
+        len -= 2;
+    }
+    if (len != 0) {
+        while ((spi->SR & SPI_SR_TXE) == 0) {
+        }
+        *reinterpret_cast<volatile uint8_t*>(&spi->DR) = *data;
+    }
+    while ((spi->SR & (SPI_SR_FTLVL | SPI_SR_BSY)) != 0) {
+    }
+    // The answers overran the receive FIFO: empty it and clear the overrun
+    // (DR then SR), or the next transfer() would read an old byte.
+    while ((spi->SR & SPI_SR_RXNE) != 0) {
+        (void)*reinterpret_cast<volatile uint8_t*>(&spi->DR);
+    }
+    (void)spi->DR;
+    (void)spi->SR;
+}
+#endif
+
 void GC9A01_SPI::writeData(const uint8_t* data, size_t len) {
     if (data == nullptr || len == 0) {
         return;
     }
     beginWrite(true);
-#ifdef SPI_TRANSMITONLY
+#if defined(ARDUINO_ARCH_STM32) && defined(SPI_SR_FTLVL)
+    // The transfer() of the core waits for each byte to come back before it
+    // sends the next one: 216 ms for an image. Here the FIFO never runs empty
+    // and the received bytes are dropped: close to the time on the wire, 58 ms.
+    transmitOnly(_spi->getHandle()->Instance, data, len);
+#elif defined(SPI_TRANSMITONLY)
     // STM32 core: transmit-only block transfers straight from the caller's
     // buffer (nothing is written back). The core takes a 16-bit length.
     const size_t maxChunk = 32768;
