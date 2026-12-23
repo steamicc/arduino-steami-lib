@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+
 std::vector<std::string> LineReader::feed(const char* data, size_t n) {
     std::vector<std::string> lines;
     for (size_t i = 0; i < n; i++) {
@@ -210,7 +212,7 @@ void Emulator::sendHolds(uint32_t nowMs) {
         std::string err;
         if (!slot.held || !reached(nowMs, slot.nextHold) || !buttonIndex(slot, index, err))
             continue;
-        sendEvent(slot, index, 0x81, nowMs, le32(slot.nextHold - slot.pressedAt));
+        sendEvent(slot, index, HOLD, nowMs, slot.nextHold - slot.pressedAt);
         slot.nextHold += HOLD_MS;
     }
     planHolds();
@@ -286,12 +288,26 @@ void Emulator::wake(uint32_t when) {
     }
 }
 
-void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs,
-                         const Bytes& payload) {
-    OutPacket packet = slot.model.event(index, code, payload);
-    for (int copy = 0; copy < EVENT_COPIES; copy++)
-        events_.push_back({nowMs + copy * EVENT_SPACING_MS, slot.model.id, packet.index,
-                           packet.command, packet.payload});
+void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs, int64_t ms) {
+    // A new event replaces the last copy of the module's previous one, as on the kit.
+    dropCopies(slot.model.id, false, nowMs);
+    OutPacket packet = slot.model.event(index, code);
+    for (uint32_t delay : COPY_MS) {
+        Bytes payload;
+        if (ms >= 0)  // each copy of a hold gives the time at which it leaves
+            payload = le32(static_cast<uint32_t>(ms) + (code == HOLD ? delay : 0));
+        events_.push_back({nowMs + delay, slot.model.id, packet.index, packet.command, payload,
+                           delay == COPY_MS[2]});
+    }
+}
+
+void Emulator::dropCopies(const std::array<uint8_t, 8>& id, bool all, uint32_t nowMs) {
+    events_.erase(std::remove_if(events_.begin(), events_.end(),
+                                 [&](const Event& e) {
+                                     return e.id == id &&
+                                            (all || (e.last && !reached(nowMs, e.due)));
+                                 }),
+                  events_.end());
 }
 
 bool Emulator::buttonIndex(const Slot& slot, uint8_t& index, std::string& err) {
@@ -319,7 +335,7 @@ bool Emulator::press(Slot& slot, bool down, uint32_t nowMs, std::string& err) {
         slot.nextHold = nowMs + HOLD_MS;
         sendEvent(slot, index, 0x01, nowMs);
     } else {
-        sendEvent(slot, index, 0x02, nowMs, le32(slot.held ? nowMs - slot.pressedAt : 0));
+        sendEvent(slot, index, 0x02, nowMs, slot.held ? nowMs - slot.pressedAt : 0);
     }
     slot.held = down;
     planHolds();
@@ -583,6 +599,8 @@ bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::str
     slot->model.resetRegisters();
     slot->held = false;
     planHolds();
+    // After the restart announce, the library would take an older copy for a new event.
+    dropCopies(slot->model.id, true, nowMs);
     slot->streams.clear();
     planStreams();
     slot->announced = 0;
