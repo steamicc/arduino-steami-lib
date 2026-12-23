@@ -664,7 +664,7 @@ NUL to 3 bytes). 31 bytes at most.
 | `bool advertise(name, value, uint8_t size = 2)` | Same with another name (25 bytes at most). |
 | `bool advertise(name, text)` | A name and a text: 26 bytes of UTF-8 minus the length of the name (15 with `name()`). |
 | `bool advertise()` / `advertise(name)` | The name alone. |
-| `bool setInterval(uint16_t ms = 100)` | Time between two advertisements, 20 to 10240 ms. |
+| `bool setInterval(uint16_t ms = 30)` | Time between two advertisements, 20 to 10240 ms. |
 | `void stopAdvertising()` | Stops advertising; listening goes on. |
 | `void listen(bool on = true)` | Listens in the background, or stops at the end of the running listening phase. |
 | `int scan(uint32_t ms)` | Listens for `ms`, blocking; returns the number of devices heard. Empties the table first, pauses advertising and listening, then resumes them. |
@@ -680,9 +680,11 @@ NUL to 3 bytes). 31 bytes at most.
 
 * **Alternation.** The BLE HCI Layer stack refuses to advertise during a scan,
   and the other way round. When the sketch advertises and listens, the radio
-  advertises for `max(300 ms, interval)`, then listens for 300 ms plus 0 to
-  127 ms (so that two boards started together drift apart): about 0.6 s per
-  cycle, so a value takes up to a cycle to reach another board.
+  advertises for a random 100 to 355 ms (one interval at least), then listens
+  for another random 100 to 355 ms: 0.2 to 0.7 s per cycle, so a value takes a
+  few cycles at most to reach another board. Both turns are drawn at random:
+  with turns of nearly the same length, two boards stay in step and miss each
+  other for several seconds. Listening alone chains scans of 300 to 427 ms.
 * **`update()`.** STM32duinoBLE hands over the frames heard and the radio
   switches only when the sketch calls it (`BLE.poll()`): call `update()` in
   `loop()`, at least every few milliseconds, and wait with `millis()` rather

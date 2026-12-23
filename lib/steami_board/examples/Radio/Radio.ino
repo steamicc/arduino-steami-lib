@@ -12,7 +12,7 @@
 // The frame is the one of the BLE scenarios (name, then an int16 in the
 // manufacturer data): the MicroPython program lib/steami/examples/radio.py of
 // micropython-steami-lib and the scenarios hear it too. Advertising and
-// listening alternate inside SteamiRadio (about 0.6 s per cycle), so a counter
+// listening alternate inside SteamiRadio (0.2 to 0.7 s per cycle), so a counter
 // can arrive a second late. loop() calls radio.update() at each turn and waits
 // with millis(), not delay(): the radio switches and hears in update().
 

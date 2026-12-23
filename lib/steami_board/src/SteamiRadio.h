@@ -45,9 +45,11 @@ struct SteamiRadioFrame {
 /// devices() read.
 ///
 /// The BLE HCI Layer stack of the STM32WB55 cannot advertise and scan at once. When the sketch
-/// both advertises and listens, SteamiRadio alternates: it advertises for max(300 ms, interval),
-/// then listens for 300 ms plus 0 to 127 ms (so that two boards started together drift apart),
-/// about 0.6 s per cycle: a value takes up to a cycle to reach another board. The switches and the
+/// both advertises and listens, SteamiRadio alternates: it advertises for a random
+/// 100 to 355 ms (one interval at least), then listens for another random 100 to 355 ms: 0.2 to
+/// 0.7 s per cycle, and a value takes a few cycles at most to reach another board. Both turns are
+/// drawn at random: with turns of nearly the same length, two boards stay in step and miss each
+/// other for seconds. Listening alone chains scans of 300 to 427 ms. The switches and the
 /// frames heard run in update(), which advertise(), listen(), scan(), devices(), heard(), rssi(),
 /// hasValue(), value(), hasText(), text() and received() call first: call update() in loop() too,
 /// at least every few milliseconds, and avoid long delay() calls, during which the radio neither
@@ -69,9 +71,9 @@ class SteamiRadio {
    public:
     static constexpr uint8_t MAX_DEVICES =
         16;  ///< devices kept: an unnamed one leaves first, else the oldest
-    static constexpr uint8_t NAME_SIZE = 30;      ///< longest name (29 bytes) and its NUL
-    static constexpr uint8_t FRAME_MAX = 31;      ///< legacy advertising payload
-    static constexpr uint16_t INTERVAL_MS = 100;  ///< default time between two advertisements
+    static constexpr uint8_t NAME_SIZE = 30;     ///< longest name (29 bytes) and its NUL
+    static constexpr uint8_t FRAME_MAX = 31;     ///< legacy advertising payload
+    static constexpr uint16_t INTERVAL_MS = 30;  ///< default time between two advertisements
     static constexpr uint16_t INTERVAL_MIN_MS = 20;
     static constexpr uint16_t INTERVAL_MAX_MS = 10240;
     static constexpr uint32_t MAX_AGE_MS = 3000;  ///< default age of a silent board forgotten
@@ -134,7 +136,7 @@ class SteamiRadio {
         return advertise(name.c_str(), text.c_str());
     }
 
-    /// Time between two advertisements, 20 to 10240 ms (default 100 ms). False out of range.
+    /// Time between two advertisements, 20 to 10240 ms (default 30 ms). False out of range.
     bool setInterval(uint32_t ms = INTERVAL_MS);
 
     /// Stops advertising; listening goes on.
@@ -269,8 +271,12 @@ class SteamiRadio {
     void update();
 
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    /// Host tests only: the extra milliseconds of each listening phase (0 to 127 on the board).
+    /// Host tests only: the extra milliseconds of each scan when only listening (0 to 127 on the
+    /// board).
     static uint8_t (*jitterForTests)();
+    /// Host tests only: the length of each turn when advertising and listening (100 to 355 ms on
+    /// the board).
+    static uint32_t (*turnForTests)();
     /// Host tests only: forgets that STM32duinoBLE was started, as after a reset of the board.
     static void resetForTests();
     /// Host tests only: the first message number of a start (a random byte on the board).
@@ -357,6 +363,8 @@ class SteamiRadio {
     void forgetOne(uint32_t now);
     void clearTable();
     static void onDiscovered(BLEDevice device);
+    uint32_t advertiseMs() const;
+    static uint32_t turnMs();
     static uint8_t jitter();
 
     SteamiBoard* _board;
