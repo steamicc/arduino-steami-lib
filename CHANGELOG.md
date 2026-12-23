@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.5...v0.79.6) (2026-12-23)
+
+### Bug Fixes
+
+* **jacdac:** Announce the board as a Jacdac client. ([#592](https://github.com/steamicc/arduino-steami-lib/issues/592)) ([997c764](https://github.com/steamicc/arduino-steami-lib/commit/997c7645f1f8abebfb3c30f3549fce2dadb0ef85))
+
 ## [0.79.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.4...v0.79.5) (2026-12-23)
 
 ### Performance Improvements
