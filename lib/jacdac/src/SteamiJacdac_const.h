@@ -17,6 +17,9 @@ constexpr uint16_t JACDAC_GET = 0x1000;
 constexpr uint16_t JACDAC_SET = 0x2000;
 constexpr uint16_t JACDAC_EVENT = 0x8000;
 constexpr uint16_t JACDAC_ANNOUNCE = 0x0000;
+// Flags of the board's own announce: acks, broadcast, frames, client (second byte).
+constexpr uint8_t JACDAC_CLIENT_FLAGS = 0x0F;
+constexpr uint8_t JACDAC_RESTARTS_MAX = 15;
 constexpr uint16_t JACDAC_IDENTIFY = 0x0081;
 constexpr uint16_t JACDAC_REG_READING = 0x101;
 constexpr uint16_t JACDAC_REG_PRODUCT = 0x181;
@@ -31,6 +34,7 @@ constexpr uint8_t JACDAC_ID_SIZE = 8;
 constexpr uint32_t JACDAC_DISCOVERY_MS = 600;  // KittenBot modules ignore the announce request
 constexpr uint32_t JACDAC_GONE_MS = 2000;
 constexpr uint32_t JACDAC_CHECK_MS = 200;
+constexpr uint32_t JACDAC_ANNOUNCE_MS = 500;
 constexpr uint32_t JACDAC_TIMEOUT_MS = 30;
 constexpr uint8_t JACDAC_RETRIES = 2;
 

@@ -6,6 +6,11 @@
 // state while the sketch waits in delay(). This file defines DMA1_Channel2_IRQHandler(); define
 // STEAMI_JACDAC_NO_DMA_IRQ_HANDLER (build_opt.h of the sketch, or build_flags) when another
 // library needs that interrupt, and call JacdacUartPort::handleDmaInterrupt() from yours.
+//
+// The same interrupt sends the client announce of the board every 500 ms: the system tick
+// raises it when the announce is due. This file defines HAL_SYSTICK_Callback() for that; define
+// STEAMI_JACDAC_NO_SYSTICK_CALLBACK when the sketch needs its own, and call
+// JacdacUartPort::handleTick() from it.
 #pragma once
 
 #include "JacdacPort.h"
@@ -15,10 +20,14 @@ class JacdacUartPort : public JacdacPort {
     void begin() override;
     size_t read(uint8_t* out, size_t cap) override;
     void send(const uint8_t* frame, size_t n) override;
+    void sendFromIsr(const uint8_t* frame, size_t n) override;
+    void boardId(uint8_t id[JACDAC_ID_SIZE]) override;
     bool receiving() override;
 
     /// Body of DMA1_Channel2_IRQHandler().
     static void handleDmaInterrupt();
+    /// Body of HAL_SYSTICK_Callback().
+    static void handleTick();
 
    private:
     uint16_t _tail = 0;  // next byte of the ring to read
