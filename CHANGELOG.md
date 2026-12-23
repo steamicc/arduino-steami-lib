@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.4...v0.79.5) (2026-12-23)
+
+### Performance Improvements
+
+* **gc9a01:** Send the frame without waiting for each received byte. ([#591](https://github.com/steamicc/arduino-steami-lib/issues/591)) ([93effd5](https://github.com/steamicc/arduino-steami-lib/commit/93effd56247cacaf96d79e598570ab02168dc33f))
+
 ## [0.79.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.3...v0.79.4) (2026-12-23)
 
 ### Bug Fixes
