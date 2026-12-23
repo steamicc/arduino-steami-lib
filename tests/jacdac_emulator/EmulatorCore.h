@@ -22,8 +22,8 @@ static const size_t MAX_LOG = 32;
 static const uint32_t ANNOUNCE_MS = 523;  // the kit modules: 522 to 524
 // Between two readings sent by a module, whatever streaming_interval says.
 static const uint32_t STREAM_MS = 102;
-static const int EVENT_COPIES = 3;
-static const uint32_t EVENT_SPACING_MS = 20;
+static const uint32_t COPY_MS[] = {0, 20, 120};  // when the copies of an event leave (kit)
+static const uint8_t HOLD = 0x81;
 static const uint32_t CLICK_DOWN_MS = 50;
 static const uint32_t CLICK_PERIOD_MS = 100;
 static const uint32_t HOLD_MS = 500;
@@ -139,8 +139,10 @@ class Emulator {
     void sendReadings(uint32_t nowMs);
     void planStreams();
     void wake(uint32_t when);
-    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs,
-                   const Bytes& payload = Bytes());
+    // `ms`: the time a hold or up event carries, -1 for none.
+    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs, int64_t ms = -1);
+    // Drops the copies of a module still to send: all of them, or only the last of an event.
+    void dropCopies(const std::array<uint8_t, 8>& id, bool all, uint32_t nowMs);
     static bool buttonIndex(const Slot& slot, uint8_t& index, std::string& err);
     bool press(Slot& slot, bool down, uint32_t nowMs, std::string& err);
     void later(uint32_t when, const std::string& line, uint32_t nowMs);
@@ -153,6 +155,7 @@ class Emulator {
         uint8_t index;
         uint16_t command;
         Bytes payload;
+        bool last;  // the last copy of its event
     };
     struct Delayed {
         uint32_t due;

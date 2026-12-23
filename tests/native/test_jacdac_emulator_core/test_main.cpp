@@ -488,7 +488,7 @@ static void test_press_and_release_set_pressure_and_send_event_copies() {
     emu.due(0);
     run(emu, "press " + ident, 1000);
     std::vector<uint32_t> at;
-    for (uint32_t t = 1000; t < 1100; t += 5) {
+    for (uint32_t t = 1000; t < 1200; t += 5) {
         for (const DuePacket& p : other(emu.due(t))) {
             at.push_back(t);
             TEST_ASSERT_EQUAL_UINT8(1, p.index);
@@ -496,11 +496,11 @@ static void test_press_and_release_set_pressure_and_send_event_copies() {
             TEST_ASSERT_TRUE(p.payload.empty());
         }
     }
-    assertTimes(at, {1000, 1020, 1040});
+    assertTimes(at, {1000, 1020, 1120});
     TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, ident, "1:101").c_str());
     run(emu, "release " + ident, 2000);
     size_t n = 0;
-    for (uint32_t t = 2000; t < 2100; t += 5) {
+    for (uint32_t t = 2000; t < 2200; t += 5) {
         for (const DuePacket& p : other(emu.due(t))) {
             n++;
             TEST_ASSERT_EQUAL_UINT16(0x8202, p.command);
@@ -534,12 +534,14 @@ static void test_held_button_sends_a_hold_every_500_ms() {
             got.push_back(p);
         // Each event has its own counter, shared by its copies; no hold after the release.
         const uint16_t commands[] = {0x8101, 0x8281, 0x8381, 0x8402};
-        const Bytes payloads[] = {{}, ms(500), ms(1000), ms(1200)};
+        // Each copy of a hold gives the time at which it leaves, as the kit's Rotary Button.
+        const Bytes payloads[] = {{},       {},       {},       ms(500),  ms(520),  ms(620),
+                                  ms(1000), ms(1020), ms(1120), ms(1200), ms(1200), ms(1200)};
         TEST_ASSERT_EQUAL_UINT(12, got.size());
         for (size_t i = 0; i < got.size(); i++) {
             TEST_ASSERT_EQUAL_UINT8(k + 1, got[i].index);
             TEST_ASSERT_EQUAL_HEX16(commands[i / 3], got[i].command);
-            TEST_ASSERT_TRUE(payloads[i / 3] == got[i].payload);
+            TEST_ASSERT_TRUE(payloads[i] == got[i].payload);
         }
     }
 }
@@ -550,9 +552,9 @@ static void test_click_is_too_short_for_a_hold_and_gives_its_duration() {
     emu.due(0);
     run(emu, "click " + ident, 1000);
     Packets got = events(emu, 1000, 3000);
-    TEST_ASSERT_EQUAL_UINT(6, got.size());
-    TEST_ASSERT_EQUAL_HEX16(0x8202, got[3].command);
-    TEST_ASSERT_TRUE(ms(50) == got[3].payload);
+    TEST_ASSERT_EQUAL_UINT(5, got.size());  // the up replaced the third copy of the down
+    TEST_ASSERT_EQUAL_HEX16(0x8202, got[2].command);
+    TEST_ASSERT_TRUE(ms(50) == got[2].payload);
 }
 
 static void subscribe(Emulator& emu, const std::string& ident, uint8_t index, uint8_t samples,
@@ -663,15 +665,54 @@ static void test_ring_acks_a_streaming_request_and_sends_nothing() {
     TEST_ASSERT_FALSE(contains(run(emu, "state " + ident), "\"1:003\""));
 }
 
+static void test_a_new_event_drops_the_last_copy_of_the_one_before() {
+    Emulator emu;
+    std::string twin = plug(emu, "rotary");
+    const std::array<uint8_t, 8> twinId = emu.slots.begin()->first;
+    std::string ident = plug(emu, "rotary");
+    emu.due(0);
+    run(emu, "press " + twin, 1000);
+    run(emu, "press " + ident, 1000);
+    std::vector<uint32_t> downs, ups, twins;
+    for (uint32_t t = 1000; t < 1400; t++) {
+        if (t == 1100)
+            run(emu, "release " + ident, t);
+        for (const DuePacket& p : other(emu.due(t))) {
+            if (p.id == twinId)
+                twins.push_back(t);
+            else
+                ((p.command & 0xFF) == 1 ? downs : ups).push_back(t);
+        }
+    }
+    assertTimes(downs, {1000, 1020});
+    assertTimes(ups, {1100, 1120, 1220});
+    assertTimes(twins, {1000, 1020, 1120});  // another module: not concerned
+}
+
+static void test_two_events_at_once_are_both_sent() {
+    Emulator emu;
+    std::string ident = plug(emu, "magnet");
+    emu.due(0);
+    run(emu, "magnet " + ident + " in", 1000);
+    run(emu, "magnet " + ident + " out", 1000);
+    std::vector<uint32_t> ins, outs;
+    for (uint32_t t = 1000; t < 1400; t++) {
+        for (const DuePacket& p : other(emu.due(t)))
+            ((p.command & 0xFF) == 1 ? ins : outs).push_back(t);
+    }
+    assertTimes(ins, {1000, 1020});
+    assertTimes(outs, {1000, 1020, 1120});
+}
+
 static void test_two_held_buttons_keep_their_own_time() {
     Emulator emu;
     std::string first = plug(emu, "keycap"), second = plug(emu, "keycap");
     emu.due(0);
     run(emu, "press " + first, 1000);
     run(emu, "press " + second, 1200);
-    assertTimes(times(emu, 1000, 1800, 0x81), {500, 520, 540, 700, 720, 740});
+    assertTimes(times(emu, 1000, 1800, 0x81), {500, 520, 620, 700, 720});
     run(emu, "release " + first, 1800);
-    assertTimes(times(emu, 1800, 2300, 0x81), {400, 420, 440});
+    assertTimes(times(emu, 1800, 2400, 0x81), {20, 400, 420, 520});
 }
 
 static void test_hold_survives_the_clock_wrap() {
@@ -724,7 +765,7 @@ static void test_event_counter_wraps_after_127() {
     TEST_ASSERT_EQUAL_UINT16(1, (packets.back().command >> 8) & 0x7F);
 }
 
-static void test_click_timing_down_0_20_40_up_50_70_90() {
+static void test_click_timing_down_0_20_up_50_70_170() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
     emu.due(0);
@@ -734,8 +775,8 @@ static void test_click_timing_down_0_20_40_up_50_70_90() {
         for (const DuePacket& p : other(emu.due(t)))
             ((p.command & 0xFF) == 1 ? downs : ups).push_back(t - 1000);
     }
-    assertTimes(downs, {0, 20, 40});
-    assertTimes(ups, {50, 70, 90});
+    assertTimes(downs, {0, 20});
+    assertTimes(ups, {50, 70, 170});
 }
 
 static void test_click_n_repeats_every_100_ms() {
@@ -748,8 +789,8 @@ static void test_click_n_repeats_every_100_ms() {
         for (const DuePacket& p : other(emu.due(t)))
             ((p.command & 0xFF) == 1 ? downs : ups).push_back(t - 1000);
     }
-    assertTimes(downs, {0, 20, 40, 100, 120, 140, 200, 220, 240});
-    assertTimes(ups, {50, 70, 90, 150, 170, 190, 250, 270, 290});
+    assertTimes(downs, {0, 20, 100, 120, 200, 220});
+    assertTimes(ups, {50, 70, 150, 170, 250, 270, 370});
 }
 
 static void test_rotary_button_is_service_2() {
@@ -910,7 +951,7 @@ static void test_magnet_in_out() {
     TEST_ASSERT_EQUAL_UINT8(1, packets[0].index);
     TEST_ASSERT_EQUAL_UINT16(0x8101, packets[0].command);
     TEST_ASSERT_EQUAL_STRING("0040", reg(emu, ident, "1:101").c_str());
-    emu.due(200);
+    emu.due(220);  // the other copies
     run(emu, "magnet " + ident + " out", 500);
     packets = other(emu.due(500));
     TEST_ASSERT_EQUAL_UINT16(0x8202, packets[0].command);
@@ -983,7 +1024,19 @@ static void test_restart_resets_the_event_counter() {
             TEST_ASSERT_EQUAL_UINT16(0x8101, p.command);  // counter back at 1
         }
     }
-    TEST_ASSERT_EQUAL_UINT(3, n);  // two copies left from the first press, one of the new
+    TEST_ASSERT_EQUAL_UINT(1, n);
+}
+
+// A copy sent after the restart announce would count as a new press for the library.
+static void test_a_restart_forgets_the_copies_not_sent_yet() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    emu.due(523);
+    run(emu, "press " + ident, 600);
+    TEST_ASSERT_EQUAL_UINT(2, events(emu, 600, 630).size());
+    run(emu, "restart " + ident, 700);
+    TEST_ASSERT_TRUE(events(emu, 700, 1000).empty());
 }
 
 static void test_restart_of_an_unplugged_module_is_an_error() {
@@ -1067,8 +1120,8 @@ static void test_delayed_click_keeps_its_timing() {
         for (const DuePacket& p : other(emu.due(t)))
             ((p.command & 0xFF) == 1 ? downs : ups).push_back(t);
     }
-    assertTimes(downs, {100, 120, 140, 200, 220, 240});
-    assertTimes(ups, {150, 170, 190, 250, 270, 290});
+    assertTimes(downs, {100, 120, 200, 220});
+    assertTimes(ups, {150, 170, 250, 270, 370});
     TEST_ASSERT_EQUAL_UINT(0, emu.delayedCount());
 }
 
@@ -1087,14 +1140,14 @@ static void test_idle_due_returns_the_shared_empty_vector() {
     run(emu, "press " + ident, 0);
     emu.due(0);
     emu.due(20);
-    emu.due(40);  // the announce and the three event copies are out
-    run(emu, "release " + ident, 40);
-    emu.due(40);
-    emu.due(60);
-    emu.due(80);  // and those of the up
-    const Packets* first = &emu.due(81);
+    emu.due(120);  // the announce and the three event copies are out
+    run(emu, "release " + ident, 120);
+    emu.due(120);
+    emu.due(140);
+    emu.due(240);  // and those of the up
+    const Packets* first = &emu.due(241);
     TEST_ASSERT_TRUE(first->empty());
-    for (uint32_t t = 82; t < 523; t++) {
+    for (uint32_t t = 242; t < 523; t++) {
         const Packets& idle = emu.due(t);
         TEST_ASSERT_TRUE(idle.empty());
         TEST_ASSERT_TRUE(&idle == first);
@@ -1160,11 +1213,14 @@ int main() {
     RUN_TEST(test_streaming_survives_the_clock_wrap);
     RUN_TEST(test_ring_acks_a_streaming_request_and_sends_nothing);
     RUN_TEST(test_two_held_buttons_keep_their_own_time);
+    RUN_TEST(test_a_new_event_drops_the_last_copy_of_the_one_before);
+    RUN_TEST(test_two_events_at_once_are_both_sent);
+    RUN_TEST(test_a_restart_forgets_the_copies_not_sent_yet);
     RUN_TEST(test_hold_survives_the_clock_wrap);
     RUN_TEST(test_release_without_a_press_has_a_zero_duration);
     RUN_TEST(test_restart_and_reset_end_a_hold);
     RUN_TEST(test_event_counter_wraps_after_127);
-    RUN_TEST(test_click_timing_down_0_20_40_up_50_70_90);
+    RUN_TEST(test_click_timing_down_0_20_up_50_70_170);
     RUN_TEST(test_click_n_repeats_every_100_ms);
     RUN_TEST(test_rotary_button_is_service_2);
     RUN_TEST(test_press_on_other_kinds_is_an_error);
