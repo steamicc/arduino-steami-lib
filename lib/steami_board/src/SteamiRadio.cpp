@@ -25,7 +25,9 @@ constexpr uint8_t AD_MANUFACTURER = 0xFF;
 constexpr uint8_t TEXT_MARKER = 0x02;
 constexpr int TEXT_MIN = 3;
 
-constexpr uint32_t ADVERTISE_MS = 300;
+// Advertising and listening in turn: each turn lasts TURN_MS plus 0 to 255 ms.
+constexpr uint32_t TURN_MS = 100;
+// Listening alone: scans chained, LISTEN_MS plus 0 to 127 ms each.
 constexpr uint32_t LISTEN_MS = 300;
 constexpr uint32_t RETRY_MS = 50;  // a start the stack refused is tried again after this
 
@@ -49,7 +51,7 @@ SteamiRadio* active = nullptr;
 // The BLE object of STM32duinoBLE is started once per program: end() keeps it.
 bool bleStarted = false;
 
-// xorshift32: the jitter of the listening phases, seeded by the address and the clock.
+// xorshift32: the lengths of the phases, seeded by the address and the clock.
 uint32_t seed = 0;
 
 bool validUtf8(const uint8_t* s, int n) {
@@ -112,6 +114,7 @@ bool matches(const char* name, const char* deviceName, bool named, const char* a
 
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
 uint8_t (*SteamiRadio::jitterForTests)() = nullptr;
+uint32_t (*SteamiRadio::turnForTests)() = nullptr;
 uint8_t SteamiRadio::uidForTests[12] = {};
 uint8_t (*SteamiRadio::msgidForTests)() = nullptr;
 
@@ -649,7 +652,7 @@ void SteamiRadio::listen(bool on) {
     if (_phase == Phase::IDLE && !_armed) {
         start();
     } else if (_phase == Phase::ADVERTISING && !_armed) {
-        arm(ADVERTISE_MS > _intervalMs ? ADVERTISE_MS : _intervalMs);
+        arm(advertiseMs());
     }
 }
 
@@ -893,7 +896,7 @@ void SteamiRadio::start() {
         }
         _phase = Phase::ADVERTISING;
         if (_listening) {
-            arm(ADVERTISE_MS > _intervalMs ? ADVERTISE_MS : _intervalMs);
+            arm(advertiseMs());
         } else {
             _armed = false;
         }
@@ -912,7 +915,7 @@ void SteamiRadio::listenPhase() {
         arm(RETRY_MS);
         return;
     }
-    arm(LISTEN_MS + jitter());
+    arm(_frameLength > 0 && !_sniffing ? turnMs() : LISTEN_MS + jitter());
 }
 
 void SteamiRadio::arm(uint32_t ms) {
@@ -929,6 +932,23 @@ void SteamiRadio::halt() {
         BLE.stopScan();
     }
     _phase = Phase::IDLE;
+}
+
+uint32_t SteamiRadio::advertiseMs() const {
+    const uint32_t turn = turnMs();
+    return turn > _intervalMs ? turn : _intervalMs;
+}
+
+uint32_t SteamiRadio::turnMs() {
+#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
+    if (turnForTests != nullptr) {
+        return turnForTests();
+    }
+#endif
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return TURN_MS + ((seed >> 8) & 0xFF);  // 100 to 355 ms
 }
 
 uint8_t SteamiRadio::jitter() {

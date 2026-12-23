@@ -43,6 +43,10 @@ const std::string THIRD = "c0:01:02:03:04:06";
 uint8_t noJitter() {
     return 0;
 }
+uint32_t turnOf300() {
+    return 300;
+}
+
 uint8_t fullJitter() {
     return 127;
 }
@@ -291,6 +295,7 @@ void setUp(void) {
     BLE.reset();
     SteamiRadio::resetForTests();
     SteamiRadio::jitterForTests = noJitter;
+    SteamiRadio::turnForTests = turnOf300;
     SteamiRadio::msgidForTests = startMsgid;
     msgidStart = 0;
     pendingTimes.clear();
@@ -513,7 +518,7 @@ void test_advertising_alone_is_continuous_and_non_connectable(void) {
     radio.advertise("STeaMi-S", 5);
     assertFrame(scenarioFrame("STeaMi-S", Bytes{0x05, 0x00}));
     TEST_ASSERT_FALSE(BLE.advertisedConnectable);
-    TEST_ASSERT_EQUAL(160, BLE.advertisedUnits);  // 100 ms in 0.625 ms steps
+    TEST_ASSERT_EQUAL(48, BLE.advertisedUnits);  // 30 ms in 0.625 ms steps
     advance(radio, 5000);
     TEST_ASSERT_FALSE(BLE.scanning);
     TEST_ASSERT_EQUAL(1, advertiseStarts());
@@ -642,6 +647,63 @@ void test_alternates_advertising_and_listening(void) {
     }
     TEST_ASSERT_EQUAL(0, BLE.refused);
     TEST_ASSERT_EQUAL(22, advertiseStarts());
+}
+
+void test_turns_are_short_and_drawn_at_random(void) {
+    static const uint32_t draws[] = {100, 355, 140, 300};
+    static int next;
+    next = 0;
+    SteamiRadio::turnForTests = [] { return draws[next++ % 4]; };
+    SteamiRadio radio(board);
+    radio.advertise("A", 1);
+    radio.listen();
+    advance(radio, 99);
+    TEST_ASSERT_TRUE(BLE.advertising);
+    advance(radio, 1);
+    TEST_ASSERT_TRUE(BLE.scanning);
+    advance(radio, 354);
+    TEST_ASSERT_TRUE(BLE.scanning);
+    advance(radio, 1);
+    TEST_ASSERT_TRUE(BLE.advertising);
+    advance(radio, 139);
+    TEST_ASSERT_TRUE(BLE.advertising);
+    advance(radio, 1);
+    TEST_ASSERT_TRUE(BLE.scanning);
+}
+
+void test_turns_of_the_board_last_100_to_355_ms(void) {
+    SteamiRadio::turnForTests = nullptr;
+    SteamiRadio radio(board);
+    radio.advertise("A", 1);
+    radio.listen();
+    uint32_t last = millisClock();
+    uint32_t shortest = 1000;
+    uint32_t longest = 0;
+    bool advertising = true;
+    for (uint32_t k = 0; k < 200000; k++) {
+        advance(radio, 1);
+        if (BLE.advertising != advertising) {
+            const uint32_t turn = millisClock() - last;
+            shortest = turn < shortest ? turn : shortest;
+            longest = turn > longest ? turn : longest;
+            advertising = BLE.advertising;
+            last = millisClock();
+        }
+    }
+    TEST_ASSERT_TRUE(shortest >= 100 && shortest < 110);
+    TEST_ASSERT_TRUE(longest <= 355 && longest > 345);
+}
+
+void test_sniffing_with_a_frame_keeps_the_long_scans(void) {
+    SteamiRadio::turnForTests = [] { return static_cast<uint32_t>(100); };
+    SteamiRadio radio(board);
+    radio.advertise("A", 1);
+    radio.sniff();
+    const int scans = BLE.count("scan");
+    advance(radio, 299);
+    TEST_ASSERT_EQUAL(scans, BLE.count("scan"));
+    advance(radio, 1);
+    TEST_ASSERT_EQUAL(scans + 1, BLE.count("scan"));
 }
 
 void test_advertising_phase_lasts_at_least_the_interval(void) {
@@ -1103,7 +1165,7 @@ void test_set_interval_does_not_truncate(void) {
     SteamiRadio radio(board);
     radio.advertise("A", 1);
     TEST_ASSERT_FALSE(radio.setInterval(65536UL + 100UL));
-    TEST_ASSERT_EQUAL(160, BLE.advertisedUnits);
+    TEST_ASSERT_EQUAL(48, BLE.advertisedUnits);
     TEST_ASSERT_TRUE(radio.setInterval(10240UL));
     TEST_ASSERT_EQUAL(16384, BLE.advertisedUnits);
 }
@@ -2337,6 +2399,9 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_listening_phase_gets_a_random_jitter);
     RUN_TEST(test_jitter_of_the_board_stays_below_128_ms);
     RUN_TEST(test_alternates_advertising_and_listening);
+    RUN_TEST(test_turns_are_short_and_drawn_at_random);
+    RUN_TEST(test_turns_of_the_board_last_100_to_355_ms);
+    RUN_TEST(test_sniffing_with_a_frame_keeps_the_long_scans);
     RUN_TEST(test_advertising_phase_lasts_at_least_the_interval);
     RUN_TEST(test_new_value_during_a_scan_waits_for_the_next_advertising_phase);
     RUN_TEST(test_new_value_during_advertising_phase_is_sent_at_once);
