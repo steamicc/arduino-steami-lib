@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.3...v0.79.4) (2026-12-23)
+
+### Bug Fixes
+
+* **board:** Draw short radio turns at random. ([#589](https://github.com/steamicc/arduino-steami-lib/issues/589)) ([c227a0c](https://github.com/steamicc/arduino-steami-lib/commit/c227a0cadb2264c9bac89c5041389ff5d9d327ce))
+
 ## [0.79.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.2...v0.79.3) (2026-12-20)
 
 ### Bug Fixes
