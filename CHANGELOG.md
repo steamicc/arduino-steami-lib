@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.80.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.80.1...v0.80.2) (2026-12-24)
+
+### Bug Fixes
+
+* **jacdac:** Send the frames by DMA, with the interrupts on. ([#598](https://github.com/steamicc/arduino-steami-lib/issues/598)) ([fc8ff03](https://github.com/steamicc/arduino-steami-lib/commit/fc8ff03dc41db16b6c19e735e7d0d9c3ab8caa0f)), closes [#596](https://github.com/steamicc/arduino-steami-lib/issues/596)
+
 ## [0.80.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.80.0...v0.80.1) (2026-12-24)
 
 ### Bug Fixes
