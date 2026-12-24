@@ -2,14 +2,23 @@
 #pragma once
 
 // Umbrella header: includes every STeaMi driver.
+#include "JacdacAccelerometer.h"
 #include "JacdacBus.h"
 #include "JacdacButtons.h"
+#include "JacdacEnvSensor.h"
 #include "JacdacFrame.h"
+#include "JacdacHaptic.h"
 #include "JacdacLightSensor.h"
 #include "JacdacMagnetSensor.h"
 #include "JacdacModule.h"
+#include "JacdacPixels.h"
 #include "JacdacPort.h"
+#include "JacdacPowerModule.h"
+#include "JacdacRelay.h"
 #include "JacdacRgbRing.h"
+#include "JacdacRgbStrip.h"
+#include "JacdacSensorModule.h"
+#include "JacdacServo.h"
 #include "JacdacSlider.h"
 #include "JacdacUartPort.h"
 #include "SteamiAPDS9960.h"
