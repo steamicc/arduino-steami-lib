@@ -551,10 +551,11 @@ bool SteamiRadio::receiveFrame(SteamiRadioFrame& frame) {
 }
 
 void SteamiRadio::heardMessage(const uint8_t* data, int length, uint32_t now) {
-    // A frame of a message: queue the message once it is complete.
+    // A frame of a message: queue the message once it is complete. The other groups are left out
+    // first: they would fill the few slots of the reassembler.
     namespace msg = steami_radio_msg;
     msg::Message done;
-    if (!_reassembler.feed(data, static_cast<size_t>(length), now, done) || done.group != _group) {
+    if (data[1] != _group || !_reassembler.feed(data, static_cast<size_t>(length), now, done)) {
         return;
     }
     msg::ParsedBody parsed;
