@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.80.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.7...v0.80.0) (2026-12-24)
+
+### Features
+
+* **board:** Send only some rows of the screen with showRows(). ([#594](https://github.com/steamicc/arduino-steami-lib/issues/594)) ([be114a4](https://github.com/steamicc/arduino-steami-lib/commit/be114a4e31c9126698ce41c6af574331ea80ae22))
+
 ## [0.79.7](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.6...v0.79.7) (2026-12-24)
 
 ### Bug Fixes
