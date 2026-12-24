@@ -1,7 +1,7 @@
 # Jacdac
 
-Arduino/C++ client for the Jacdac modules of the KittenBot kit A, plugged into the Jacdac
-connector of the STeaMi board. One class per module, named after it; the library finds the module
+Arduino/C++ client for the Jacdac modules of the KittenBot kits A and B, plugged into the
+Jacdac connector of the STeaMi board. One class per module, named after it; the library finds the module
 on the bus by itself. Same API as the MicroPython
 [`jacdac`](https://github.com/steamicc/micropython-steami-lib/tree/main/lib/jacdac) package of
 micropython-steami-lib, in camelCase.
@@ -47,6 +47,13 @@ Design:
 | `JacdacRotaryButton(number = 0)` | Rotary Button | `position()`: clicks, 20 per turn, counting up clockwise; and the Keycap Button methods |
 | `JacdacSlider(number = 0)` | Slider | `position()`: percent, 0 to 100 |
 | `JacdacRgbRing(number = 0)` | RGB Ring | `fill(r, g, b)`, `clear()`, `setPixel(i, r, g, b)`, `show()`, `setBrightness(percent)`, `numPixels()` |
+| `JacdacEnvSensor(number = 0)` | Env Sensor (kit B) | `temperature()`: °C; `humidity()`: percent |
+| `JacdacAccelerometer(number = 0)` | Accelerometer (kit B) | `read()`: a `JacdacForces` (`x`, `y`, `z`) in g; `x()`, `y()`, `z()`, `strength()`; `wasGesture(gesture)` |
+| `JacdacRelay(number = 0)` | Relay (kit B) | `on()`, `off()`, `isOn()` |
+| `JacdacHaptic(number = 0)` | Haptic Output (kit B) | `vibrate(ms, percent = 100)`: at most 10 s; `vibrate(0)` stops |
+| `JacdacServo(number = 0, output = 1)` | Servo (kit B) | `setAngle(degrees)` |
+| `JacdacRgbStrip(number = 0, length = 0)` | RGB Strip (kit B) | the `JacdacRgbRing` methods |
+| `JacdacPowerModule()` | Power (kit B) | `status()`, `wasOverloaded()` |
 
 Every module class also has `isConnected()`, `identify()` (the module blinks its status LED, if
 it has one) and `deviceId()` (a `String`, empty without the module).
@@ -69,6 +76,31 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   answers.
 - The Magnet Sensor tells when a magnet comes and goes: `wasDetected()` is true once per arrival
   since the last call, even during a `delay()`.
+- The Env Sensor and the Accelerometer sleep after a power-up. The library wakes them at the first
+  call, which then takes about 0.2 s, and again if the module restarts.
+- `JacdacAccelerometer` is the Jacdac module; the accelerometer of the board is
+  `SteamiAccelerometer`. `wasGesture(gesture)` is true once if the gesture was made since the last
+  call, even during a `delay()`. The gestures are `JacdacGesture::SHAKE`, `FREEFALL`, `TILT_UP`,
+  `TILT_DOWN`, `TILT_LEFT`, `TILT_RIGHT`, `FACE_UP`, `FACE_DOWN`, and `FORCE_2G`, `FORCE_3G`,
+  `FORCE_6G`, `FORCE_8G` for a force above that value.
+- The axes of the Accelerometer are those of the micro:bit, for a module held with its text
+  readable: flat with the components up gives z = -1 g and `FACE_UP`, the left edge down gives
+  x = -1 g and `TILT_LEFT`, the bottom edge down gives y = 1 g and `TILT_UP`. The KittenBot module
+  itself uses other axes and names, which the library corrects.
+- `JacdacRelay::isOn()` reads the module. A relay that restarts opens its contact: the sketch
+  closes it again if it needs to. KittenBot gives 5 V and 1 A at most for the contact: never the
+  mains.
+- `JacdacHaptic::vibrate()` does not wait for the end of the vibration.
+- The Servo module drives two servos: `JacdacServo(0, 1)` and `JacdacServo(0, 2)`, one object each.
+- `JacdacRgbStrip(0, 10)` tells the module that the strip has 10 LEDs, 75 at most; without a
+  length, the module keeps its own setting. The LED current cap is shared with the rings.
+- `JacdacPowerModule::status()` is `"POWERING"`, `"OVERLOAD"`, `"OVERPROVISION"` (another source
+  already feeds the bus), `"DISALLOWED"`, or empty without a module. `wasOverloaded()` is true once
+  if an overload happened since the last call. There is no way to switch the module off: when it
+  feeds the chain alone it would cut itself too, until its charger is unplugged and plugged in
+  again.
+- The Ultrasonic Sensor of the kit B has no class yet: it goes silent on the STeaMi, see
+  [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866).
 - Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
   It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
   the Slider) on a module no other object holds, even when only one is plugged in:
@@ -98,6 +130,8 @@ actions do nothing, and one line is printed per object:
 | J01 | The module is not on the Jacdac bus. |
 | J02 | Several modules of that kind are on the bus; the message says which one is used. |
 | J04 | `choose()` waits for a module of its kind that no other object holds. |
+| J05 | The module needs kit B's Power module, and none is on the bus. |
+| J06 | The Servo module does not have the output asked for. |
 
 Methods that take numbers ignore a call with a `NAN` value, so
 `ring.fill(0, 0, sensor.lightLevel())` does nothing while the sensor is unplugged. (J03 exists
@@ -127,11 +161,14 @@ The same classes and the same behaviour, with these changes for C++:
    tuple.
 2. `choose()` is a method of an object declared beforehand, and returns `true` once bound
    (`false` after its timeout): `left.choose("...")` instead of `left = KeycapButton.choose(...)`.
-3. The J01/J02/J04 lines go to a logger, `Serial` by default (`Jacdac.setLogger()`).
+3. The J01, J02, J04, J05 and J06 lines go to a logger, `Serial` by default (`Jacdac.setLogger()`).
 4. `Jacdac.printDevices(Print&)` instead of `jacdac.devices()`.
 5. Background listening runs in the DMA interrupts (every half ring), with no hardware timer: presses
    made during a `delay()` are kept.
 6. `deviceId()` returns a `String`.
+7. Gestures are values of `JacdacGesture` instead of strings.
+8. An impossible servo output (neither 1 nor 2) prints J06 and does nothing, instead of raising an
+   error.
 
 ## Interrupts
 
@@ -153,9 +190,9 @@ that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBA
 
 The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
 `JacdacLedService`, `JacdacButtonService`, `JacdacRotaryEncoderService`,
-`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`), bound to a device and a service
-index, with `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
-are internal, but reach a module the library does not know yet.
+`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService` and those of the kit B), bound to a
+device and a service index, with `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd,
+payload, len)`. They are internal, but reach a module the library does not know yet.
 
 ## Examples
 
@@ -169,4 +206,11 @@ are internal, but reach a module the library does not know yet.
 | `Slider` | the slider sets the blue of the ring |
 | `MagnetSensor` | a magnet comes near, and its strength |
 | `TwoButtons` | `choose()`: which button is left, which is right |
+| `EnvSensor` | temperature and humidity, every 2 seconds |
+| `Accelerometer` | the forces, and the gestures made with the module |
+| `Relay` | the contact closes one second out of two |
+| `Haptic` | stronger and stronger vibrations |
+| `Servo` | the servo of output 1 turns back and forth |
+| `RgbStrip` | a blue dot runs along the strip |
+| `PowerModule` | the status of the Power module, and the overloads |
 | `Devices` | the modules on the bus, by name |

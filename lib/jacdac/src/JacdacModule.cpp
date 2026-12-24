@@ -93,6 +93,7 @@ bool JacdacModule::bind() {
         _missingSaid = false;
         if (!_boundOnce || moved) {
             tellIgnored();
+            tellMissingPower();
         }
         _boundOnce = true;
         _configured = false;
@@ -113,6 +114,18 @@ void JacdacModule::tellIgnored() {
              static_cast<unsigned>(ignored + 1), _id[0], _id[1], _id[2], _id[3], _className,
              _number == 0 ? 1 : 0);
     Jacdac.say(_name, detail, "J02");
+}
+
+void JacdacModule::tellMissingPower() {
+    if (!needsPower()) {
+        return;
+    }
+    for (size_t i = 0; i < Jacdac.deviceCount(); i++) {
+        if (Jacdac.device(i).index(JACDAC_POWER_CLASS) >= 0) {
+            return;
+        }
+    }
+    Jacdac.say(_name, "plug in the Jacdac Power module", "J05");
 }
 
 bool JacdacModule::isConnected() {

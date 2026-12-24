@@ -57,6 +57,12 @@ class JacdacModule {
     virtual bool configure() { return true; }
     /// The module is gone and no other one of the kind is free.
     virtual void unbound() {}
+    /// True for a module that needs more current than the connector gives (J05).
+    virtual bool needsPower() const { return false; }
+    /// Says which module is used when others of the kind are free (J02).
+    virtual void tellIgnored();
+    /// Moves a service object to another index of its device (several services of one class).
+    static void moveService(JacdacService& service, uint8_t index) { service._index = index; }
 
     bool matches(const JacdacDevice& d) const;
     int number() const { return _number; }
@@ -74,7 +80,7 @@ class JacdacModule {
    private:
     friend class JacdacBus;
     bool isKey(const char* kind, int number) const;
-    void tellIgnored();
+    void tellMissingPower();
 
     const char* _name;
     const char* _className;

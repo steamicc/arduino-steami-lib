@@ -13,6 +13,15 @@ JacdacMagnetSensor	KEYWORD1
 JacdacRotaryButton	KEYWORD1
 JacdacSlider	KEYWORD1
 JacdacRgbRing	KEYWORD1
+JacdacEnvSensor	KEYWORD1
+JacdacAccelerometer	KEYWORD1
+JacdacForces	KEYWORD1
+JacdacGesture	KEYWORD1
+JacdacRelay	KEYWORD1
+JacdacHaptic	KEYWORD1
+JacdacServo	KEYWORD1
+JacdacRgbStrip	KEYWORD1
+JacdacPowerModule	KEYWORD1
 JacdacModule	KEYWORD1
 JacdacService	KEYWORD1
 JacdacUartPort	KEYWORD1
@@ -45,6 +54,17 @@ choose	KEYWORD2
 printDevices	KEYWORD2
 setLogger	KEYWORD2
 handleDmaInterrupt	KEYWORD2
+temperature	KEYWORD2
+humidity	KEYWORD2
+read	KEYWORD2
+wasGesture	KEYWORD2
+on	KEYWORD2
+off	KEYWORD2
+isOn	KEYWORD2
+vibrate	KEYWORD2
+setAngle	KEYWORD2
+status	KEYWORD2
+wasOverloaded	KEYWORD2
 
 #######################################
 # Constants (LITERAL1)

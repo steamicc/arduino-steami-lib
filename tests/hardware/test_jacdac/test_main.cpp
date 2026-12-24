@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Bench tests of the Jacdac library on a STeaMi with modules of the KittenBot kit A plugged into
-// its Jacdac connector, counterparts of tests/test_jacdac_hardware.py (micropython-steami-lib).
-// Nobody touches the modules during the run. A test whose module is not on the bench is ignored.
-// The ring is always switched off.
+// Bench tests of the Jacdac library on a STeaMi with modules of the KittenBot kits A and B plugged
+// into its Jacdac connector, counterparts of tests/test_jacdac_hardware.py
+// (micropython-steami-lib). Nobody touches the modules during the run. A test whose module is not
+// on the bench is ignored. The ring is always switched off.
 
 #include <Arduino.h>
 #include <SteamiJacdac.h>
@@ -17,6 +17,12 @@ constexpr uint32_t BUTTON = 0x1473A263;
 constexpr uint32_t ROTARY = 0x10FA29C9;
 constexpr uint32_t POTENTIOMETER = 0x1F274746;
 constexpr uint32_t MAGNETIC_FIELD_LEVEL = 0x12FE180F;
+constexpr uint32_t TEMPERATURE = 0x1421BAC7;
+constexpr uint32_t ACCELEROMETER = 0x1F140409;
+constexpr uint32_t RELAY = 0x183FE656;
+constexpr uint32_t VIBRATION_MOTOR = 0x183FC4A2;
+constexpr uint32_t SERVO = 0x12FC9103;
+constexpr uint32_t LED_STRIP = 0x126F00E0;
 
 bool onBench(uint32_t serviceClass, uint32_t without = 0) {
     for (size_t i = 0; i < Jacdac.deviceCount(); i++) {
@@ -110,6 +116,69 @@ void test_magnet_sensor_without_magnet() {
     TEST_ASSERT_FALSE(sensor.isDetected());
 }
 
+void test_env_sensor() {
+    REQUIRE_ON_BENCH(TEMPERATURE);
+    JacdacEnvSensor sensor;
+    const float temperature = sensor.temperature();
+    const float humidity = sensor.humidity();
+    TEST_ASSERT_TRUE(temperature > 5 && temperature < 45);
+    TEST_ASSERT_TRUE(humidity > 5 && humidity < 95);
+}
+
+void test_accelerometer_at_rest() {
+    REQUIRE_ON_BENCH(ACCELEROMETER);
+    JacdacAccelerometer sensor;
+    TEST_ASSERT_FLOAT_WITHIN(0.2f, 1.0f, sensor.strength());  // only gravity
+}
+
+void test_relay_closes_and_opens() {
+    REQUIRE_ON_BENCH(RELAY);
+    JacdacRelay relay;
+    relay.on();
+    delay(200);
+    const bool closed = relay.isOn();
+    relay.off();
+    delay(200);
+    TEST_ASSERT_TRUE(closed);
+    TEST_ASSERT_FALSE(relay.isOn());
+}
+
+void test_haptic_vibrates() {  // the vibration itself is for the tester to feel
+    REQUIRE_ON_BENCH(VIBRATION_MOTOR);
+    JacdacHaptic haptic;
+    haptic.vibrate(400);
+    delay(1000);
+    TEST_ASSERT_TRUE(haptic.isConnected());
+}
+
+void test_servo_outputs() {  // the movement itself is for the tester to see
+    REQUIRE_ON_BENCH(SERVO);
+    JacdacServo first(0, 1);
+    JacdacServo second(0, 2);
+    for (float angle : {0.0f, 90.0f}) {
+        first.setAngle(angle);
+        second.setAngle(angle);
+        delay(800);
+    }
+    TEST_ASSERT_TRUE(first.isConnected() && second.isConnected());
+    TEST_ASSERT_EQUAL_STRING(first.deviceId().c_str(), second.deviceId().c_str());
+}
+
+void test_strip_fill_and_clear() {
+    REQUIRE_ON_BENCH(LED_STRIP);
+    JacdacRgbStrip strip;
+    strip.fill(0, 0, 255);
+    delay(500);
+    const int pixels = strip.numPixels();
+    strip.clear();
+    TEST_ASSERT_GREATER_THAN_INT(0, pixels);
+}
+
+void test_power_module_status() {
+    REQUIRE_ON_BENCH(JACDAC_POWER_CLASS);
+    TEST_ASSERT_EQUAL_STRING("POWERING", JacdacPowerModule().status().c_str());
+}
+
 void test_choose_gives_up_after_the_delay() {
     REQUIRE_ON_BENCH(BUTTON, ROTARY);
     JacdacKeycapButton button;
@@ -154,6 +223,13 @@ void setup() {
     RUN_TEST(test_rotary_button_at_rest);
     RUN_TEST(test_slider_position);
     RUN_TEST(test_magnet_sensor_without_magnet);
+    RUN_TEST(test_env_sensor);
+    RUN_TEST(test_accelerometer_at_rest);
+    RUN_TEST(test_relay_closes_and_opens);
+    RUN_TEST(test_haptic_vibrates);
+    RUN_TEST(test_servo_outputs);
+    RUN_TEST(test_strip_fill_and_clear);
+    RUN_TEST(test_power_module_status);
     RUN_TEST(test_choose_gives_up_after_the_delay);
     RUN_TEST(test_bus_keeps_every_module_through_a_long_delay);
     RUN_TEST(test_sending_does_not_hold_the_other_interrupts);

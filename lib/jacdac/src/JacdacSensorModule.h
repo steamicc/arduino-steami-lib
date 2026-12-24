@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Base of the sensors of the KittenBot Jacdac kit B. They sleep after a power-up: asleep, a
+// sensor answers zeros or nothing, and tells no event. It is woken before its first use, and
+// again after a restart.
+#pragma once
+
+#include "JacdacModule.h"
+
+constexpr uint32_t JACDAC_WAKE_MS = 500;    // 175 ms at most seen on the kit
+constexpr uint32_t JACDAC_SETTLE_MS = 200;  // the first forces are too small, and ready may be
+                                            // told too early
+
+/// A service with a sleep mode.
+class JacdacSensorService : public JacdacService {
+   public:
+    using JacdacService::JacdacService;
+    /// Asks the sensor to measure. False without an acknowledgement.
+    bool wakeUp();
+    /// True once it measures, and for a sensor that does not tell its status.
+    bool ready();
+};
+
+class JacdacSensorModule : public JacdacModule {
+   protected:
+    /// As JacdacModule, for a class whose services are all JacdacSensorService.
+    JacdacSensorModule(const char* name, const char* className, JacdacService* const* services,
+                       uint8_t count, int number)
+        : JacdacModule(name, className, services, count, nullptr, 0, number),
+          _sensors(services),
+          _sensorCount(count) {}
+
+    bool configure() override;
+
+   private:
+    JacdacSensorService& sensor(uint8_t i) const {
+        return *static_cast<JacdacSensorService*>(_sensors[i]);
+    }
+
+    JacdacService* const* _sensors;
+    uint8_t _sensorCount;
+};
