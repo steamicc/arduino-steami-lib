@@ -227,6 +227,13 @@ void SteamiDisplay::show() {
     }
 }
 
+void SteamiDisplay::showRows(int16_t y, int16_t h) {
+    SteamiDisplayBackend* b = ready();
+    if (b != nullptr) {
+        b->showRows(y, h);
+    }
+}
+
 void SteamiDisplay::rotate(bool upsideDown) {
     SteamiDisplayBackend* b = ready();
     if (b != nullptr) {

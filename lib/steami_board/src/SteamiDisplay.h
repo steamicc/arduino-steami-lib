@@ -70,6 +70,11 @@ class SteamiDisplay {
     int16_t textHeight(uint8_t scale = 1);
 
     void show();
+
+    /// Sends only the rows y .. y + h - 1 of the drawing, clipped to the screen. For a fast
+    /// animation: draw what moved, then send its rows. Takes about h / height() of a show().
+    void showRows(int16_t y, int16_t h);
+
     void rotate(bool upsideDown);
     void invert(bool on);
     void powerOn();

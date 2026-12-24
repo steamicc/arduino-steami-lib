@@ -1040,6 +1040,7 @@ right, `y` down. On the OLED a colour becomes its grey level.
 | `int16_t textWidth(const char* s, uint8_t scale = 1) const` | Width in pixels; counts glyphs, not bytes. |
 | `int16_t textHeight(uint8_t scale = 1)` | Line height in pixels: 8 per scale on 128, 16 on 240. |
 | `void show()` | Send the drawing to the panel. |
+| `void showRows(int16_t y, int16_t h)` | Send only the rows `y` to `y + h - 1`, in about `h / height()` of the time of `show()`. For a game or an animation: draw again what moved, then send its rows. |
 | `void rotate(bool upsideDown)` | Turn the picture by 180 degrees. |
 | `void invert(bool on)` | Invert the panel. |
 | `void powerOn()` / `void powerOff()` | Switch the panel on or off. |

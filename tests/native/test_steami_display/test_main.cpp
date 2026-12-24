@@ -846,6 +846,11 @@ static void test_clear_show_and_controls_forward(void) {
     TEST_ASSERT_EQUAL_size_t(0, mem.litCount());
     d.show();
     TEST_ASSERT_EQUAL_UINT32(1, mem.showCalls());
+    d.showRows(100, 20);
+    TEST_ASSERT_EQUAL_UINT32(1, mem.showCalls());
+    TEST_ASSERT_EQUAL_size_t(1, mem.rowFlushes().size());
+    TEST_ASSERT_EQUAL_INT16(100, mem.rowFlushes()[0].first);
+    TEST_ASSERT_EQUAL_INT16(20, mem.rowFlushes()[0].second);
     d.rotate(true);
     TEST_ASSERT_TRUE(mem.upsideDown());
     d.invert(true);
