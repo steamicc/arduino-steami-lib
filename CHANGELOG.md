@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.80.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.80.0...v0.80.1) (2026-12-24)
+
+### Bug Fixes
+
+* **board:** Close the small gaps of the radio messages and of the keys. ([#595](https://github.com/steamicc/arduino-steami-lib/issues/595)) ([5c9cc95](https://github.com/steamicc/arduino-steami-lib/commit/5c9cc95b9ad9ac5bea0dcbd67cd787b7b0809f6a))
+
 # [0.80.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.7...v0.80.0) (2026-12-24)
 
 ### Features
