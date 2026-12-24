@@ -24,6 +24,9 @@ constexpr uint16_t JACDAC_IDENTIFY = 0x0081;
 constexpr uint16_t JACDAC_REG_READING = 0x101;
 constexpr uint16_t JACDAC_REG_PRODUCT = 0x181;
 
+// Service class of the Power module.
+constexpr uint32_t JACDAC_POWER_CLASS = 0x1FA4C95A;
+
 // Frame layout.
 constexpr uint8_t JACDAC_HEADER_SIZE = 12;
 constexpr uint8_t JACDAC_MIN_SIZE = 4;

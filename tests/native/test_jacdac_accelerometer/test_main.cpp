@@ -23,8 +23,8 @@ static SleepingJacdacSensor sensor(float x = 0, float y = 0, float z = 1) {
 constexpr JacdacGesture GESTURES[] = {
     JacdacGesture::TILT_LEFT, JacdacGesture::TILT_RIGHT, JacdacGesture::TILT_DOWN,
     JacdacGesture::TILT_UP,   JacdacGesture::FACE_DOWN,  JacdacGesture::FACE_UP,
-    JacdacGesture::FREEFALL, JacdacGesture::FORCE_3G,   JacdacGesture::FORCE_6G,
-    JacdacGesture::FORCE_8G,  JacdacGesture::SHAKE,     JacdacGesture::FORCE_2G,
+    JacdacGesture::FREEFALL,  JacdacGesture::FORCE_3G,   JacdacGesture::FORCE_6G,
+    JacdacGesture::FORCE_8G,  JacdacGesture::SHAKE,      JacdacGesture::FORCE_2G,
 };
 
 void setUp() {
