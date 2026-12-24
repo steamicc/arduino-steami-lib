@@ -35,6 +35,19 @@ bool onBench(uint32_t serviceClass, uint32_t without = 0) {
         }                                                   \
     } while (0)
 
+// Longest time between two calls of a timer interrupt, in microseconds.
+constexpr uint32_t TICK_US = 100;
+volatile uint32_t lastTick = 0;
+volatile uint32_t longestTick = 0;
+
+void onTick() {
+    const uint32_t now = micros();
+    if (lastTick != 0 && now - lastTick > longestTick) {
+        longestTick = now - lastTick;
+    }
+    lastTick = now;
+}
+
 }  // namespace
 
 void setUp() {}
@@ -112,6 +125,24 @@ void test_bus_keeps_every_module_through_a_long_delay() {
     TEST_ASSERT_EQUAL_UINT32(before, Jacdac.deviceCount());
 }
 
+// tone() toggles the buzzer from a timer interrupt: a late interrupt is a click. Needs no module.
+void test_sending_does_not_hold_the_other_interrupts() {
+    HardwareTimer timer(TIM16);  // TIM17 belongs to tone()
+    timer.setOverflow(TICK_US, MICROSEC_FORMAT);
+    timer.attachInterrupt(onTick);
+    timer.resume();
+    for (int i = 0; i < 100; i++) {
+        Jacdac.broadcast(0, 0);  // the 16-byte announce request
+        delay(5);
+    }
+    timer.pause();
+    timer.detachInterrupt();
+    char text[48];
+    snprintf(text, sizeof(text), "longest wait: %lu us", static_cast<unsigned long>(longestTick));
+    TEST_MESSAGE(text);
+    TEST_ASSERT_LESS_THAN_UINT32(TICK_US + 50, longestTick);  // 240 us more with them held
+}
+
 void setup() {
     delay(2000);
     Serial.begin(115200);
@@ -125,6 +156,7 @@ void setup() {
     RUN_TEST(test_magnet_sensor_without_magnet);
     RUN_TEST(test_choose_gives_up_after_the_delay);
     RUN_TEST(test_bus_keeps_every_module_through_a_long_delay);
+    RUN_TEST(test_sending_does_not_hold_the_other_interrupts);
     UNITY_END();
 }
 
