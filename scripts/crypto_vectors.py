@@ -35,7 +35,8 @@ TARGET = ROOT / "tests" / "native" / "test_steami_crypto" / "crypto_vectors.h"
 #   openInterface/interfaces/assets/js/blocks/generators/python/basic/text.js
 #   openInterface/interfaces/assets/js/blocks/generators/python/basic/math.js
 # (the keys also use DEF_MATH_RSA_GENERATE_KEYS of the same file, whose d = u % phi is repeated
-# in fixed_keys). The Python source below is byte for byte the template string of each helper.
+# in fixed_keys). The Python source below is byte for byte the template string of each helper
+# (one line of the Caesar helper is patched before it runs: see MICROPYTHON_ISALPHA).
 # ---------------------------------------------------------------------------------------------
 HELPERS = """
 def caesar_cipher(text, shift, mode):

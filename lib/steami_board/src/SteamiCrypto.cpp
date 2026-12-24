@@ -104,15 +104,17 @@ uint64_t inverseMod(uint64_t e, uint64_t phi) {
     return t;
 }
 
-// math_isPrime of the blocks, for the integers of the generator.
-bool isPrime(uint64_t n) {
+// math_isPrime of the blocks, for the integers of the generator: on 32 bits, which the Cortex-M4
+// divides in hardware.
+bool isPrime(uint32_t n) {
     if (n == 2 || n == 3) {
         return true;
     }
     if (n <= 1 || n % 2 == 0 || n % 3 == 0) {
         return false;
     }
-    for (uint64_t x = 5; x * x <= n; x += 6) {
+    // Above 65535 the square passes 32 bits, and no n has its smallest factor there.
+    for (uint32_t x = 5; x <= 65535 && x * x <= n; x += 6) {
         if (n % x == 0 || n % (x + 2) == 0) {
             return false;
         }

@@ -82,6 +82,7 @@ void addText(const char* title, const String& text) {
         }
         if (p == nullptr || p->lines == LINES) {
             if (pageCount == MAX_PAGES) {
+                Serial.println("Too many pages: the end is on the serial monitor only.");
                 return;
             }
             p = &pages[pageCount++];

@@ -161,12 +161,15 @@ class SteamiRadio {
     /// Sends a name and a value (integer, float or text), blocking, as send(): the name, a NUL
     /// byte and the value as text must fit in 128 bytes. A float travels as "%g" (6 significant
     /// digits: 3.14159265 arrives as 3.14159), a bool as the integer 0 or 1; nan and the
-    /// infinities are refused (false).
+    /// infinities are refused (false), as an unsigned integer above 9223372036854775807 (2^63 - 1).
     template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
     bool sendValue(const char* name, T value) {
         if (std::is_floating_point<T>::value) {
             return post(steami_radio_msg::KIND_FLOAT, name,
                         steami_radio_msg::Value::ofFloat(static_cast<double>(value)));
+        }
+        if (!fitsLongLong(value)) {
+            return false;
         }
         return post(steami_radio_msg::KIND_INT, name,
                     steami_radio_msg::Value::ofInt(static_cast<long long>(value)));
@@ -312,9 +315,19 @@ class SteamiRadio {
             }
             out = llrint(d);  // half to even (default rounding mode), as round() in Python
         } else {
+            if (!fitsLongLong(value)) {
+                return false;
+            }
             out = static_cast<long long>(value);
         }
         return true;
+    }
+
+    /// False for an unsigned integer above LLONG_MAX, which would become a negative one.
+    template <typename T>
+    static bool fitsLongLong(T value) {
+        return std::is_signed<T>::value ||
+               static_cast<unsigned long long>(value) <= 0x7FFFFFFFFFFFFFFFULL;
     }
 
     bool advertiseFrame(const char* name, Kind kind, long long value, uint8_t size,

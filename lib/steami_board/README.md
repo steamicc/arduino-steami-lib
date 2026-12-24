@@ -714,6 +714,7 @@ NUL to 3 bytes). 31 bytes at most.
 | `value(name)`: int, text or `None` | `hasValue(name)` / `value(name)`, `hasText(name)` / `text(name)` |
 | `received(name)`, `set_max_age(ms)`, `end()` | `received(name)`, `setMaxAge(ms)`, `end()` |
 | timers in the background | `update()` in `loop()` |
+| `sending()`, from a callback | none: `send()` blocks and calls nothing of the sketch |
 
 #### Messages and groups
 
@@ -748,7 +749,7 @@ void loop() {
 |--------|------|
 | `void setGroup(uint8_t group)` | Group of the messages sent and received, 0 to 255 (0 by default); only the messages of the same group are kept. Starts listening. |
 | `bool send(text)` | Sends a text of 128 bytes at most, and blocks until it is out (up to 3 s more when the air is busy). Starts listening. `false`, and nothing is sent, when it is too long or not UTF-8, or without radio. |
-| `bool sendValue(name, value)` | Sends a name and an int, a float or a text; the name, a NUL byte and the value as text take 128 bytes at most; a `bool` goes as the int 0 or 1. `false` as `send()`, and for `nan` and the infinities. |
+| `bool sendValue(name, value)` | Sends a name and an int, a float or a text; the name, a NUL byte and the value as text take 128 bytes at most; a `bool` goes as the int 0 or 1. `false` as `send()`, for `nan` and the infinities, and for an unsigned int above 2^63 - 1. |
 | `bool receive(SteamiRadioMessage& m)` | Takes the oldest message heard into `m` and returns `true`, or returns `false` when there is none. The first call starts listening. |
 | `void sniff(bool on = true)` | Raw listening of kit message frames from every group (marker `0x03`), without emitting (`advertise()`, `send()` and `sendValue()` do nothing and return `false`). `sniff(false)` returns to normal mode. |
 | `bool receiveFrame(SteamiRadioFrame& frame)` | Takes the oldest raw kit frame heard in sniff mode into `frame` (`data`, `length`, `rssi`) and returns `true`, or `false` when there is none. Queue of 16, no deduplication. |
