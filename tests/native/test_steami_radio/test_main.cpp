@@ -1657,6 +1657,19 @@ void test_set_group_goes_into_the_frames(void) {
     TEST_ASSERT_TRUE(advertised()[0].frame == framesOf(255, OWN, 0, 0, text("g"))[0]);
 }
 
+void test_other_groups_do_not_fill_the_reassembler(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    const Bytes body(30, 'y');  // two frames
+    const std::vector<Bytes> ours = framesOf(0, SENDER, 1, 0, body);
+    BLE.hear(OTHER, -50, ours[0]);
+    for (uint16_t sender = 1; sender <= 20; sender++) {  // a room of another group
+        BLE.hear(THIRD, -50, framesOf(7, sender, 1, 0, body)[0]);
+    }
+    BLE.hear(OTHER, -50, ours[1]);
+    expectGot(radio, 0, "", std::string(30, 'y').c_str(), "1234");
+}
+
 void test_group_filter(void) {
     SteamiRadio radio(board);
     listening(radio);
@@ -2467,6 +2480,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_non_finite_float_heard_is_dropped);
     RUN_TEST(test_send_reports_a_frame_the_stack_never_took);
     RUN_TEST(test_set_group_goes_into_the_frames);
+    RUN_TEST(test_other_groups_do_not_fill_the_reassembler);
     RUN_TEST(test_group_filter);
     RUN_TEST(test_receive_before_anything_is_none);
     RUN_TEST(test_receive_fifo_order);
