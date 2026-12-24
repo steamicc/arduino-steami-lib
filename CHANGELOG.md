@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.79.7](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.6...v0.79.7) (2026-12-24)
+
+### Bug Fixes
+
+* **board:** Leave out the other groups before the radio reassembler. ([#593](https://github.com/steamicc/arduino-steami-lib/issues/593)) ([feb155d](https://github.com/steamicc/arduino-steami-lib/commit/feb155df874546471c0ab15d73211bacb814638b))
+
 ## [0.79.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.79.5...v0.79.6) (2026-12-23)
 
 ### Bug Fixes
