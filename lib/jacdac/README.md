@@ -99,7 +99,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   if an overload happened since the last call. There is no way to switch the module off: when it
   feeds the chain alone it would cut itself too, until its charger is unplugged and plugged in
   again.
-- The Ultrasonic Sensor of the kit B has no class yet.
+- The Ultrasonic Sensor of the kit B has no class yet: it goes silent on the STeaMi, see
+  [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866).
 - Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
   It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
   the Slider) on a module no other object holds, even when only one is plugged in:
@@ -189,9 +190,9 @@ that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBA
 
 The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
 `JacdacLedService`, `JacdacButtonService`, `JacdacRotaryEncoderService`,
-`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`), bound to a device and a service
-index, with `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
-are internal, but reach a module the library does not know yet.
+`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService` and those of the kit B), bound to a
+device and a service index, with `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd,
+payload, len)`. They are internal, but reach a module the library does not know yet.
 
 ## Examples
 
@@ -205,4 +206,11 @@ are internal, but reach a module the library does not know yet.
 | `Slider` | the slider sets the blue of the ring |
 | `MagnetSensor` | a magnet comes near, and its strength |
 | `TwoButtons` | `choose()`: which button is left, which is right |
+| `EnvSensor` | temperature and humidity, every 2 seconds |
+| `Accelerometer` | the forces, and the gestures made with the module |
+| `Relay` | the contact closes one second out of two |
+| `Haptic` | stronger and stronger vibrations |
+| `Servo` | the servo of output 1 turns back and forth |
+| `RgbStrip` | a blue dot runs along the strip |
+| `PowerModule` | the status of the Power module, and the overloads |
 | `Devices` | the modules on the bus, by name |

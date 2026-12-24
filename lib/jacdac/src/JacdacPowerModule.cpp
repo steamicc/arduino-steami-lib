@@ -31,14 +31,24 @@ bool JacdacPowerModule::listen() {
             continue;
         }
         Channel* place = nullptr;
+        Channel* absent = nullptr;  // a module that left the bus
+        bool heard = false;
         for (Channel& c : _channels) {
-            if (c.used && memcmp(c.id, d.id, JACDAC_ID_SIZE) == 0) {
-                place = nullptr;
-                break;  // heard already
+            if (!c.used) {
+                place = place == nullptr ? &c : place;
+            } else if (memcmp(c.id, d.id, JACDAC_ID_SIZE) == 0) {
+                heard = true;
+            } else if (Jacdac.find(c.id) == nullptr) {
+                absent = &c;
             }
-            if (!c.used && place == nullptr) {
-                place = &c;
-            }
+        }
+        if (heard) {
+            continue;
+        }
+        if (place == nullptr && absent != nullptr) {
+            Jacdac.unsubscribe(absent->id, absent->index);
+            absent->used = false;
+            place = absent;
         }
         if (place != nullptr && Jacdac.subscribe(d.id, static_cast<uint8_t>(index),
                                                  &JacdacPowerModule::onEvent, this)) {

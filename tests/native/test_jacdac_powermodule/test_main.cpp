@@ -87,6 +87,30 @@ static void test_a_channel_plugged_later_is_heard() {
     TEST_ASSERT_TRUE(power.wasOverloaded());
 }
 
+static void test_a_third_module_takes_the_place_of_an_absent_one() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice channels[] = {
+        {"118bb46cb0c1ab67", {POWER}}, {"1647fc349a6a529e", {POWER}}, {"218bb46cb0c1ab67", {POWER}},
+        {"2647fc349a6a529e", {POWER}}, {"318bb46cb0c1ab67", {POWER}}, {"3647fc349a6a529e", {POWER}},
+    };
+    JacdacPowerModule power;
+    for (int i = 0; i < 6; i += 2) {
+        channels[i].reg(0x181, {POWERING});
+        channels[i + 1].reg(0x181, {POWERING});
+        line.plug(channels[i]);
+        line.plug(channels[i + 1]);
+        TEST_ASSERT_EQUAL_STRING("POWERING", power.status().c_str());
+        line.emit(channels[i + 1], 1, 0x03, {OVERLOAD});
+        TEST_ASSERT_TRUE(power.wasOverloaded());
+        line.unplug(channels[i]);
+        line.unplug(channels[i + 1]);
+        delay(3000);
+        TEST_ASSERT_EQUAL_STRING("", power.status().c_str());
+    }
+    TEST_ASSERT_EQUAL_UINT32(4, Jacdac.subscriptionCount());
+}
+
 static void test_destruction_stops_the_listening() {
     Bench bench(POWERING, POWERING);
     {
@@ -115,6 +139,7 @@ int main() {
     RUN_TEST(test_an_overload_counts_once_on_either_channel);
     RUN_TEST(test_other_changes_are_not_overloads);
     RUN_TEST(test_a_channel_plugged_later_is_heard);
+    RUN_TEST(test_a_third_module_takes_the_place_of_an_absent_one);
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_power_module);
     return UNITY_END();
