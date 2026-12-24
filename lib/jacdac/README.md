@@ -138,7 +138,8 @@ The DMA half and complete interrupts of DMA1 channel 2, at the lowest priority, 
 The library defines `DMA1_Channel2_IRQHandler()`. A sketch or library that needs that interrupt
 for itself defines `STEAMI_JACDAC_NO_DMA_IRQ_HANDLER` (in `build_opt.h` or `build_flags`) and
 calls `JacdacUartPort::handleDmaInterrupt()` from its own handler. Frames are sent with
-interrupts off, for at most about 3 ms.
+the other interrupts held back, for at most about 3 ms; only the one of `tone()` still runs, so
+that a sound does not click.
 
 Every 500 ms the system tick raises the same interrupt to send the announce of the board, which
 takes about 0.5 ms with the other interrupts on. The library defines `HAL_SYSTICK_Callback()` for

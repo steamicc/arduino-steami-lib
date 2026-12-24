@@ -13,6 +13,7 @@
 
 #include "JacdacBus.h"
 #include "SteamiJacdac_const.h"
+#include "timer.h"
 
 namespace {
 
@@ -127,14 +128,51 @@ void sendBytes(const uint8_t* frame, size_t n) {
     }
 }
 
+// While it lives, tone() is the only interrupt that runs: it toggles the pin of the buzzer from
+// the interrupt of its timer, and an edge that waits for the end of a frame (243 us for a read)
+// is heard as a click. Its interrupt takes a few microseconds, less than the byte (10 us) the
+// USART holds ready, so the bytes still follow each other. Built and destroyed with the
+// interrupts off.
+class OnlyTone {
+   public:
+    OnlyTone() : _basepri(__get_BASEPRI()) {
+#ifdef TIMER_TONE
+        _irq = getTimerUpIrq(TIMER_TONE);
+        _priority = NVIC_GetPriority(_irq);
+        NVIC_SetPriority(_irq, 0);
+#endif
+        __set_BASEPRI(1U << (8U - __NVIC_PRIO_BITS));  // holds back the priorities 1 to 15
+    }
+    ~OnlyTone() {
+        __set_BASEPRI(_basepri);
+#ifdef TIMER_TONE
+        NVIC_SetPriority(_irq, _priority);
+#endif
+    }
+    OnlyTone(const OnlyTone&) = delete;
+    OnlyTone& operator=(const OnlyTone&) = delete;
+
+   private:
+    uint32_t _basepri;
+#ifdef TIMER_TONE
+    IRQn_Type _irq;
+    uint32_t _priority;
+#endif
+};
+
 }  // namespace
 
 void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     noInterrupts();
     GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
     lowFor(JACDAC_BREAK_US);
-    delayMicroseconds(JACDAC_GAP_US);
-    sendBytes(frame, n);
+    {
+        OnlyTone guard;
+        interrupts();
+        delayMicroseconds(JACDAC_GAP_US);
+        sendBytes(frame, n);
+        noInterrupts();
+    }
     lowFor(JACDAC_FINAL_BREAK_US);  // end of frame for the STM32 receivers of the modules
     GPIOB->OTYPER |= TX_BIT;
     interrupts();
