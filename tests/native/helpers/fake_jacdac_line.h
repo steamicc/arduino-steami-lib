@@ -83,6 +83,9 @@ struct FakeJacdacDevice {
 
     FakeJacdacDevice(const char* idHex, std::vector<uint32_t> classes)
         : id(fakeJacdacHex(idHex)), services(std::move(classes)) {}
+    FakeJacdacDevice(const FakeJacdacDevice&) = default;
+    FakeJacdacDevice& operator=(const FakeJacdacDevice&) = default;
+    virtual ~FakeJacdacDevice() = default;
 
     /// The value a get of `reg` on service `index` returns.
     FakeJacdacDevice& reg(uint16_t r, Bytes value, uint8_t index = 1) {
@@ -104,7 +107,7 @@ struct FakeJacdacDevice {
     }
 
     /// Frames this module sends back for a frame it receives.
-    std::vector<Bytes> handle(const Bytes& data) {
+    virtual std::vector<Bytes> handle(const Bytes& data) {
         std::vector<Bytes> out;
         const uint8_t flags = data[3];
         Bytes deviceId(data.begin() + 4, data.begin() + 12);
@@ -159,6 +162,50 @@ struct FakeJacdacDevice {
     Bytes event(uint8_t index, uint8_t code, const Bytes& payload = {}) {
         counter = (counter + 1) & 0x7F;
         return fakeJacdacFrame(id, 0x00, index, 0x8000 | counter << 8 | code, payload);
+    }
+};
+
+/// A sensor of the kit B: it sleeps after a power-up, as the real ones do. Asleep, it answers
+/// `stale` (empty: nothing) and tells no event. Its intensity register (0x001) wakes it; it
+/// measures `wakeMs` later (70 ms for the real Accelerometer, 175 ms for the Env Sensor).
+struct SleepingJacdacSensor : FakeJacdacDevice {
+    Bytes stale;
+    uint32_t wakeMs = 175;
+    std::map<uint8_t, uint32_t> woken;  // service index -> millis() of the wake-up
+
+    using FakeJacdacDevice::FakeJacdacDevice;
+
+    bool awake(uint8_t index = 1) const {
+        auto since = woken.find(index);
+        return since != woken.end() && millis() - since->second >= wakeMs;
+    }
+
+    /// A reset: asleep again, and the announce counter goes back to 1.
+    void restart() {
+        woken.clear();
+        restarts = 1;
+    }
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        const uint8_t index = data[13];
+        const uint16_t command = data[14] | data[15] << 8;
+        const bool mine = Bytes(data.begin() + 4, data.begin() + 12) == id && !silent;
+        if (mine && command == 0x2001) {
+            if (data[16]) {
+                woken.emplace(index, millis());
+            } else {
+                woken.erase(index);
+            }
+        } else if (mine && command == 0x1103) {
+            const uint8_t status = awake(index) ? 0 : (woken.count(index) ? 1 : 3);
+            return {fakeJacdacFrame(id, 0x00, index, command, {status, 0, 0, 0})};
+        } else if (mine && command == 0x1101 && !awake(index)) {
+            if (stale.empty()) {
+                return {};
+            }
+            return {fakeJacdacFrame(id, 0x00, index, command, stale)};
+        }
+        return FakeJacdacDevice::handle(data);
     }
 };
 

@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "JacdacAccelerometer.h"
+
+#include <math.h>
+#include <string.h>
+
+namespace {
+constexpr uint8_t EVENT_FIRST = 0x81;  // the first gesture, the others follow in order
+constexpr uint8_t GESTURE_COUNT = static_cast<uint8_t>(JacdacGesture::FORCE_2G) + 1;
+constexpr float UNITS_PER_G = 1048576.0f;  // i12.20
+}  // namespace
+
+JacdacForces JacdacAccelerometerService::forces() {
+    int32_t told[3];
+    uint8_t reply[sizeof(told)];
+    uint8_t len = sizeof(reply);
+    if (!get(JACDAC_REG_READING, reply, len) || len < sizeof(reply)) {
+        return {NAN, NAN, NAN};
+    }
+    memcpy(told, reply, sizeof(told));
+    return {-static_cast<float>(told[1]) / UNITS_PER_G, static_cast<float>(told[0]) / UNITS_PER_G,
+            -static_cast<float>(told[2]) / UNITS_PER_G};
+}
+
+JacdacAccelerometer::~JacdacAccelerometer() {
+    stopListening();
+}
+
+bool JacdacAccelerometer::configure() {
+    stopListening();
+    memcpy(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE);
+    _heardIndex = _accelerometer.index();
+    _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacAccelerometer::onEvent, this);
+    return JacdacSensorModule::configure();
+}
+
+void JacdacAccelerometer::unbound() {
+    stopListening();
+}
+
+void JacdacAccelerometer::stopListening() {
+    if (_listening) {
+        Jacdac.unsubscribe(_heardId, _heardIndex);
+        _listening = false;
+    }
+}
+
+void JacdacAccelerometer::onEvent(void* ctx, uint8_t code, const uint8_t*, uint8_t) {
+    JacdacAccelerometer* self = static_cast<JacdacAccelerometer*>(ctx);
+    if (code >= EVENT_FIRST && code - EVENT_FIRST < GESTURE_COUNT) {
+        self->_seen = self->_seen | static_cast<uint16_t>(1U << (code - EVENT_FIRST));
+    }
+}
+
+JacdacForces JacdacAccelerometer::read() {
+    return bind() ? _accelerometer.forces() : JacdacForces{NAN, NAN, NAN};
+}
+
+float JacdacAccelerometer::strength() {
+    const JacdacForces g = read();
+    return sqrtf(g.x * g.x + g.y * g.y + g.z * g.z);
+}
+
+bool JacdacAccelerometer::wasGesture(JacdacGesture gesture) {
+    JacdacBus::Guard guard(Jacdac);
+    bind();
+    const uint16_t bit = static_cast<uint16_t>(1U << static_cast<uint8_t>(gesture));
+    const bool seen = (_seen & bit) != 0;
+    _seen = _seen & static_cast<uint16_t>(~bit);
+    return seen;
+}

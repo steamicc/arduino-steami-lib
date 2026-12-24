@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "JacdacSensorModule.h"
+
+namespace {
+constexpr uint16_t REG_INTENSITY = 0x001;  // 1: measure, 0: sleep
+constexpr uint16_t REG_STATUS = 0x103;     // 0: ready, 1: initializing, 3: sleeping
+constexpr uint32_t STEP_MS = 20;
+}  // namespace
+
+bool JacdacSensorService::wakeUp() {
+    const uint8_t on = 1;
+    return set(REG_INTENSITY, &on, 1);
+}
+
+bool JacdacSensorService::ready() {
+    uint8_t status[4];
+    uint8_t len = sizeof(status);
+    return !get(REG_STATUS, status, len) || len == 0 || status[0] == 0;
+}
+
+bool JacdacSensorModule::configure() {
+    const uint32_t start = millis();
+    for (uint8_t i = 0; i < _sensorCount; i++) {
+        if (!sensor(i).wakeUp()) {
+            return false;
+        }
+    }
+    for (uint8_t i = 0; i < _sensorCount; i++) {
+        while (!sensor(i).ready()) {
+            if (millis() - start > JACDAC_WAKE_MS) {
+                return false;  // tried again at the next call
+            }
+            delay(STEP_MS);
+        }
+    }
+    const uint32_t spent = millis() - start;
+    delay(spent + STEP_MS < JACDAC_SETTLE_MS ? JACDAC_SETTLE_MS - spent : STEP_MS);
+    return true;
+}
