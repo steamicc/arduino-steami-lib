@@ -408,6 +408,15 @@ bool parseBody(uint8_t kind, const uint8_t* body, size_t len, ParsedBody& out) {
     return true;
 }
 
+void Reassembler::reset() {
+    for (Open& o : _open) {
+        o.used = false;
+    }
+    for (Done& d : _done) {
+        d.used = false;
+    }
+}
+
 bool Reassembler::feed(const uint8_t* data, size_t len, uint32_t nowMs, Message& out) {
     for (Open& o : _open) {
         if (o.used && nowMs - o.start > _maxAge) {
@@ -437,11 +446,11 @@ bool Reassembler::feed(const uint8_t* data, size_t len, uint32_t nowMs, Message&
         }
     }
     Open* open = nullptr;
-    Open* free = nullptr;
+    Open* spare = nullptr;
     Open* oldest = nullptr;
     for (Open& o : _open) {
         if (!o.used) {
-            free = &o;
+            spare = &o;
         } else if (o.sender == sender && o.msgid == msgid) {
             open = &o;
             break;
@@ -450,7 +459,7 @@ bool Reassembler::feed(const uint8_t* data, size_t len, uint32_t nowMs, Message&
         }
     }
     if (open == nullptr) {
-        open = free != nullptr ? free : oldest;
+        open = spare != nullptr ? spare : oldest;
         open->used = true;
         open->start = nowMs;
         open->sender = sender;
@@ -476,13 +485,6 @@ bool Reassembler::feed(const uint8_t* data, size_t len, uint32_t nowMs, Message&
         return false;
     }
     open->used = false;
-    size_t bodyLength = 0;
-    for (uint8_t i = 0; i < open->total; i++) {
-        bodyLength += open->lens[i];
-    }
-    if (bodyLength > MAX_BODY) {
-        return false;  // 6 frames of 22 bytes hold 132: not a message of the kit
-    }
     Done* slot = nullptr;
     for (Done& d : _done) {
         if (!d.used) {
@@ -497,6 +499,15 @@ bool Reassembler::feed(const uint8_t* data, size_t len, uint32_t nowMs, Message&
     slot->at = nowMs;
     slot->sender = sender;
     slot->msgid = msgid;
+    size_t bodyLength = 0;
+    for (uint8_t i = 0; i < open->total; i++) {
+        bodyLength += open->lens[i];
+    }
+    if (bodyLength > MAX_BODY) {
+        // 6 frames of 22 bytes hold 132: not a message of the kit. It is remembered as done, so
+        // that its repetitions take no place.
+        return false;
+    }
     out.group = open->group;
     out.sender = sender;
     out.msgid = msgid;

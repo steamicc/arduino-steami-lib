@@ -1409,6 +1409,23 @@ void test_send_value_integer_types(void) {
     TEST_ASSERT_TRUE(sent[9].frame == zero[0]);
 }
 
+void test_unsigned_integers_above_the_signed_range_are_refused(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_TRUE(radio.sendValue("n", 0x7FFFFFFFFFFFFFFFULL));
+    const int calls = (int)BLE.calls.size();
+    TEST_ASSERT_FALSE(radio.sendValue("n", 0x8000000000000000ULL));  // would arrive negative
+    TEST_ASSERT_FALSE(radio.advertise(0xFFFFFFFFFFFFFFFFULL));       // would go out as -1
+    TEST_ASSERT_EQUAL(calls, (int)BLE.calls.size());
+    TEST_ASSERT_TRUE(radio.sendValue("n", -1LL));
+}
+
+void test_a_null_text_is_refused(void) {
+    SteamiRadio radio(board);
+    TEST_ASSERT_FALSE(radio.send(static_cast<const char*>(nullptr)));
+    TEST_ASSERT_FALSE(radio.sendValue("n", static_cast<const char*>(nullptr)));
+    TEST_ASSERT_EQUAL(0, (int)BLE.calls.size());
+}
+
 void test_msgid_increments_and_wraps(void) {
     msgidStart = 255;
     SteamiRadio radio(board);
@@ -1982,6 +1999,25 @@ void test_activity_band_is_all_that_is_touched(void) {
     TEST_ASSERT_EQUAL(0, (int)panel.mem.outOfBounds());
 }
 
+void test_activity_leaves_the_title_alone(void) {
+    // RadioMessages shows the name of the board as a title, below the band of the icons.
+    for (int16_t size : {static_cast<int16_t>(128), static_cast<int16_t>(240)}) {
+        SteamiBoard local(Wire, SteamiBoardPins::steami());
+        SteamiMemoryBackend mem(size, size, size == 240);
+        local.setDisplayBackend(mem);
+        SteamiScreen screen(local);
+        TEST_ASSERT_TRUE(screen.begin());
+        screen.title("STeaMi-2C72");
+        const std::vector<uint16_t> before = mem.pixels();
+        TEST_ASSERT_TRUE(mem.litCount() > 0);
+        SteamiRadio radio(board);
+        radio.showActivity(screen);
+        TEST_ASSERT_TRUE(radio.send("hi"));  // the icon, then the band cleared
+        TEST_ASSERT_TRUE(before == mem.pixels());
+        radio.end();
+    }
+}
+
 void test_activity_off_forgets_the_screen(void) {
     Panel panel;
     SteamiRadio radio(board);
@@ -2096,6 +2132,19 @@ void test_end_forgets_the_queue(void) {
     radio.update();
     radio.end();
     TEST_ASSERT_TRUE(radio.begin());
+    expectNone(radio);
+}
+
+void test_end_forgets_a_half_received_message(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    const std::vector<Bytes> f = framesOf(0, SENDER, 1, 0, Bytes(30, 'y'));  // two frames
+    BLE.hear(OTHER, -50, f[0]);
+    radio.update();
+    radio.end();
+    listening(radio);
+    BLE.hear(OTHER, -50, f[1]);
+    radio.update();
     expectNone(radio);
 }
 
@@ -2459,6 +2508,8 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_send_resumes_state_advertising_and_listening);
     RUN_TEST(test_send_value_kinds);
     RUN_TEST(test_send_value_integer_types);
+    RUN_TEST(test_unsigned_integers_above_the_signed_range_are_refused);
+    RUN_TEST(test_a_null_text_is_refused);
     RUN_TEST(test_msgid_increments_and_wraps);
     RUN_TEST(test_msgid_random_start);
     RUN_TEST(test_sender_is_the_name_of_the_board);
@@ -2504,6 +2555,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_activity_send_icon_points_right_in_the_band);
     RUN_TEST(test_activity_receive_icon_points_left_with_a_dot_then_clears);
     RUN_TEST(test_activity_band_is_all_that_is_touched);
+    RUN_TEST(test_activity_leaves_the_title_alone);
     RUN_TEST(test_activity_off_forgets_the_screen);
     RUN_TEST(test_activity_a_send_clears_a_received_icon);
     RUN_TEST(test_activity_broken_screen_never_breaks_the_radio);
@@ -2511,6 +2563,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_activity_other_screen_clears_the_old_one);
     RUN_TEST(test_activity_end_clears_a_shown_icon);
     RUN_TEST(test_end_forgets_the_queue);
+    RUN_TEST(test_end_forgets_a_half_received_message);
     RUN_TEST(test_activity_no_clear_when_no_icon_shown);
     RUN_TEST(test_send_waits_while_another_board_sends);
     RUN_TEST(test_send_is_immediate_when_quiet);

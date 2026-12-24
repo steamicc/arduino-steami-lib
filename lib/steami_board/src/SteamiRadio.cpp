@@ -815,6 +815,8 @@ void SteamiRadio::end() {
     }
     _queueHead = 0;
     _queueCount = 0;
+    _reassembler.reset();
+    _haveLastMessage = false;
     _sniffing = false;
     _frameHead = 0;
     _frameCount = 0;

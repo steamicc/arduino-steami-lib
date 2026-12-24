@@ -283,9 +283,7 @@ void test_key_from_text_refused(void) {
         TEST_ASSERT_EQUAL_UINT64_MESSAGE(7, key[0], text);
         TEST_ASSERT_EQUAL_UINT64_MESSAGE(8, key[1], text);
     }
-    uint64_t key[2] = {7, 8};
     TEST_ASSERT_FALSE(steamiKeyFromText(String("3233 17"), nullptr));
-    (void)key;
 }
 
 void test_key_from_text_extremes(void) {

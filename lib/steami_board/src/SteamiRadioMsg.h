@@ -99,8 +99,9 @@ struct ParsedBody {
 /// Reads a body received from the air (parse_body of MicroPython). Returns false, never crashes,
 /// for a malformed one: an unknown kind, more than MAX_BODY bytes, no NUL after the name (kinds
 /// 1 to 3), a name or text that is not valid UTF-8, an integer that is not a decimal number that
-/// fits in a long long (a sign and digits, nothing else), a float that is not a number (like
-/// Python's float(), without the spaces and the underscores). A KIND_STRING text may hold NULs.
+/// fits in a long long (a sign and digits: not the spaces and the underscores Python's int() also
+/// takes), a float that is not a number (like Python's float(), without them either). A KIND_STRING
+/// text may hold NULs.
 bool parseBody(uint8_t kind, const uint8_t* body, size_t len, ParsedBody& out);
 
 /// Writes v like Python's "%g" % v (6 significant digits, no trailing zeros, 1e+06, 1e-05,
@@ -130,7 +131,7 @@ struct Message {
 /// remembered for the duplicates; when a table is full the oldest entry makes room. A frame of a
 /// message of more than 6 frames (more than MAX_BODY bytes) is ignored, as is a chunk of more
 /// than CHUNK bytes. Where MicroPython would put back a message of up to 330 bytes, this one
-/// gives none above MAX_BODY.
+/// gives none above MAX_BODY. The tables take about 800 bytes of RAM.
 class Reassembler {
    public:
     static constexpr size_t OPEN_MESSAGES = 4;
@@ -143,6 +144,9 @@ class Reassembler {
     /// out when it completes a message not given before; false for anything else, including a
     /// frame that is not one of the kit's (see the top of this file) or is inconsistent.
     bool feed(const uint8_t* data, size_t len, uint32_t nowMs, Message& out);
+
+    /// Forgets everything: the messages being put together and the completed ones.
+    void reset();
 
    private:
     struct Open {

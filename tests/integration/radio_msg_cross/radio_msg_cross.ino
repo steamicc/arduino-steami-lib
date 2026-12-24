@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Throwaway cross test of the radio messages between this sketch and tests/manual/
+// Cross test of the radio messages between this sketch and tests/manual/
 // radio_messages_board.py of micropython-steami-lib (the MicroPython twin). Run it on a board
 // next to one running the MicroPython side: it checks that the frames of SteamiRadioMsg.h go on
 // the air and come back, byte for byte, with the timing the kit needs. Not run by `make ci`: it
@@ -72,7 +72,7 @@ void onDiscovered(BLEDevice device) {
     }
     lastFrameMs = millis();
     Message message;
-    if (!reassembler.feed(data, static_cast<size_t>(length), millis(), message) ||
+    if (!reassembler.feed(data, static_cast<size_t>(length), lastFrameMs, message) ||
         message.group != GROUP || queueCount == QUEUE) {
         return;
     }

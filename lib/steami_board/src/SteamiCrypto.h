@@ -72,7 +72,9 @@ String steamiRsaCipher(const String& message, const uint64_t key[2]);
 String steamiRsaDecipher(const String& cipher, const uint64_t key[2]);
 
 /// Reads a key from the text the kit prints, "(n, e)": also "(n,e)", "[n, e]", "n e" and "n,e"
-/// (blanks around are free), the same as key_from_text of micropython-steami-lib. Each number is
+/// (blanks around are free), the same as key_from_text of micropython-steami-lib. The commas count
+/// as blanks, as there: "(1,,2)" is read too. A blank is an ASCII one: space, tab, newline, return,
+/// vertical tab, form feed (Python's split() also takes the Unicode spaces). Each number is
 /// decimal digits only and fits in 64 bits. Returns false, leaving key as it was, for anything
 /// else: other text, other than two numbers, a sign, a decimal point, unbalanced brackets.
 bool steamiKeyFromText(const String& text, uint64_t key[2]);

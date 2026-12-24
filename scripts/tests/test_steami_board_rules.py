@@ -17,7 +17,28 @@ MACRO_USE = re.compile(r"(#\s*if(n)?def\s+|defined\s*\(?\s*)STEAMI_BOARD_")
 BOOT_EYES_MACRO_USE = re.compile(r"(#\s*if(n)?def\s+|defined\s*\(?\s*)STEAMI_NO_BOOT_EYES\b")
 
 
+# A conversion newlib-nano, the C library of the board, does not write: a 64-bit integer (%llu
+# prints "lu") or a float (nothing, unless the sketch links the float printf).
+NANO_PRINTF = re.compile(r"%[-+ #0]*[0-9*]*(\.[0-9*]+)?(ll[diuxX]|[fFeEgGaA])")
+
+
 class SteamiBoardRulesTest(unittest.TestCase):
+    def test_no_printf_conversion_the_board_cannot_write(self) -> None:
+        self.assertTrue(NANO_PRINTF.search('"%llu"'), "matcher is blind")
+        self.assertTrue(NANO_PRINTF.search('"%5.2f"'), "matcher is blind")
+        self.assertFalse(NANO_PRINTF.search('"%s 0x%02X %lu"'), "matcher is too wide")
+        sources = sorted(p for p in (ROOT / "lib").glob("*/src/*") if p.suffix in (".cpp", ".h"))
+        self.assertTrue(sources, "no library sources found")
+        offenders = []
+        for path in sources:
+            for number, line in enumerate(
+                path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+            ):
+                code = line.split("//", 1)[0]
+                if any(NANO_PRINTF.search(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"', code)):
+                    offenders.append(f"{path.relative_to(ROOT)}:{number}")
+        self.assertEqual(offenders, [])
+
     def test_two_macros_in_one_unit_fail_to_compile(self) -> None:
         compiler = shutil.which("c++")
         if compiler is None:

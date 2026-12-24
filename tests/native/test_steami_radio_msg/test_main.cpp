@@ -364,6 +364,43 @@ void test_done_entries_oldest_evicted() {
     TEST_ASSERT_TRUE(feedFrame(r, first, 100, m));
 }
 
+void test_message_above_128_bytes_is_dropped_once() {
+    // 6 full frames hold 132 bytes: built by hand, encode() refuses them.
+    std::vector<Bytes> frames;
+    for (uint8_t i = 0; i < 6; i++) {
+        Bytes f = {MARKER, 1, 9, 0, 5, static_cast<uint8_t>((i << 4) | 6), KIND_STRING};
+        f.resize(FRAME_MAX, 'x');
+        frames.push_back(f);
+    }
+    Reassembler r;
+    Message m;
+    const Frames ours = encodeBody(1, 2, 4, 0, Bytes(30, 'y'));
+    TEST_ASSERT_FALSE(feedFrame(r, ours.frame(0), 0, m));
+    for (uint32_t round = 0; round < 3; round++) {
+        for (const Bytes& f : frames) {
+            TEST_ASSERT_FALSE(feedFrame(r, f, round, m));
+        }
+    }
+    // Its repetitions take no place: 3 messages more fit beside ours in the table of 4.
+    TEST_ASSERT_FALSE(feedFrame(r, frames[0], 5, m));
+    for (uint8_t i = 0; i < Reassembler::OPEN_MESSAGES - 1; i++) {
+        TEST_ASSERT_FALSE(feedFrame(r, encodeBody(1, 3, i, 0, Bytes(30, 'z')).frame(0), 6, m));
+    }
+    TEST_ASSERT_TRUE(feedFrame(r, ours.frame(1), 7, m));
+}
+
+void test_reset_forgets_everything() {
+    Reassembler r;
+    Message m;
+    const Frames half = encodeBody(1, 2, 4, 0, Bytes(30, 'y'));
+    const Bytes whole = encodeBody(1, 2, 5, 0, bytesOf("z")).frame(0);
+    TEST_ASSERT_FALSE(feedFrame(r, half.frame(0), 0, m));
+    TEST_ASSERT_TRUE(feedFrame(r, whole, 0, m));
+    r.reset();
+    TEST_ASSERT_FALSE(feedFrame(r, half.frame(1), 1, m));
+    TEST_ASSERT_TRUE(feedFrame(r, whole, 1, m));
+}
+
 // ---- body_of / parse_body --------------------------------------------------------------------
 
 bool makeBody(uint8_t kind, const char* name, const Value& v, Bytes& out) {
@@ -676,6 +713,8 @@ int main() {
     RUN_TEST(test_ticks_wrap_around);
     RUN_TEST(test_open_messages_oldest_evicted);
     RUN_TEST(test_done_entries_oldest_evicted);
+    RUN_TEST(test_message_above_128_bytes_is_dropped_once);
+    RUN_TEST(test_reset_forgets_everything);
     RUN_TEST(test_body_value_kinds);
     RUN_TEST(test_body_of_rejects_bad_input);
     RUN_TEST(test_parse_body_malformed_gives_false);
