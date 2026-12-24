@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.81.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.80.2...v0.81.0) (2026-12-24)
+
+### Features
+
+* **jacdac:** Add the modules of the kit B. ([#600](https://github.com/steamicc/arduino-steami-lib/issues/600)) ([6207284](https://github.com/steamicc/arduino-steami-lib/commit/62072843badf47ee9e42b40f5ba95959e8b8c1df))
+
 ## [0.80.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.80.1...v0.80.2) (2026-12-24)
 
 ### Bug Fixes
