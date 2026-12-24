@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Jacdac connector of the STeaMi board: USART1 at 1 Mbaud on one wire (PB6 TX open drain,
-// PB7 RX, tied together on the board), reception by DMA1 channel 2 into a circular ring.
+// PB7 RX, tied together on the board), reception by DMA1 channel 2 into a circular ring,
+// transmission by DMA1 channel 3.
 //
 // The DMA half and complete interrupts call Jacdac.pollFromIsr(), so the modules keep their
 // state while the sketch waits in delay(). This file defines DMA1_Channel2_IRQHandler(); define

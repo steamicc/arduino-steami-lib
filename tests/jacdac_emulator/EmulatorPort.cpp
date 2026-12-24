@@ -27,12 +27,11 @@ void lowFor(uint32_t us) {
 
 }  // namespace
 
-// The register sequence of JacdacUartPort::send(), without noInterrupts()/interrupts(). The
-// library cuts the interrupts for the whole frame, which is fine for a sketch that talks only
-// to the modules. The emulator also takes commands on Serial (LPUART1, no FIFO at 115200
-// baud): a character that arrives while the interrupts are off is overrun, and a frame lasts
-// long enough to lose command characters. The line is timed by the USART and the delays, not
-// by the interrupts, so a frame survives an interrupt in the middle.
+// The same frame as JacdacUartPort::send(), with the bytes written by the CPU instead of the
+// DMA and the interrupts always on. The emulator takes commands on Serial (LPUART1, no FIFO at
+// 115200 baud): a character that arrives while the interrupts are off is overrun. The line is
+// timed by the USART and the delays, not by the interrupts, so a frame survives an interrupt in
+// the middle.
 void EmulatorPort::send(const uint8_t* frame, size_t n) {
     GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
     lowFor(JACDAC_BREAK_US);

@@ -34,6 +34,7 @@ Design:
 - `JACDAC_DATA_TX` (PB6) and `JACDAC_DATA_RX` (PB7) of USART1, tied together on the board; TX is
   open drain at rest.
 - Reception by DMA1 channel 2 (channel 1 belongs to the microphone), into a 512-byte ring.
+- Transmission by DMA1 channel 3.
 - STeaMi releases: V1c (tested); V1a and V1b on a best-effort basis.
 
 ## Modules
@@ -137,11 +138,14 @@ The same classes and the same behaviour, with these changes for C++:
 The DMA half and complete interrupts of DMA1 channel 2, at the lowest priority, read the line.
 The library defines `DMA1_Channel2_IRQHandler()`. A sketch or library that needs that interrupt
 for itself defines `STEAMI_JACDAC_NO_DMA_IRQ_HANDLER` (in `build_opt.h` or `build_flags`) and
-calls `JacdacUartPort::handleDmaInterrupt()` from its own handler. Frames are sent with
-interrupts off, for at most about 3 ms.
+calls `JacdacUartPort::handleDmaInterrupt()` from its own handler.
+
+DMA1 channel 3 sends the frames, without an interrupt of its own. The other interrupts stay on,
+except during the two breaks around a frame, about 12 µs each: `tone()` and the serial port keep
+working.
 
 Every 500 ms the system tick raises the same interrupt to send the announce of the board, which
-takes about 0.5 ms with the other interrupts on. The library defines `HAL_SYSTICK_Callback()` for
+takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` for
 that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
 `JacdacUartPort::handleTick()` from its own.
 
