@@ -1663,8 +1663,10 @@ void test_other_groups_do_not_fill_the_reassembler(void) {
     const Bytes body(30, 'y');  // two frames
     const std::vector<Bytes> ours = framesOf(0, SENDER, 1, 0, body);
     BLE.hear(OTHER, -50, ours[0]);
+    advance(radio, 1);
     for (uint16_t sender = 1; sender <= 20; sender++) {  // a room of another group
         BLE.hear(THIRD, -50, framesOf(7, sender, 1, 0, body)[0]);
+        advance(radio, 1);  // so ours is the oldest, the first to go from a full table
     }
     BLE.hear(OTHER, -50, ours[1]);
     expectGot(radio, 0, "", std::string(30, 'y').c_str(), "1234");
