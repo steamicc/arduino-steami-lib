@@ -53,6 +53,10 @@ class JacdacModule {
    protected:
     /// Finds the module, binds the services, configures it. False if it is missing.
     bool bind();
+    /// True once configure() succeeded.
+    bool isConfigured() const { return _configured; }
+    /// configure() runs again at the next bind().
+    void reconfigure() { _configured = false; }
     /// Writes the settings of the module. False: tried again at the next call.
     virtual bool configure() { return true; }
     /// The module is gone and no other one of the kind is free.
