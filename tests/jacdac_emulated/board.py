@@ -122,17 +122,27 @@ class ScenarioBoard:
         self.port = port
         self._factory = serial_factory or _default_serial
         self._volume_finder = volume_finder
-        self.serial_number = serial_number or usb_serial_number(port)
+        self._serial_number = serial_number
         self._mount_reader = mount_reader
         self._serial = None
         self._buffer = b""
         self._recent = deque(maxlen=RECENT_LINES)
 
+    @property
+    def serial_number(self):
+        """The USB serial number of the board, read from the port the first time (to flash)."""
+        if self._serial_number is None:
+            self._serial_number = usb_serial_number(self.port)
+        return self._serial_number
+
     # -- serial port --------------------------------------------------------------
 
     def _open(self):
         if self._serial is None:
-            self._serial = self._factory(self.port)
+            try:
+                self._serial = self._factory(self.port)
+            except OSError as err:  # serial.SerialException is one
+                raise BoardError(f"cannot open {self.port}: {err}") from err
         return self._serial
 
     def close(self):
@@ -141,6 +151,11 @@ class ScenarioBoard:
         if port is not None:
             with contextlib.suppress(Exception):
                 port.close()
+
+    def _lost(self, err):
+        """Close a port that stopped answering (board unplugged) and return the error."""
+        self.close()
+        return BoardError(f"{self.port}: the serial port failed: {err}")
 
     def _write(self, text):
         try:
@@ -159,11 +174,14 @@ class ScenarioBoard:
                 return line
             if time.monotonic() >= deadline:
                 return None
-            n = serial.in_waiting
-            if n > 0:
-                self._buffer += serial.read(n)
-            else:
-                time.sleep(POLL_INTERVAL)
+            try:
+                n = serial.in_waiting
+                if n > 0:
+                    self._buffer += serial.read(n)
+                    continue
+            except OSError as err:
+                raise self._lost(err) from err
+            time.sleep(POLL_INTERVAL)
 
     def _recent_text(self):
         return " | ".join(self._recent) if self._recent else "(none)"
@@ -178,12 +196,15 @@ class ScenarioBoard:
         come then, so it is never taken for this boot's lines.
         """
         serial = self._open()
-        serial.break_condition = True
-        time.sleep(BREAK_SECONDS)
-        serial.reset_input_buffer()
-        self._buffer = b""
-        self._recent.clear()
-        serial.break_condition = False
+        try:
+            serial.break_condition = True
+            time.sleep(BREAK_SECONDS)
+            serial.reset_input_buffer()
+            self._buffer = b""
+            self._recent.clear()
+            serial.break_condition = False
+        except OSError as err:
+            raise self._lost(err) from err
         deadline = time.monotonic() + timeout
         while True:
             line = self._read_line(deadline)
@@ -192,9 +213,10 @@ class ScenarioBoard:
                     f"{self.port}: no READY within {timeout} s after the reset (is the scenario "
                     f"firmware flashed?); last lines: {self._recent_text()}"
                 )
-            if line.startswith("READY "):
+            at = line.find("READY ")  # the reset may leave noise before it
+            if at >= 0:
                 try:
-                    return list(json.loads(line[6:])["scenarios"])
+                    return list(json.loads(line[at + 6 :])["scenarios"])
                 except (ValueError, KeyError, TypeError) as err:
                     raise BoardError(f"{self.port}: malformed READY line {line!r}") from err
 

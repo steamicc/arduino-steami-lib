@@ -48,7 +48,7 @@ int hexDigit(char c) {
 
 }  // namespace
 
-bool parseId(const char* hex, uint8_t id[JACDAC_ID_SIZE]) {
+static bool readId(const char* hex, uint8_t id[JACDAC_ID_SIZE]) {
     if (hex == nullptr || strlen(hex) != 2 * JACDAC_ID_SIZE) {
         return false;
     }
@@ -61,6 +61,15 @@ bool parseId(const char* hex, uint8_t id[JACDAC_ID_SIZE]) {
         id[i] = static_cast<uint8_t>(high << 4 | low);
     }
     return true;
+}
+
+bool parseId(const char* hex, uint8_t id[JACDAC_ID_SIZE]) {
+    if (readId(hex, id)) {
+        return true;
+    }
+    Serial.print("ERR bad id ");  // the PC stops there, with the reason
+    Serial.println(hex == nullptr ? "" : hex);
+    return false;
 }
 
 const JacdacDevice* deviceById(const uint8_t id[JACDAC_ID_SIZE]) {

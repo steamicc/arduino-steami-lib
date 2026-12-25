@@ -7,6 +7,7 @@
 void scenarioLineScan(const char*, Json& out) {
     startBus();
     delay(1200);
+    Jacdac.poll();  // the background only reads the line on a DMA ring interrupt
     out.beginArray();
     JacdacBus::Guard guard(Jacdac);  // keeps pollFromIsr() from moving the table meanwhile
     for (size_t i = 0; i < Jacdac.deviceCount(); i++) {

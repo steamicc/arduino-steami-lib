@@ -195,3 +195,20 @@ def test_a_blocked_write_raises_emulator_error():
     with pytest.raises(EmulatorError, match="/dev/fake-emulator"):
         client.command("stats")
     client.stop()
+
+
+def test_a_missing_port_raises_emulator_error_with_the_flash_hint():
+    def missing(name):
+        raise OSError(2, "No such file or directory")
+
+    client = JacdacEmulator("/dev/fake-emulator", serial_factory=missing)
+    with pytest.raises(EmulatorError, match="make jacdac-emulator"):
+        client.start()
+
+
+def test_an_unplugged_port_raises_emulator_error_and_is_closed():
+    client, port = make_client(arduino_responder)
+    port.read_error = OSError(5, "Input/output error")
+    with pytest.raises(EmulatorError, match="/dev/fake-emulator"):
+        client.start()
+    assert port.closed

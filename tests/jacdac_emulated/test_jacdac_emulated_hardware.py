@@ -44,7 +44,7 @@ ROTARY = 0x10FA29C9
 POTENTIOMETER = 0x1F274746
 MAGNETIC_FIELD_LEVEL = 0x12FE180F
 
-SCRIPT_TIMEOUT = 60  # seconds for one scenario, reset and startup included
+SCRIPT_TIMEOUT = 60  # seconds for one scenario once started; the reset has up to 10 s more
 TOLERANCE = 0.5  # percentage points (slider and light), strength points (magnet)
 
 pytestmark = pytest.mark.hardware
