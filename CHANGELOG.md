@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.85.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.84.0...v0.85.0) (2026-12-25)
+
+### Features
+
+* **board:** Draw sixteen vector faces with face(). ([#618](https://github.com/steamicc/arduino-steami-lib/issues/618)) ([95e8964](https://github.com/steamicc/arduino-steami-lib/commit/95e89643aeb52974d3f49d19575223efd67f0d6a))
+
 # [0.84.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.83.0...v0.84.0) (2026-12-25)
 
 ### Features
