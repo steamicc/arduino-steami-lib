@@ -19,7 +19,7 @@ void JacdacLedStripService::setPixels(const uint8_t* data, uint8_t len) {
     memcpy(program + 3, data, len);
     program[3 + len] = 0xD5;
     program[4 + len] = 0x00;
-    command(CMD_RUN, program, static_cast<uint8_t>(len + 5));
+    ackedCommand(CMD_RUN, program, static_cast<uint8_t>(len + 5));
 }
 
 int JacdacLedStripService::numPixels() {

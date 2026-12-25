@@ -192,6 +192,18 @@ static void test_a_frame_for_another_device_is_ignored() {
     TEST_ASSERT_TRUE(m.commands.empty());
 }
 
+// Any frame can ask for an acknowledgement, a command too: the light programs of a strip do.
+static void test_a_command_is_acked_when_asked() {
+    ModuleModel m = make("ring");
+    TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x0081, {0xD5, 0x00}).empty());
+    std::vector<OutPacket> out = send(m, 0x03, 1, 0x0081, {0xD5, 0x00}, 0x1234);
+    TEST_ASSERT_EQUAL_UINT(1, out.size());
+    TEST_ASSERT_EQUAL_HEX8(0x3F, out[0].index);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, out[0].command);
+    m.acks = false;
+    TEST_ASSERT_TRUE(send(m, 0x03, 1, 0x0081, {0xD5, 0x00}).empty());
+}
+
 static void test_other_commands_are_logged() {
     ModuleModel m = make("keycap");
     TEST_ASSERT_TRUE(send(m, 0x01, 1, 0x1555).empty());  // get of an unknown register
@@ -232,6 +244,7 @@ int main() {
     RUN_TEST(test_silent_module_answers_nothing);
     RUN_TEST(test_a_frame_for_another_device_is_ignored);
     RUN_TEST(test_other_commands_are_logged);
+    RUN_TEST(test_a_command_is_acked_when_asked);
     RUN_TEST(test_event_counter_runs_1_to_127_then_wraps_to_1);
     return UNITY_END();
 }

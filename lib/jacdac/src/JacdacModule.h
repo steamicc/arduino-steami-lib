@@ -23,6 +23,8 @@ class JacdacService {
     bool get(uint16_t reg, uint8_t* out, uint8_t& len);
     bool set(uint16_t reg, const uint8_t* payload, uint8_t len);
     void command(uint16_t command, const uint8_t* payload = nullptr, uint8_t len = 0);
+    /// A command acknowledged as a set is: sent again when lost.
+    bool ackedCommand(uint16_t command, const uint8_t* payload, uint8_t len);
 
    private:
     friend class JacdacModule;

@@ -154,6 +154,9 @@ struct FakeJacdacDevice {
                 }
             } else {
                 commands.push_back(packet);
+                if (kind == 0 && (flags & 0x02) && acks) {  // any frame can ask for it
+                    out.push_back(fakeJacdacFrame(id, 0x00, 0x3F, data[0] | data[1] << 8));
+                }
             }
         }
         return out;

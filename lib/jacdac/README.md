@@ -94,6 +94,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   mains.
 - `JacdacHaptic::vibrate()` does not wait for the end of the vibration.
 - The Servo module drives two servos: `JacdacServo(0, 1)` and `JacdacServo(0, 2)`, one object each.
+- `JacdacRgbStrip` waits for the module to acknowledge each image, as `JacdacRgbRing` does, and
+  sends a lost one again.
 - `JacdacRgbStrip(0, 10)` tells the module that the strip has 10 LEDs, 75 at most; without a
   length, the module keeps its own setting. The LED current cap is shared with the rings.
 - `JacdacPowerModule::status()` is `"POWERING"`, `"OVERLOAD"`, `"OVERPROVISION"` (another source

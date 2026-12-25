@@ -15,6 +15,11 @@ bool JacdacService::set(uint16_t reg, const uint8_t* payload, uint8_t len) {
     return d != nullptr && Jacdac.set(*d, _index, reg, payload, len);
 }
 
+bool JacdacService::ackedCommand(uint16_t command, const uint8_t* payload, uint8_t len) {
+    const JacdacDevice* d = Jacdac.find(_id);
+    return d != nullptr && Jacdac.set(*d, _index, command, payload, len, 0);
+}
+
 void JacdacService::command(uint16_t command, const uint8_t* payload, uint8_t len) {
     const JacdacDevice* d = Jacdac.find(_id);
     if (d != nullptr) {
