@@ -105,6 +105,8 @@ static void test_the_only_module_is_not_taken_from_the_object_that_holds_it() {
     TEST_ASSERT_TRUE(sonar.isConnected());
     line.unplug(fake);  // gone from the bus, and not asked for meanwhile
     delay(2500);
+    Jacdac.poll();
+    TEST_ASSERT_EQUAL_UINT8(0, Jacdac.deviceCount());  // forgotten
     line.plug(fake);
     TEST_ASSERT_FALSE(ultrasonic.isConnected());
     TEST_ASSERT_TRUE(sonar.isConnected());
