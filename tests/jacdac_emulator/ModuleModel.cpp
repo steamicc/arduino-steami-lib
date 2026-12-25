@@ -31,6 +31,9 @@ std::map<RegKey, Bytes> rotary() {
 }
 
 // The values read on the kit A. The variant of the Light Sensor was not read: it has none here.
+// moisture, solar and sonar (Climate Action Kit): the services and product ids of the catalogue of
+// microsoft/jacdac, and the registers the specification requires. No module was read. 7 to 13 are
+// the kit B of the MicroPython emulator.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
         {"keycap", 1, {BUTTON}, 926152985, sensor(1, {0, 0}, {{0x180, {0x00}}})},
@@ -48,6 +51,9 @@ const std::vector<KindInfo>& kinds() {
           {{1, 0x007}, {0x4B, 0x00}},  // max_power, 75 mA
           {{1, 0x107}, {0x02}},        // variant
           {{1, 0x180}, {0x64}}}},      // actual brightness
+        {"moisture", 14, {0x1D4AA3B3}, 870361737, sensor(1, {0, 0})},
+        {"solar", 15, {0x17DC9A1C}, 1005257879, sensor(1, {0, 0})},
+        {"sonar", 16, {0x141A6B8A}, 926591985, sensor(1, {0, 0, 0, 0})},
     };
     return table;
 }

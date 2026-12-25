@@ -923,6 +923,44 @@ static void test_level_rejects_bad_values_and_kinds() {
                              emu.execute("level " + plug(emu, "keycap") + " 5", 0).c_str());
 }
 
+static void test_level_of_the_climate_action_kit() {
+    Emulator emu;
+    for (const char* kind : {"moisture", "solar"}) {
+        std::string ident = plug(emu, kind);
+        run(emu, "level " + ident + " 50");
+        TEST_ASSERT_EQUAL_STRING("0080", reg(emu, ident, "1:101").c_str());
+        run(emu, "level " + ident + " 100");
+        TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, ident, "1:101").c_str());
+    }
+    TEST_ASSERT_EQUAL_STRING("ERR sonar has no level",
+                             emu.execute("level " + plug(emu, "sonar") + " 5", 0).c_str());
+}
+
+static void test_distance_in_centimetres() {
+    Emulator emu;
+    std::string sonar = plug(emu, "sonar");
+    run(emu, "distance " + sonar + " 50");
+    TEST_ASSERT_EQUAL_STRING("00800000", reg(emu, sonar, "1:101").c_str());
+    run(emu, "distance " + sonar + " 400");
+    TEST_ASSERT_EQUAL_STRING("00000400", reg(emu, sonar, "1:101").c_str());
+    run(emu, "distance " + sonar + " 0");
+    TEST_ASSERT_EQUAL_STRING("00000000", reg(emu, sonar, "1:101").c_str());
+}
+
+static void test_distance_rejects_bad_values_and_kinds() {
+    Emulator emu;
+    std::string sonar = plug(emu, "sonar"), light = plug(emu, "light");
+    for (const char* bad : {"abc", "nan", "inf", "0x10", "5x"})
+        assertErr(emu, "distance " + sonar + " " + bad);
+    assertErr(emu, "distance " + sonar);
+    TEST_ASSERT_EQUAL_STRING("ERR distance out of range",
+                             emu.execute("distance " + sonar + " -1", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR distance out of range",
+                             emu.execute("distance " + sonar + " 1001", 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR light has no distance",
+                             emu.execute("distance " + light + " 5", 0).c_str());
+}
+
 static void test_bad_numbers_are_errors() {
     Emulator emu;
     std::string light = plug(emu, "light"), rotary = plug(emu, "rotary");
@@ -1167,7 +1205,8 @@ static void test_events_of_a_silent_module_are_dropped() {
 
 static void test_every_kind_plugs() {
     Emulator emu;
-    for (const char* kind : {"keycap", "rotary", "slider", "light", "magnet", "ring"})
+    for (const char* kind :
+         {"keycap", "rotary", "slider", "light", "magnet", "ring", "moisture", "solar", "sonar"})
         TEST_ASSERT_EQUAL_UINT(16, plug(emu, kind).size());
 }
 
@@ -1232,6 +1271,9 @@ int main() {
     RUN_TEST(test_level_conversions);
     RUN_TEST(test_level_rounds_ties_to_even);
     RUN_TEST(test_level_rejects_bad_values_and_kinds);
+    RUN_TEST(test_level_of_the_climate_action_kit);
+    RUN_TEST(test_distance_in_centimetres);
+    RUN_TEST(test_distance_rejects_bad_values_and_kinds);
     RUN_TEST(test_bad_numbers_are_errors);
     RUN_TEST(test_magnet_in_out);
     RUN_TEST(test_mute_get_ack_none);

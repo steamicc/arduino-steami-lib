@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Base of the sensors of the KittenBot Jacdac kit B. They sleep after a power-up: asleep, a
-// sensor answers zeros or nothing, and tells no event. It is woken before its first use, and
-// again after a restart.
+// Base of the sensors of the KittenBot Jacdac kit B and of the Climate Action Kit. Those of the
+// kit B sleep after a power-up: asleep, a sensor answers zeros or nothing, and tells no event. It
+// is woken before its first use, and again after a restart. A sensor that never sleeps only has to
+// acknowledge the request.
 #pragma once
 
 #include "JacdacModule.h"

@@ -27,6 +27,7 @@ const Scenario SCENARIOS[] = {
     {"faults_mute_get_gives_nan_until_next_announce", scenarioMuteGet},
     {"faults_mute_ack_makes_set_fail", scenarioMuteAck},
     {"identify_reaches_the_module", scenarioIdentify},
+    {"climate_action_kit_sensors", scenarioClimateActionKit},
     {"traffic_of_a_reading_loop_is_printed", scenarioTraffic},
     {"frame_shape_of_a_reading_loop", scenarioFrameShape},
     {"line_scan", scenarioLineScan},

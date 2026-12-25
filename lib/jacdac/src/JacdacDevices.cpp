@@ -13,7 +13,7 @@ struct ProductName {
     const char* name;
 };
 
-// From devices/kittenbot/*.json of microsoft/jacdac.
+// From devices/kittenbot/*.json and devices/forward-education/*.json of microsoft/jacdac.
 constexpr ProductName NAMES[] = {
     {926152985, "Keycap Button"},
     {984959466, "Rotary Button"},
@@ -32,6 +32,9 @@ constexpr ProductName NAMES[] = {
     {1033734884, "RGB Strip"},
     {918447378, "Servo"},
     {983895657, "Ultrasonic Sensor"},
+    {870361737, "Moisture Sensor"},
+    {1005257879, "Solar Sensor"},
+    {926591985, "Sonar Sensor"},
 };
 
 // Product identifiers already read, by device id.

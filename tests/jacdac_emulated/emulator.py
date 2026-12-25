@@ -196,6 +196,9 @@ class JacdacEmulator:
     def level(self, device_id, percent):
         self.command(f"level {device_id} {percent}")
 
+    def distance(self, device_id, cm):
+        self.command(f"distance {device_id} {cm}")
+
     def magnet(self, device_id, inside):
         self.command(f"magnet {device_id} {'in' if inside else 'out'}")
 

@@ -212,6 +212,41 @@ struct SleepingJacdacSensor : FakeJacdacDevice {
     }
 };
 
+/// A sensor as the reference firmware of jacdac-c makes them (services/jd_sensor.c): it measures
+/// only once asked, so its first reading may be a 0, and it answers "command not implemented"
+/// (0x0003: the command and the CRC of the frame) for a register it lacks.
+struct ReferenceJacdacSensor : SleepingJacdacSensor {
+    using SleepingJacdacSensor::SleepingJacdacSensor;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        const uint8_t index = data[13];
+        const uint16_t command = data[14] | data[15] << 8;
+        const uint16_t r = command & 0x0FFF;
+        const bool mine = Bytes(data.begin() + 4, data.begin() + 12) == id && !silent;
+        if (mine && (command & 0xF000) == 0x1000 && r != 0x103 && !registers.count({index, r})) {
+            return {
+                fakeJacdacFrame(id, 0x00, index, 0x0003, {data[14], data[15], data[0], data[1]})};
+        }
+        return SleepingJacdacSensor::handle(data);
+    }
+};
+
+/// A sensor that answers a get of its reading with the frame `answer`, byte for byte.
+struct ReplayJacdacSensor : FakeJacdacDevice {
+    Bytes request;  // the get of the board, byte for byte
+    Bytes answer;
+
+    using FakeJacdacDevice::FakeJacdacDevice;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        if (data == request) {
+            return {answer};
+        }
+        return data[14] == 0x01 && data[15] == 0x11 ? std::vector<Bytes>{}
+                                                    : FakeJacdacDevice::handle(data);
+    }
+};
+
 /// The Jacdac cable seen from the board: a JacdacPort.
 class FakeJacdacLine : public JacdacPort {
    public:

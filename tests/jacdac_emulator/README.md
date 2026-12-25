@@ -1,10 +1,13 @@
 # Jacdac module emulator (Arduino)
 
-A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A on
-its Jacdac connector, driven by text commands on the serial port (115200 baud). The STeaMi under
+A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A, and
+three sensors of the Climate Action Kit (Forward Education), on its Jacdac connector, driven by text commands on the serial port (115200 baud). The STeaMi under
 test runs the `lib/jacdac` library against it, with no real module plugged. It is the Arduino twin
 of the MicroPython emulator of micropython-steami-lib, and answers the same commands (`hello`
 answers `impl: arduino`).
+
+The kinds of the Climate Action Kit are `moisture`, `solar` and `sonar`: `level <id> <percent>`
+sets the first two, `distance <id> <cm>` (0 to 1000) the third.
 
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).
@@ -89,6 +92,10 @@ registers and their defaults, announce flags and period, copies of an event, but
 readings sent after a write of `streaming_samples`), not the firmware of the KittenBot modules
 (their quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on
 real modules stays required before each release.
+
+No module of the Climate Action Kit was read. Its three kinds take their service and product id from
+the catalogue of microsoft/jacdac, and only answer the registers the specification requires. That
+they never sleep, tell no status nor variant, and start at 0 is an assumption.
 
 The copies of an event were read on the Rotary Button and are the same for every module here. Not
 measured on the kit: the variant of the Light Sensor (no answer here), and what a module does with

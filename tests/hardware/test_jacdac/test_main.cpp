@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Bench tests of the Jacdac library on a STeaMi with modules of the KittenBot kits A and B plugged
-// into its Jacdac connector, counterparts of tests/test_jacdac_hardware.py
-// (micropython-steami-lib). Nobody touches the modules during the run. A test whose module is not
-// on the bench is ignored. The ring is always switched off.
+// Bench tests of the Jacdac library on a STeaMi with modules of the KittenBot kits A and B, or of
+// the Climate Action Kit, plugged into its Jacdac connector, counterparts of
+// tests/test_jacdac_hardware.py (micropython-steami-lib). Nobody touches the modules during the
+// run. A test whose module is not on the bench is ignored. The ring is always switched off.
 
 #include <Arduino.h>
 #include <SteamiJacdac.h>
@@ -23,6 +23,8 @@ constexpr uint32_t RELAY = 0x183FE656;
 constexpr uint32_t VIBRATION_MOTOR = 0x183FC4A2;
 constexpr uint32_t SERVO = 0x12FC9103;
 constexpr uint32_t LED_STRIP = 0x126F00E0;
+constexpr uint32_t SOIL_MOISTURE = 0x1D4AA3B3;
+constexpr uint32_t DISTANCE = 0x141A6B8A;
 
 bool onBench(uint32_t serviceClass, uint32_t without = 0) {
     for (size_t i = 0; i < Jacdac.deviceCount(); i++) {
@@ -179,6 +181,23 @@ void test_power_module_status() {
     TEST_ASSERT_EQUAL_STRING("POWERING", JacdacPowerModule().status().c_str());
 }
 
+void test_moisture() {
+    REQUIRE_ON_BENCH(SOIL_MOISTURE);
+    const float moisture = JacdacMoistureSensor().moisture();
+    TEST_ASSERT_TRUE(moisture >= 0 && moisture <= 100);
+}
+
+void test_solar_sensor() {  // a Light Sensor of the kit A answers too
+    REQUIRE_ON_BENCH(LIGHT_LEVEL);
+    const float level = JacdacSolarSensor().lightLevel();
+    TEST_ASSERT_TRUE(level >= 0 && level <= 100);
+}
+
+void test_sonar_sensor() {
+    REQUIRE_ON_BENCH(DISTANCE);
+    TEST_ASSERT_TRUE(JacdacSonarSensor().distance() >= 0);  // false for NAN
+}
+
 void test_choose_gives_up_after_the_delay() {
     REQUIRE_ON_BENCH(BUTTON, ROTARY);
     JacdacKeycapButton button;
@@ -230,6 +249,9 @@ void setup() {
     RUN_TEST(test_servo_outputs);
     RUN_TEST(test_strip_fill_and_clear);
     RUN_TEST(test_power_module_status);
+    RUN_TEST(test_moisture);
+    RUN_TEST(test_solar_sensor);
+    RUN_TEST(test_sonar_sensor);
     RUN_TEST(test_choose_gives_up_after_the_delay);
     RUN_TEST(test_bus_keeps_every_module_through_a_long_delay);
     RUN_TEST(test_sending_does_not_hold_the_other_interrupts);

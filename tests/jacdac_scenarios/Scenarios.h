@@ -58,5 +58,6 @@ void scenarioChoose(const char* arg, Json& out);
 void scenarioMuteGet(const char* arg, Json& out);
 void scenarioMuteAck(const char* arg, Json& out);
 void scenarioIdentify(const char* arg, Json& out);
+void scenarioClimateActionKit(const char* arg, Json& out);
 void scenarioTraffic(const char* arg, Json& out);
 void scenarioFrameShape(const char* arg, Json& out);

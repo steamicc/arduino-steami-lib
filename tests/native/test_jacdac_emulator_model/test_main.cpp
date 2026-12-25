@@ -56,6 +56,21 @@ static void test_kinds_match_the_micropython_table() {
     TEST_ASSERT_TRUE((Bytes{0, 0}) == make("keycap").registers.at({1, 0x101}));
 }
 
+// From devices/forward-education/*.json of microsoft/jacdac: no module was read.
+static void test_climate_action_kit_kinds_match_the_catalogue() {
+    const char* names[] = {"moisture", "solar", "sonar"};
+    const uint32_t products[] = {870361737, 1005257879, 926591985};
+    const uint32_t classes[] = {0x1D4AA3B3, 0x17DC9A1C, 0x141A6B8A};
+    for (int i = 0; i < 3; i++) {
+        const KindInfo* k = findKind(names[i]);
+        TEST_ASSERT_NOT_NULL(k);
+        TEST_ASSERT_EQUAL_INT(14 + i, k->number);  // 7 to 13: the kit B, in MicroPython
+        TEST_ASSERT_EQUAL_UINT32(products[i], k->product);
+        TEST_ASSERT_EQUAL_UINT(1, k->services.size());
+        TEST_ASSERT_EQUAL_HEX32(classes[i], k->services[0]);
+    }
+}
+
 static void test_announce_payload_carries_the_restart_counter_and_services() {
     ModuleModel m = make("rotary");
     m.restarts = 3;
@@ -154,6 +169,10 @@ static void test_registers_are_those_the_kit_modules_answer() {
     assertAnswers("magnet", 1, variant);
     // The variant of the kit Light Sensor was not read.
     assertAnswers("light", 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
+    // Only the registers the specification requires.
+    for (const char* kind : {"moisture", "solar"})
+        assertAnswers(kind, 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
+    assertAnswers("sonar", 1, {{0x003, none}, {0x004, interval}, {0x101, {0, 0, 0, 0}}});
     assertAnswers("ring", 1,
                   {{0x001, {0x64}},
                    {0x002, Bytes(24, 0)},
@@ -231,6 +250,7 @@ static void test_event_counter_runs_1_to_127_then_wraps_to_1() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_kinds_match_the_micropython_table);
+    RUN_TEST(test_climate_action_kit_kinds_match_the_catalogue);
     RUN_TEST(test_announce_payload_carries_the_restart_counter_and_services);
     RUN_TEST(test_announce_payload_is_the_one_of_the_kit_light_sensor);
     RUN_TEST(test_climb_stops_at_15);
