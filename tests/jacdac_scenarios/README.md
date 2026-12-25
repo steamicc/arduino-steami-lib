@@ -1,6 +1,6 @@
 # Emulated Jacdac scenarios (Arduino library)
 
-The 17 scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_hardware.py` of
+The 18 scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_hardware.py` of
 micropython-steami-lib), run against `lib/jacdac` of this repository: a STeaMi under test faces
 the Jacdac module emulator of [tests/jacdac_emulator](../jacdac_emulator/README.md), with nobody
 at the bench. Both libraries are held to the same behaviour, and the frames of the Arduino

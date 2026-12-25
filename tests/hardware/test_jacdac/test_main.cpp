@@ -15,6 +15,7 @@
 namespace {
 
 constexpr uint32_t LIGHT_LEVEL = 0x17DC9A1C;
+constexpr uint32_t REFLECTED_LIGHT = 0x126C4CB2;
 constexpr uint32_t LED = 0x1609D4F0;
 constexpr uint32_t BUTTON = 0x1473A263;
 constexpr uint32_t ROTARY = 0x10FA29C9;
@@ -202,6 +203,14 @@ void test_sonar_sensor() {  // with an obstacle in front
     expectPlausible(benchSonar());
 }
 
+void test_line_sensor() {
+    REQUIRE_ON_BENCH(REFLECTED_LIGHT);
+    const JacdacLineSpots light = JacdacLineSensor().read();
+    for (float spot : {light.spot1, light.spot2, light.spot3}) {
+        TEST_ASSERT_TRUE(spot >= 0 && spot <= 100);
+    }
+}
+
 void test_choose_gives_up_after_the_delay() {
     REQUIRE_ON_BENCH(BUTTON, ROTARY);
     JacdacKeycapButton button;
@@ -256,6 +265,7 @@ void setup() {
     RUN_TEST(test_moisture);
     RUN_TEST(test_solar_sensor);
     RUN_TEST(test_sonar_sensor);
+    RUN_TEST(test_line_sensor);
     RUN_TEST(test_choose_gives_up_after_the_delay);
     RUN_TEST(test_bus_keeps_every_module_through_a_long_delay);
     RUN_TEST(test_sending_does_not_hold_the_other_interrupts);

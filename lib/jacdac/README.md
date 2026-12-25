@@ -1,6 +1,6 @@
 # Jacdac
 
-Arduino/C++ client for the Jacdac modules of the KittenBot kits A and B, and for three sensors of
+Arduino/C++ client for the Jacdac modules of the KittenBot kits A and B, and for those of
 the Climate Action Kit (Forward Education), plugged into the Jacdac connector of the STeaMi board.
 One class per module, named after it; the library finds the module on the bus by itself.
 Same API as the MicroPython
@@ -59,6 +59,8 @@ Design:
 | `JacdacMoistureSensor(number = 0)` | Moisture Sensor (Climate Action Kit) | `moisture()`: percent, from dry (0) to wet (100) |
 | `JacdacSolarSensor(number = 0)` | Solar Sensor (Climate Action Kit) | `lightLevel()`: percent, 0 to 100 |
 | `JacdacSonarSensor(number = 0)` | Sonar Sensor (Climate Action Kit) | `distance()`: centimetres |
+| `JacdacLineSensor(number = 0)` | Line Sensor (Climate Action Kit) | `read()`: a `JacdacLineSpots` (`spot1`, `spot2`, `spot3`), the light sent back in percent; `isBright(spot)` |
+| `JacdacRotaryButton`, `JacdacKeycapButton`, `JacdacRgbRing` | Dial Button, Touch Sensor, LED Lights (Climate Action Kit) | as for the kit A |
 
 Every module class also has `isConnected()`, `identify()` (the module blinks its status LED, if
 it has one) and `deviceId()` (a `String`, empty without the module).
@@ -114,7 +116,7 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 - The Ultrasonic Sensor of the kit B does not stay on the bus of the STeaMi yet: it goes silent
   after a moment, and `distance()` gives `NAN`. See
   [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866).
-- The three classes of the Climate Action Kit follow the Jacdac specification and the
+- The four classes of the Climate Action Kit follow the Jacdac specification and the
   [catalogue of modules](https://github.com/microsoft/jacdac/tree/main/devices/forward-education);
   they have not been tried on the real modules yet. The library wakes them as it does the Env
   Sensor: the first call takes at least 0.2 s. A sensor that tells that it is not ready after
@@ -123,12 +125,18 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   soil. `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres.
 - The library only compares the services of the modules: `JacdacSolarSensor` and
   `JacdacLightSensor` accept the same modules; likewise for `JacdacSonarSensor` and
-  `JacdacUltrasonicSensor`. With both modules on the bus, each object takes the first free one, in
+  `JacdacUltrasonicSensor`, and for the Dial Button, the Touch Sensor and the LED Lights with the
+  Rotary Button, the Keycap Button and the RGB Ring. With both modules on the bus, each object takes the first free one, in
   the order of the device identifiers: check which with `deviceId()` and `Jacdac.printDevices()`.
-- Other modules of the Climate Action Kit have the services of an existing class, and should work
-  with it (not tried): Dial with `JacdacRotaryButton`, Touch with `JacdacKeycapButton`, LED Lights
-  with `JacdacRgbRing`. Do not plug the Breakout Board of the kit: it has its own battery, and
-  nothing says yet that its supply can be joined to that of the STeaMi.
+- `JacdacLineSensor` numbers its spots 1, 2 and 3 in the order of the module. `isBright(spot)` is
+  true from 50 % of light sent back: a bright surface, not a black line. Without the module,
+  `read()` gives three `NAN` and `isBright()` is false.
+- By their services, three modules of the Climate Action Kit use a class of the kit A:
+  `JacdacRotaryButton` for the Dial Button, `JacdacKeycapButton` for the Touch Sensor,
+  `JacdacRgbRing` for the LED Lights. The real ones were not tried. On the real Dial, check the
+  direction: the MakeCode extension of the kit takes a falling position as clockwise.
+- Do not plug the Breakout Board of the Climate Action Kit: it has its own battery, and nothing
+  says yet that its supply can be joined to that of the STeaMi.
 - Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
   It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
   the Slider) on a module no other object holds, even when only one is plugged in:
@@ -219,7 +227,7 @@ that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBA
 The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
 `JacdacLedService`, `JacdacButtonService`, `JacdacRotaryEncoderService`,
 `JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`, `JacdacSoilMoistureService`,
-`JacdacDistanceService` and those of the kit B), bound to a device and a service index, with
+`JacdacDistanceService`, `JacdacReflectedLightService` and those of the kit B), bound to a device and a service index, with
 `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
 are internal, and these three methods are protected: subclass a service class, or
 `JacdacService`, and a module class, to reach a module the library does not know yet.
@@ -247,4 +255,5 @@ are internal, and these three methods are protected: subclass a service class, o
 | `SolarSensor` | the light level, twice a second |
 | `SonarSensor` | the distance of the object in front, twice a second |
 | `UltrasonicSensor` | the same with the sensor of the kit B, which goes silent on the STeaMi for now |
+| `LineSensor` | what the three spots see, bright or dark, five times a second |
 | `Devices` | the modules on the bus, by name |

@@ -53,6 +53,7 @@ const Emulator::Command Emulator::COMMANDS[] = {
     {"level", &Emulator::cmdLevel},       {"magnet", &Emulator::cmdMagnet},
     {"mute", &Emulator::cmdMute},         {"after", &Emulator::cmdAfter},
     {"physical", &Emulator::cmdPhysical}, {"distance", &Emulator::cmdDistance},
+    {"line", &Emulator::cmdLine},
 };
 
 Emulator::Emulator(const char* impl) : impl_(impl) {}
@@ -317,13 +318,9 @@ void Emulator::dropCopies(const std::array<uint8_t, 8>& id, bool all, uint32_t n
 }
 
 bool Emulator::buttonIndex(const Slot& slot, uint8_t& index, std::string& err) {
-    std::string kind = slot.model.kind->name;
-    if (kind == "keycap")
-        index = 1;
-    else if (kind == "rotary")
-        index = 2;
-    else {
-        err = kind + " has no button";
+    index = serviceIndex(*slot.model.kind, BUTTON);
+    if (index == 0) {
+        err = std::string(slot.model.kind->name) + " has no button";
         return false;
     }
     return true;
@@ -684,15 +681,15 @@ bool Emulator::cmdTurn(const Words& args, uint32_t, Json& out, std::string& err)
     Slot* slot = findSlot(args[0], err);
     if (slot == nullptr)
         return false;
-    if (strcmp(slot->model.kind->name, "rotary") != 0) {
-        err = "turn needs a rotary";
+    const uint8_t index = serviceIndex(*slot->model.kind, ENCODER);
+    if (index == 0) {
+        err = "turn needs a rotary or a dial";
         return false;
     }
     int64_t clicks;
     if (!parseInt(args[1], clicks, err))
         return false;
-    const uint16_t REG_READING = 0x101;  // the rotary position is its reading register
-    Bytes& value = slot->model.registers[{1, REG_READING}];
+    Bytes& value = slot->model.registers[{index, READING}];  // the position is the reading
     if (value.size() != 4) {  // a SET of another length can resize any register
         err = "position register is not 4 bytes";
         return false;
@@ -761,6 +758,31 @@ bool Emulator::cmdDistance(const Words& args, uint32_t, Json& out, std::string& 
     reading.clear();
     for (int i = 0; i < 4; i++)
         reading.push_back((raw >> (8 * i)) & 0xFF);
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdLine(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (!argumentCount(args, 4, 4, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    std::string kind = slot->model.kind->name;
+    if (kind != "line") {
+        err = kind + " has no line";
+        return false;
+    }
+    double percents[3];
+    for (int i = 0; i < 3; i++) {
+        if (!parsePercent(args[i + 1], 0, percents[i], err))
+            return false;
+    }
+    for (uint8_t i = 0; i < 3; i++) {
+        const uint32_t raw = static_cast<uint32_t>(std::nearbyint(percents[i] * 65535 / 100));
+        slot->model.registers[{static_cast<uint8_t>(i + 1), READING}] = {
+            static_cast<uint8_t>(raw & 0xFF), static_cast<uint8_t>(raw >> 8)};
+    }
     out.beginObject().endObject();
     return true;
 }

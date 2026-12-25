@@ -25,6 +25,8 @@ JacdacPowerModule	KEYWORD1
 JacdacMoistureSensor	KEYWORD1
 JacdacSolarSensor	KEYWORD1
 JacdacSonarSensor	KEYWORD1
+JacdacLineSensor	KEYWORD1
+JacdacLineSpots	KEYWORD1
 JacdacUltrasonicSensor	KEYWORD1
 JacdacModule	KEYWORD1
 JacdacService	KEYWORD1
@@ -71,6 +73,7 @@ status	KEYWORD2
 wasOverloaded	KEYWORD2
 moisture	KEYWORD2
 distance	KEYWORD2
+isBright	KEYWORD2
 
 #######################################
 # Constants (LITERAL1)

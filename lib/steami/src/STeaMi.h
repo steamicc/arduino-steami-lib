@@ -9,6 +9,7 @@
 #include "JacdacFrame.h"
 #include "JacdacHaptic.h"
 #include "JacdacLightSensor.h"
+#include "JacdacLineSensor.h"
 #include "JacdacMagnetSensor.h"
 #include "JacdacModule.h"
 #include "JacdacMoistureSensor.h"

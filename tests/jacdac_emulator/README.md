@@ -1,13 +1,14 @@
 # Jacdac module emulator (Arduino)
 
 A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A, and
-three sensors of the Climate Action Kit (Forward Education), on its Jacdac connector, driven by
+the modules of the Climate Action Kit (Forward Education), on its Jacdac connector, driven by
 text commands on the serial port (115200 baud). The STeaMi under test runs the `lib/jacdac` library
 against it, with no real module plugged. It is the Arduino twin of the MicroPython emulator of
 micropython-steami-lib, and answers the same commands (`hello` answers `impl: arduino`).
 
-The kinds of the Climate Action Kit are `moisture`, `solar` and `sonar`: `level <id> <percent>`
-sets the first two, `distance <id> <cm>` (0 to 1000) the third.
+The kinds of the Climate Action Kit are `moisture` and `solar` (`level <id> <percent>`), `sonar`
+(`distance <id> <cm>`, 0 to 1000), `line` (`line <id> <1> <2> <3>`: the light sent back to each spot,
+0 to 100), `dial` (the commands of `rotary`), `touch` (those of `keycap`) and `lights` (as `ring`).
 
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).

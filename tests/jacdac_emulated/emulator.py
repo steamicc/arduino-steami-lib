@@ -208,6 +208,9 @@ class JacdacEmulator:
     def distance(self, device_id, cm):
         self.command(f"distance {device_id} {cm}")
 
+    def line(self, device_id, one, two, three):
+        self.command(f"line {device_id} {one} {two} {three}")
+
     def magnet(self, device_id, inside):
         self.command(f"magnet {device_id} {'in' if inside else 'out'}")
 

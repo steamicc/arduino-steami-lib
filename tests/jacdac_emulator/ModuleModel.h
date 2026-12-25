@@ -18,6 +18,9 @@ using RegKey = std::pair<uint8_t, uint16_t>;  // (service index, register)
 static const uint16_t STREAMING_SAMPLES = 0x003;
 static const uint16_t READING = 0x101;
 
+static const uint32_t BUTTON = 0x1473A263;
+static const uint32_t ENCODER = 0x10FA29C9;
+
 struct OutPacket {
     uint8_t index;
     uint16_t command;
@@ -40,6 +43,9 @@ struct KindInfo {
 
 // nullptr if the kind is unknown.
 const KindInfo* findKind(const std::string& name);
+
+// Index of the first service of this class, from 1; 0 if the kind has none.
+uint8_t serviceIndex(const KindInfo& kind, uint32_t serviceClass);
 
 class ModuleModel {
    public:
