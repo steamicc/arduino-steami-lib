@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.0...v0.85.1) (2026-12-25)
+
+### Performance Improvements
+
+* **jacdac:** Decode noise faster and take less flash. ([#619](https://github.com/steamicc/arduino-steami-lib/issues/619)) ([1fe7a8d](https://github.com/steamicc/arduino-steami-lib/commit/1fe7a8d0c2077a026ee4562ded0c59b78c28fbc4))
+
 # [0.85.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.84.0...v0.85.0) (2026-12-25)
 
 ### Features
