@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.84.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.83.0...v0.84.0) (2026-12-25)
+
+### Features
+
+* **jacdac:** Add the Line Sensor and the other Climate Action Kit modules. ([#616](https://github.com/steamicc/arduino-steami-lib/issues/616)) ([a048a51](https://github.com/steamicc/arduino-steami-lib/commit/a048a51f5332143bec500bf4f555ec081707ae04))
+
 # [0.83.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.82.2...v0.83.0) (2026-12-25)
 
 ### Features
