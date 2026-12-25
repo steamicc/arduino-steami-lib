@@ -37,6 +37,12 @@ std::vector<std::string> LineReader::feed(const char* data, size_t n) {
     return lines;
 }
 
+std::string Output::piece() {
+    const std::string next = rest_.substr(0, OUTPUT_PIECE);
+    rest_.erase(0, next.size());
+    return next;
+}
+
 const Emulator::Command Emulator::COMMANDS[] = {
     {"hello", &Emulator::cmdHello},       {"reset", &Emulator::cmdReset},
     {"plug", &Emulator::cmdPlug},         {"unplug", &Emulator::cmdUnplug},

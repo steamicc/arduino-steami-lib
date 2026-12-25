@@ -48,8 +48,9 @@ make test-jacdac-emulated PORT=<tested board> EMULATOR_PORT=<this board>
 ```
 
 Ctrl-C is ignored by the emulator: after a run the modules stay plugged and keep announcing until
-the next `reset` command or a reflash. A large `state` answer blocks the loop while it prints
-(same as the MicroPython emulator).
+the next `reset` command or a reflash. The answers leave in pieces of 32 characters, only when the
+serial buffer has room: the emulated modules keep answering while a large `state` answer (about
+2 KB) is printed.
 
 ## Physical layer check
 

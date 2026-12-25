@@ -19,6 +19,7 @@
 
 static const size_t MAX_LINE = 256;  // a longer command line is dropped without an answer
 static const size_t MAX_LOG = 32;
+static const size_t OUTPUT_PIECE = 32;    // characters written in one turn of the loop
 static const uint32_t ANNOUNCE_MS = 523;  // the kit modules: 522 to 524
 // Between two readings sent by a module, whatever streaming_interval says.
 static const uint32_t STREAM_MS = 102;
@@ -43,6 +44,19 @@ class LineReader {
    private:
     std::string rest_;
     bool skipping_ = false;  // the end of an overlong line is still to come
+};
+
+// The answers to print, handed out in small pieces: printing them must not stop the loop, which
+// also answers the Jacdac line. A line is finished before the next one starts.
+class Output {
+   public:
+    void put(const std::string& line) { rest_ += line + "\r\n"; }
+    bool waiting() const { return !rest_.empty(); }
+    // The next characters to write, at most OUTPUT_PIECE; empty when nothing waits.
+    std::string piece();
+
+   private:
+    std::string rest_;
 };
 
 // A plugged module and what the emulator tracks around its model.
