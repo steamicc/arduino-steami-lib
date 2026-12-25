@@ -195,7 +195,10 @@ bool SteamiDaplinkFlash::readSector(uint16_t sector, uint8_t* buf) {
     }
     const uint8_t args[2] = {static_cast<uint8_t>(sector >> 8),
                              static_cast<uint8_t>(sector & 0xFF)};
-    if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) ||
+    // Firmwares without the config zone refuse 2-byte sector numbers and
+    // prepare no answer: reading 256 bytes then could leave the bus stuck,
+    // so such a request is never sent.
+    if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) || !_bridge->hasConfigZone() ||
         !_bridge->sendCommand(DAPLINK_FLASH_CMD_READ_SECTOR, args, sizeof(args))) {
         return false;
     }

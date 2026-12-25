@@ -248,6 +248,31 @@ void test_legacy_firmware_cannot_read(void) {
     TEST_ASSERT_FALSE(firmware.hung);
 }
 
+// The bridge prepares no answer to a request it refuses, and reading 256
+// bytes then could leave the bus stuck: only the probe may ask a sector.
+void test_legacy_firmware_is_never_asked_for_a_sector(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.legacyFirmware = true;
+    firmware.storeFile("data");
+
+    uint8_t sector[DAPLINK_FLASH_SECTOR_SIZE];
+    TEST_ASSERT_FALSE(flash.readSector(0, sector));
+    TEST_ASSERT_FALSE(flash.readSector(1, sector));
+    TEST_ASSERT_EQUAL_INT(1, firmware.readSectorCommands);
+    TEST_ASSERT_LESS_THAN_INT(DAPLINK_FLASH_SECTOR_SIZE, firmware.largestRead);
+}
+
+// Older than GET_VERSION, but with the config zone: the probe finds it.
+void test_firmware_without_version_can_read(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.versionFirmware = false;
+    firmware.storeFile("data");
+
+    uint8_t buf[16];
+    TEST_ASSERT_EQUAL_INT(4, flash.read(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_MEMORY("data", buf, 4);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_bridge);
@@ -271,5 +296,7 @@ int main(void) {
     RUN_TEST(test_clear_flash_erases_file);
     RUN_TEST(test_clear_flash_fails_on_i2c_error);
     RUN_TEST(test_legacy_firmware_cannot_read);
+    RUN_TEST(test_legacy_firmware_is_never_asked_for_a_sector);
+    RUN_TEST(test_firmware_without_version_can_read);
     return UNITY_END();
 }
