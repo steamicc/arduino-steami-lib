@@ -133,6 +133,49 @@ static void test_gesture_after_a_restart() {
     TEST_ASSERT_TRUE(accelerometer.wasGesture(JacdacGesture::SHAKE));
 }
 
+// The restart of a module is only known at its next announce: it sleeps meanwhile.
+static void test_read_before_the_announce_of_a_restart() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    delay(1200);
+    fake.restart();
+    fake.lastAnnounce = millis() - 240;  // the next announce in 260 ms
+    for (int i = 0; i < 12; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, -1.0f, accelerometer.read().z);
+        delay(60);
+    }
+}
+
+static void test_a_module_that_never_wakes_gives_nan() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.wakeMs = 1000000;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    const JacdacForces g = accelerometer.read();
+    TEST_ASSERT_TRUE(isnan(g.x) && isnan(g.y) && isnan(g.z));
+    TEST_ASSERT_TRUE(isnan(accelerometer.strength()));
+}
+
+static void test_a_free_fall_does_not_wake_the_module_again() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor(0, 0, 0);
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.isConnected();
+    const size_t writes = fake.writes.size();
+    const JacdacForces g = accelerometer.read();
+    TEST_ASSERT_TRUE(g.x == 0 && g.y == 0 && g.z == 0);
+    TEST_ASSERT_EQUAL_UINT32(writes, fake.writes.size());
+}
+
 static void test_destruction_stops_the_listening() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -166,6 +209,9 @@ int main() {
     RUN_TEST(test_a_gesture_counts_once);
     RUN_TEST(test_unknown_events_are_ignored);
     RUN_TEST(test_gesture_after_a_restart);
+    RUN_TEST(test_read_before_the_announce_of_a_restart);
+    RUN_TEST(test_a_module_that_never_wakes_gives_nan);
+    RUN_TEST(test_a_free_fall_does_not_wake_the_module_again);
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_accelerometer);
     return UNITY_END();

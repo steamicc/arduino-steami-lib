@@ -23,6 +23,8 @@ class JacdacService {
     bool get(uint16_t reg, uint8_t* out, uint8_t& len);
     bool set(uint16_t reg, const uint8_t* payload, uint8_t len);
     void command(uint16_t command, const uint8_t* payload = nullptr, uint8_t len = 0);
+    /// A command acknowledged as a set is: sent again when lost.
+    bool ackedCommand(uint16_t command, const uint8_t* payload, uint8_t len);
 
    private:
     friend class JacdacModule;
@@ -53,6 +55,10 @@ class JacdacModule {
    protected:
     /// Finds the module, binds the services, configures it. False if it is missing.
     bool bind();
+    /// True once configure() succeeded.
+    bool isConfigured() const { return _configured; }
+    /// configure() runs again at the next bind().
+    void reconfigure() { _configured = false; }
     /// Writes the settings of the module. False: tried again at the next call.
     virtual bool configure() { return true; }
     /// The module is gone and no other one of the kind is free.

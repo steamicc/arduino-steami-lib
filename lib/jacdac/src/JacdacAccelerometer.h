@@ -47,7 +47,7 @@ class JacdacAccelerometer : public JacdacSensorModule {
         : JacdacSensorModule("Accelerometer module", "JacdacAccelerometer", _list, 1, number) {}
     ~JacdacAccelerometer() override;
 
-    /// Forces in g, NAN on the three axes without the module.
+    /// Forces in g, NAN on the three axes without the module or while it sleeps.
     JacdacForces read();
     float x() { return read().x; }
     float y() { return read().y; }

@@ -54,7 +54,23 @@ void JacdacAccelerometer::onEvent(void* ctx, uint8_t code, const uint8_t*, uint8
 }
 
 JacdacForces JacdacAccelerometer::read() {
-    return bind() ? _accelerometer.forces() : JacdacForces{NAN, NAN, NAN};
+    JacdacBus::Guard guard(Jacdac);
+    const JacdacForces none{NAN, NAN, NAN};
+    if (!bind()) {
+        return none;
+    }
+    auto zeros = [](const JacdacForces& g) { return g.x == 0 && g.y == 0 && g.z == 0; };
+    JacdacForces g = _accelerometer.forces();
+    if (!zeros(g) || _accelerometer.ready()) {
+        return g;  // three zeros from an awake module: a free fall
+    }
+    if (isConfigured()) {  // it restarted, its announce is to come
+        reconfigure();
+        if (bind()) {
+            g = _accelerometer.forces();
+        }
+    }
+    return zeros(g) ? none : g;
 }
 
 float JacdacAccelerometer::strength() {

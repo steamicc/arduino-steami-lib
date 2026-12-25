@@ -121,6 +121,8 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
             out.push_back({0x3F, crc, Bytes()});
     } else {
         commands.push_back({index, command, data});
+        if (type == 0 && (flags & 0x02) && acks)  // any frame can ask for it
+            out.push_back({0x3F, crc, Bytes()});
     }
     return out;
 }

@@ -212,13 +212,13 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
 }
 
 bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
-                    uint8_t len) {
+                    uint8_t len, uint16_t kind) {
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
     const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;
     uint8_t frame[FRAME_CAP];
     const size_t n = jacdacPackFrame(frame, sizeof(frame), id, JACDAC_CMD_FLAG | JACDAC_ACK_FLAG,
-                                     index, JACDAC_SET | reg, payload, len);
+                                     index, kind | reg, payload, len);
     if (!n) {
         return false;
     }
