@@ -108,6 +108,37 @@ static void test_a_line_of_256_characters_is_kept() {
     TEST_ASSERT_EQUAL_UINT(1, reader.feed(data.data(), data.size()).size());
 }
 
+// Output
+
+static void test_output_hands_out_a_line_by_pieces() {
+    Output output;
+    TEST_ASSERT_EQUAL_STRING("", output.piece().c_str());
+    const std::string line = "OK " + std::string(100, 'x');
+    output.put(line);
+    std::string sent;
+    size_t turns = 0;
+    while (output.waiting()) {
+        const std::string piece = output.piece();
+        TEST_ASSERT_LESS_OR_EQUAL_UINT(OUTPUT_PIECE, piece.size());
+        sent += piece;
+        turns++;
+    }
+    TEST_ASSERT_EQUAL_STRING((line + "\r\n").c_str(), sent.c_str());
+    TEST_ASSERT_EQUAL_UINT(4, turns);
+    TEST_ASSERT_EQUAL_STRING("", output.piece().c_str());
+}
+
+static void test_output_keeps_the_order_of_the_lines() {
+    Output output;
+    output.put("OK " + std::string(40, 'a'));
+    std::string sent = output.piece();
+    output.put("ERR b");  // comes in while the first line is leaving
+    while (output.waiting())
+        sent += output.piece();
+    TEST_ASSERT_EQUAL_STRING(("OK " + std::string(40, 'a') + "\r\nERR b\r\n").c_str(),
+                             sent.c_str());
+}
+
 // Json
 
 static void test_json_writer() {
@@ -1219,6 +1250,8 @@ int main() {
     RUN_TEST(test_overlong_line_is_dropped_and_the_next_one_read);
     RUN_TEST(test_complete_overlong_line_is_dropped);
     RUN_TEST(test_a_line_of_256_characters_is_kept);
+    RUN_TEST(test_output_hands_out_a_line_by_pieces);
+    RUN_TEST(test_output_keeps_the_order_of_the_lines);
     RUN_TEST(test_json_writer);
     RUN_TEST(test_hello);
     RUN_TEST(test_malformed_commands_answer_err);

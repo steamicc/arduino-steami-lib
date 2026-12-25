@@ -42,6 +42,7 @@ std::vector<Run> runs;
 std::vector<FrameShape> shapes;
 FrameScanner scanner;
 LineReader reader;
+Output output;
 uint32_t lastRx = 0;
 
 // Concurrency: the DMA interrupt only fills the sampler's ring and run queue (drain() masks it
@@ -140,8 +141,13 @@ void loop() {
     }
     if (count > 0) {
         for (const std::string& line : reader.feed(text, count)) {
-            Serial.println(emulator.execute(line, millis()).c_str());
+            output.put(emulator.execute(line, millis()));
         }
+    }
+    // Only what the serial buffer takes at once: a write that waits would keep the modules silent.
+    if (output.waiting() && Serial.availableForWrite() >= static_cast<int>(OUTPUT_PIECE)) {
+        const std::string piece = output.piece();
+        Serial.write(piece.data(), piece.size());
     }
 }
 
