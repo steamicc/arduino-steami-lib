@@ -7,7 +7,8 @@
 
 namespace {
 
-const uint32_t BUTTON = 0x1473A263;
+const uint32_t LED = 0x1609D4F0;
+const uint32_t REFLECTED = 0x126C4CB2;
 // Read on the kit: status light 0x10, acks 0x100 and broadcast 0x200 supported.
 const uint16_t ANNOUNCE_FLAGS = 0x0310;
 
@@ -22,38 +23,52 @@ std::map<RegKey, Bytes> sensor(uint8_t index, const Bytes& reading,
     return out;
 }
 
-std::map<RegKey, Bytes> rotary() {
+std::map<RegKey, Bytes> rotary(uint8_t encoder, uint8_t button) {
     // Encoder: 20 clicks per turn.
-    std::map<RegKey, Bytes> out = sensor(1, {0, 0, 0, 0}, {{0x180, {20, 0}}, {0x181, {0x01}}});
-    for (const auto& r : sensor(2, {0, 0}, {{0x180, {0x00}}}))
+    std::map<RegKey, Bytes> out =
+        sensor(encoder, {0, 0, 0, 0}, {{0x180, {20, 0}}, {0x181, {0x01}}});
+    for (const auto& r : sensor(button, {0, 0}, {{0x180, {0x00}}}))
         out.insert(r);
+    return out;
+}
+
+std::map<RegKey, Bytes> ring() {
+    return {{{1, 0x182}, {0x08, 0x00}}, {{1, 0x001}, {0x64}},        // brightness, u0.8
+            {{1, 0x002}, Bytes(24, 0)}, {{1, 0x007}, {0x4B, 0x00}},  // max_power, 75 mA
+            {{1, 0x107}, {0x02}},                                    // variant
+            {{1, 0x180}, {0x64}}};                                   // actual brightness
+}
+
+std::map<RegKey, Bytes> line() {
+    std::map<RegKey, Bytes> out;
+    for (uint8_t index : {1, 2, 3}) {
+        for (const auto& r : sensor(index, {0, 0}))
+            out.insert(r);
+    }
     return out;
 }
 
 // The values read on the kit A. The variant of the Light Sensor was not read: it has none here.
 // moisture, solar and sonar (Climate Action Kit): the services and product ids of the catalogue of
 // microsoft/jacdac, and the registers the specification requires. No module was read. 7 to 13 are
-// the kit B of the MicroPython emulator.
+// the kit B of the MicroPython emulator, 17 its ultrasonic. dial, touch, lights and line are of the
+// Climate Action Kit too; the first three have the registers of the kit A, and lights the eight
+// LEDs its MakeCode extension names.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
         {"keycap", 1, {BUTTON}, 926152985, sensor(1, {0, 0}, {{0x180, {0x00}}})},
-        {"rotary", 2, {0x10FA29C9, BUTTON}, 984959466, rotary()},
+        {"rotary", 2, {ENCODER, BUTTON}, 984959466, rotary(1, 2)},
         {"slider", 3, {0x1F274746}, 1054684252, sensor(1, {0, 0}, {{0x107, {0x01}}})},
         {"light", 4, {0x17DC9A1C}, 1017391393, sensor(1, {0, 0})},
         {"magnet", 5, {0x12FE180F}, 1018441315, sensor(1, {0, 0}, {{0x107, {0x01}}})},
-        {"ring",
-         6,
-         {0x1609D4F0},
-         924243657,
-         {{{1, 0x182}, {0x08, 0x00}},
-          {{1, 0x001}, {0x64}},  // brightness, u0.8
-          {{1, 0x002}, Bytes(24, 0)},
-          {{1, 0x007}, {0x4B, 0x00}},  // max_power, 75 mA
-          {{1, 0x107}, {0x02}},        // variant
-          {{1, 0x180}, {0x64}}}},      // actual brightness
+        {"ring", 6, {LED}, 924243657, ring()},
         {"moisture", 14, {0x1D4AA3B3}, 870361737, sensor(1, {0, 0})},
         {"solar", 15, {0x17DC9A1C}, 1005257879, sensor(1, {0, 0})},
         {"sonar", 16, {0x141A6B8A}, 926591985, sensor(1, {0, 0, 0, 0})},
+        {"dial", 18, {BUTTON, ENCODER}, 932148851, rotary(2, 1)},
+        {"touch", 19, {BUTTON}, 1064434129, sensor(1, {0, 0}, {{0x180, {0x00}}})},
+        {"lights", 20, {LED}, 1054009247, ring()},
+        {"line", 21, {REFLECTED, REFLECTED, REFLECTED}, 1000568338, line()},
     };
     return table;
 }
@@ -71,6 +86,14 @@ const KindInfo* findKind(const std::string& name) {
             return &k;
     }
     return nullptr;
+}
+
+uint8_t serviceIndex(const KindInfo& kind, uint32_t serviceClass) {
+    for (size_t i = 0; i < kind.services.size(); i++) {
+        if (kind.services[i] == serviceClass)
+            return static_cast<uint8_t>(i + 1);
+    }
+    return 0;
 }
 
 ModuleModel::ModuleModel(const std::array<uint8_t, 8>& id, const KindInfo& kind)
@@ -120,7 +143,7 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
         writes.push_back({index, reg, data});
         if (it != registers.end()) {  // else acked and dropped, as the kit does
             it->second = data;
-            if (reg == 0x001 && strcmp(kind->name, "ring") == 0)
+            if (reg == 0x001 && kind->services[0] == LED)
                 registers[{1, 0x180}] = data;  // the power cap is not modelled
         }
         if ((flags & 0x02) && acks)

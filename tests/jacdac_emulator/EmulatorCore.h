@@ -136,6 +136,7 @@ class Emulator {
     bool cmdTurn(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdLevel(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdDistance(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdLine(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMute(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdPhysical(const Words& args, uint32_t nowMs, Json& out, std::string& err);

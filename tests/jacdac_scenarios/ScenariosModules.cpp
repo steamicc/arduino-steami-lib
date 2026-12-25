@@ -257,3 +257,32 @@ void scenarioClimateActionKit(const char*, Json& out) {
     jsonPercent(out, JacdacSonarSensor().distance());  // centimetres
     out.endArray();
 }
+
+void scenarioClimateActionKitOthers(const char*, Json& out) {
+    JacdacRotaryButton dial;
+    JacdacKeycapButton touch;
+    JacdacRgbRing ring;
+    JacdacLineSensor line;
+    ring.fill(1, 2, 3);
+    out.beginArray();
+    jsonClicks(out, dial.position());
+    out.boolean(touch.isConnected());
+    out.integer(ring.numPixels());
+    const JacdacLineSpots light = line.read();
+    out.beginArray();
+    jsonPercent(out, light.spot1);
+    jsonPercent(out, light.spot2);
+    jsonPercent(out, light.spot3);
+    out.endArray();
+    sync("gestures");
+    delay(2000);
+    jsonClicks(out, dial.position());
+    out.integer(dial.getPresses());
+    out.integer(touch.getPresses());
+    out.beginArray();
+    for (int spot = 1; spot <= 3; spot++) {
+        out.boolean(line.isBright(spot));
+    }
+    out.endArray();
+    out.endArray();
+}

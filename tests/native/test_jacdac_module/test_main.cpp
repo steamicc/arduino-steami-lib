@@ -325,6 +325,28 @@ static void test_print_devices_names_the_climate_action_kit() {
         out.text.c_str());
 }
 
+static void test_print_devices_names_the_other_modules_of_the_climate_action_kit() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice dial("a2b2c3d4e5f60718", {0x1473A263, 0x10FA29C9});
+    dial.product(932148851);
+    FakeJacdacDevice touch("b2b2c3d4e5f60718", {0x1473A263});
+    touch.product(1064434129);
+    FakeJacdacDevice lights("c2b2c3d4e5f60718", {0x1609D4F0});
+    lights.product(1054009247);
+    FakeJacdacDevice spots("d2b2c3d4e5f60718", {0x126C4CB2, 0x126C4CB2, 0x126C4CB2});
+    spots.product(1000568338);
+    for (FakeJacdacDevice* d : {&dial, &touch, &lights, &spots}) {
+        line.plug(*d);
+    }
+    Captured out;
+    TEST_ASSERT_EQUAL_UINT(4, Jacdac.printDevices(out));
+    TEST_ASSERT_EQUAL_STRING(
+        "a2b2c3d4e5f60718 Dial Button\nb2b2c3d4e5f60718 Touch Sensor\n"
+        "c2b2c3d4e5f60718 LED Lights\nd2b2c3d4e5f60718 Line Sensor\n",
+        out.text.c_str());
+}
+
 static void test_print_devices_retries_a_missing_product_id() {
     FakeJacdacLine line;
     fresh(line);
@@ -373,6 +395,7 @@ int main() {
     RUN_TEST(test_device_id_is_empty_without_the_module);
     RUN_TEST(test_print_devices_names);
     RUN_TEST(test_print_devices_names_the_climate_action_kit);
+    RUN_TEST(test_print_devices_names_the_other_modules_of_the_climate_action_kit);
     RUN_TEST(test_print_devices_retries_a_missing_product_id);
     RUN_TEST(test_all_finite_rejects_nan_and_infinity);
     RUN_TEST(test_j01_before_logger_ready_is_said_once);
