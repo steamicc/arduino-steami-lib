@@ -121,14 +121,17 @@ class JacdacBus {
     size_t ignored(const JacdacModule& module) const;
 
     /// Where the coded messages go: a line without its end. nullptr: nowhere.
-    void setLogger(void (*log)(const char* line)) { _log = log; }
+    void setLogger(void (*log)(const char* line)) {
+        _log = log;
+        _silent = log == nullptr;
+    }
     /// Sends "[STeaMi] <who>: <detail> (<code>)" to the logger.
     void say(const char* who, const char* detail, const char* code);
 
     /// Sends a plain line to the logger (the sentence of choose()).
     void log(const char* line) {
-        if (_log != nullptr) {
-            _log(line);
+        if (!_silent) {
+            (_log != nullptr ? _log : &jacdacSerialLog)(line);
         }
     }
 
@@ -199,7 +202,10 @@ class JacdacBus {
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
     Holder _holders[JACDAC_MAX_HOLDERS] = {};
-    void (*_log)(const char* line) = &jacdacSerialLog;
+    // Zero in every field at first: the object takes no flash (the default logger is chosen in
+    // log()).
+    void (*_log)(const char* line) = nullptr;
+    bool _silent = false;
 
     // The pending get.
     bool _wanted = false;

@@ -6,6 +6,7 @@
 #include <unity.h>
 
 #include <random>
+#include <string>
 #include <vector>
 
 #include "JacdacBus.h"
@@ -661,6 +662,47 @@ static void test_a_brain_is_not_a_device() {
     TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
 }
 
+static JacdacBus untouched;  // no test uses it
+
+// Every sketch that includes STeaMi.h holds the bus: a value other than zero in it would keep a
+// copy of the whole object, 2.7 KB, in the flash.
+static void test_a_new_bus_is_all_zeros() {
+    static const uint8_t zeros[sizeof(JacdacBus)] = {};
+    TEST_ASSERT_EQUAL_MEMORY(zeros, &untouched, sizeof(untouched));
+}
+
+static std::vector<std::string> logged;
+static std::vector<std::string> onSerial;
+
+void jacdacSerialLog(const char* line) {  // instead of the empty one of the native build
+    onSerial.push_back(line);
+}
+
+static void test_messages_go_to_serial_by_default() {
+    JacdacBus bus;
+    onSerial.clear();
+    bus.log("one");
+    bus.say("Light Sensor", "not found", "J01");
+    TEST_ASSERT_EQUAL_UINT(2, onSerial.size());
+    TEST_ASSERT_EQUAL_STRING("[STeaMi] Light Sensor: not found (J01)", onSerial[1].c_str());
+}
+
+static void test_the_logger_can_be_replaced_or_removed() {
+    JacdacBus bus;
+    logged.clear();
+    onSerial.clear();
+    bus.setLogger([](const char* line) { logged.push_back(line); });
+    bus.log("one");
+    bus.say("Light Sensor", "not found", "J01");
+    bus.setLogger(nullptr);
+    bus.log("nowhere");
+    bus.say("Light Sensor", "not found", "J01");
+    TEST_ASSERT_EQUAL_UINT(0, onSerial.size());
+    TEST_ASSERT_EQUAL_UINT(2, logged.size());
+    TEST_ASSERT_EQUAL_STRING("one", logged[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("[STeaMi] Light Sensor: not found (J01)", logged[1].c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_send_writes_the_packed_frame);
@@ -700,5 +742,8 @@ int main() {
     RUN_TEST(test_busy_sketch_announces_before_its_own_frame);
     RUN_TEST(test_no_client_announce_before_the_bus_is_used);
     RUN_TEST(test_a_brain_is_not_a_device);
+    RUN_TEST(test_a_new_bus_is_all_zeros);
+    RUN_TEST(test_messages_go_to_serial_by_default);
+    RUN_TEST(test_the_logger_can_be_replaced_or_removed);
     return UNITY_END();
 }

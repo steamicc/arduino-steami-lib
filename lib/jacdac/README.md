@@ -222,6 +222,11 @@ takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` for
 that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
 `JacdacUartPort::handleTick()` from its own.
 
+## Footprint
+
+The interrupts are always there, so a sketch that includes `STeaMi.h` without using a Jacdac module
+still holds the bus: about 2.9 KB of RAM and, with the CRC table, about 1 KB of flash.
+
 ## Service classes
 
 The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
