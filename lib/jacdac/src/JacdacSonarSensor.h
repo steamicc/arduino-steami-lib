@@ -2,14 +2,7 @@
 // Sonar Sensor of the Climate Action Kit (Forward Education).
 #pragma once
 
-#include "JacdacSensorModule.h"
-
-class JacdacDistanceService : public JacdacSensorService {
-   public:
-    JacdacDistanceService() : JacdacSensorService(0x141A6B8A) {}
-    /// Distance in centimetres, NAN without an answer.
-    float distance();
-};
+#include "JacdacUltrasonicSensor.h"  // JacdacDistanceService
 
 class JacdacSonarSensor : public JacdacSensorModule {
    public:

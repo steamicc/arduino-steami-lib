@@ -49,6 +49,7 @@ Design:
 | `JacdacSlider(number = 0)` | Slider | `position()`: percent, 0 to 100 |
 | `JacdacRgbRing(number = 0)` | RGB Ring | `fill(r, g, b)`, `clear()`, `setPixel(i, r, g, b)`, `show()`, `setBrightness(percent)`, `numPixels()` |
 | `JacdacEnvSensor(number = 0)` | Env Sensor (kit B) | `temperature()`: °C; `humidity()`: percent |
+| `JacdacUltrasonicSensor(number = 0)` | Ultrasonic Sensor (kit B) | `distance()`: centimetres |
 | `JacdacAccelerometer(number = 0)` | Accelerometer (kit B) | `read()`: a `JacdacForces` (`x`, `y`, `z`) in g; `x()`, `y()`, `z()`, `strength()`; `wasGesture(gesture)` |
 | `JacdacRelay(number = 0)` | Relay (kit B) | `on()`, `off()`, `isOn()` |
 | `JacdacHaptic(number = 0)` | Haptic Output (kit B) | `vibrate(ms, percent = 100)`: at most 10 s; `vibrate(0)` stops |
@@ -110,9 +111,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   if an overload happened since the last call. There is no way to switch the module off: when it
   feeds the chain alone it would cut itself too, until its charger is unplugged and plugged in
   again.
-- The Ultrasonic Sensor of the kit B has no class yet: it goes silent on the STeaMi, see
-  [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866). It has the service of
-  the Sonar Sensor, so `JacdacSonarSensor` accepts it too.
+- The Ultrasonic Sensor of the kit B does not stay on the bus of the STeaMi yet: it goes silent
+  after a moment, and `distance()` gives `NAN`. See
+  [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866).
 - The three classes of the Climate Action Kit follow the Jacdac specification and the
   [catalogue of modules](https://github.com/microsoft/jacdac/tree/main/devices/forward-education);
   they have not been tried on the real modules yet. The library wakes them as it does the Env
@@ -121,8 +122,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 - `JacdacMoistureSensor::moisture()` gives the scale of the sensor, not a share of water in the
   soil. `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres.
 - The library only compares the services of the modules: `JacdacSolarSensor` and
-  `JacdacLightSensor` accept the same modules. With a Solar Sensor and a KittenBot Light Sensor on
-  the bus, an object takes the first free one, in the order of the device identifiers.
+  `JacdacLightSensor` accept the same modules; likewise for `JacdacSonarSensor` and
+  `JacdacUltrasonicSensor`. With both modules on the bus, each object takes the first free one, in
+  the order of the device identifiers: check which with `deviceId()` and `Jacdac.printDevices()`.
 - Other modules of the Climate Action Kit have the services of an existing class, and should work
   with it (not tried): Dial with `JacdacRotaryButton`, Touch with `JacdacKeycapButton`, LED Lights
   with `JacdacRgbRing`. Do not plug the Breakout Board of the kit: it has its own battery, and
@@ -244,4 +246,5 @@ are internal, and these three methods are protected: subclass a service class, o
 | `MoistureSensor` | the moisture of the soil, every second |
 | `SolarSensor` | the light level, twice a second |
 | `SonarSensor` | the distance of the object in front, twice a second |
+| `UltrasonicSensor` | the same with the sensor of the kit B, which goes silent on the STeaMi for now |
 | `Devices` | the modules on the bus, by name |

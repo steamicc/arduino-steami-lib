@@ -21,3 +21,4 @@
 #include "JacdacSolarSensor.h"
 #include "JacdacSonarSensor.h"
 #include "JacdacUartPort.h"
+#include "JacdacUltrasonicSensor.h"
