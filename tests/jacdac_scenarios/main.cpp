@@ -103,8 +103,8 @@ void setup() {
 void loop() {
     while (Serial.available() > 0) {
         const char c = static_cast<char>(Serial.read());
-        if (c == '\r') {
-            continue;
+        if (c != '\n' && static_cast<unsigned char>(c) < 0x20) {
+            continue;  // '\r', and the control bytes a reset of the port may leave
         }
         if (c != '\n') {
             if (length < LINE_MAX - 1) {

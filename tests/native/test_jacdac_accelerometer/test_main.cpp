@@ -151,6 +151,124 @@ static void test_read_before_the_announce_of_a_restart() {
     }
 }
 
+// Sets of the intensity register: the wake-ups.
+static size_t wakeUps(const FakeJacdacDevice& d) {
+    size_t n = 0;
+    for (const auto& write : d.writes) {
+        n += std::get<1>(write) == 0x001 ? 1 : 0;
+    }
+    return n;
+}
+
+// A read wakes a restarted module before its announce: the announce does not wake it again.
+static void test_a_restarted_module_is_woken_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    delay(1200);
+    fake.restart();
+    fake.lastAnnounce = millis() - 240;
+    const size_t before = wakeUps(fake);
+    for (int i = 0; i < 12; i++) {
+        accelerometer.read();
+        delay(60);
+    }
+    TEST_ASSERT_EQUAL_UINT32(before + 1, wakeUps(fake));
+}
+
+// The announce is heard at the next read only: the sketch may take its time.
+static void test_a_slow_sketch_wakes_a_restarted_module_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    delay(1200);
+    fake.restart();
+    fake.lastAnnounce = millis();
+    const size_t before = wakeUps(fake);
+    for (int i = 0; i < 4; i++) {
+        accelerometer.read();
+        delay(2000);
+    }
+    TEST_ASSERT_EQUAL_UINT32(before + 1, wakeUps(fake));
+}
+
+// Restarted again before the announce of the first restart: it sleeps, wake it.
+static void test_a_second_restart_is_woken_too() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    delay(1200);
+    fake.restart();
+    fake.lastAnnounce = millis();
+    accelerometer.read();
+    fake.restart();
+    line.announceAll();
+    accelerometer.isConnected();
+    TEST_ASSERT_TRUE(fake.awake());
+}
+
+// The second configuration must not take a late copy of a gesture as a new one.
+static void test_a_gesture_before_the_announce_of_a_restart_counts_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    delay(1200);
+    fake.restart();
+    fake.lastAnnounce = millis();
+    accelerometer.read();  // woken, not announced yet
+    const Bytes shake = fake.event(1, 0x8B);
+    line.inject(shake);
+    TEST_ASSERT_TRUE(accelerometer.wasGesture(JacdacGesture::SHAKE));
+    delay(60);
+    line.announceAll();
+    line.inject(shake);  // its late copy
+    TEST_ASSERT_FALSE(accelerometer.wasGesture(JacdacGesture::SHAKE));
+}
+
+/// The replies to the status requests are lost.
+struct MuteStatusSensor : SleepingJacdacSensor {
+    bool lost = false;
+    using SleepingJacdacSensor::SleepingJacdacSensor;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        if (lost && data[14] == 0x03 && data[15] == 0x11) {
+            return {};
+        }
+        return SleepingJacdacSensor::handle(data);
+    }
+};
+
+static void test_zeros_without_a_status_are_no_measure() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    MuteStatusSensor fake("5ed8ff67429abae4", {0x1F140409});
+    fake.reg(0x101, Bytes(12, 0));
+    fake.stale = Bytes(12, 0);
+    fake.wakeMs = 70;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.isConnected();
+    fake.lost = true;
+    const JacdacForces g = accelerometer.read();
+    TEST_ASSERT_TRUE(isnan(g.x) && isnan(g.y) && isnan(g.z));
+}
+
 static void test_a_module_that_never_wakes_gives_nan() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -211,6 +329,11 @@ int main() {
     RUN_TEST(test_gesture_after_a_restart);
     RUN_TEST(test_read_before_the_announce_of_a_restart);
     RUN_TEST(test_a_module_that_never_wakes_gives_nan);
+    RUN_TEST(test_a_restarted_module_is_woken_once);
+    RUN_TEST(test_a_slow_sketch_wakes_a_restarted_module_once);
+    RUN_TEST(test_a_second_restart_is_woken_too);
+    RUN_TEST(test_a_gesture_before_the_announce_of_a_restart_counts_once);
+    RUN_TEST(test_zeros_without_a_status_are_no_measure);
     RUN_TEST(test_a_free_fall_does_not_wake_the_module_again);
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_accelerometer);

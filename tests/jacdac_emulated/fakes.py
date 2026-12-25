@@ -19,11 +19,14 @@ class FakeSerial:
         self.on_break = on_break
         self.on_hold = on_hold  # called when a break starts
         self.write_error = None  # an exception write() raises, as a wedged port would
+        self.read_error = None  # an exception a read raises, as an unplugged port would
         self.closed = False
         self._break = False
 
     @property
     def in_waiting(self):
+        if self.read_error is not None:
+            raise self.read_error
         return len(self.incoming)
 
     def read(self, n=1):

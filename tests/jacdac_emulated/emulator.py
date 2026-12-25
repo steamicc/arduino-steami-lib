@@ -54,10 +54,14 @@ class JacdacEmulator:
 
     def _pump(self):
         """Read what is available and sort the complete lines."""
-        n = self._serial.in_waiting
-        if n <= 0:
-            return False
-        self._buffer += self._serial.read(n)
+        try:
+            n = self._serial.in_waiting
+            if n <= 0:
+                return False
+            self._buffer += self._serial.read(n)
+        except OSError as err:  # serial.SerialException is one: the board was unplugged
+            self.stop()
+            raise EmulatorError(f"{self.port}: the serial port failed: {err}") from err
         while b"\n" in self._buffer:
             raw, self._buffer = self._buffer.split(b"\n", 1)
             line = raw.decode("utf-8", errors="replace").strip("\r\n")
@@ -112,7 +116,12 @@ class JacdacEmulator:
         self._buffer = b""
         self._lines.clear()
         self.capabilities = {}
-        self._serial = self._factory(self.port)
+        try:
+            self._serial = self._factory(self.port)
+        except OSError as err:
+            raise EmulatorError(
+                f"cannot open {self.port}: {err}; plug in the emulator board and {FLASH_HINT}"
+            ) from err
         try:
             self._write(PROBE)
             line = self._next_line("OK ", timeout)

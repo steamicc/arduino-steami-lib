@@ -255,3 +255,35 @@ def test_close_is_safe_twice(no_break_wait):
     board.close()
     board.close()
     assert fake.port.closed
+
+
+def test_ready_is_found_after_the_noise_of_the_reset(no_break_wait):
+    fake = FakeBoard(ready=b"\x00\xfe" + READY)
+    assert make_board(fake).reset() == ["a", "b"]
+
+
+def test_a_missing_port_raises_board_error():
+    def missing(name):
+        raise OSError(2, "No such file or directory")
+
+    board = ScenarioBoard("/dev/fake-board", serial_factory=missing, serial_number=SERIAL)
+    with pytest.raises(BoardError, match="/dev/fake-board"):
+        board.reset()
+
+
+def test_an_unplugged_port_raises_board_error_and_is_closed(no_break_wait):
+    fake = FakeBoard()
+    fake.port.read_error = OSError(5, "Input/output error")
+    with pytest.raises(BoardError, match="/dev/fake-board"):
+        make_board(fake).reset()
+    assert fake.port.closed
+
+
+def test_the_serial_number_is_only_read_to_flash(no_break_wait, monkeypatch):
+    def unknown(port):
+        raise BoardError(f"no USB serial number found for {port}")
+
+    monkeypatch.setattr(board_module, "usb_serial_number", unknown)
+    fake = FakeBoard()
+    board = ScenarioBoard("/dev/fake-board", serial_factory=lambda name: fake.port)
+    assert board.reset() == ["a", "b"]

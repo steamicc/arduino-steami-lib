@@ -71,4 +71,5 @@ class JacdacAccelerometer : public JacdacSensorModule {
     uint8_t _heardId[JACDAC_ID_SIZE] = {};
     uint8_t _heardIndex = 0;
     volatile uint16_t _seen = 0;  // one bit per gesture
+    bool _wokenAhead = false;     // by a read, before the announce of its restart
 };

@@ -145,6 +145,7 @@ void JacdacBus::announceFromIsr() {
 
 void JacdacBus::command(const JacdacDevice& d, uint8_t index, uint16_t command,
                         const uint8_t* payload, uint8_t len) {
+    const Guard guard(*this);
     uint8_t frame[FRAME_CAP];
     const size_t n =
         jacdacPackFrame(frame, sizeof(frame), d.id, JACDAC_CMD_FLAG, index, command, payload, len);
@@ -179,6 +180,7 @@ bool JacdacBus::wait(uint32_t timeoutMs, const volatile bool& done) {
 
 bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out,
                     uint8_t& len) {
+    const Guard guard(*this);
     // `d` may move or go while waiting: only its id and mute flag are used, read first.
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
@@ -213,6 +215,7 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
 
 bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
                     uint8_t len, uint16_t kind) {
+    const Guard guard(*this);
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
     const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;
@@ -263,6 +266,7 @@ bool JacdacBus::subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, Jacda
                 memcpy(s->id, id, JACDAC_ID_SIZE);
                 s->index = index;
                 s->counterKnown = false;
+                s->heard = false;
                 break;
             }
         }
@@ -365,10 +369,19 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
             return;
         }
         const uint8_t ahead = (counter - s->counter) & JACDAC_COUNTER_MASK;
+        // A late copy of the last event, even across the announce of a restart, which makes
+        // the counter unknown: dropped.
+        if (s->heard && counter == s->counter && (command & 0xFF) == s->code &&
+            millis() - s->heardAt < JACDAC_COPIES_MS) {
+            return;
+        }
         // A repeat, or a late repeat of an older event (counter behind): dropped.
         if (!s->counterKnown || (ahead > 0 && ahead < JACDAC_COUNTER_WINDOW)) {
             s->counterKnown = true;
             s->counter = counter;
+            s->heard = true;
+            s->code = command & 0xFF;
+            s->heardAt = millis();
             s->handler(s->ctx, command & 0xFF, payload, len);
         }
     } else if (_wanted && index == _wantedIndex && command == _wantedCommand &&

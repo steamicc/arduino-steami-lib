@@ -36,7 +36,7 @@ break of 1 s before each one, so every scenario starts from a fresh library.
 | `READY {"scenarios":[...]}` | at boot, with every scenario name |
 | `SYNC <x>` | the scenario is ready for the emulator actions `x` |
 | `RESULT <json>` then `DONE` | the scenario ended; the JSON has the shape of the MicroPython `result` |
-| `ERR unknown scenario <name>`, `ERR reset first`, `ERR unknown command` | refused command |
+| `ERR unknown scenario <name>`, `ERR reset first`, `ERR unknown command`, `ERR bad id <arg>` | refused command |
 
 The PC sends `run <name>` or `run <name> <id>` (the two `faults_mute_*` scenarios take the
 module id). Lines of the library (`[STeaMi] … (J01)`) come in between, as on any sketch.

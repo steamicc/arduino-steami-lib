@@ -21,7 +21,8 @@ class TextPrint : public Print {
 
 void scenarioDiscovery(const char*, Json& out) {
     startBus();
-    delay(1000);  // two more announces each: one lost announce does not fail the test
+    delay(1000);    // two more announces each: one lost announce does not fail the test
+    Jacdac.poll();  // the background only reads the line on a DMA ring interrupt
     out.beginObject().key("classes").beginObject();
     {
         JacdacBus::Guard guard(Jacdac);

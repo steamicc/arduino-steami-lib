@@ -28,10 +28,19 @@ JacdacAccelerometer::~JacdacAccelerometer() {
 }
 
 bool JacdacAccelerometer::configure() {
-    stopListening();
+    // Kept for the same service: the bus knows the last event heard on it.
+    if (_listening && (memcmp(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE) != 0 ||
+                       _heardIndex != _accelerometer.index())) {
+        stopListening();
+    }
     memcpy(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _accelerometer.index();
     _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacAccelerometer::onEvent, this);
+    const bool ahead = _wokenAhead;
+    _wokenAhead = false;
+    if (ahead && _accelerometer.status() == 0) {
+        return true;  // the announce of the restart, and it already measures
+    }
     return JacdacSensorModule::configure();
 }
 
@@ -61,13 +70,18 @@ JacdacForces JacdacAccelerometer::read() {
     }
     auto zeros = [](const JacdacForces& g) { return g.x == 0 && g.y == 0 && g.z == 0; };
     JacdacForces g = _accelerometer.forces();
-    if (!zeros(g) || _accelerometer.ready()) {
+    if (!zeros(g)) {
+        return g;
+    }
+    const int status = _accelerometer.status();
+    if (status == 0) {
         return g;  // three zeros from an awake module: a free fall
     }
-    if (isConfigured()) {  // it restarted, its announce is to come
+    if (status > 0 && isConfigured()) {  // it restarted, its announce is to come
         reconfigure();
         if (bind()) {
             g = _accelerometer.forces();
+            _wokenAhead = isConfigured();
         }
     }
     return zeros(g) ? none : g;

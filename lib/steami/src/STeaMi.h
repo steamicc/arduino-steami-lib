@@ -18,6 +18,7 @@
 #include "JacdacRelay.h"
 #include "JacdacRgbRing.h"
 #include "JacdacRgbStrip.h"
+#include "JacdacRing.h"
 #include "JacdacSensorModule.h"
 #include "JacdacServo.h"
 #include "JacdacSlider.h"

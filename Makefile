@@ -346,9 +346,9 @@ test-jacdac-host: .venv/bin/pytest ## Run the host tests of the emulated Jacdac 
 # scenario firmware; EMULATOR_PORT: the board running make jacdac-emulator.
 .PHONY: test-jacdac-emulated
 test-jacdac-emulated: .venv/bin/pytest jacdac-scenarios ## Run the emulated Jacdac scenarios (PORT= tested board, EMULATOR_PORT= emulator board)
-	@test "$(origin PORT)" != file || { echo "PORT=<tested board> is required"; exit 1; }
+	test "$(origin PORT)" != file || { echo "PORT=<tested board> is required"; exit 1; }
 	test -n "$(EMULATOR_PORT)" || { echo "EMULATOR_PORT=<emulator board> is required"; exit 1; }
-	.venv/bin/pytest tests/jacdac_emulated/test_jacdac_emulated_hardware.py --port "$(PORT)" \
+	.venv/bin/pytest --rootdir=. tests/jacdac_emulated/test_jacdac_emulated_hardware.py --port "$(PORT)" \
 	  --emulator-port "$(EMULATOR_PORT)" -v -s
 
 .PHONY: list-tests

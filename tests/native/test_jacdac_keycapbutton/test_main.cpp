@@ -177,6 +177,7 @@ static void test_restart_keeps_listening() {
     button.isConnected();
     line.emit(fake, 1, DOWN);
     TEST_ASSERT_EQUAL_INT(1, button.getPresses());
+    delay(500);         // a restart takes longer than the copies of the last event
     fake.restarts = 1;  // the module restarted: its event counter starts again
     fake.counter = 0;
     line.announceAll();
@@ -194,6 +195,28 @@ static void test_rotary_button_is_not_a_keycap() {
     TEST_ASSERT_NOT_EQUAL(std::string::npos, jacdacLogged().find("(J01)"));
 }
 
+// Heard before the announce of its restart: the late copy comes after the new configuration.
+static void test_late_copy_after_a_restart_counts_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = keycap();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacKeycapButton button;
+    button.isConnected();
+    delay(500);
+    fake.restarts = 1;
+    fake.counter = 0;
+    const Bytes event = fake.event(1, DOWN);
+    line.inject(event);
+    TEST_ASSERT_TRUE(button.wasPressed());
+    delay(60);
+    line.announceAll();
+    button.isConnected();  // configured again
+    line.inject(event);
+    TEST_ASSERT_FALSE(button.wasPressed());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_is_pressed_reads_the_pressure);
@@ -207,5 +230,6 @@ int main() {
     RUN_TEST(test_presses_follow_the_bound_button);
     RUN_TEST(test_restart_keeps_listening);
     RUN_TEST(test_rotary_button_is_not_a_keycap);
+    RUN_TEST(test_late_copy_after_a_restart_counts_once);
     return UNITY_END();
 }

@@ -19,6 +19,8 @@ class JacdacSensorService : public JacdacService {
     bool wakeUp();
     /// True once it measures, and for a sensor that does not tell its status.
     bool ready();
+    /// The status told: 0 when it measures, -1 without an answer.
+    int status();
 
    protected:
     /// get() of the reading. False too while the sensor tells that it is not ready: what it
