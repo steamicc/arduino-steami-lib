@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.82.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.82.0...v0.82.1) (2026-12-25)
+
+### Bug Fixes
+
+* **daplink_flash:** Check the config zone before reading a sector. ([#610](https://github.com/steamicc/arduino-steami-lib/issues/610)) ([646edb5](https://github.com/steamicc/arduino-steami-lib/commit/646edb536b68a2a8304e711c965613a685b5bb66))
+
 # [0.82.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.81.1...v0.82.0) (2026-12-25)
 
 ### Features
