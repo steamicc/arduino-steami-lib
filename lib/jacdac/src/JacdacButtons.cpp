@@ -35,8 +35,11 @@ JacdacPresses::~JacdacPresses() {
 }
 
 bool JacdacPresses::configure() {
-    // A new device, or the same one restarted: its event counter starts again.
-    stopListening();
+    // Kept for the same service: the bus knows the last event heard on it.
+    if (_listening && (memcmp(_heardId, _button.deviceId(), JACDAC_ID_SIZE) != 0 ||
+                       _heardIndex != _button.index())) {
+        stopListening();
+    }
     memcpy(_heardId, _button.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _button.index();
     _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacPresses::onEvent, this);

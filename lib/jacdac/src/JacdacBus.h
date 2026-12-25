@@ -160,6 +160,9 @@ class JacdacBus {
         bool used;
         bool counterKnown;
         uint8_t counter;
+        bool heard;  // the three fields below describe the last event taken
+        uint8_t code;
+        uint32_t heardAt;
     };
 
     void write(const uint8_t* frame, size_t n);

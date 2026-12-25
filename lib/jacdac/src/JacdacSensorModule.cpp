@@ -13,10 +13,14 @@ bool JacdacSensorService::wakeUp() {
     return set(REG_INTENSITY, &on, 1);
 }
 
+int JacdacSensorService::status() {
+    uint8_t told[4];
+    uint8_t len = sizeof(told);
+    return get(REG_STATUS, told, len) && len > 0 ? told[0] : -1;
+}
+
 bool JacdacSensorService::ready() {
-    uint8_t status[4];
-    uint8_t len = sizeof(status);
-    _ready = !get(REG_STATUS, status, len) || len == 0 || status[0] == 0;
+    _ready = status() <= 0;
     return _ready;
 }
 

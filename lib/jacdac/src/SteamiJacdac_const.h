@@ -57,3 +57,4 @@ constexpr uint32_t JACDAC_DMA_IRQ_PRIORITY = 15;  // the lowest
 // Event counter rule: kept if unknown, or 0 < (counter - last) & 0x7F < 64.
 constexpr uint8_t JACDAC_COUNTER_MASK = 0x7F;
 constexpr uint8_t JACDAC_COUNTER_WINDOW = 64;
+constexpr uint32_t JACDAC_COPIES_MS = 200;  // the copies of an event span 120 ms

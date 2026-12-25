@@ -86,6 +86,28 @@ static void test_missing_magnet() {
                              jacdacLogged().c_str());
 }
 
+// Heard before the announce of its restart: the late copy comes after the new configuration.
+static void test_late_copy_after_a_restart_counts_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacMagnetSensor sensor;
+    sensor.isConnected();
+    delay(500);
+    fake.restarts = 1;
+    fake.counter = 0;
+    const Bytes event = fake.event(1, ACTIVE);
+    line.inject(event);
+    TEST_ASSERT_TRUE(sensor.wasDetected());
+    delay(60);
+    line.announceAll();
+    sensor.isConnected();  // configured again
+    line.inject(event);
+    TEST_ASSERT_FALSE(sensor.wasDetected());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_strength_percent);
@@ -93,5 +115,6 @@ int main() {
     RUN_TEST(test_detected_before_any_event);
     RUN_TEST(test_detected_from_the_module_threshold);
     RUN_TEST(test_missing_magnet);
+    RUN_TEST(test_late_copy_after_a_restart_counts_once);
     return UNITY_END();
 }

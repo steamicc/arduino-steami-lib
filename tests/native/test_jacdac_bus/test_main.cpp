@@ -479,6 +479,47 @@ static void test_restart_forgets_the_event_counters() {
     TEST_ASSERT_EQUAL_UINT(4, seen.codes.size());
 }
 
+// The copies of an event span 120 ms: the announce of a restart may come between them.
+static void test_late_copy_after_a_restart_announce_is_dropped() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    fake.restarts = 5;
+    plugged(bus, line, fake);
+    Seen seen;
+    bus.subscribe(fake.id.data(), 1, record, &seen);
+    fake.restarts = 1;
+    const Bytes event = fake.event(1, 0x01);  // woken before its announce
+    line.inject(event);
+    bus.poll();
+    delay(100);
+    line.announceAll();
+    line.inject(event);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+}
+
+static void test_same_counter_and_code_long_after_a_restart_counts() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    fake.restarts = 5;
+    plugged(bus, line, fake);
+    Seen seen;
+    bus.subscribe(fake.id.data(), 1, record, &seen);
+    line.inject(fake.event(1, 0x01));
+    bus.poll();
+    delay(250);
+    fake.restarts = 1;
+    fake.counter = 0;
+    line.announceAll();
+    line.inject(fake.event(1, 0x01));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+}
+
 static void test_poll_from_isr_waits_while_busy() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -624,6 +665,8 @@ int main() {
     RUN_TEST(test_event_counter_wraps);
     RUN_TEST(test_restart_forgets_the_event_counters);
     RUN_TEST(test_poll_from_isr_waits_while_busy);
+    RUN_TEST(test_late_copy_after_a_restart_announce_is_dropped);
+    RUN_TEST(test_same_counter_and_code_long_after_a_restart_counts);
     RUN_TEST(test_start_announces_the_board_as_a_client);
     RUN_TEST(test_client_announce_goes_on_while_the_sketch_waits);
     RUN_TEST(test_client_announce_waits_for_a_public_method_and_a_frame);
