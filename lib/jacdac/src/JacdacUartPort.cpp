@@ -12,6 +12,7 @@
 #ifdef STEAMI_JACDAC_HARDWARE
 
 #include "JacdacBus.h"
+#include "JacdacRing.h"
 #include "SteamiJacdac_const.h"
 
 namespace {
@@ -105,15 +106,8 @@ void JacdacUartPort::begin() {
 
 size_t JacdacUartPort::read(uint8_t* out, size_t cap) {
     clearErrors();
-    const uint16_t head =
-        static_cast<uint16_t>(JACDAC_DMA_RING - __HAL_DMA_GET_COUNTER(&dmaHandle)) %
-        JACDAC_DMA_RING;
-    size_t n = 0;
-    while (_tail != head && n < cap) {
-        out[n++] = ring[_tail];
-        _tail = static_cast<uint16_t>((_tail + 1) % JACDAC_DMA_RING);
-    }
-    return n;
+    return jacdacRingRead(ring, JACDAC_DMA_RING, __HAL_DMA_GET_COUNTER(&dmaHandle), _tail, out,
+                          cap);
 }
 
 bool JacdacUartPort::receiving() {
