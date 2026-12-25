@@ -73,6 +73,7 @@ constexpr uint8_t IMP34DT05_SAI_FRAME_BITS = 16;
 // lowest priority: the short interrupts of the core (tone() and the
 // HardwareTimer at 14, Serial, Wire, EXTI) preempt it instead of being
 // delayed by it. The double buffer leaves it a full millisecond.
+// Heard on a V1c: at 14, a held note of tone() turns noisy.
 constexpr uint8_t IMP34DT05_DMA_IRQ_PRIORITY = 15;
 
 // Slot selection: automatic detection, or a fixed slot.

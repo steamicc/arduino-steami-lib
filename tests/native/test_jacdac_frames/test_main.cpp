@@ -21,6 +21,31 @@ static void test_crc_of_bench_announces() {
     }
 }
 
+// The definition of the CRC (CRC-16/CCITT, first value 0xFFFF), one bit at a time.
+static uint16_t crcBitByBit(const uint8_t* buf, size_t n) {
+    uint16_t crc = 0xFFFF;
+    for (size_t i = 0; i < n; i++) {
+        crc ^= static_cast<uint16_t>(buf[i] << 8);
+        for (int bit = 0; bit < 8; bit++) {
+            crc = static_cast<uint16_t>((crc & 0x8000) ? (crc << 1) ^ 0x1021 : crc << 1);
+        }
+    }
+    return crc;
+}
+
+static void test_crc_of_the_reference_text() {
+    const uint8_t text[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    TEST_ASSERT_EQUAL_HEX16(0x29B1, jacdacCrc16(text, 0, sizeof(text)));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFF, jacdacCrc16(text, 3, 3));  // no byte
+}
+
+static void test_crc_of_every_byte_value() {
+    for (int first = 0; first < 256; first++) {
+        const uint8_t pair[] = {static_cast<uint8_t>(first), static_cast<uint8_t>(255 - first)};
+        TEST_ASSERT_EQUAL_HEX16(crcBitByBit(pair, 2), jacdacCrc16(pair, 0, 2));
+    }
+}
+
 static void test_frame_end_finds_frames_in_noise() {
     std::vector<uint8_t> buf = {0x00, 0xFF};
     std::vector<uint8_t> ring = jacdacHex(JACDAC_BENCH_RING);
@@ -100,6 +125,8 @@ static void test_pack_frame_refuses_a_small_buffer() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_crc_of_bench_announces);
+    RUN_TEST(test_crc_of_the_reference_text);
+    RUN_TEST(test_crc_of_every_byte_value);
     RUN_TEST(test_frame_end_finds_frames_in_noise);
     RUN_TEST(test_frame_end_rejects_a_flipped_byte);
     RUN_TEST(test_next_packet_decodes_announce);

@@ -6,14 +6,31 @@
 
 #include "SteamiJacdac_const.h"
 
+namespace {
+
+// CRC-16/CCITT of each byte value, computed by the compiler: 512 bytes of flash. The bus looks
+// for a frame at every place of undecodable bytes, in an interrupt: the CRC must be quick.
+struct CrcTable {
+    uint16_t of[256]{};
+
+    constexpr CrcTable() {
+        for (uint32_t value = 0; value < 256; value++) {
+            uint32_t crc = value << 8;
+            for (int bit = 0; bit < 8; bit++) {
+                crc = (crc & 0x8000) ? (crc << 1) ^ 0x1021 : crc << 1;
+            }
+            of[value] = static_cast<uint16_t>(crc);
+        }
+    }
+};
+constexpr CrcTable CRC_TABLE;
+
+}  // namespace
+
 uint16_t jacdacCrc16(const uint8_t* buf, size_t start, size_t end) {
     uint16_t crc = 0xFFFF;
     for (size_t i = start; i < end; i++) {
-        crc ^= static_cast<uint16_t>(buf[i] << 8);
-        for (int bit = 0; bit < 8; bit++) {
-            crc = (crc & 0x8000) ? static_cast<uint16_t>((crc << 1) ^ 0x1021)
-                                 : static_cast<uint16_t>(crc << 1);
-        }
+        crc = static_cast<uint16_t>((crc << 8) ^ CRC_TABLE.of[(crc >> 8) ^ buf[i]]);
     }
     return crc;
 }

@@ -13,7 +13,7 @@
 JacdacBus Jacdac;
 
 #ifdef UNIT_TEST
-void jacdacSerialLog(const char*) {}
+__attribute__((weak)) void jacdacSerialLog(const char*) {}  // a test may define its own
 #else
 void jacdacSerialLog(const char* line) {
     if (Serial) {
@@ -552,12 +552,12 @@ size_t JacdacBus::ignored(const JacdacModule& module) const {
 }
 
 void JacdacBus::say(const char* who, const char* detail, const char* code) {
-    if (_log == nullptr) {
+    if (_silent) {
         return;
     }
     char line[128];
     snprintf(line, sizeof(line), "[STeaMi] %s: %s (%s)", who, detail, code);
-    _log(line);
+    this->log(line);
 }
 
 bool JacdacBus::counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value) {
