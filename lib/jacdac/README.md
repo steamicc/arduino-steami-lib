@@ -68,6 +68,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   or release since the last call, and `getPresses()` gives the presses since its last call (at
   most 255). A press made during a `delay()` counts; call `isConnected()` in `setup()` in a
   sketch that waits before it reads the button.
+- Declare the module objects globally (or `static`). An object created inside `loop()` misses
+  presses, since it listens from its first call, and prints its `J01` or `J02` line at each turn.
 - Colours are three numbers, red, green and blue, 0 to 255; values out of range are clamped.
 - `fill()` and `clear()` light the ring at once; `setPixel()` changes a buffer that `show()`
   sends.
@@ -216,7 +218,8 @@ The module classes are built from one class per Jacdac service (`JacdacLightLeve
 `JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`, `JacdacSoilMoistureService`,
 `JacdacDistanceService` and those of the kit B), bound to a device and a service index, with
 `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
-are internal, but reach a module the library does not know yet.
+are internal, and these three methods are protected: subclass a service class, or
+`JacdacService`, and a module class, to reach a module the library does not know yet.
 
 ## Examples
 
