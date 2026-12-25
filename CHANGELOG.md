@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.82.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.82.1...v0.82.2) (2026-12-25)
+
+### Bug Fixes
+
+* **jacdac:** Wake a restarted accelerometer once and tidy the bus. ([#612](https://github.com/steamicc/arduino-steami-lib/issues/612)) ([7e2bcee](https://github.com/steamicc/arduino-steami-lib/commit/7e2bceeddae4ad7278ebbe99662b0d9c96ffe861))
+
 ## [0.82.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.82.0...v0.82.1) (2026-12-25)
 
 ### Bug Fixes
