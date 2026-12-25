@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.81.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.81.0...v0.81.1) (2026-12-25)
+
+### Bug Fixes
+
+* **jacdac:** Recover from module restarts and lost strip frames. ([#604](https://github.com/steamicc/arduino-steami-lib/issues/604)) ([0afe9f8](https://github.com/steamicc/arduino-steami-lib/commit/0afe9f8d16c3f24373305f2b0bf7c6d8be029785))
+
 # [0.81.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.80.2...v0.81.0) (2026-12-24)
 
 ### Features
