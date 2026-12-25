@@ -1,10 +1,10 @@
 # Jacdac module emulator (Arduino)
 
 A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A, and
-three sensors of the Climate Action Kit (Forward Education), on its Jacdac connector, driven by text commands on the serial port (115200 baud). The STeaMi under
-test runs the `lib/jacdac` library against it, with no real module plugged. It is the Arduino twin
-of the MicroPython emulator of micropython-steami-lib, and answers the same commands (`hello`
-answers `impl: arduino`).
+three sensors of the Climate Action Kit (Forward Education), on its Jacdac connector, driven by
+text commands on the serial port (115200 baud). The STeaMi under test runs the `lib/jacdac` library
+against it, with no real module plugged. It is the Arduino twin of the MicroPython emulator of
+micropython-steami-lib, and answers the same commands (`hello` answers `impl: arduino`).
 
 The kinds of the Climate Action Kit are `moisture`, `solar` and `sonar`: `level <id> <percent>`
 sets the first two, `distance <id> <cm>` (0 to 1000) the third.
@@ -95,7 +95,10 @@ real modules stays required before each release.
 
 No module of the Climate Action Kit was read. Its three kinds take their service and product id from
 the catalogue of microsoft/jacdac, and only answer the registers the specification requires. That
-they never sleep, tell no status nor variant, and start at 0 is an assumption.
+they never sleep, tell no status nor variant, and start at 0 is an assumption. The MicroPython
+emulator takes the opposite one on purpose, so that the library meets both: its modules are asleep
+after a power-up, answer zeros until 100 ms after they are woken, and then give 50 % or 50 cm. A
+test sets the readings before it compares them.
 
 The copies of an event were read on the Rotary Button and are the same for every module here. Not
 measured on the kit: the variant of the Light Sensor (no answer here), and what a module does with

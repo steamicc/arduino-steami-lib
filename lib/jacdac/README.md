@@ -112,16 +112,18 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   the Sonar Sensor, so `JacdacSonarSensor` accepts it too.
 - The three classes of the Climate Action Kit follow the Jacdac specification and the
   [catalogue of modules](https://github.com/microsoft/jacdac/tree/main/devices/forward-education);
-  they have not been tried on the real modules yet. The first call takes about 0.3 s.
+  they have not been tried on the real modules yet. The library wakes them as it does the Env
+  Sensor: the first call takes at least 0.2 s. A sensor that tells that it is not ready after
+  0.5 s gives `NAN`, and is asked again at the next call.
 - `JacdacMoistureSensor::moisture()` gives the scale of the sensor, not a share of water in the
   soil. `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres.
 - The library only compares the services of the modules: `JacdacSolarSensor` and
   `JacdacLightSensor` accept the same modules. With a Solar Sensor and a KittenBot Light Sensor on
   the bus, an object takes the first free one, in the order of the device identifiers.
-- Two other modules of the Climate Action Kit have the services of an existing class, and should
-  work with it (not tried): Dial with `JacdacRotaryButton`, Touch with `JacdacKeycapButton`. Do
-  not plug the Breakout Board of the kit: it has its own battery, and nothing says yet that its
-  supply can be joined to that of the STeaMi.
+- Other modules of the Climate Action Kit have the services of an existing class, and should work
+  with it (not tried): Dial with `JacdacRotaryButton`, Touch with `JacdacKeycapButton`, LED Lights
+  with `JacdacRgbRing`. Do not plug the Breakout Board of the kit: it has its own battery, and
+  nothing says yet that its supply can be joined to that of the STeaMi.
 - Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
   It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
   the Slider) on a module no other object holds, even when only one is plugged in:

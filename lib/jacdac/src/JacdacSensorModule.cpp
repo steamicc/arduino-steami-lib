@@ -16,7 +16,12 @@ bool JacdacSensorService::wakeUp() {
 bool JacdacSensorService::ready() {
     uint8_t status[4];
     uint8_t len = sizeof(status);
-    return !get(REG_STATUS, status, len) || len == 0 || status[0] == 0;
+    _ready = !get(REG_STATUS, status, len) || len == 0 || status[0] == 0;
+    return _ready;
+}
+
+bool JacdacSensorService::reading(uint8_t* out, uint8_t& len) {
+    return _ready && get(JACDAC_REG_READING, out, len);
 }
 
 bool JacdacSensorModule::configure() {
@@ -29,6 +34,9 @@ bool JacdacSensorModule::configure() {
     for (uint8_t i = 0; i < _sensorCount; i++) {
         while (!sensor(i).ready()) {
             if (millis() - start > JACDAC_WAKE_MS) {
+                for (uint8_t j = i + 1; j < _sensorCount; j++) {
+                    sensor(j)._ready = false;  // not asked
+                }
                 return false;  // tried again at the next call
             }
             delay(STEP_MS);

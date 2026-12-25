@@ -19,11 +19,21 @@ class JacdacSensorService : public JacdacService {
     bool wakeUp();
     /// True once it measures, and for a sensor that does not tell its status.
     bool ready();
+
+   protected:
+    /// get() of the reading. False too while the sensor tells that it is not ready: what it
+    /// answers then (a 0 with the reference firmware) is not a measure.
+    bool reading(uint8_t* out, uint8_t& len);
+
+   private:
+    friend class JacdacSensorModule;
+    bool _ready = true;  // as told at the last wake-up
 };
 
 class JacdacSensorModule : public JacdacModule {
    protected:
-    /// As JacdacModule, for a class whose services are all JacdacSensorService.
+    /// As JacdacModule, for a class whose services are all JacdacSensorService. A sensor not
+    /// ready after JACDAC_WAKE_MS is connected, but gives no reading yet.
     JacdacSensorModule(const char* name, const char* className, JacdacService* const* services,
                        uint8_t count, int number)
         : JacdacModule(name, className, services, count, nullptr, 0, number),

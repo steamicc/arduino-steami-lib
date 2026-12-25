@@ -96,6 +96,20 @@ static void test_the_zero_sent_before_the_first_measure_is_not_given() {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, JacdacSolarSensor().lightLevel());
 }
 
+// It tells that it is not ready: nothing is given in place of the measure, however long it takes.
+static void test_a_slow_sensor_gives_nan_until_it_is_ready() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    ReferenceJacdacSensor fake = sensor<ReferenceJacdacSensor>({0x00, 0x80});
+    fake.stale = {0, 0};
+    fake.wakeMs = 900;
+    line.plug(fake);
+    JacdacSolarSensor s;
+    TEST_ASSERT_TRUE(isnan(s.lightLevel()));  // gives up after 500 ms
+    TEST_ASSERT_TRUE(s.isConnected());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, s.lightLevel());
+}
+
 // jacdac-padauk: always measuring, neither intensity nor status_code, only the acknowledgement.
 static void test_a_sensor_without_status_is_read_without_a_long_wait() {
     FakeJacdacLine line;
@@ -137,6 +151,7 @@ int main() {
     RUN_TEST(test_unplugged_sensor_gives_nan_until_it_is_back);
     RUN_TEST(test_short_answer_gives_nan);
     RUN_TEST(test_the_zero_sent_before_the_first_measure_is_not_given);
+    RUN_TEST(test_a_slow_sensor_gives_nan_until_it_is_ready);
     RUN_TEST(test_a_sensor_without_status_is_read_without_a_long_wait);
     RUN_TEST(test_two_light_level_modules_are_taken_in_the_order_of_their_ids);
     return UNITY_END();
