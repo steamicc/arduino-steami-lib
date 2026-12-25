@@ -609,7 +609,9 @@ I2C `0x3B`) on every release; `printInfo()` does not list that chip.
 sketch. They do not touch the config zone (board name, calibrations). The USB
 drive lists the file as it was when the DAPLink chip started: unplug and replug
 the board (and the battery) to see what the sketch wrote. Appending is slow,
-about 6 ms per byte. A flash failure in the middle of a line is not reported by
+about 6 to 7 ms per byte. For a file of more than about 4 KB, the board needs
+DAPLink 2026-12-25.6 or later: see
+[Long files](../daplink_flash/README.md#long-files). A flash failure in the middle of a line is not reported by
 the DAPLink firmware: only a full file or a missing bridge make `writeLine()`
 return `false`.
 

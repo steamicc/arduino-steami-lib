@@ -110,9 +110,9 @@ make capture-daplink_flash/flash_info DURATION=30
 | `size_t writeLine(const char* text)` | Append `text` and `\n`. Returns the bytes appended, newline included. |
 | `bool clearFlash(uint32_t timeoutMs = DAPLINK_FLASH_CLEAR_TIMEOUT_MS)` | Erase the file (the name stays) and check that it is empty. The DAPLink chip erases 64 KB at a time and does nothing else meanwhile: about 0.4 s for a small file, about 20 s for a full flash (typical W25Q64 timings). |
 
-Appending is slow: about 6 ms per byte (30 bytes every 180 ms), and
-slower as the file grows because the firmware looks for the end of the
-file before each command.
+Appending is slow: about 6 to 7 ms per byte (30 bytes every 180 to 210 ms),
+whatever the size of the file with DAPLink 2026-12-25.6 or later. Older
+releases get slower as the file grows, see [Long files](#long-files).
 
 ### Reading
 
@@ -140,6 +140,22 @@ Reading takes about 0.2 s per 256-byte sector.
 * The bridge sends 256-byte blocks. STM32duino 2.x reads at most 255
   bytes at once, so `readSector()` and `read()` need STM32duino 3.x (the
   Arduino IDE default, and the PlatformIO env of this repository).
+
+## Long files
+
+Update the DAPLink firmware to release
+[2026-12-25.6](https://github.com/steamicc/DAPLink/releases/tag/2026-12-25.6)
+or later before a sketch writes or erases a file of more than about 4 KB.
+
+Older releases read the whole file before each append to find its end, and
+do not answer during that time. The `Wire` library of the STM32 core gives
+up a transaction after 100 ms: the internal I2C bus can then stay blocked,
+sensors included, until the power of the board is cut (USB and battery).
+This was seen with MicroPython and a shorter timeout than the firmware
+needs; it is expected with Arduino from the code, not tested.
+
+With 2026-12-25.6, a sketch appended 24000 bytes on a V1c at a constant
+speed, read them back without a difference and erased them in 0.64 s.
 
 ## If the bridge stops answering
 
