@@ -78,22 +78,25 @@ static void test_a_sensor_that_never_wakes_does_not_block() {
     FakeJacdacLine line;
     jacdacFresh(line);
     SleepingJacdacSensor fake = sensor();
+    fake.stale = {0, 0, 0, 0};
     fake.wakeMs = 60000;
     line.plug(fake);
     JacdacEnvSensor env;
     const uint32_t before = millis();
     TEST_ASSERT_TRUE(isnan(env.temperature()));
     TEST_ASSERT_LESS_THAN_UINT32(1000, millis() - before);
+    TEST_ASSERT_TRUE(isnan(env.humidity()));  // the second service, whose status was not asked
 }
 
 static void test_a_slow_sensor_is_waited_for_again() {
     FakeJacdacLine line;
     jacdacFresh(line);
     SleepingJacdacSensor fake = sensor();
+    fake.stale = {0, 0, 0, 0};
     fake.wakeMs = 900;
     line.plug(fake);
     JacdacEnvSensor env;
-    env.temperature();  // gives up after 500 ms
+    TEST_ASSERT_TRUE(isnan(env.temperature()));  // gives up after 500 ms, and gives no zero
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 20.5f, env.temperature());
 }
 

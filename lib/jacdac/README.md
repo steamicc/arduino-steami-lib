@@ -1,8 +1,9 @@
 # Jacdac
 
-Arduino/C++ client for the Jacdac modules of the KittenBot kits A and B, plugged into the
-Jacdac connector of the STeaMi board. One class per module, named after it; the library finds the module
-on the bus by itself. Same API as the MicroPython
+Arduino/C++ client for the Jacdac modules of the KittenBot kits A and B, and for three sensors of
+the Climate Action Kit (Forward Education), plugged into the Jacdac connector of the STeaMi board.
+One class per module, named after it; the library finds the module on the bus by itself.
+Same API as the MicroPython
 [`jacdac`](https://github.com/steamicc/micropython-steami-lib/tree/main/lib/jacdac) package of
 micropython-steami-lib, in camelCase.
 
@@ -54,6 +55,9 @@ Design:
 | `JacdacServo(number = 0, output = 1)` | Servo (kit B) | `setAngle(degrees)` |
 | `JacdacRgbStrip(number = 0, length = 0)` | RGB Strip (kit B) | the `JacdacRgbRing` methods |
 | `JacdacPowerModule()` | Power (kit B) | `status()`, `wasOverloaded()` |
+| `JacdacMoistureSensor(number = 0)` | Moisture Sensor (Climate Action Kit) | `moisture()`: percent, from dry (0) to wet (100) |
+| `JacdacSolarSensor(number = 0)` | Solar Sensor (Climate Action Kit) | `lightLevel()`: percent, 0 to 100 |
+| `JacdacSonarSensor(number = 0)` | Sonar Sensor (Climate Action Kit) | `distance()`: centimetres |
 
 Every module class also has `isConnected()`, `identify()` (the module blinks its status LED, if
 it has one) and `deviceId()` (a `String`, empty without the module).
@@ -104,7 +108,22 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   feeds the chain alone it would cut itself too, until its charger is unplugged and plugged in
   again.
 - The Ultrasonic Sensor of the kit B has no class yet: it goes silent on the STeaMi, see
-  [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866).
+  [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866). It has the service of
+  the Sonar Sensor, so `JacdacSonarSensor` accepts it too.
+- The three classes of the Climate Action Kit follow the Jacdac specification and the
+  [catalogue of modules](https://github.com/microsoft/jacdac/tree/main/devices/forward-education);
+  they have not been tried on the real modules yet. The library wakes them as it does the Env
+  Sensor: the first call takes at least 0.2 s. A sensor that tells that it is not ready after
+  0.5 s gives `NAN`, and is asked again at the next call.
+- `JacdacMoistureSensor::moisture()` gives the scale of the sensor, not a share of water in the
+  soil. `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres.
+- The library only compares the services of the modules: `JacdacSolarSensor` and
+  `JacdacLightSensor` accept the same modules. With a Solar Sensor and a KittenBot Light Sensor on
+  the bus, an object takes the first free one, in the order of the device identifiers.
+- Other modules of the Climate Action Kit have the services of an existing class, and should work
+  with it (not tried): Dial with `JacdacRotaryButton`, Touch with `JacdacKeycapButton`, LED Lights
+  with `JacdacRgbRing`. Do not plug the Breakout Board of the kit: it has its own battery, and
+  nothing says yet that its supply can be joined to that of the STeaMi.
 - Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
   It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
   the Slider) on a module no other object holds, even when only one is plugged in:
@@ -194,9 +213,10 @@ that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBA
 
 The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
 `JacdacLedService`, `JacdacButtonService`, `JacdacRotaryEncoderService`,
-`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService` and those of the kit B), bound to a
-device and a service index, with `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd,
-payload, len)`. They are internal, but reach a module the library does not know yet.
+`JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`, `JacdacSoilMoistureService`,
+`JacdacDistanceService` and those of the kit B), bound to a device and a service index, with
+`get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
+are internal, but reach a module the library does not know yet.
 
 ## Examples
 
@@ -217,4 +237,7 @@ payload, len)`. They are internal, but reach a module the library does not know 
 | `Servo` | the servo of output 1 turns back and forth |
 | `RgbStrip` | a blue dot runs along the strip |
 | `PowerModule` | the status of the Power module, and the overloads |
+| `MoistureSensor` | the moisture of the soil, every second |
+| `SolarSensor` | the light level, twice a second |
+| `SonarSensor` | the distance of the object in front, twice a second |
 | `Devices` | the modules on the bus, by name |

@@ -341,7 +341,7 @@ test-tooling: ## Run the Python tooling unit tests
 test-jacdac-host: .venv/bin/pytest ## Run the host tests of the emulated Jacdac scenarios (no board)
 	.venv/bin/pytest tests/jacdac_emulated -q -k host
 
-# The 16 scenarios of tests/jacdac_emulated against the Arduino Jacdac emulator: two STeaMi wired
+# The 17 scenarios of tests/jacdac_emulated against the Arduino Jacdac emulator: two STeaMi wired
 # Jacdac to Jacdac (tests/jacdac_scenarios/README.md). PORT: the tested board, flashed with the
 # scenario firmware; EMULATOR_PORT: the board running make jacdac-emulator.
 .PHONY: test-jacdac-emulated

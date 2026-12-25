@@ -248,3 +248,11 @@ void scenarioIdentify(const char*, Json& out) {
     delay(300);
     out.boolean(true);
 }
+
+void scenarioClimateActionKit(const char*, Json& out) {
+    out.beginArray();
+    jsonPercent(out, JacdacMoistureSensor().moisture());
+    jsonPercent(out, JacdacSolarSensor().lightLevel());
+    jsonPercent(out, JacdacSonarSensor().distance());  // centimetres
+    out.endArray();
+}

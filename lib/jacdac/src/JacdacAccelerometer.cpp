@@ -15,7 +15,7 @@ JacdacForces JacdacAccelerometerService::forces() {
     int32_t told[3];
     uint8_t reply[sizeof(told)];
     uint8_t len = sizeof(reply);
-    if (!get(JACDAC_REG_READING, reply, len) || len < sizeof(reply)) {
+    if (!reading(reply, len) || len < sizeof(reply)) {
         return {NAN, NAN, NAN};
     }
     memcpy(told, reply, sizeof(told));

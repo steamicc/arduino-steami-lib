@@ -6,8 +6,8 @@ Mirrors tests/test_jacdac_emulated_hardware.py of micropython-steami-lib at 801b
 Two STeaMi boards are wired Jacdac to Jacdac (see tests/jacdac_emulator/README.md). The
 tested board runs the scenario firmware of tests/jacdac_scenarios, built on lib/jacdac: one
 C++ body per scenario, the board script of the MicroPython twin statement for statement. The
-second board runs the Arduino emulator, which plays KittenBot kit A modules; the PC drives it
-with text commands.
+second board runs the Arduino emulator, which plays the modules of the KittenBot kit A and three
+sensors of the Climate Action Kit; the PC drives it with text commands.
 
 Run: make test-jacdac-emulated PORT=<tested board> EMULATOR_PORT=<emulator board>
 or: .venv/bin/pytest tests/jacdac_emulated/test_jacdac_emulated_hardware.py --port P
@@ -364,6 +364,15 @@ def test_identify_reaches_the_module_hardware(emu, board):
     run(board, "identify_reaches_the_module")
     commands = emu.state(key)["commands"]
     assert [0, 0x81, ""] in commands, commands  # CONTROL service, identify, no payload
+
+
+def test_climate_action_kit_sensors_hardware(emu, board):
+    moisture, solar, sonar = (emu.plug(kind) for kind in ("moisture", "solar", "sonar"))
+    emu.level(moisture, 42)
+    emu.level(solar, 80)
+    emu.distance(sonar, 150)
+    result, _ = run(board, "climate_action_kit_sensors")
+    assert result == pytest.approx([42, 80, 150], abs=0.01)
 
 
 def test_traffic_of_a_reading_loop_is_printed_hardware(emu, board):

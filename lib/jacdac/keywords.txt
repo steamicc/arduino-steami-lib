@@ -22,6 +22,9 @@ JacdacHaptic	KEYWORD1
 JacdacServo	KEYWORD1
 JacdacRgbStrip	KEYWORD1
 JacdacPowerModule	KEYWORD1
+JacdacMoistureSensor	KEYWORD1
+JacdacSolarSensor	KEYWORD1
+JacdacSonarSensor	KEYWORD1
 JacdacModule	KEYWORD1
 JacdacService	KEYWORD1
 JacdacUartPort	KEYWORD1
@@ -65,6 +68,8 @@ vibrate	KEYWORD2
 setAngle	KEYWORD2
 status	KEYWORD2
 wasOverloaded	KEYWORD2
+moisture	KEYWORD2
+distance	KEYWORD2
 
 #######################################
 # Constants (LITERAL1)

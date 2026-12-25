@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Jacdac modules of the KittenBot kits A and B on the Jacdac connector of the STeaMi board.
+// The Jacdac modules of the KittenBot kits A and B, and three sensors of the Climate Action Kit,
+// on the Jacdac connector of the STeaMi board.
 #pragma once
 
 #include "JacdacAccelerometer.h"
@@ -10,10 +11,13 @@
 #include "JacdacLightSensor.h"
 #include "JacdacMagnetSensor.h"
 #include "JacdacModule.h"
+#include "JacdacMoistureSensor.h"
 #include "JacdacPowerModule.h"
 #include "JacdacRelay.h"
 #include "JacdacRgbRing.h"
 #include "JacdacRgbStrip.h"
 #include "JacdacServo.h"
 #include "JacdacSlider.h"
+#include "JacdacSolarSensor.h"
+#include "JacdacSonarSensor.h"
 #include "JacdacUartPort.h"

@@ -46,7 +46,7 @@ const Emulator::Command Emulator::COMMANDS[] = {
     {"click", &Emulator::cmdClick},       {"turn", &Emulator::cmdTurn},
     {"level", &Emulator::cmdLevel},       {"magnet", &Emulator::cmdMagnet},
     {"mute", &Emulator::cmdMute},         {"after", &Emulator::cmdAfter},
-    {"physical", &Emulator::cmdPhysical},
+    {"physical", &Emulator::cmdPhysical}, {"distance", &Emulator::cmdDistance},
 };
 
 Emulator::Emulator(const char* impl) : impl_(impl) {}
@@ -371,7 +371,7 @@ bool Emulator::parseInt(const std::string& text, int64_t& value, std::string& er
     return true;
 }
 
-bool Emulator::parsePercent(const std::string& text, double low, double& value, std::string& err) {
+bool Emulator::parseDecimal(const std::string& text, double& value, std::string& err) {
     char* end = nullptr;
     double parsed = strtod(text.c_str(), &end);
     // Decimal only: strtod would also take hex floats, "nan" and "infinity".
@@ -380,6 +380,14 @@ bool Emulator::parsePercent(const std::string& text, double low, double& value, 
         err = "invalid number " + text;
         return false;
     }
+    value = parsed;
+    return true;
+}
+
+bool Emulator::parsePercent(const std::string& text, double low, double& value, std::string& err) {
+    double parsed;
+    if (!parseDecimal(text, parsed, err))
+        return false;
     if (parsed < low || parsed > 100) {
         err = "percent out of range";
         return false;
@@ -702,7 +710,7 @@ bool Emulator::cmdLevel(const Words& args, uint32_t, Json& out, std::string& err
     std::string kind = slot->model.kind->name;
     double percent;
     int32_t raw;  // the 16-bit register value, read as unsigned or signed by the kind
-    if (kind == "light") {
+    if (kind == "light" || kind == "moisture" || kind == "solar") {
         if (!parsePercent(args[1], 0, percent, err))
             return false;
         raw = static_cast<int32_t>(std::nearbyint(percent * 65535 / 100));
@@ -720,6 +728,33 @@ bool Emulator::cmdLevel(const Words& args, uint32_t, Json& out, std::string& err
     }
     slot->model.registers[{1, BUTTON_PRESSURE}] = {static_cast<uint8_t>(raw & 0xFF),
                                                    static_cast<uint8_t>((raw >> 8) & 0xFF)};
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdDistance(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    std::string kind = slot->model.kind->name;
+    if (kind != "sonar") {
+        err = kind + " has no distance";
+        return false;
+    }
+    double cm;
+    if (!parseDecimal(args[1], cm, err))
+        return false;
+    if (cm < 0 || cm > 1000) {
+        err = "distance out of range";
+        return false;
+    }
+    const uint32_t raw = static_cast<uint32_t>(std::nearbyint(cm * 65536 / 100));  // u16.16 metres
+    Bytes& reading = slot->model.registers[{1, READING}];
+    reading.clear();
+    for (int i = 0; i < 4; i++)
+        reading.push_back((raw >> (8 * i)) & 0xFF);
     out.beginObject().endObject();
     return true;
 }

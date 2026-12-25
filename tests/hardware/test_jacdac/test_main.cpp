@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Bench tests of the Jacdac library on a STeaMi with modules of the KittenBot kits A and B plugged
-// into its Jacdac connector, counterparts of tests/test_jacdac_hardware.py
-// (micropython-steami-lib). Nobody touches the modules during the run. A test whose module is not
-// on the bench is ignored. The ring is always switched off.
+// Bench tests of the Jacdac library on a STeaMi with modules of the KittenBot kits A and B, or of
+// the Climate Action Kit, plugged into its Jacdac connector, counterparts of
+// tests/test_jacdac_hardware.py (micropython-steami-lib). Nobody touches the modules during the
+// run. A test whose module is not on the bench is ignored. The ring is always switched off. The
+// room is lit, and an obstacle stands in front of the Sonar Sensor.
 
 #include <Arduino.h>
 #include <SteamiJacdac.h>
 #include <math.h>
 #include <unity.h>
+
+#include "climate_kit.h"
 
 namespace {
 
@@ -179,6 +182,26 @@ void test_power_module_status() {
     TEST_ASSERT_EQUAL_STRING("POWERING", JacdacPowerModule().status().c_str());
 }
 
+void expectPlausible(const BenchReading& r) {
+    if (!r.present) {
+        TEST_IGNORE_MESSAGE("module not on the bench");
+    }
+    const String value(r.value);
+    TEST_ASSERT_TRUE_MESSAGE(r.plausible, value.c_str());
+}
+
+void test_moisture() {
+    expectPlausible(benchMoisture());
+}
+
+void test_solar_sensor() {  // in a lit room
+    expectPlausible(benchSolar());
+}
+
+void test_sonar_sensor() {  // with an obstacle in front
+    expectPlausible(benchSonar());
+}
+
 void test_choose_gives_up_after_the_delay() {
     REQUIRE_ON_BENCH(BUTTON, ROTARY);
     JacdacKeycapButton button;
@@ -230,6 +253,9 @@ void setup() {
     RUN_TEST(test_servo_outputs);
     RUN_TEST(test_strip_fill_and_clear);
     RUN_TEST(test_power_module_status);
+    RUN_TEST(test_moisture);
+    RUN_TEST(test_solar_sensor);
+    RUN_TEST(test_sonar_sensor);
     RUN_TEST(test_choose_gives_up_after_the_delay);
     RUN_TEST(test_bus_keeps_every_module_through_a_long_delay);
     RUN_TEST(test_sending_does_not_hold_the_other_interrupts);

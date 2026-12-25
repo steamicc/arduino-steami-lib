@@ -9,7 +9,7 @@ float JacdacTemperatureService::temperature() {
     int32_t value;  // i22.10
     uint8_t reply[sizeof(value)];
     uint8_t len = sizeof(reply);
-    if (!get(JACDAC_REG_READING, reply, len) || len < sizeof(reply)) {
+    if (!reading(reply, len) || len < sizeof(reply)) {
         return NAN;
     }
     memcpy(&value, reply, sizeof(value));
@@ -20,7 +20,7 @@ float JacdacHumidityService::humidity() {
     uint32_t value;  // u22.10
     uint8_t reply[sizeof(value)];
     uint8_t len = sizeof(reply);
-    if (!get(JACDAC_REG_READING, reply, len) || len < sizeof(reply)) {
+    if (!reading(reply, len) || len < sizeof(reply)) {
         return NAN;
     }
     memcpy(&value, reply, sizeof(value));

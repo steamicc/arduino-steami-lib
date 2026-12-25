@@ -2,11 +2,11 @@
 // Light Sensor of the KittenBot Jacdac kit A.
 #pragma once
 
-#include "JacdacModule.h"
+#include "JacdacSensorModule.h"
 
-class JacdacLightLevelService : public JacdacService {
+class JacdacLightLevelService : public JacdacSensorService {
    public:
-    JacdacLightLevelService() : JacdacService(0x17DC9A1C) {}
+    JacdacLightLevelService() : JacdacSensorService(0x17DC9A1C) {}
     /// Light level in percent (0 to 100), NAN without an answer.
     float lightLevel();
 };

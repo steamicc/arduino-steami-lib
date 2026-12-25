@@ -136,6 +136,7 @@ EXACT = {
     "click aa 3": {},
     "turn aa -2": {"position": -2},
     "level aa 42.5": {},
+    "distance aa 50": {},
     "magnet aa in": {},
     "magnet aa out": {},
     "mute aa ack": {},
@@ -174,6 +175,7 @@ def test_helpers_send_the_exact_command_text():
     client.click("aa", 3)
     assert client.turn("aa", -2) == -2
     client.level("aa", 42.5)
+    client.distance("aa", 50)
     client.magnet("aa", True)
     client.magnet("aa", False)
     client.mute("aa", "ack")

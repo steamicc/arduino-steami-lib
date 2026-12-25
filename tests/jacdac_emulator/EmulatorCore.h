@@ -121,6 +121,7 @@ class Emulator {
     bool cmdClick(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdTurn(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdLevel(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdDistance(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMute(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdPhysical(const Words& args, uint32_t nowMs, Json& out, std::string& err);
@@ -147,6 +148,7 @@ class Emulator {
     bool press(Slot& slot, bool down, uint32_t nowMs, std::string& err);
     void later(uint32_t when, const std::string& line, uint32_t nowMs);
     static bool parseInt(const std::string& text, int64_t& value, std::string& err);
+    static bool parseDecimal(const std::string& text, double& value, std::string& err);
     static bool parsePercent(const std::string& text, double low, double& value, std::string& err);
 
     struct Event {

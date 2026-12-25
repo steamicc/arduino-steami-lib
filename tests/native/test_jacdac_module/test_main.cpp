@@ -305,6 +305,26 @@ static void test_print_devices_names() {
         "e031165675cb77ef Light Sensor\nf09666b4eb3f157c ? 10fa29c9 1473a263\n", out.text.c_str());
 }
 
+static void test_print_devices_names_the_climate_action_kit() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice moisture("a1b2c3d4e5f60718", {0x1D4AA3B3});
+    moisture.product(0x33E0AA89);
+    FakeJacdacDevice solar("b1b2c3d4e5f60718", {LIGHT_LEVEL});
+    solar.product(0x3BEB0497);
+    FakeJacdacDevice sonar("c1b2c3d4e5f60718", {0x141A6B8A});
+    sonar.product(0x373AABF1);
+    line.plug(moisture);
+    line.plug(solar);
+    line.plug(sonar);
+    Captured out;
+    TEST_ASSERT_EQUAL_UINT(3, Jacdac.printDevices(out));
+    TEST_ASSERT_EQUAL_STRING(
+        "a1b2c3d4e5f60718 Moisture Sensor\nb1b2c3d4e5f60718 Solar Sensor\n"
+        "c1b2c3d4e5f60718 Sonar Sensor\n",
+        out.text.c_str());
+}
+
 static void test_print_devices_retries_a_missing_product_id() {
     FakeJacdacLine line;
     fresh(line);
@@ -352,6 +372,7 @@ int main() {
     RUN_TEST(test_identify_sends_the_control_command);
     RUN_TEST(test_device_id_is_empty_without_the_module);
     RUN_TEST(test_print_devices_names);
+    RUN_TEST(test_print_devices_names_the_climate_action_kit);
     RUN_TEST(test_print_devices_retries_a_missing_product_id);
     RUN_TEST(test_all_finite_rejects_nan_and_infinity);
     RUN_TEST(test_j01_before_logger_ready_is_said_once);
