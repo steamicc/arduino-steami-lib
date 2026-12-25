@@ -180,6 +180,26 @@ static void test_a_restarted_module_is_woken_once() {
     TEST_ASSERT_EQUAL_UINT32(before + 1, wakeUps(fake));
 }
 
+// The announce is heard at the next read only: the sketch may take its time.
+static void test_a_slow_sketch_wakes_a_restarted_module_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    delay(1200);
+    fake.restart();
+    fake.lastAnnounce = millis();
+    const size_t before = wakeUps(fake);
+    for (int i = 0; i < 4; i++) {
+        accelerometer.read();
+        delay(2000);
+    }
+    TEST_ASSERT_EQUAL_UINT32(before + 1, wakeUps(fake));
+}
+
 // Restarted again before the announce of the first restart: it sleeps, wake it.
 static void test_a_second_restart_is_woken_too() {
     FakeJacdacLine line;
@@ -310,6 +330,7 @@ int main() {
     RUN_TEST(test_read_before_the_announce_of_a_restart);
     RUN_TEST(test_a_module_that_never_wakes_gives_nan);
     RUN_TEST(test_a_restarted_module_is_woken_once);
+    RUN_TEST(test_a_slow_sketch_wakes_a_restarted_module_once);
     RUN_TEST(test_a_second_restart_is_woken_too);
     RUN_TEST(test_a_gesture_before_the_announce_of_a_restart_counts_once);
     RUN_TEST(test_zeros_without_a_status_are_no_measure);

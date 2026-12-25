@@ -69,7 +69,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   most 255). A press made during a `delay()` counts; call `isConnected()` in `setup()` in a
   sketch that waits before it reads the button.
 - Declare the module objects globally (or `static`). An object created inside `loop()` misses
-  presses, since it listens from its first call, and prints its `J01` or `J02` line at each turn.
+  presses, since it listens from its first call. It also prints its `J01` line at each turn when
+  the module is missing, or its `J02` line when several modules fit.
 - Colours are three numbers, red, green and blue, 0 to 255; values out of range are clamped.
 - `fill()` and `clear()` light the ring at once; `setPixel()` changes a buffer that `show()`
   sends.

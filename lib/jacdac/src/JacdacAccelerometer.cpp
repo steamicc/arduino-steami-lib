@@ -8,8 +8,7 @@
 namespace {
 constexpr uint8_t EVENT_FIRST = 0x81;  // the first gesture, the others follow in order
 constexpr uint8_t GESTURE_COUNT = static_cast<uint8_t>(JacdacGesture::FORCE_2G) + 1;
-constexpr float UNITS_PER_G = 1048576.0f;   // i12.20
-constexpr uint32_t ANNOUNCE_DUE_MS = 1000;  // an announce comes every 500 ms
+constexpr float UNITS_PER_G = 1048576.0f;  // i12.20
 }  // namespace
 
 JacdacForces JacdacAccelerometerService::forces() {
@@ -37,7 +36,7 @@ bool JacdacAccelerometer::configure() {
     memcpy(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _accelerometer.index();
     _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacAccelerometer::onEvent, this);
-    const bool ahead = _wokenAhead && millis() - _wokenAt < ANNOUNCE_DUE_MS;
+    const bool ahead = _wokenAhead;
     _wokenAhead = false;
     if (ahead && _accelerometer.status() == 0) {
         return true;  // the announce of the restart, and it already measures
@@ -83,7 +82,6 @@ JacdacForces JacdacAccelerometer::read() {
         if (bind()) {
             g = _accelerometer.forces();
             _wokenAhead = isConfigured();
-            _wokenAt = millis();
         }
     }
     return zeros(g) ? none : g;
