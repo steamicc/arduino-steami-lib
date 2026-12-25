@@ -1048,9 +1048,10 @@ for W in (128, 240):
 print("bar(50, 100, 0) (fill box)",
       *(f"{W}: {bar_boxes(W, 50, 100, 0)[1]}" for W in (128, 240)))
 
-# ---- Widget of 4b Task 1: face() (spec 5.9 "face", the decision "face") ----
-# const.py's FACES at micropython-steami-lib 927e96b (lines 23-30), in SteamiFace order: rows top to
-# bottom, MSB = left column. Held here as literals, never parsed from SteamiScreenConst.h.
+# ---- Widget of 4b Task 1: face(bitmap) (spec 5.9 "face", the decision "face") ----
+# The 8x8 drawings of the built-in faces until #617, which made them vector shapes (their pixels
+# are pinned by test_steami_screen against micropython-steami-lib). They stay here as custom
+# bitmaps, for the grid of face(bitmap): rows top to bottom, MSB = left column.
 FACES = {
     "happy": (0x00, 0x24, 0x24, 0x00, 0x00, 0x42, 0x3C, 0x00),
     "sad": (0x00, 0x24, 0x24, 0x00, 0x00, 0x3C, 0x42, 0x00),

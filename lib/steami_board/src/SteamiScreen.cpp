@@ -6,6 +6,8 @@
 #include <math.h>
 #include <string.h>
 
+#include <utility>
+
 #include "SteamiFont.h"
 #include "SteamiTrig.h"
 
@@ -804,11 +806,89 @@ void SteamiScreen::barRows(int32_t left, int32_t right, int32_t top, SteamiRgb c
 }
 
 void SteamiScreen::face(SteamiFace f, bool compact, SteamiRgb c) {
-    // An f past SKULL (a cast) has no bitmap and draws nothing, as device.py's FACES.get; the
-    // bitmap overload still begins the display first.
-    const size_t i = static_cast<size_t>(f);
-    face(i < sizeof(STEAMI_FACES) / sizeof(STEAMI_FACES[0]) ? STEAMI_FACES[i] : nullptr, compact,
-         c);
+    const size_t face = static_cast<size_t>(f);
+    // An f past HEART (a cast) draws nothing, as device.py's FACES.get.
+    if (!widgetCanDraw() || face >= sizeof(STEAMI_FACE_SIZES)) {
+        return;
+    }
+    size_t first = 0;
+    for (size_t i = 0; i < face; i++) {
+        first += STEAMI_FACE_SIZES[i];
+    }
+    for (size_t i = 0; i < STEAMI_FACE_SIZES[face]; i++) {
+        faceShape(STEAMI_FACE_SHAPES[first + i], compact, c);
+    }
+}
+
+// device.py's _fill_triangle(): the edges are rounded down, where triangle() rounds them to the
+// nearest pixel, so that the slanted bars of a face light the same pixels as in MicroPython.
+void SteamiScreen::faceTriangle(FacePoint a, FacePoint b, FacePoint d, SteamiRgb c) {
+    if (b.y < a.y) {
+        std::swap(a, b);
+    }
+    if (d.y < b.y) {
+        std::swap(b, d);
+    }
+    if (b.y < a.y) {
+        std::swap(a, b);
+    }
+    const auto edge = [](const FacePoint& p, const FacePoint& q, int32_t y) -> int32_t {
+        const int32_t dy = q.y - p.y;
+        if (dy == 0) {
+            return p.x;
+        }
+        const int32_t n = (q.x - p.x) * (y - p.y);
+        return p.x + (n >= 0 ? n / dy : -((dy - 1 - n) / dy));
+    };
+    for (int32_t y = a.y; y <= d.y; y++) {
+        const int32_t p = edge(a, d, y);
+        const int32_t q = y < b.y ? edge(a, b, y) : edge(b, d, y);
+        const int32_t left = p < q ? p : q;
+        rect(static_cast<int16_t>(left), static_cast<int16_t>(y),
+             static_cast<int16_t>((p < q ? q : p) - left + 1), 1, c, true);
+    }
+}
+
+void SteamiScreen::faceShape(const uint8_t shape[6], bool compact, SteamiRgb c) {
+    const int32_t unit = compact ? STEAMI_FACE_COMPACT_WIDTH : STEAMI_FACE_WIDTH;
+    const int32_t cx = centerX();
+    const int32_t cy = centerY() - (compact ? width() / 32 : 0);
+    if (shape[5] == STEAMI_FACE_BAR) {
+        const float m = static_cast<float>(width()) / static_cast<float>(unit);
+        const float x0 =
+            static_cast<float>(cx) + static_cast<float>(shape[0] - STEAMI_FACE_CENTER) * m;
+        const float y0 =
+            static_cast<float>(cy) + static_cast<float>(shape[1] - STEAMI_FACE_CENTER) * m;
+        const float x1 =
+            static_cast<float>(cx) + static_cast<float>(shape[2] - STEAMI_FACE_CENTER) * m;
+        const float y1 =
+            static_cast<float>(cy) + static_cast<float>(shape[3] - STEAMI_FACE_CENTER) * m;
+        // (nx, ny) is the half width, across the bar: two triangles on the diagonal A B.
+        const float w = static_cast<float>(shape[4]) * m / 2.0f /
+                        sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        const float nx = (y0 - y1) * w;
+        const float ny = (x1 - x0) * w;
+        const auto px = [](float v) { return static_cast<int16_t>(lroundf(v)); };
+        const FacePoint a{px(x0 + nx), px(y0 + ny)};
+        const FacePoint b{px(x1 - nx), px(y1 - ny)};
+        faceTriangle(a, b, {px(x0 - nx), px(y0 - ny)}, c);
+        faceTriangle(a, b, {px(x1 + nx), px(y1 + ny)}, c);
+        return;
+    }
+    // l * width() / unit to the nearest pixel.
+    const int32_t w = width();
+    const auto scaled = [w, unit](int32_t l) {
+        const int32_t n = 2 * l * w;
+        return (n < 0 ? n - unit : n + unit) / (2 * unit);
+    };
+    const bool hole = shape[2] < shape[3];
+    const int32_t outer = scaled(hole ? shape[3] : shape[2]);
+    const int32_t inner = scaled(hole ? shape[2] : shape[3]);
+    arc(static_cast<int16_t>(cx + scaled(shape[0] - STEAMI_FACE_CENTER)),
+        static_cast<int16_t>(cy + scaled(shape[1] - STEAMI_FACE_CENTER)),
+        static_cast<int16_t>(outer), static_cast<int16_t>(shape[4] * 2 + 90),  // arc(): 0 is noon
+        static_cast<int16_t>(shape[5] * 2), hole ? STEAMI_BLACK : c,
+        static_cast<uint8_t>(outer - inner + 1));
 }
 
 void SteamiScreen::face(SteamiFace f, SteamiRgb c) {

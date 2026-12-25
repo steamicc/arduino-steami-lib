@@ -96,10 +96,12 @@ inline void mockupCompass(SteamiScreen& screen, float heading) {
     screen.show();
 }
 
-/// The seven faces in SteamiFace order, which ScreenFaces shows one after the other.
-constexpr SteamiFace FACES[7] = {SteamiFace::HAPPY,    SteamiFace::SAD,   SteamiFace::SURPRISED,
-                                 SteamiFace::SLEEPING, SteamiFace::ANGRY, SteamiFace::LOVE,
-                                 SteamiFace::SKULL};
+/// The sixteen faces in SteamiFace order, which ScreenFaces shows one after the other.
+constexpr SteamiFace FACES[16] = {
+    SteamiFace::HAPPY, SteamiFace::SAD,  SteamiFace::SURPRISED, SteamiFace::SLEEPING,
+    SteamiFace::ANGRY, SteamiFace::LOVE, SteamiFace::SKULL,     SteamiFace::NEUTRAL,
+    SteamiFace::WINK,  SteamiFace::JOY,  SteamiFace::SILLY,     SteamiFace::CONFUSED,
+    SteamiFace::COOL,  SteamiFace::YES,  SteamiFace::NO,        SteamiFace::HEART};
 
 /// 08 Faces (ScreenFaces): FACES[i] alone, full size, or compact on every other lap.
 inline void mockupFaces(SteamiScreen& screen, int i, bool compact) {

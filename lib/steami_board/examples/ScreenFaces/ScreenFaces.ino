@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - cycle through the seven built-in faces, one per second, alone on the screen
+// STeaMi Board - cycle through the sixteen built-in faces, one per second, alone on the screen
 // (mockup 08 of the tutorials, 08_smiley_happy_ref.png and the others). The first lap shows them
 // full size; the next one compact (smaller and a little higher, to leave room for a title and a
 // subtitle); then the laps alternate. The same example as MicroPython's face_gallery.py, with
@@ -18,10 +18,14 @@
 
 SteamiScreen screen;
 
-const SteamiFace FACES[] = {SteamiFace::HAPPY,    SteamiFace::SAD,   SteamiFace::SURPRISED,
-                            SteamiFace::SLEEPING, SteamiFace::ANGRY, SteamiFace::LOVE,
-                            SteamiFace::SKULL};
-const char* const LABELS[] = {"HAPPY", "SAD", "SURPRISED", "SLEEPING", "ANGRY", "LOVE", "SKULL"};
+const SteamiFace FACES[] = {
+    SteamiFace::HAPPY, SteamiFace::SAD,  SteamiFace::SURPRISED, SteamiFace::SLEEPING,
+    SteamiFace::ANGRY, SteamiFace::LOVE, SteamiFace::SKULL,     SteamiFace::NEUTRAL,
+    SteamiFace::WINK,  SteamiFace::JOY,  SteamiFace::SILLY,     SteamiFace::CONFUSED,
+    SteamiFace::COOL,  SteamiFace::YES,  SteamiFace::NO,        SteamiFace::HEART};
+const char* const LABELS[] = {"HAPPY", "SAD",     "SURPRISED", "SLEEPING", "ANGRY", "LOVE",
+                              "SKULL", "NEUTRAL", "WINK",      "JOY",      "SILLY", "CONFUSED",
+                              "COOL",  "YES",     "NO",        "HEART"};
 const int COUNT = sizeof(FACES) / sizeof(FACES[0]);
 
 bool compact = true;  // switched at the start of each lap: the first lap is full size

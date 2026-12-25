@@ -2229,16 +2229,44 @@ static void test_two_screens_share_a_memory_backend(void) {
 
 // ---- face() (4b) ----
 
-// The FACES of micropython-steami-lib 927e96b const.py, rows top to bottom, MSB = left column.
-static const uint8_t kConstPyFaces[7][8] = {
-    {0x00, 0x24, 0x24, 0x00, 0x00, 0x42, 0x3C, 0x00},   // happy
-    {0x00, 0x24, 0x24, 0x00, 0x00, 0x3C, 0x42, 0x00},   // sad
-    {0x00, 0x24, 0x24, 0x00, 0x18, 0x24, 0x24, 0x18},   // surprised
-    {0x00, 0x00, 0x66, 0x00, 0x00, 0x18, 0x18, 0x00},   // sleeping
-    {0x00, 0x42, 0x24, 0x24, 0x00, 0x3C, 0x42, 0x00},   // angry
-    {0x00, 0x66, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00},   // love
-    {0x3C, 0x7E, 0xDB, 0xDB, 0xFF, 0x7E, 0x3C, 0x5A}};  // skull (steami_screen FACES)
-static_assert(sizeof(STEAMI_FACES) == 56, "faces 56 B");
+// A custom 8x8 face and an asymmetric one, which pins MSB = left column.
+static const uint8_t kSmiley[8] = {0x3C, 0x42, 0xA5, 0x81, 0xA5, 0x99, 0x42, 0x3C};
+static const uint8_t kSteps[8] = {0x80, 0xC0, 0xE0, 0xF0, 0x01, 0x03, 0x07, 0x0F};
+
+// The pixels micropython-steami-lib lights for each name of FACES (its pull request 892), in
+// SteamiFace order: FNV-1a over the panel, row by row, one byte per pixel (1 lit, 0 black).
+constexpr size_t kFaceCount = 16;
+struct FacePixels {
+    uint32_t full128, compact128, full240, compact240;
+};
+static const FacePixels kMicroPythonFaces[kFaceCount] = {
+    {0xEEAD5DA9, 0xC983D3F5, 0xC203F684, 0x00AEA138},  // happy
+    {0xFCB62BC5, 0x3CF82DD9, 0x5E5168D0, 0xBCF5982C},  // sad
+    {0xEBC458C5, 0x01EE9B65, 0x1444F39D, 0xF273D44D},  // surprised
+    {0x26D97568, 0x4ECF5D0C, 0x44A64BF0, 0x0294E89C},  // sleeping
+    {0xF405993D, 0x8EDCD8B9, 0xDF33FC98, 0x8030C754},  // angry
+    {0x03F56701, 0xCBE4D1D5, 0xB57DE37C, 0xEA8E8CB8},  // love
+    {0x6513DD9D, 0x6F9AA4D1, 0x365BFA3C, 0xA3B71178},  // skull
+    {0xFED8180D, 0x52E4A1D0, 0x252D4EA4, 0x74ED9C5D},  // neutral
+    {0x065B0CA9, 0x336AB43D, 0xF5D1C784, 0x74D42890},  // wink
+    {0x3A3F09E1, 0xAE63D7A0, 0xD958372C, 0xA0AD1C59},  // joy
+    {0x27881CB9, 0x439A9CB6, 0x6A0183B4, 0x13CBC928},  // silly
+    {0x44FEA5EF, 0x79004C04, 0xF6CCC0D8, 0xBE502370},  // confused
+    {0x5AA634F1, 0x58E3E43D, 0x13E35EA9, 0xD26F8980},  // cool
+    {0x1A6DEDC9, 0xFBCD8252, 0x37C4A489, 0x6B8DD3B6},  // yes
+    {0x39C63EB4, 0x5E37DDC0, 0x8B85CDC8, 0x66B7D92C},  // no
+    {0x15D94910, 0x6F1BBB5C, 0x1EC5304D, 0x04A0AE70},  // heart
+};
+
+static uint32_t litHash(const SteamiMemoryBackend& mem) {
+    uint32_t h = 2166136261U;
+    for (int16_t y = 0; y < mem.height(); y++) {
+        for (int16_t x = 0; x < mem.width(); x++) {
+            h = (h ^ (mem.at(x, y) != 0 ? 1U : 0U)) * 16777619U;
+        }
+    }
+    return h;
+}
 
 /// The cell and the top-left corner of face()'s 8x8 grid.
 struct FaceGrid {
@@ -2278,25 +2306,47 @@ static void expectFace(const SteamiMemoryBackend& mem, const uint8_t bitmap[8], 
 // face() draws by default in the yellow of the idle eyes, 0xFFE0 as SteamiBoot.cpp.
 static constexpr SteamiRgb kFaceYellow(255, 255, 0);
 
-static void test_faces_equal_const_py(void) {
-    TEST_ASSERT_EQUAL_MEMORY(kConstPyFaces, STEAMI_FACES, sizeof kConstPyFaces);
+static void test_faces_light_the_micropython_pixels(void) {
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
-        for (uint8_t f = 0; f < 7; f++) {
+        for (size_t f = 0; f < kFaceCount; f++) {
+            const FacePixels& want = kMicroPythonFaces[f];
+            const std::string name = "face " + std::to_string(f);
             s.clear();
             s.face(static_cast<SteamiFace>(f));
-            expectFace(mem, kConstPyFaces[f], faceGrid(s.width(), false), kFaceYellow);
+            TEST_ASSERT_EQUAL_HEX32_MESSAGE(s.width() == 128 ? want.full128 : want.full240,
+                                            litHash(mem), name.c_str());
+            s.clear();
+            s.face(static_cast<SteamiFace>(f), true);
+            TEST_ASSERT_EQUAL_HEX32_MESSAGE(s.width() == 128 ? want.compact128 : want.compact240,
+                                            litHash(mem), (name + " compact").c_str());
+            TEST_ASSERT_EQUAL_UINT32(0, mem.outsideCircle());
         }
     });
 }
 
-static void test_face_compact(void) {
+static void test_face_custom_bitmap(void) {
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
-        s.face(SteamiFace::HAPPY, true);
-        expectFace(mem, kConstPyFaces[0], faceGrid(s.width(), true), kFaceYellow);
+        for (bool compact : {false, true}) {
+            s.clear();
+            s.face(kSmiley, compact);
+            expectFace(mem, kSmiley, faceGrid(s.width(), compact), kFaceYellow);
+        }
     });
 }
 
-// Review Focus 5: the three overloads agree; a nullptr bitmap or an f past SKULL draws nothing.
+// The holes of SKULL are black on any background.
+static void test_face_skull_holes_are_black(void) {
+    forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
+        s.clear(STEAMI_BLUE);
+        s.face(SteamiFace::SKULL);
+        const int16_t eyeX = static_cast<int16_t>(s.centerX() - 27 * s.width() / 240);
+        const int16_t eyeY = static_cast<int16_t>(s.centerY() - 14 * s.width() / 240);
+        TEST_ASSERT_EQUAL_HEX16(0, mem.at(eyeX, eyeY));
+        TEST_ASSERT_EQUAL_HEX16(mem.stored(STEAMI_BLUE), mem.at(4, s.centerY()));
+    });
+}
+
+// Review Focus 5: the three overloads agree; a nullptr bitmap or an f past HEART draws nothing.
 static void test_face_overloads_and_bad_input(void) {
     for (int16_t size : {128, 240}) {
         const bool color = size == 240;
@@ -2307,14 +2357,7 @@ static void test_face_overloads_and_bad_input(void) {
                          }));
         TEST_ASSERT_FALSE(green ==
                           rendered(size, color, [](TestScreen& s) { s.face(SteamiFace::SAD); }));
-        TEST_ASSERT_TRUE(rendered(size, color, [](TestScreen& s) { s.face(STEAMI_FACES[4]); }) ==
-                         rendered(size, color, [](TestScreen& s) { s.face(SteamiFace::ANGRY); }));
-        TEST_ASSERT_TRUE(
-            rendered(size, color, [](TestScreen& s) { s.face(STEAMI_FACES[5], true); }) ==
-            rendered(size, color, [](TestScreen& s) { s.face(SteamiFace::LOVE, true); }));
     }
-    // The six faces are mirror images of themselves: an asymmetric bitmap pins MSB = left.
-    static const uint8_t kSteps[8] = {0x80, 0xC0, 0xE0, 0xF0, 0x01, 0x03, 0x07, 0x0F};
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         s.face(kSteps, true, STEAMI_GREEN);
         expectFace(mem, kSteps, faceGrid(s.width(), true), STEAMI_GREEN);
@@ -2322,9 +2365,9 @@ static void test_face_overloads_and_bad_input(void) {
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         s.face(nullptr);
         s.face(nullptr, true, STEAMI_GREEN);
-        s.face(static_cast<SteamiFace>(7));
+        s.face(static_cast<SteamiFace>(kFaceCount));
         s.face(static_cast<SteamiFace>(255), true);
-        s.face(static_cast<SteamiFace>(7), STEAMI_GREEN);
+        s.face(static_cast<SteamiFace>(kFaceCount), STEAMI_GREEN);
         TEST_ASSERT_EQUAL_UINT32(0, mem.fillRectCalls());
         TEST_ASSERT_EQUAL_UINT32(0, mem.pixelCalls());
         TEST_ASSERT_EQUAL_size_t(0, mem.litCount());
@@ -4548,8 +4591,9 @@ int main(int, char**) {
     RUN_TEST(test_widgets_without_a_screen);
     RUN_TEST(test_screen_e31_message);
     RUN_TEST(test_two_screens_share_a_memory_backend);
-    RUN_TEST(test_faces_equal_const_py);
-    RUN_TEST(test_face_compact);
+    RUN_TEST(test_faces_light_the_micropython_pixels);
+    RUN_TEST(test_face_custom_bitmap);
+    RUN_TEST(test_face_skull_holes_are_black);
     RUN_TEST(test_face_overloads_and_bad_input);
     RUN_TEST(test_faces_stay_inside);
     RUN_TEST(test_polar_points);

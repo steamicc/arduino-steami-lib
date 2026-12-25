@@ -395,15 +395,17 @@ static void test_mockup_07_compass(void) {
 
 static void test_mockup_08_faces(void) {
     // Full render names in SteamiFace order (FACES), not in the review list's order.
-    const char* const kFaceNames[7] = {
+    const char* const kFaceNames[16] = {
         "08_smiley_happy", "08_smiley_sad",  "08_smiley_surprised", "08_smiley_sleeping",
-        "08_smiley_angry", "08_smiley_love", "08_smiley_skull"};
+        "08_smiley_angry", "08_smiley_love", "08_smiley_skull",     "08_smiley_neutral",
+        "08_smiley_wink",  "08_smiley_joy",  "08_smiley_silly",     "08_smiley_confused",
+        "08_smiley_cool",  "08_smiley_yes",  "08_smiley_no",        "08_smiley_heart"};
     struct Panel {
         int16_t size;
         bool color;
     };
     for (const Panel p : {Panel{128, false}, Panel{240, true}}) {
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 16; i++) {
             const std::vector<bool> alone =
                 maskAlone(p.size, p.color, kFaceYellow, [i](SteamiScreen& s) { s.face(FACES[i]); });
             TEST_ASSERT_TRUE(any(alone));
