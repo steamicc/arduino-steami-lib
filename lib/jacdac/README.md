@@ -254,6 +254,6 @@ are internal, and these three methods are protected: subclass a service class, o
 | `MoistureSensor` | the moisture of the soil, every second |
 | `SolarSensor` | the light level, twice a second |
 | `SonarSensor` | the distance of the object in front, twice a second |
-| `LineSensor` | what the three spots see, bright or dark, five times a second |
 | `UltrasonicSensor` | the same with the sensor of the kit B, which goes silent on the STeaMi for now |
+| `LineSensor` | what the three spots see, bright or dark, five times a second |
 | `Devices` | the modules on the bus, by name |
