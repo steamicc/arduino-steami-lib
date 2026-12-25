@@ -145,6 +145,7 @@ void JacdacBus::announceFromIsr() {
 
 void JacdacBus::command(const JacdacDevice& d, uint8_t index, uint16_t command,
                         const uint8_t* payload, uint8_t len) {
+    const Guard guard(*this);
     uint8_t frame[FRAME_CAP];
     const size_t n =
         jacdacPackFrame(frame, sizeof(frame), d.id, JACDAC_CMD_FLAG, index, command, payload, len);
@@ -179,6 +180,7 @@ bool JacdacBus::wait(uint32_t timeoutMs, const volatile bool& done) {
 
 bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out,
                     uint8_t& len) {
+    const Guard guard(*this);
     // `d` may move or go while waiting: only its id and mute flag are used, read first.
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
@@ -213,6 +215,7 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
 
 bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
                     uint8_t len, uint16_t kind) {
+    const Guard guard(*this);
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
     const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;

@@ -147,6 +147,7 @@ String JacdacModule::deviceId() {
 }
 
 void JacdacModule::identify() {
+    JacdacBus::Guard guard(Jacdac);  // the device found must not move before the command
     if (!bind()) {
         return;
     }
