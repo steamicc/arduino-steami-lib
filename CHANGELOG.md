@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.83.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.82.2...v0.83.0) (2026-12-25)
+
+### Features
+
+* **jacdac:** Add the Ultrasonic Sensor of the kit B. ([#613](https://github.com/steamicc/arduino-steami-lib/issues/613)) ([e315353](https://github.com/steamicc/arduino-steami-lib/commit/e315353d4c78e74ac864721ea262e03e6192304b))
+
 ## [0.82.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.82.1...v0.82.2) (2026-12-25)
 
 ### Bug Fixes
