@@ -24,6 +24,7 @@
 #include "JacdacSolarSensor.h"
 #include "JacdacSonarSensor.h"
 #include "JacdacUartPort.h"
+#include "JacdacUltrasonicSensor.h"
 #include "SteamiAPDS9960.h"
 #include "SteamiAccelerometer.h"
 #include "SteamiBME280.h"

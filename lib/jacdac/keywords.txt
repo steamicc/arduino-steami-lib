@@ -25,6 +25,7 @@ JacdacPowerModule	KEYWORD1
 JacdacMoistureSensor	KEYWORD1
 JacdacSolarSensor	KEYWORD1
 JacdacSonarSensor	KEYWORD1
+JacdacUltrasonicSensor	KEYWORD1
 JacdacModule	KEYWORD1
 JacdacService	KEYWORD1
 JacdacUartPort	KEYWORD1
