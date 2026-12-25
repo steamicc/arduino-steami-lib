@@ -38,18 +38,99 @@ constexpr int16_t STEAMI_BAR_DROP = 20;
 // Grey levels (0..15) between a foreground and its background on the grey panel.
 constexpr uint8_t STEAMI_MIN_CONTRAST = 4;
 
-// face(): the 8x8 bitmaps of SteamiFace, in its order (const.py's FACES): rows top to bottom,
-// MSB = left column. One 56 B copy for the whole program (C++17 inline variable).
-inline constexpr uint8_t STEAMI_FACES[7][8] = {
-    {0x00, 0x24, 0x24, 0x00, 0x00, 0x42, 0x3C, 0x00},   // HAPPY
-    {0x00, 0x24, 0x24, 0x00, 0x00, 0x3C, 0x42, 0x00},   // SAD
-    {0x00, 0x24, 0x24, 0x00, 0x18, 0x24, 0x24, 0x18},   // SURPRISED
-    {0x00, 0x00, 0x66, 0x00, 0x00, 0x18, 0x18, 0x00},   // SLEEPING
-    {0x00, 0x42, 0x24, 0x24, 0x00, 0x3C, 0x42, 0x00},   // ANGRY
-    {0x00, 0x66, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00},   // LOVE
-    {0x3C, 0x7E, 0xDB, 0xDB, 0xFF, 0x7E, 0x3C, 0x5A}};  // SKULL
+// face(): the shapes of the faces, in the pixels of the 240 px screen (centre 120, 120), the same
+// data as const.py's FACES (micropython-steami-lib). A shape is 6 bytes, drawn in order:
+// - a ring sector: cx, cy, outer radius, inner radius (0: a disc or a pie), start / 2, sweep / 2,
+//   in degrees from 3 o'clock, clockwise. With the two radii swapped, it is drawn in black;
+// - a thick bar: x0, y0, x1, y1, width, STEAMI_FACE_BAR.
+// The eyes are those of the boot screen (SteamiBoot.cpp).
+constexpr uint8_t STEAMI_FACE_BAR = 255;
+constexpr int32_t STEAMI_FACE_CENTER = 120;
+// A length l is drawn l * width() / 240 px long, or l * width() / 330 when compact (8 / 11).
+constexpr int32_t STEAMI_FACE_WIDTH = 240;
+constexpr int32_t STEAMI_FACE_COMPACT_WIDTH = 330;
+inline constexpr uint8_t STEAMI_FACE_SHAPES[60][6] = {
+    // HAPPY
+    {61, 127, 46, 32, 97, 76},
+    {179, 127, 46, 32, 97, 76},
+    {120, 132, 62, 48, 19, 52},
+    // SAD
+    {61, 127, 46, 32, 97, 48},
+    {179, 127, 46, 32, 125, 48},
+    {120, 232, 62, 48, 116, 38},
+    // SURPRISED
+    {61, 112, 34, 20, 0, 180},
+    {179, 112, 34, 20, 0, 180},
+    {120, 186, 22, 8, 0, 180},
+    // SLEEPING
+    {61, 92, 46, 32, 15, 60},
+    {179, 92, 46, 32, 15, 60},
+    {120, 182, 10, 0, 0, 180},
+    // ANGRY
+    {61, 127, 46, 32, 131, 42},
+    {179, 127, 46, 32, 97, 42},
+    {80, 140, 11, 0, 0, 180},
+    {160, 140, 11, 0, 0, 180},
+    {120, 232, 62, 48, 116, 38},
+    // LOVE
+    {45, 106, 18, 0, 0, 180},
+    {77, 106, 18, 0, 0, 180},
+    {61, 148, 41, 0, 113, 44},
+    {163, 106, 18, 0, 0, 180},
+    {195, 106, 18, 0, 0, 180},
+    {179, 148, 41, 0, 113, 44},
+    {120, 132, 62, 48, 19, 52},
+    // SKULL
+    {120, 102, 66, 0, 0, 180},
+    {120, 152, 42, 0, 0, 180},
+    {93, 106, 0, 20, 0, 180},
+    {147, 106, 0, 20, 0, 180},
+    {120, 124, 0, 20, 31, 28},
+    {120, 102, 70, 94, 36, 2},
+    {120, 102, 70, 94, 44, 2},
+    {120, 102, 70, 94, 52, 2},
+    // NEUTRAL
+    {61, 127, 46, 32, 97, 76},
+    {179, 127, 46, 32, 97, 76},
+    {84, 177, 156, 177, 14, 255},
+    // WINK
+    {61, 127, 46, 32, 97, 76},
+    {179, 74, 46, 32, 15, 60},
+    {120, 132, 62, 48, 19, 52},
+    // JOY
+    {61, 127, 46, 32, 97, 76},
+    {179, 127, 46, 32, 97, 76},
+    {120, 150, 46, 0, 0, 90},
+    // SILLY
+    {61, 127, 46, 32, 97, 76},
+    {179, 127, 46, 32, 97, 76},
+    {78, 165, 162, 165, 14, 255},
+    {138, 171, 23, 0, 0, 90},
+    // CONFUSED
+    {61, 127, 46, 32, 97, 76},
+    {179, 127, 46, 32, 97, 76},
+    {86, 188, 154, 166, 14, 255},
+    // COOL
+    {18, 100, 222, 100, 14, 255},
+    {61, 104, 40, 0, 0, 90},
+    {179, 104, 40, 0, 0, 90},
+    {120, 132, 62, 48, 25, 40},
+    // YES
+    {70, 124, 104, 158, 20, 255},
+    {104, 158, 176, 82, 20, 255},
+    {104, 158, 10, 0, 0, 180},
+    // NO
+    {78, 78, 162, 162, 20, 255},
+    {162, 78, 78, 162, 20, 255},
+    // HEART
+    {90, 100, 34, 0, 0, 180},
+    {150, 100, 34, 0, 0, 180},
+    {120, 188, 87, 0, 115, 40},
+};
+// How many shapes each SteamiFace has, in its order.
+inline constexpr uint8_t STEAMI_FACE_SIZES[16] = {3, 3, 3, 3, 5, 7, 8, 3, 3, 3, 4, 3, 4, 3, 2, 3};
 
-// face(): the cell of a full face (88 px of 128) and of a compact one (64 px of 128).
+// face(bitmap): the cell of a full face (88 px of 128) and of a compact one (64 px of 128).
 constexpr int16_t STEAMI_FACE_CELL = 11;
 constexpr int16_t STEAMI_FACE_COMPACT_CELL = 8;
 

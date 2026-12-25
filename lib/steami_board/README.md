@@ -71,7 +71,7 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`ScreenSoundLevel`](examples/ScreenSoundLevel/) | A sound level meter: the microphone level on a round gauge from 30 to 100 dB SPL. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/sonometre) |
 | [`ScreenCompass`](examples/ScreenCompass/) | Show a compass rose with its needle (mockup 07). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/boussole) |
 | [`ScreenWatch`](examples/ScreenWatch/) | Show an analog watch (mockup 09). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/montre) |
-| [`ScreenFaces`](examples/ScreenFaces/) | Show the seven faces one after the other, full size then compact, as MicroPython's face_gallery.py (mockup 08). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/visages) |
+| [`ScreenFaces`](examples/ScreenFaces/) | Show the sixteen faces one after the other, full size then compact, as MicroPython's face_gallery.py (mockup 08). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/visages) |
 | [`ScreenGraph`](examples/ScreenGraph/) | Show a graph of the last 20 readings of a sensor (mockup 05). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/graphe) |
 | [`ScreenMenu`](examples/ScreenMenu/) | Show a menu moved with the D-PAD (mockup 06). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/menu) |
 | [`BoardInfo`](examples/BoardInfo/) | Print the detected release, where the answer comes from, and whether each I2C chip of the release answers. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/carte/reconnaitre-la-carte) |
@@ -1129,15 +1129,24 @@ widget paints over an earlier one), then `show()`.
 | `template <size_t N> int menu(const char* const (&items)[N], int selected = 0, SteamiRgb c = STEAMI_WHITE)` and `int menu(const char* const* items, size_t n, int selected = 0, SteamiRgb c = STEAMI_WHITE)` | bar `STEAMI_DARK`, selected `STEAMI_WHITE`, others `STEAMI_GRAY` | A list of items with the selected one marked; returns the selected index, wrapped into the list. |
 | `void compass(float headingDeg, SteamiRgb c = STEAMI_LIGHT)` | rose `STEAMI_DARK`, N `STEAMI_WHITE`, E S W `STEAMI_GRAY`, needle `c` | A compass rose whose needle points to real north. |
 | `void watch(uint8_t h, uint8_t m, uint8_t s = 0, SteamiRgb c = STEAMI_LIGHT)` | dial `STEAMI_DARK`, 12 3 6 9 `STEAMI_WHITE`, seconds and pivot `STEAMI_GRAY`, hour and minute hands `c` | An analog watch. |
-| `void face(SteamiFace f, bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0))` | yellow of the idle eyes, 255, 255, 0 (grey level 14) | A pixel-art face, centred. |
+| `void face(SteamiFace f, bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0))` | yellow of the idle eyes, 255, 255, 0 (grey level 14) | A face, centred, in the style of the idle eyes. |
 | `void face(SteamiFace f, SteamiRgb c)` | | The same, with a colour. |
 | `void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0))` | yellow of the idle eyes | Your own 8x8 face. |
 
-`SteamiFace` names the seven faces: `HAPPY`, `SAD`, `SURPRISED`, `SLEEPING`,
-`ANGRY`, `LOVE` and `SKULL`. `compact` draws them with smaller squares (8 px instead of
-11 on the 128 px screen), half a square higher, to leave room for a title and
-a subtitle. `face(bitmap)` takes your own picture: 8 bytes, one per row from top
-to bottom, the leftmost pixel in the high bit (`0x80`); `nullptr` draws nothing.
+`SteamiFace` names the sixteen faces:
+
+- faces: `HAPPY`, `SAD`, `SURPRISED`, `SLEEPING`, `ANGRY`, `LOVE` (heart eyes),
+  `NEUTRAL`, `WINK`, `JOY`, `SILLY`, `CONFUSED`, `COOL`, `SKULL`;
+- signs: `HEART`, `YES` (a check mark), `NO` (a cross).
+
+They light the same pixels as in MicroPython. `compact` draws them at 8/11 of the
+size and a little higher, to leave room for a title and a subtitle. The holes of
+`SKULL` are drawn in black, so it needs a black background; the other faces only
+draw their own pixels.
+
+`face(bitmap)` takes your own picture: 8 bytes, one per row from top to bottom,
+the leftmost pixel in the high bit (`0x80`); `nullptr` draws nothing. It is drawn
+as squares of 11 px on the 128 px screen, 8 px when `compact`.
 
 #### Scrolling text
 

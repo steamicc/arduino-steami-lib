@@ -14,8 +14,26 @@
 /// Where a widget sits on the round screen: the eight compass points and the centre.
 enum class SteamiAt : uint8_t { N, NE, E, SE, S, SW, W, NW, CENTER };
 
-/// The six pixel-art faces of face().
-enum class SteamiFace : uint8_t { HAPPY, SAD, SURPRISED, SLEEPING, ANGRY, LOVE, SKULL };
+/// The faces and the signs of face(): LOVE has heart eyes, HEART is a heart, YES a check mark, NO a
+/// cross.
+enum class SteamiFace : uint8_t {
+    HAPPY,
+    SAD,
+    SURPRISED,
+    SLEEPING,
+    ANGRY,
+    LOVE,
+    SKULL,
+    NEUTRAL,
+    WINK,
+    JOY,
+    SILLY,
+    CONFUSED,
+    COOL,
+    YES,
+    NO,
+    HEART
+};
 
 /// The layout layer over SteamiDisplay: every widget computes its place from width() in
 /// integers, the same rules on the 128 px grey panel and the 240 px colour panel, and draws
@@ -88,14 +106,14 @@ class SteamiScreen : public SteamiDisplay {
     void bar(float v, float maxV = 100, int16_t yOffset = 0, SteamiRgb c = STEAMI_LIGHT);
     void bar(float v, float maxV, SteamiRgb c);
 
-    /// A pixel-art face in c, centred: its 8x8 bitmap drawn as filled squares of 11 px on the
-    /// 128 px screen. A compact face has 8 px squares and sits half a square higher. A value of f
-    /// past SKULL draws nothing.
+    /// A face in c, centred, in the style of the idle eyes. A compact face is 8/11 of the size and
+    /// sits a little higher. The holes of SKULL are black: draw it on a black background. A value
+    /// of f past HEART draws nothing.
     /// c is by default the yellow of the idle eyes (0xFFE0, as steamiShowIdleEyes()).
     void face(SteamiFace f, bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0));
     void face(SteamiFace f, SteamiRgb c);
-    /// The same with your own 8x8 bitmap: rows top to bottom, the most significant bit on the
-    /// left. nullptr draws nothing.
+    /// Your own 8x8 bitmap, drawn as filled squares of 11 px on the 128 px screen (8 px when
+    /// compact): rows top to bottom, the most significant bit on the left. nullptr draws nothing.
     void face(const uint8_t bitmap[8], bool compact = false, SteamiRgb c = SteamiRgb(255, 255, 0));
 
     /// An analog watch at h:m:s: a DARK dial with 12 ticks, the numbers 12, 3, 6 and 9 in WHITE,
@@ -333,6 +351,15 @@ class SteamiScreen : public SteamiDisplay {
     /// Cuts a label (LABEL ink, drawn GRAY) or unit (TEXT ink, drawn LIGHT) run of the value run
     /// and draws it as drawValueParts() says.
     void drawValuePart(Run& part, Run& value, SteamiAt at);
+
+    struct FacePoint {
+        int16_t x;
+        int16_t y;
+    };
+    /// One half of a slanted bar of a face, filled with the rounding of MicroPython.
+    void faceTriangle(FacePoint a, FacePoint b, FacePoint d, SteamiRgb c);
+    /// One shape of STEAMI_FACE_SHAPES: a ring sector or a thick bar.
+    void faceShape(const uint8_t shape[6], bool compact, SteamiRgb c);
 
     /// A stroke k() px wide on the ray at deg, from distance `from` to distance `to`: a tick, the
     /// second hand.
