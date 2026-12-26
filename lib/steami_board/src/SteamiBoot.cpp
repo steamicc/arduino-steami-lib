@@ -407,7 +407,6 @@ bool steamiShowIdleEyes(TwoWire& wire, SPIClass& spi, uint8_t dc, uint8_t rst, u
 }
 
 bool steamiShowIdleEyes() {
-    static SPIClass spi(SPI_INT_MOSI, SPI_INT_MISO, SPI_INT_SCK);
-    return steamiShowIdleEyes(Steami.wire(), spi, SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY,
+    return steamiShowIdleEyes(Steami.wire(), Steami.spi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY,
                               steamiForcedRelease());
 }

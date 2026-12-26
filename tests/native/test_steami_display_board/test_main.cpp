@@ -65,11 +65,12 @@ struct SpiByte {
     uint8_t value;
     bool begun;
     uint32_t mosi, miso, sclk, clock;
+    const SPIClass* bus;
 };
 static std::vector<SpiByte> g_spi;
 static void recordSpi(const SPIClass& bus, uint8_t v) {  // D/C is SPI_INT_MISO on both panels
     g_spi.push_back({digitalRead(SPI_INT_MISO) == HIGH, v, bus.begun(), bus.mosiPin, bus.misoPin,
-                     bus.sclkPin, bus.lastClock});
+                     bus.sclkPin, bus.lastClock, &bus});
 }
 
 void setUp(void) {
@@ -134,6 +135,7 @@ static void assertPanelBus(uint32_t clock) {
         TEST_ASSERT_EQUAL_UINT32(SPI_INT_MISO, b.miso);
         TEST_ASSERT_EQUAL_UINT32(SPI_INT_SCK, b.sclk);
         TEST_ASSERT_EQUAL_UINT32(clock, b.clock);
+        TEST_ASSERT_EQUAL_PTR(&board.spi(), b.bus);  // one object, shared by both panels
     }
 }
 
@@ -830,8 +832,20 @@ static void test_sizeof_board_with_panel_slots(void) {
     TEST_ASSERT_LESS_THAN(2560, sizeof(SteamiBoard));
 }
 
+// The display starts the bus: beginning it again would take the D/C pin back.
+void test_spi_is_the_internal_bus_and_is_not_begun(void) {
+    SPIClass& bus = board.spi();
+    TEST_ASSERT_EQUAL_PTR(&bus, &board.spi());
+    TEST_ASSERT_EQUAL_PTR(&bus, &Steami.spi());
+    TEST_ASSERT_EQUAL_UINT32(SPI_INT_MOSI, bus.mosiPin);
+    TEST_ASSERT_EQUAL_UINT32(SPI_INT_MISO, bus.misoPin);
+    TEST_ASSERT_EQUAL_UINT32(SPI_INT_SCK, bus.sclkPin);
+    TEST_ASSERT_FALSE(bus.begun());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_spi_is_the_internal_bus_and_is_not_begun);
     RUN_TEST(test_gc9a01_backend_identity_and_quiet_constructor);
     RUN_TEST(test_gc9a01_backend_begin_initialises_the_panel);
     RUN_TEST(test_gc9a01_backend_passes_rgb565_through);

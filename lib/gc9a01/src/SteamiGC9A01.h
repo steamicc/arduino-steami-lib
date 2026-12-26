@@ -101,8 +101,5 @@ class SteamiGC9A01 : public GC9A01_SPI {
    public:
     SteamiGC9A01();
     bool begin() override;
-
-   private:
-    static SPIClass& internalSpi();
 };
 #endif

@@ -2,6 +2,8 @@
 
 #include "SteamiSsd1327Backend.h"
 
+#include <SteamiInternalSpi.h>
+
 #include "SteamiRgb.h"
 
 uint8_t SteamiSsd1327Backend::gray(uint16_t rgb565) {
@@ -22,21 +24,11 @@ bool SteamiSsd1327Backend::begin() {
 
 #else
 
-namespace {
-
-/// The internal SPI bus, as SteamiSSD1327 builds it on target.
-SPIClass& panelSpi() {
-    static SPIClass spi(SPI_INT_MOSI, SPI_INT_MISO, SPI_INT_SCK);
-    return spi;
-}
-
-}  // namespace
-
 SteamiSsd1327Backend::SteamiSsd1327Backend()
-    : _oled(128, 128, panelSpi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY) {}
+    : _oled(128, 128, steamiInternalSpi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY) {}
 
 bool SteamiSsd1327Backend::begin() {
-    panelSpi().begin();
+    steamiInternalSpi().begin();
     return _oled.begin();
 }
 

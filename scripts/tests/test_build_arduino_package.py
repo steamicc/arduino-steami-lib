@@ -166,8 +166,9 @@ class BuildPackageTest(unittest.TestCase):
         self.mod.build_package(REAL_ROOT, self.out, "1.2.3")
         umbrella = (self.out / "src" / "STeaMi.h").read_text()
         self.assertNotIn("SteamiRadio.h", umbrella)
-        # SteamiPlatform.h is internal to the library.
+        # These are internal to the library.
         self.assertNotIn("SteamiPlatform.h", umbrella)
+        self.assertNotIn("SteamiInternalSpi.h", umbrella)
         self.assertIn("SteamiBoard.h", umbrella)
         self.assertTrue((self.out / "src" / "SteamiRadio.h").is_file())
         self.assertTrue((self.out / "src" / "SteamiRadio.cpp").is_file())

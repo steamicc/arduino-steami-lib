@@ -210,8 +210,27 @@ static void test_disable_flag(void) {
     TEST_ASSERT_TRUE(steamiBootEyesDisabled());
 }
 
+// The eyes shown before setup() go through the bus that the display takes afterwards.
+static void test_board_eyes_use_the_internal_bus(void) {
+    static size_t sent;
+    static bool onlyInternal;
+    sent = 0;
+    onlyInternal = true;
+    Wire.setRegister(0x76, 0xD0, 0x60);  // BME280 -> V1c
+    SPIClass::onAnyTransfer = [](const SPIClass& bus, uint8_t) {
+        sent++;
+        onlyInternal = onlyInternal && &bus == &Steami.spi();
+    };
+    const bool ok = steamiShowIdleEyes();
+    SPIClass::onAnyTransfer = nullptr;
+    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_TRUE(sent > 0);
+    TEST_ASSERT_TRUE(onlyInternal);
+}
+
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_board_eyes_use_the_internal_bus);
     RUN_TEST(test_v1c_gc9a01_idle_eyes);
     RUN_TEST(test_v1ab_ssd1327_idle_eyes);
     RUN_TEST(test_unknown_board_skips_spi);

@@ -86,6 +86,7 @@ steamiSaveMagnetometerCalibration	KEYWORD2
 last	KEYWORD2
 report	KEYWORD2
 wire	KEYWORD2
+spi	KEYWORD2
 pins	KEYWORD2
 bme280	KEYWORD2
 wsenHids	KEYWORD2

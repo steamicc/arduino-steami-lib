@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Print.h>
+#include <SPI.h>
 #include <SteamiAPDS9960.h>
 #include <SteamiBME280.h>
 #include <SteamiBQ27441.h>
@@ -171,6 +172,11 @@ class SteamiBoard {
 
     /// The I2C bus; begins it the first time.
     TwoWire& wire();
+
+    /// The internal SPI bus, the one of the display. Not begun: the driver of the display does it,
+    /// and beginning it again would take back the D/C pin of the display. The bus of the edge
+    /// connector is SPI.
+    SPIClass& spi();
 
     /// The injected display backend, without detecting the release; otherwise the panel slot of
     /// the release (GC9A01 on V1c, SSD1327 on V1a/V1b), built but not begun; nullptr on an

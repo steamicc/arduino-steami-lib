@@ -70,13 +70,13 @@ For custom wiring, pass the SPI bus and the display control pins explicitly. Use
 
 ```cpp
 #include <SPI.h>
+#include <SteamiBoard.h>
 #include <SteamiGC9A01.h>
 
-SPIClass spiDisplay(SPI_INT_MOSI, SPI_INT_MISO, SPI_INT_SCK);
-GC9A01_SPI display(spiDisplay, SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY);
+GC9A01_SPI display(Steami.spi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY);
 
 void setup() {
-    spiDisplay.begin();
+    Steami.spi().begin();
 
     if (!display.begin()) {
         return;
