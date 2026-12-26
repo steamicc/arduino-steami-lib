@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.13](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.12...v0.85.13) (2026-12-26)
+
+### Bug Fixes
+
+* **daplink_flash:** Never log a second header after a failed read. ([#651](https://github.com/steamicc/arduino-steami-lib/issues/651)) ([489a873](https://github.com/steamicc/arduino-steami-lib/commit/489a8730bd2a87472017c8ddf8abefce7739460f))
+
 ## [0.85.12](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.11...v0.85.12) (2026-12-26)
 
 ### Bug Fixes
