@@ -47,6 +47,7 @@ bool SteamiLIS2MDL::begin() {
             return false;
     }
 
+    endMeasurement();
     writeReg(LIS2MDL_CFG_REG_A, 0x20);
     delay(10);
 
@@ -232,6 +233,15 @@ void SteamiLIS2MDL::setHwOffsets(int16_t x, int16_t y, int16_t z) {
 //--------------------------------------------------------
 // -------------------- READ functions --------------------
 //--------------------------------------------------------
+
+void SteamiLIS2MDL::endMeasurement() {
+    // A soft reset during a measurement makes the next temperature wrong, up to 280 C on a board.
+    // Go idle and leave the measurement in progress the time to end.
+    if (!isIdle()) {
+        setMode("idle");
+        delay(10);
+    }
+}
 
 bool SteamiLIS2MDL::ensureData() {
     // Trigger a single conversion if the sensor is in idle mode.
@@ -846,6 +856,7 @@ void SteamiLIS2MDL::softReset(uint16_t waitMs) {
     /*SOFT_RST (bit5) in CFG_REG_A.
         The bit auto-clears; after reset, the sensor returns to default values (idle mode expected).
         */
+    endMeasurement();
     uint8_t r = readReg(LIS2MDL_CFG_REG_A);
     r |= 1 << 5;
     writeReg(LIS2MDL_CFG_REG_A, r);

@@ -1008,6 +1008,82 @@ void test_direction_label_returns_correct_cardinal(void) {
     TEST_ASSERT_EQUAL_STRING("NW", label);
 }
 
+// The chip seen from its measurements: a reset during one makes the next temperature wrong. A
+// measurement lasts up to 10 ms after the chip is put in idle mode.
+class LisBusyMeasuring : public I2CDevice {
+   public:
+    bool resetWhileMeasuring = false;
+    int resets = 0;
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        if (frame.empty()) {
+            return 0;
+        }
+        pointer_ = frame[0];
+        if (frame.size() < 2) {
+            return 0;
+        }
+        const uint8_t value = frame[1];
+        if (pointer_ != LIS2MDL_CFG_REG_A) {
+            regs_[pointer_] = value;
+            return 0;
+        }
+        const bool wasIdle = (regs_[pointer_] & 0b11) == 0b11;
+        if ((value & 0x20) != 0) {
+            resets++;
+            resetWhileMeasuring |= !wasIdle || millis() - idleSince_ < 10;
+            regs_[pointer_] = 0x03;  // the value after a reset: idle
+            return 0;
+        }
+        if (!wasIdle && (value & 0b11) == 0b11) {
+            idleSince_ = millis();
+        }
+        regs_[pointer_] = value;
+        return 0;
+    }
+
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        std::vector<uint8_t> bytes(quantity, 0);
+        if (quantity > 0) {
+            bytes[0] = pointer_ == LIS2MDL_WHO_AM_I ? LIS2MDL_WHO_AM_I_VAL : regs_[pointer_];
+        }
+        return bytes;
+    }
+
+   private:
+    std::map<uint8_t, uint8_t> regs_ = {{LIS2MDL_CFG_REG_A, 0x03}};
+    uint8_t pointer_ = 0;
+    uint32_t idleSince_ = 0;
+};
+
+void test_begin_lets_the_measurement_end_before_the_reset(void) {
+    millisClock() = 1000;
+    LisBusyMeasuring chip;
+    Wire.attachDevice(ADDR, &chip);
+    TEST_ASSERT_TRUE(sensor.begin());  // leaves the chip in continuous mode
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_EQUAL_INT(2, chip.resets);
+    TEST_ASSERT_FALSE(chip.resetWhileMeasuring);
+}
+
+void test_soft_reset_lets_the_measurement_end_first(void) {
+    millisClock() = 1000;
+    LisBusyMeasuring chip;
+    Wire.attachDevice(ADDR, &chip);
+    TEST_ASSERT_TRUE(sensor.begin());
+    sensor.softReset();
+    TEST_ASSERT_EQUAL_INT(2, chip.resets);
+    TEST_ASSERT_FALSE(chip.resetWhileMeasuring);
+}
+
+void test_begin_of_an_idle_chip_does_not_wait_more(void) {
+    LisBusyMeasuring chip;
+    Wire.attachDevice(ADDR, &chip);
+    const uint32_t before = millis();
+    TEST_ASSERT_TRUE(sensor.begin());
+    TEST_ASSERT_EQUAL_UINT32(10, millis() - before);
+}
+
 void test_soft_reset_writes_bit5_cfg_reg_a(void) {
     sensor.begin();
     sensor.softReset();
@@ -1227,6 +1303,9 @@ int main(void) {
     RUN_TEST(test_tilt_heading_matches_v1c_log_when_flat);
     RUN_TEST(test_tilt_heading_matches_v1c_log_when_tilted);
     RUN_TEST(test_direction_sectors_are_centred);
+    RUN_TEST(test_begin_lets_the_measurement_end_before_the_reset);
+    RUN_TEST(test_soft_reset_lets_the_measurement_end_first);
+    RUN_TEST(test_begin_of_an_idle_chip_does_not_wait_more);
     RUN_TEST(test_soft_reset_writes_bit5_cfg_reg_a);
     RUN_TEST(test_reboot_writes_bit6_cfg_reg_a);
     RUN_TEST(test_get_mode_returns_correct_string);
