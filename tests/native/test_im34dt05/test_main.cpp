@@ -8,6 +8,7 @@
 
 #include <vector>
 
+#include "FakePdmSource.h"
 #include "SteamiIMP34DT05.h"
 #include "SteamiPdmFilter.h"
 #include "SteamiPdmSai.h"
@@ -112,7 +113,7 @@ void setUp(void) {
 
 void tearDown(void) {
     clockHook() = nullptr;
-    SteamiPdmSai::hostSetPresent(false);
+    fakePdmSource() = FakePdmSource();
 }
 
 // --- Filter: ST's tables ---------------------------------------------------
@@ -463,11 +464,15 @@ void test_dominant_frequency_rejects_bad_input(void) {
 
 // --- Driver: lifecycle on the host -----------------------------------------
 
-void test_begin_fails_without_hardware(void) {
+void test_begin_fails_without_a_source(void) {
     SteamiIMP34DT05 mic;
     TEST_ASSERT_FALSE(mic.begin());
     TEST_ASSERT_FALSE(mic.isRunning());
     TEST_ASSERT_TRUE(isnan(mic.dominantFrequencyHz()));
+    mic.powerOn();
+    TEST_ASSERT_FALSE(mic.isRunning());
+    mic.powerOff();
+    mic.end();
 }
 
 void test_begin_rejects_unsupported_sample_rate(void) {
@@ -844,26 +849,26 @@ LevelRun runLevelVector(const golden::LevelVector& vector, float offsetDb) {
     return run;
 }
 
-// Host SAI fed by the simulated clock: one block per millisecond, as the
+// The fake source fed by the simulated clock: one block per millisecond, as the
 // DMA interrupt delivers them on the board.
-const std::vector<uint8_t>* hostFrames = nullptr;
-size_t hostPosition = 0;
-bool hostFeeding = false;
+const std::vector<uint8_t>* feedFrames = nullptr;
+size_t feedPosition = 0;
+bool feeding = false;
 
-void startHostSai(const std::vector<uint8_t>& frames) {
-    hostFrames = &frames;
-    hostPosition = 0;
-    hostFeeding = true;
-    SteamiPdmSai::hostSetPresent(true);
+void startFakeSource(const std::vector<uint8_t>& frames) {
+    feedFrames = &frames;
+    feedPosition = 0;
+    feeding = true;
+    fakePdmSource().present = true;
     clockHook() = [] {
-        if (!hostFeeding) {
+        if (!feeding) {
             return;
         }
-        if (hostPosition + IMP34DT05_SAI_BYTES_PER_BLOCK > hostFrames->size()) {
-            hostPosition = 0;
+        if (feedPosition + IMP34DT05_SAI_BYTES_PER_BLOCK > feedFrames->size()) {
+            feedPosition = 0;
         }
-        SteamiPdmSai::hostFeed(hostFrames->data() + hostPosition, IMP34DT05_SAI_BYTES_PER_BLOCK);
-        hostPosition += IMP34DT05_SAI_BYTES_PER_BLOCK;
+        fakePdmSource().feed(feedFrames->data() + feedPosition, IMP34DT05_SAI_BYTES_PER_BLOCK);
+        feedPosition += IMP34DT05_SAI_BYTES_PER_BLOCK;
     };
 }
 
@@ -1001,21 +1006,21 @@ void test_is_alive_follows_blocks(void) {
     SteamiIMP34DT05 mic;
     TEST_ASSERT_FALSE(mic.isAlive());  // not running
 
-    startHostSai(levelFrames(golden::LevelInput::SINE_1K_A025));
+    startFakeSource(levelFrames(golden::LevelInput::SINE_1K_A025));
     TEST_ASSERT_TRUE(mic.begin());
     TEST_ASSERT_TRUE(mic.isAlive());
     delay(200);
     TEST_ASSERT_TRUE(mic.isAlive());
 
     // The DMA stops delivering: alive for 50 ms after the last block.
-    hostFeeding = false;
+    feeding = false;
     delay(50);
     TEST_ASSERT_TRUE(mic.isAlive());
     delay(1);
     TEST_ASSERT_FALSE(mic.isAlive());
     TEST_ASSERT_TRUE(mic.isRunning());
 
-    hostFeeding = true;
+    feeding = true;
     delay(1);
     TEST_ASSERT_TRUE(mic.isAlive());
 
@@ -1029,9 +1034,8 @@ void test_is_alive_follows_blocks(void) {
     TEST_ASSERT_FALSE(mic.isAlive());
 }
 
-void test_host_seam_begin_succeeds(void) {
-    startHostSai(levelFrames(golden::LevelInput::SINE_1K_A025));
-    TEST_ASSERT_TRUE(SteamiPdmSai::supported());
+void test_begin_uses_the_default_source(void) {
+    startFakeSource(levelFrames(golden::LevelInput::SINE_1K_A025));
     SteamiIMP34DT05 mic;
     TEST_ASSERT_TRUE(mic.begin());
     TEST_ASSERT_TRUE(mic.isRunning());
@@ -1040,8 +1044,34 @@ void test_host_seam_begin_succeeds(void) {
     delay(IMP34DT05_LEVEL_WINDOW_DEFAULT_MS);
     TEST_ASSERT_TRUE(mic.levelReady());
     TEST_ASSERT_TRUE(mic.levelDbSpl() > 90.0f);
+    TEST_ASSERT_TRUE(fakePdmSource().begun());
     mic.end();
     TEST_ASSERT_FALSE(mic.isRunning());
+    TEST_ASSERT_FALSE(fakePdmSource().begun());
+}
+
+void test_begin_fails_when_the_source_does_not_begin(void) {
+    startFakeSource(levelFrames(golden::LevelInput::SINE_1K_A025));
+    fakePdmSource().beginResult = false;
+    SteamiIMP34DT05 mic;
+    TEST_ASSERT_FALSE(mic.begin());
+    TEST_ASSERT_FALSE(mic.isRunning());
+}
+
+void test_begin_releases_a_source_that_does_not_start(void) {
+    startFakeSource(levelFrames(golden::LevelInput::SINE_1K_A025));
+    fakePdmSource().startResult = false;
+    SteamiIMP34DT05 mic;
+    TEST_ASSERT_FALSE(mic.begin());
+    TEST_ASSERT_FALSE(mic.isRunning());
+    TEST_ASSERT_FALSE(fakePdmSource().begun());
+}
+
+// Outside the board the SAI1 class still builds, and every function fails.
+void test_sai_is_not_supported_outside_the_board(void) {
+    TEST_ASSERT_FALSE(SteamiPdmSai::supported());
+    TEST_ASSERT_FALSE(SteamiPdmSai::begin([](const uint8_t*, size_t) {}));
+    TEST_ASSERT_FALSE(SteamiPdmSai::start());
 }
 
 int main(int /* argc */, char** /* argv */) {
@@ -1068,7 +1098,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_dominant_frequency_of_square_wave_is_fundamental);
     RUN_TEST(test_dominant_frequency_rejects_bad_input);
 
-    RUN_TEST(test_begin_fails_without_hardware);
+    RUN_TEST(test_begin_fails_without_a_source);
     RUN_TEST(test_begin_rejects_unsupported_sample_rate);
     RUN_TEST(test_level_is_nan_before_first_window);
 
@@ -1094,7 +1124,10 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_dbfs_to_db_spl_matches_spl0);
     RUN_TEST(test_level_db_spl_uses_level_offset);
     RUN_TEST(test_is_alive_follows_blocks);
-    RUN_TEST(test_host_seam_begin_succeeds);
+    RUN_TEST(test_begin_uses_the_default_source);
+    RUN_TEST(test_begin_fails_when_the_source_does_not_begin);
+    RUN_TEST(test_begin_releases_a_source_that_does_not_start);
+    RUN_TEST(test_sai_is_not_supported_outside_the_board);
 
     return UNITY_END();
 }

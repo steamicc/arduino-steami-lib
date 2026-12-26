@@ -210,7 +210,7 @@ bool JacdacUartPort::receiving() {
 void JacdacUartPort::handleDmaInterrupt() {}
 void JacdacUartPort::handleTick() {}
 
-JacdacPort* jacdacDefaultPort() {
+__attribute__((weak)) JacdacPort* jacdacDefaultPort() {
     return nullptr;
 }
 

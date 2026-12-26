@@ -10,13 +10,12 @@
 #include <stdint.h>
 
 #include "SteamiIMP34DT05_const.h"
+#include "SteamiPdmSource.h"
 
-// Called from the DMA interrupt every IMP34DT05_BLOCK_MS with one block
-// of raw SAI data: IMP34DT05_SAI_BYTES_PER_BLOCK bytes, slot 0 and slot 1
-// of each SAI frame alternating.
-typedef void (*SteamiPdmSaiHandler)(const uint8_t* data, size_t length);
+// Called from the DMA interrupt.
+typedef SteamiPdmBlockHandler SteamiPdmSaiHandler;
 
-// Low-level acquisition used by SteamiIMP34DT05. MIC_CLK (PA3) is
+// Low-level acquisition behind the SteamiPdmSource of the board. MIC_CLK (PA3) is
 // SAI1_CK1 and MIC_IN (PA10) is SAI1_D1, alternate function 3; SAI1
 // block A runs in PDM mode and a circular DMA (DMA1 channel 1) fills a
 // two-block buffer.
@@ -44,14 +43,4 @@ class SteamiPdmSai {
     // has its own handler: call this function from it to keep the
     // microphone working).
     static void handleDmaInterrupt();
-
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    // Host tests only (not in the Arduino build). hostSetPresent(true)
-    // simulates a board: supported(), begin() and start() succeed and
-    // begin() keeps the handler; false (the default) restores the stubs
-    // that fail. hostFeed() hands one block to the handler, as the DMA
-    // interrupt would, between start() and stop().
-    static void hostSetPresent(bool present);
-    static void hostFeed(const uint8_t* data, size_t length);
-#endif
 };

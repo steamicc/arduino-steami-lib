@@ -145,8 +145,11 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   entropy or an interrupt mask takes them from `SteamiPlatform.h`
   ([`lib/steami_platform/`](lib/steami_platform/)), which has one
   implementation per target: the board, the native tests and a simulator
-  (`make sim`, [`tests/sim/`](tests/sim/)). Drivers otherwise stop at `Wire`
-  and `SPI`: there is no general hardware abstraction layer.
+  (`make sim`, [`tests/sim/`](tests/sim/)). The microphone and the Jacdac line
+  are interfaces, with a function that gives the one of the target:
+  `steamiPdmDefaultSource()` and `jacdacDefaultPort()`, weak outside the
+  board so that a test or a simulator defines its own. Drivers otherwise stop
+  at `Wire` and `SPI`: there is no general hardware abstraction layer.
 - Every new C/C++ source (`.h`, `.cpp`, `.ino`) carries the SPDX license
   header on the very first line (see issue #104):
   ```

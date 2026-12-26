@@ -8,6 +8,7 @@
 
 #include "SteamiIMP34DT05_const.h"
 #include "SteamiPdmFilter.h"
+#include "SteamiPdmSource.h"
 
 // IMP34DT05 — STMicroelectronics digital MEMS microphone (PDM output).
 //
@@ -251,4 +252,7 @@ class SteamiIMP34DT05 {
     void abandonWindow();
     void publish(const int16_t* samples, size_t count);
     float dbSplFromDbfs(float dbfs, uint8_t volume) const;
+
+    // Set by begin(), used while _begun. Last, so that the interrupt keeps its code.
+    SteamiPdmSource* _source = nullptr;
 };

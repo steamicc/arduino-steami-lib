@@ -13,14 +13,14 @@
 
 #include "../test_im34dt05/golden_vectors.h"
 #include "FakeDaplinkBridge.h"
+#include "FakePdmSource.h"
 #include "SteamiBoard.h"
 #include "SteamiHandle.h"
 #include "SteamiIMP34DT05.h"
 #include "SteamiMicrophone.h"
-#include "SteamiPdmSai.h"
 #include "SteamiTypes.h"
 
-// SteamiMicrophone over the real driver, fed through the host stand-in for SAI1: while
+// SteamiMicrophone over the real driver, fed through a fake PDM source: while
 // `feeding` is set, each simulated millisecond hands the driver one SAI block of a 1 kHz sine
 // at 0.1 of full scale (the sine1k_a0.1 input of the golden level lines, Annex A).
 
@@ -97,8 +97,8 @@ void feedFromStart() {
     feeding = true;
 }
 
-void installHostSai() {
-    SteamiPdmSai::hostSetPresent(true);
+void installFakeSource() {
+    fakePdmSource().present = true;
     clockHook() = [] {
         if (!feeding) {
             return;
@@ -107,7 +107,7 @@ void installHostSai() {
         if (position + IMP34DT05_SAI_BYTES_PER_BLOCK > data.size()) {
             position = 0;
         }
-        SteamiPdmSai::hostFeed(data.data() + position, IMP34DT05_SAI_BYTES_PER_BLOCK);
+        fakePdmSource().feed(data.data() + position, IMP34DT05_SAI_BYTES_PER_BLOCK);
         position += IMP34DT05_SAI_BYTES_PER_BLOCK;
     };
 }
@@ -157,7 +157,7 @@ void setUp(void) {
     Steami.end();
     board.setLogger(&capture);
     TEST_ASSERT_TRUE(board.begin(SteamiRelease::V1C));
-    installHostSai();
+    installFakeSource();
     // The driver is shared by every test: back to the default settings.
     SteamiMicrophone defaults(board);
     TEST_ASSERT_TRUE(defaults.setVolume(IMP34DT05_VOLUME_DEFAULT));
@@ -167,7 +167,7 @@ void setUp(void) {
 void tearDown(void) {
     board.end();
     Steami.end();
-    SteamiPdmSai::hostSetPresent(false);
+    fakePdmSource() = FakePdmSource();
     clockHook() = nullptr;
     feeding = false;
     board.setLogger(nullptr);
@@ -269,7 +269,7 @@ void test_board_info_has_no_microphone(void) {
 }
 
 void test_e10_text_matches_micropython(void) {
-    SteamiMicrophone mic(board);  // the SAI runs, but no block arrives
+    SteamiMicrophone mic(board);  // the source runs, but no block arrives
     TEST_ASSERT_FALSE(mic.begin());
     assertStatus(SteamiStatus::NOT_RESPONDING, mic.status());
     TEST_ASSERT_FALSE(lines.empty());
@@ -277,10 +277,10 @@ void test_e10_text_matches_micropython(void) {
     TEST_ASSERT_EQUAL_UINT32(1, countContaining("(E10)"));
     TEST_ASSERT_NULL(steamiImp34dt05());
 
-    // No SAI at all: the same message, once per (class, code) pair.
+    // No source at all: the same message, once per (class, code) pair.
     board.end();
     lines.clear();
-    SteamiPdmSai::hostSetPresent(false);
+    fakePdmSource() = FakePdmSource();
     SteamiMicrophone again(board);
     TEST_ASSERT_FALSE(again.begin());
     TEST_ASSERT_EQUAL_STRING(kE10, board.lastError());
@@ -526,7 +526,7 @@ void test_settings_do_not_start_the_microphone(void) {
 
 void test_settings_without_microphone(void) {
     // As MicroPython: false and nothing changed once the microphone did not answer.
-    SteamiMicrophone mic(board);         // the SAI runs, but no block arrives
+    SteamiMicrophone mic(board);         // the source runs, but no block arrives
     TEST_ASSERT_TRUE(mic.setVolume(5));  // not tried yet: kept for the start
     TEST_ASSERT_FALSE(mic.begin());
     TEST_ASSERT_FALSE(mic.setVolume(3));
@@ -573,7 +573,7 @@ void test_window_survives_steami_end(void) {
 void test_failure_kept_until_end_or_begin(void) {
     // A microphone that did not answer is not probed again (up to 200 ms each time) by the other
     // objects nor by the accessor, as MicroPython.
-    SteamiMicrophone mic(board);  // the SAI runs, but no block arrives
+    SteamiMicrophone mic(board);  // the source runs, but no block arrives
     TEST_ASSERT_FALSE(mic.begin());
     feedFromStart();  // it would answer now
     SteamiMicrophone other(board);
