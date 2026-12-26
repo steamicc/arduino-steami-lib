@@ -27,6 +27,17 @@ void test_vl53l1x_read_plausible_distance(void) {
     check_read_plausible(sensor, &SteamiVL53L1X::distanceMm, (uint16_t)1, (uint16_t)4000);
 }
 
+void test_vl53l1x_set_fast_gives_more_than_20_measures_per_second(void) {
+    TEST_ASSERT_TRUE(sensor.setFast());
+    sensor.distanceMm();
+    const uint32_t start = millis();
+    for (int i = 0; i < 50; i++) {
+        sensor.distanceMm();
+    }
+    const uint32_t elapsed = millis() - start;
+    TEST_ASSERT_UINT32_WITHIN(360, 2020, elapsed);  // 21 to 30 measures per second
+}
+
 void setup() {
     delay(2000);
 
@@ -34,6 +45,7 @@ void setup() {
     RUN_TEST(test_vl53l1x_begin);
     RUN_TEST(test_vl53l1x_device_id);
     RUN_TEST(test_vl53l1x_read_plausible_distance);
+    RUN_TEST(test_vl53l1x_set_fast_gives_more_than_20_measures_per_second);
     UNITY_END();
 }
 

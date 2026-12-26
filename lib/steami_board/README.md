@@ -344,7 +344,7 @@ their "unavailable" value without any bus traffic and without printing again.
 | `SteamiTemperature` | `read()` in degrees Celsius, `setOffset(c)` | `NAN` |
 | `SteamiHumidity` | `read()` in %RH, `dewPoint()` in degrees Celsius | `NAN` |
 | `SteamiPressure` | `read()` in hPa, `altitude(seaLevelHpa = 1013.25f)` in metres | `NAN` |
-| `SteamiDistance` | `read()` in mm, `cm()` | `-1` (`NAN` for `cm()`) |
+| `SteamiDistance` | `read()` in mm, `cm()`; `setFast()`, `true` once done | `-1` (`NAN` for `cm()`), `false` |
 | `SteamiProximity` | `read()`, 255 minus the distance in mm (0 at 255 mm and beyond), `isNear(thresholdMm = 100)` | `0`, `false` |
 | `SteamiBattery` | `percent()`, `voltage()` in V, `current()` in mA, `isCharging()`, `capacity()` (left) and `fullCapacity()` (when full) in mAh, `health()` in %, `temperature()` in degrees Celsius, `minutesLeft()` | `0`, `NAN`, `0`, `false`, `0`, `0`, `0`, `NAN`, `-1` |
 | `SteamiAccelerometer` | `read()` as a `SteamiVector` in g, `x()`, `y()`, `z()`, `strength()`, `isShaken(g = 2.0f)`, `isFalling(thresholdG = 0.3f)`, `orientation()` | `NAN` (all three axes and `strength()`), `false`, `false`, `""` |
@@ -358,9 +358,34 @@ their "unavailable" value without any bus traffic and without printing again.
 | `SteamiPad` | `SteamiPad(pad)` with `STEAMI_PAD_P24`, `P25`, `P28` or `P29`; `setInput(pullup = true)`, `setOutput()`, `read()` (0 or 1), `write(value)` | `false`, `0` |
 | `SteamiMicrophone` | `read()` in dB SPL, `dbfs()`, `peak()` (0 to 32768), `levelReady()`, `isLoud(thresholdDb = 70.0f)`, `frequency(minDb = 50.0f)` in Hz, `readInto(samples, count)`; `setWindow(ms)`, `setVolume(v)`, `setOffset(db)` and their getters; `end()` | `NAN`, `NAN`, `0`, `false`, `false`, `NAN`, `0` |
 
-* `SteamiDistance`: `-1` means that the sensor timed out or is unavailable.
-  The driver ignores the range status, so a target out of range is not told
-  apart, and a true 0 mm reading reads as `-1` too.
+* `SteamiDistance`: `-1` means no valid measure (no target, weak or doubtful
+  signal), a timeout, or an unavailable sensor; a true 0 mm reading reads as
+  `-1` too. `setFast()` makes the sensor measure about 26 times per second
+  instead of about 5, up to about 1.3 m, to follow a moving object. Each
+  `read()` or `cm()` then waits for the next measure (about 40 ms), so the loop
+  needs no `delay()` and never gets the same measure twice:
+
+  ```cpp
+  SteamiDistance distance;
+
+  void setup() {
+      Serial.begin(115200);
+      distance.setFast();
+  }
+
+  void loop() {
+      const int mm = distance.read();
+      Serial.print(millis());
+      Serial.print(' ');
+      Serial.println(mm);
+  }
+  ```
+
+  `SteamiProximity` reads the same sensor: it becomes fast too, and a sketch
+  that reads both in a loop shares the measures between them. After a pause in
+  the sketch, the first `read()` can give a measure made at the beginning of
+  the pause. The setting lasts until the program ends, as `set_fast()` in
+  MicroPython; `Steami.vl53l1x()->begin()` goes back to the default settings.
 * `SteamiBattery`: `isCharging()` is `current() > 0`. `capacity()` is the
   RemainingCapacity of the gauge and `fullCapacity()` its FullChargeCapacity,
   both in mAh: the gauge learns the second one over a few charge cycles.

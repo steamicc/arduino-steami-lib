@@ -11,6 +11,7 @@ class SteamiVL53L1X {
    public:
     SteamiVL53L1X(TwoWire& wire = Wire, uint8_t address = VL53L1X_I2C_DEFAULT_ADDR);
 
+    /// Resets the sensor and loads the default settings; also ends setFast().
     bool begin();
     uint16_t deviceId();
     void reset();
@@ -18,9 +19,13 @@ class SteamiVL53L1X {
     void powerOn();
     void startRanging();
     void stopRanging();
+    /// Measures about 26 times per second, up to about 1.3 m, for a moving object. Call it after
+    /// begin(). distanceMm() then waits for the next measure, about 40 ms, and never returns the
+    /// same one twice. Lasts until begin(), reset() or powerOff(). False when a transfer failed.
+    bool setFast();
     bool dataReady();
     /// Distance in millimetres; 0 when the measure is not valid (see rangeStatus()) or on a
-    /// timeout.
+    /// timeout (1 s; 2 s after setFast()).
     uint16_t distanceMm();
     uint16_t read();
     /// Status of the last distanceMm(), numbered as in ST's driver: 0 valid, 1 sigma failed,
@@ -32,13 +37,18 @@ class SteamiVL53L1X {
     TwoWire* _wire;
     uint8_t _address;
     uint8_t _rangeStatus = RANGE_STATUS_UNKNOWN;
+    bool _fast = false;     // setFast() is in force
+    bool _running = false;  // measuring without stopping, after setFast()
     static const uint8_t DEFAULT_CONFIG[];
 
-    void writeReg(uint16_t reg, uint8_t value);
+    // The bool results are false when a transfer failed.
+    bool writeReg(uint16_t reg, uint8_t value);
     void writeReg16(uint16_t reg, uint16_t value);
-    void writeRegBytes(uint16_t reg, const uint8_t* data, size_t len);
+    bool writeRegBytes(uint16_t reg, const uint8_t* data, size_t len);
+    bool readRegs(uint16_t reg, uint8_t* buf, size_t len);
     uint8_t readReg(uint16_t reg);
     uint16_t readReg16(uint16_t reg);
-    void clearInterrupt();
+    bool clearInterrupt();
     bool ensureData();
+    bool waitForNextMeasure();
 };

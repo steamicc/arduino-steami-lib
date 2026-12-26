@@ -25,6 +25,12 @@ class SteamiDistance {
     /// Distance in cm; NAN when read() is -1.
     float cm();
 
+    /// Measures about 26 times per second, up to about 1.3 m, for a moving object. True when done.
+    /// read() and cm() then wait for the next measure, about 40 ms: a loop needs no delay(), and
+    /// calls only one of them per turn. Lasts until the program ends, for SteamiProximity too.
+    /// Calls begin() on first use.
+    bool setFast();
+
    private:
     SteamiHandle _handle;
 };

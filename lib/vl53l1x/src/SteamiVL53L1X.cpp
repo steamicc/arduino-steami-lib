@@ -98,6 +98,50 @@ const uint8_t SteamiVL53L1X::DEFAULT_CONFIG[] = {
     0x40,  // 0x87 : start ranging
 };
 
+// The values below and those of setFast() come from VL53L1X_api.c of the VL53L1X ULD driver of
+// STMicroelectronics (VL53L1X_SetTimingBudgetInMs() and VL53L1X_SetDistanceMode()), dual
+// licensed, used here under the BSD license:
+//
+// Copyright (c) 2017, STMicroelectronics - All Rights Reserved
+//
+// License terms: BSD 3-clause "New" or "Revised" License.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+// 1. Redistributions of source code must retain the above copyright notice, this
+// list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright notice,
+// this list of conditions and the following disclaimer in the documentation
+// and/or other materials provided with the distribution.
+//
+// 3. Neither the name of the copyright holder nor the names of its contributors
+// may be used to endorse or promote products derived from this software
+// without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+// FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+// DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+// OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+namespace {
+
+// Short distance mode, 33 ms per measure: timeout A, VCSEL period A, timeout B, VCSEL period B.
+constexpr uint8_t FAST_TIMEOUTS[] = {0x00, 0xD6, 0x07, 0x00, 0x6E, 0x05};
+// Short distance mode: SD windows, then initial phases.
+constexpr uint8_t FAST_SD_CONFIG[] = {0x07, 0x05, 0x06, 0x06};
+constexpr uint32_t FAST_PERIOD_MS = 38;  // 33 ms of measure and 5 ms of margin
+constexpr uint32_t FAST_TIMEOUT_MS = 2000;
+
+}  // namespace
+
 SteamiVL53L1X::SteamiVL53L1X(TwoWire& wire, uint8_t address) : _wire(&wire), _address(address) {}
 
 bool SteamiVL53L1X::begin() {
@@ -114,12 +158,12 @@ bool SteamiVL53L1X::begin() {
     return true;
 }
 
-void SteamiVL53L1X::writeReg(uint16_t reg, uint8_t value) {
+bool SteamiVL53L1X::writeReg(uint16_t reg, uint8_t value) {
     _wire->beginTransmission(_address);
     _wire->write((reg >> 8) & 0xFF);
     _wire->write(reg & 0xFF);
     _wire->write(static_cast<uint8_t>(value));
-    _wire->endTransmission();
+    return _wire->endTransmission() == 0;
 }
 
 void SteamiVL53L1X::writeReg16(uint16_t reg, uint16_t value) {
@@ -157,7 +201,25 @@ uint16_t SteamiVL53L1X::readReg16(uint16_t reg) {
     return 0;
 }
 
-void SteamiVL53L1X::writeRegBytes(uint16_t reg, const uint8_t* data, size_t len) {
+bool SteamiVL53L1X::readRegs(uint16_t reg, uint8_t* buf, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        buf[i] = 0;
+    }
+    _wire->beginTransmission(_address);
+    _wire->write((reg >> 8) & 0xFF);
+    _wire->write(reg & 0xFF);
+    if (_wire->endTransmission(false) != 0 ||
+        _wire->requestFrom(_address, static_cast<uint8_t>(len)) != len) {
+        return false;
+    }
+    for (size_t i = 0; i < len; i++) {
+        buf[i] = static_cast<uint8_t>(_wire->read());
+    }
+    return true;
+}
+
+bool SteamiVL53L1X::writeRegBytes(uint16_t reg, const uint8_t* data, size_t len) {
+    bool ok = true;
     constexpr size_t MAX_DATA_PER_FRAME = 30;
     size_t offset = 0;
     while (offset < len) {
@@ -169,9 +231,10 @@ void SteamiVL53L1X::writeRegBytes(uint16_t reg, const uint8_t* data, size_t len)
         for (size_t i = 0; i < chunk; ++i) {
             _wire->write(data[offset + i]);
         }
-        _wire->endTransmission();
+        ok = _wire->endTransmission() == 0 && ok;
         offset += chunk;
     }
+    return ok;
 }
 
 uint16_t SteamiVL53L1X::deviceId() {
@@ -179,12 +242,14 @@ uint16_t SteamiVL53L1X::deviceId() {
 }
 
 void SteamiVL53L1X::reset() {
+    _fast = _running = false;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
     delay(100);
     writeReg(REG_SOFT_RESET, SOFT_RESET_RELEASE);
 }
 
 void SteamiVL53L1X::powerOff() {
+    _fast = _running = false;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
 }
 
@@ -195,10 +260,39 @@ void SteamiVL53L1X::powerOn() {
 
 void SteamiVL53L1X::startRanging() {
     writeReg(REG_SYSTEM_START, RANGING_START);
+    _running = _fast;
 }
 
 void SteamiVL53L1X::stopRanging() {
     writeReg(REG_SYSTEM_START, RANGING_STOP);
+    _running = false;
+}
+
+bool SteamiVL53L1X::setFast() {
+    _fast = _running = false;
+    uint8_t clock[2];
+    // The end of VL53L1X_SensorInit() (a shorter voltage calibration, from the previous one), then
+    // the short distance mode.
+    if (!writeReg(REG_SYSTEM_START, RANGING_STOP) || !writeReg(REG_VHV_TIMEOUT_LOOP_BOUND, 0x09) ||
+        !writeReg(REG_VHV_START, 0x00) || !writeReg(REG_PHASECAL_TIMEOUT, 0x14) ||
+        !writeReg(REG_VALID_PHASE_HIGH, 0x38) ||
+        !writeRegBytes(REG_RANGE_TIMEOUT_A, FAST_TIMEOUTS, sizeof(FAST_TIMEOUTS)) ||
+        !writeRegBytes(REG_SD_CONFIG_WOI, FAST_SD_CONFIG, sizeof(FAST_SD_CONFIG)) ||
+        !readRegs(REG_OSC_CALIBRATE_VAL, clock, sizeof(clock))) {
+        return false;
+    }
+    // VL53L1X_SetInterMeasurementInMs(): the clock of the period, + 7.5 %
+    const uint32_t ticks = ((clock[0] << 8) | clock[1]) & OSC_CALIBRATE_MASK;
+    const uint32_t period = ticks * FAST_PERIOD_MS * 43 / 40;
+    const uint8_t bytes[] = {static_cast<uint8_t>(period >> 24), static_cast<uint8_t>(period >> 16),
+                             static_cast<uint8_t>(period >> 8), static_cast<uint8_t>(period)};
+    // The interrupt is cleared to forget a measure made with the previous settings.
+    if (!writeRegBytes(REG_INTERMEASUREMENT_PERIOD, bytes, sizeof(bytes)) || !clearInterrupt() ||
+        !writeReg(REG_SYSTEM_START, RANGING_START)) {
+        return false;
+    }
+    _fast = _running = true;
+    return true;
 }
 
 bool SteamiVL53L1X::dataReady() {
@@ -207,11 +301,35 @@ bool SteamiVL53L1X::dataReady() {
     return (readReg(REG_GPIO_TIO_HV_STATUS) & GPIO_TIO_HV_STATUS_DATA_READY) == readyVal;
 }
 
-void SteamiVL53L1X::clearInterrupt() {
-    writeReg(REG_SYSTEM_INTERRUPT_CLEAR, INTERRUPT_CLEAR);
+bool SteamiVL53L1X::clearInterrupt() {
+    return writeReg(REG_SYSTEM_INTERRUPT_CLEAR, INTERRUPT_CLEAR);
+}
+
+bool SteamiVL53L1X::waitForNextMeasure() {
+    uint8_t mux;
+    if (!readRegs(REG_GPIO_HV_MUX_CTRL, &mux, 1)) {
+        return false;
+    }
+    const uint8_t readyVal = (mux & GPIO_HV_MUX_CTRL_POLARITY) != 0 ? 0 : 1;
+    const uint32_t start = millis();
+    uint8_t status;
+    while (readRegs(REG_GPIO_TIO_HV_STATUS, &status, 1)) {
+        if ((status & GPIO_TIO_HV_STATUS_DATA_READY) == readyVal) {
+            return true;
+        }
+        if (millis() - start >= FAST_TIMEOUT_MS) {
+            return false;
+        }
+        delay(1);
+    }
+    return false;  // no answer
 }
 
 bool SteamiVL53L1X::ensureData() {
+    if (_running) {
+        // Another start would lose the measure in progress.
+        return waitForNextMeasure();
+    }
     if (!dataReady()) {
         startRanging();
         for (uint16_t i = 0; i < 100; i++) {
