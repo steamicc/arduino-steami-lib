@@ -10,7 +10,8 @@
  * bus / register-decoding regression.
  */
 
-// WARNING! don’t forget to connect a battery to the card before starting the test
+// Connect a battery to the board first: without one the BQ27441 does not answer, and every test is
+// ignored.
 
 #include <Arduino.h>
 #include <SteamiBQ27441.h>
@@ -21,7 +22,16 @@
 
 SteamiBQ27441 sensor(Steami.wire());
 
+static bool gaugeAnswers() {
+    TwoWire& bus = Steami.wire();
+    bus.beginTransmission(BQ27441_I2C_ADDRESS);
+    return bus.endTransmission() == 0;
+}
+
 void setUp(void) {
+    if (!gaugeAnswers()) {
+        TEST_IGNORE_MESSAGE("no answer from the BQ27441: is a battery connected?");
+    }
     sensor.begin();
 }
 
