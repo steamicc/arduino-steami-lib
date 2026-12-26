@@ -3,6 +3,7 @@
 #pragma once
 
 #include <SPI.h>
+#include <SteamiPlatform.h>
 #include <Wire.h>
 #include <stdint.h>
 
@@ -40,7 +41,8 @@ struct SteamiNoBootEyesRegistrar {
 const SteamiNoBootEyesRegistrar steamiNoBootEyesRegistrar_;
 }  // namespace
 #endif
-#elif defined(ARDUINO) && !defined(UNIT_TEST) && !defined(STEAMI_BOOT_IMPL)
+#elif defined(STEAMI_TARGET_STM32) && !defined(UNIT_TEST) && !defined(STEAMI_BOOT_IMPL)
+// UNIT_TEST: a board suite does not link the boot eyes by itself.
 namespace {
 struct SteamiBootEyesAnchor {
     SteamiBootEyesAnchor() { steamiLinkBootEyes(); }

@@ -49,8 +49,9 @@
 #include "SteamiPdmSai.h"
 
 #include <Arduino.h>
+#include <SteamiPlatform.h>
 
-#if defined(ARDUINO_ARCH_STM32) && defined(STM32WBxx) && defined(SAI1) && \
+#if defined(STEAMI_TARGET_STM32) && defined(STM32WBxx) && defined(SAI1) && \
     defined(HAL_SAI_MODULE_ENABLED) && defined(HAL_DMA_MODULE_ENABLED)
 #define STEAMI_PDM_SAI_HARDWARE 1
 #endif

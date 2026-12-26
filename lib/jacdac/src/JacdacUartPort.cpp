@@ -5,8 +5,8 @@
 #include <SteamiPlatform.h>
 #include <string.h>
 
-#if defined(ARDUINO_ARCH_STM32) && defined(STM32WBxx) && defined(USART1) && \
-    defined(HAL_DMA_MODULE_ENABLED) && !defined(UNIT_TEST)
+#if defined(STEAMI_TARGET_STM32) && defined(STM32WBxx) && defined(USART1) && \
+    defined(HAL_DMA_MODULE_ENABLED)
 #define STEAMI_JACDAC_HARDWARE 1
 #endif
 
@@ -193,7 +193,7 @@ JacdacPort* jacdacDefaultPort() {
     return &port;
 }
 
-#else  // no board: the native tests attach a fake line
+#else  // no board: a native test or a simulator brings its own line
 
 void JacdacUartPort::begin() {}
 size_t JacdacUartPort::read(uint8_t* /*out*/, size_t /*cap*/) {

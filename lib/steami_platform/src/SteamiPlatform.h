@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // What the drivers need from the chip and Arduino does not give: the unique ID, a cycle counter,
-// some entropy and an interrupt mask. Internal to the library: STeaMi.h leaves this header out.
+// some entropy and an interrupt mask. Internal to the library: STeaMi.h does not list this header.
 //
 // One target is defined, never chosen by the build system since the Arduino IDE compiles every
 // file: STEAMI_TARGET_STM32 (the board), STEAMI_TARGET_HOST (the native tests) or

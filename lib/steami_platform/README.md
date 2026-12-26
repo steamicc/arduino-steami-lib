@@ -1,7 +1,7 @@
 # STeaMi Platform
 
 What the drivers need from the chip and the Arduino API does not give. Internal to the library:
-sketches do not use it, and `STeaMi.h` leaves it out.
+sketches do not use it, and `STeaMi.h` does not list it.
 
 | Function | On the board | Elsewhere, by default |
 |----------|--------------|-----------------------|
@@ -21,6 +21,8 @@ sketches do not use it, and `STeaMi.h` leaves it out.
 | `STEAMI_TARGET_HOST` | the native tests (`UNIT_TEST`) |
 
 The Arduino IDE compiles every file of `src/`, so each implementation starts with its own guard.
+A guard tests one of these names, never `UNIT_TEST` or `ARDUINO_ARCH_STM32`:
+`scripts/tests/test_target_guard_rules.py` checks it.
 
 Outside the board the functions are weak: a test or a simulator defines a function of the same
 name, and the linker takes that one.
