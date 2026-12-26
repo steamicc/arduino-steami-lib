@@ -62,6 +62,8 @@ jobs:
       - name: Run native tests
         run: make test-native
 
+  # native_asan in two jobs, complementary filters: together they run every
+  # native suite, new ones included.
   display-sanitizers:
     runs-on: ubuntu-latest
 
@@ -83,13 +85,13 @@ jobs:
           restore-keys: |
             pio-v2-${{ runner.os }}-
 
-      - name: Run the display suites under ASan and UBSan
+      - name: Run the board and display suites under ASan and UBSan
         env:
           STEAMI_PPM_DIR: ${{ runner.temp }}/steami-display-ppm
         run: |
           mkdir -p "$STEAMI_PPM_DIR"
           make install-pio
-          .venv/bin/pio test -e native_asan
+          .venv/bin/pio test -e native_asan -f 'native/test_steami_*'
 
       - name: Upload the primitives gallery
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -102,6 +104,32 @@ jobs:
         env:
           STEAMI_PPM_DIR: ${{ runner.temp }}/steami-display-ppm
         run: cd "$STEAMI_PPM_DIR" && sha256sum -c "$GITHUB_WORKSPACE/tests/native/test_steami_display/ppm-128.sha256"
+
+  driver-sanitizers:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.2'
+
+      # Restore only: the caches job of ci.yml saves it, on main.
+      - name: Restore the PlatformIO packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.platformio
+          key: pio-v2-${{ runner.os }}-${{ hashFiles('platformio.ini', 'boards/steami.json', 'requirements.txt') }}
+          restore-keys: |
+            pio-v2-${{ runner.os }}-
+
+      - name: Run the other suites under ASan and UBSan
+        run: |
+          make install-pio
+          .venv/bin/pio test -e native_asan -i 'native/test_steami_*'
 
   mockup-review:
     runs-on: ubuntu-latest

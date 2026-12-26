@@ -28,6 +28,7 @@ Run `make help` for the full list of targets. The ones you'll use most:
 | `make check-spdx` | Verify every `.h`/`.cpp`/`.ino` carries the SPDX-License-Identifier header. |
 | `make build` | Build the STeaMi firmware (`pio run`; `steami` is the default env). |
 | `make test-native` | Run host-side unit tests (no board required). |
+| `make test-native-asan` | Run them under AddressSanitizer and UndefinedBehaviorSanitizer. |
 | `make test` | Alias of `make test-native`, the name used by `micropython-steami-lib` for its host-side tests. |
 | `make test-hardware` | Run on-board unit tests (STeaMi required). |
 | `make ci` | `lint + build + test-native` — the quick pre-push check. |
@@ -587,7 +588,7 @@ others as reusable workflows:
 |-----|------|
 | `changements` | `scripts/exemples-concernes.py` — lists the examples the PR can break. |
 | `lint` (`lint.yml`) | `make lint` — clang-format + SPDX header check + clang-tidy + ruff, and the Spleen tables check. |
-| `tests` (`tests.yml`) | `make test-native`, the display sanitizers, the mockup review and the tooling tests (`scripts/tests`). |
+| `tests` (`tests.yml`) | `make test-native`, the same suites under the sanitizers (two jobs), the mockup review and the tooling tests (`scripts/tests`). |
 | `arduino-package` (`arduino-package-check.yml`) | Builds and lints the Library Manager package, then compiles the selected examples with arduino-cli. |
 | `build` (`build.yml`) | `make build`, then one selected example per driver with PlatformIO, and the footprint check when `steami_board` or a display driver is concerned. |
 | `ci-ok` | Passes when every job above passed or was skipped by the selection. |

@@ -23,7 +23,9 @@ class BLEDevice {
     BLEDevice() = default;
     BLEDevice(const std::string& address, int rssi, const uint8_t* data, int length)
         : _address(address), _rssi(rssi), _length(length) {
-        std::memcpy(_data, data, static_cast<size_t>(length));
+        if (length > 0) {  // memcpy() takes no null pointer, even for 0 bytes
+            std::memcpy(_data, data, static_cast<size_t>(length));
+        }
     }
 
     String address() const { return String(_address); }
