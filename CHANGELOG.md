@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.12](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.11...v0.85.12) (2026-12-26)
+
+### Bug Fixes
+
+* **apds9960:** Read a recent light after an unseen gesture. ([#649](https://github.com/steamicc/arduino-steami-lib/issues/649)) ([e13b1f7](https://github.com/steamicc/arduino-steami-lib/commit/e13b1f7856d9004bbb9052295401af3852b001d9))
+
 ## [0.85.11](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.10...v0.85.11) (2026-12-26)
 
 ### Bug Fixes
