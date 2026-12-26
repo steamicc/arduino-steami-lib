@@ -500,8 +500,9 @@ bool SteamiAPDS9960::ensureLightEnabled() {
         _lightKnown = false;
     }
 
-    // With the gestures, the registers may date from before a gesture or a gain change.
-    const bool stale = (enabled & APDS9960_ENABLE_GEN) != 0 && (_lightBlocked || !_lightKnown);
+    // With the gestures, the registers may date from before a gesture, even one that no reading
+    // saw, or a gain change. AVALID does not tell how old they are.
+    const bool stale = (enabled & APDS9960_ENABLE_GEN) != 0 && (_lightBlocked || !lightIsRecent());
     _lightBlocked = false;
     if (stale ? waitForNewLight() : (lightReady() || waitForLight())) {
         return lightMeasured();
@@ -516,6 +517,10 @@ bool SteamiAPDS9960::lightMeasured() {
     return true;
 }
 
+bool SteamiAPDS9960::lightIsRecent() const {
+    return _lightKnown && millis() - _lightMs < APDS9960_DEFAULT_READY_TIMEOUT_MS;
+}
+
 bool SteamiAPDS9960::refreshLightDuringGesture() {
     // The chip measures no light while its gesture engine runs, and the engine keeps running as
     // long as something, even a reflection, stays above the exit threshold. The registers keep the
@@ -526,7 +531,7 @@ bool SteamiAPDS9960::refreshLightDuringGesture() {
         _blockedMs = now;
     }
     _lightBlocked = true;
-    if (_lightKnown && now - _lightMs < APDS9960_DEFAULT_READY_TIMEOUT_MS) {
+    if (lightIsRecent()) {
         return true;
     }
 

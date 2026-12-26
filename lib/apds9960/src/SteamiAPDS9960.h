@@ -201,6 +201,7 @@ class SteamiAPDS9960 {
     bool waitForLight(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
     bool waitForNewLight(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
     bool lightMeasured();
+    bool lightIsRecent() const;
     bool refreshLightDuringGesture();
     bool waitForProximity(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
     bool ensureLightEnabled();

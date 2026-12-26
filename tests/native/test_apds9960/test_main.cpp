@@ -500,6 +500,38 @@ void test_light_read_just_after_a_hold_is_a_new_measurement(void) {
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(chip.heldUntil, red);
 }
 
+void test_light_read_just_after_an_unseen_gesture_is_recent(void) {
+    for (uint32_t hold : {600, 2000, 10000}) {
+        Wire = TwoWire();
+        sensor = SteamiAPDS9960(Wire, ADDR);
+        ApdsUnderGestures chip;
+        startUnderGestures(chip);
+        const uint32_t end = millis() + 100 + hold;
+        chip.hand(millis() + 100, end);
+        chip.wait(100 + hold + 20);
+        uint16_t red = 0;
+        TEST_ASSERT_TRUE(sensor.redLight(red));
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(end, red);
+        chip.hand(millis() + 20, millis() + 320);
+        chip.wait(50);
+        TEST_ASSERT_TRUE(sensor.redLight(red));
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(end, red);
+        TEST_ASSERT_EQUAL_INT(0, chip.pauses);
+    }
+}
+
+void test_loop_with_nothing_in_front_waits_as_before(void) {
+    ApdsUnderGestures chip;
+    startUnderGestures(chip);
+    for (int i = 0; i < 50; i++) {
+        chip.wait(ApdsUnderGestures::MEASURE_MS + 30);
+        const uint32_t start = millis();
+        uint16_t red = 0;
+        TEST_ASSERT_TRUE(sensor.redLight(red));
+        TEST_ASSERT_EQUAL_UINT32(start, millis());
+    }
+}
+
 void test_light_timeout_without_gestures_leaves_the_engine_off(void) {
     preloadLightReady(false);
     sensor.enableLightSensor();
@@ -687,6 +719,8 @@ int main(void) {
     RUN_TEST(test_slow_loop_over_a_held_sensor_waits_long_only_once);
     RUN_TEST(test_hand_leaving_during_the_first_reading_never_gives_an_unmeasured_light);
     RUN_TEST(test_light_read_just_after_a_hold_is_a_new_measurement);
+    RUN_TEST(test_light_read_just_after_an_unseen_gesture_is_recent);
+    RUN_TEST(test_loop_with_nothing_in_front_waits_as_before);
     RUN_TEST(test_light_timeout_without_gestures_leaves_the_engine_off);
     RUN_TEST(test_light_read_returns_false_on_i2c_error);
     RUN_TEST(test_proximity_read_returns_value_and_auto_enables);
