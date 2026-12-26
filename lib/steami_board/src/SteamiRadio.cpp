@@ -46,15 +46,6 @@ constexpr int KIND_NONE = 0;
 constexpr int KIND_INTEGER = 1;
 constexpr int KIND_TEXT = 2;
 
-// Every STeaMi has a single radio: the BLEDiscovered handler reaches the object through this.
-SteamiRadio* active = nullptr;
-
-// The BLE object of STM32duinoBLE is started once per program: end() keeps it.
-bool bleStarted = false;
-
-// xorshift32: the lengths of the phases, seeded by the address and the clock.
-uint32_t seed = 0;
-
 bool validUtf8(const uint8_t* s, int n) {
     int i = 0;
     while (i < n) {
@@ -95,35 +86,16 @@ bool validUtf8(const uint8_t* s, int n) {
     return true;
 }
 
-uint8_t firstMsgid() {
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    if (SteamiRadio::msgidForTests != nullptr) {
-        return SteamiRadio::msgidForTests();
-    }
-#endif
-    seed ^= seed << 13;
-    seed ^= seed >> 17;
-    seed ^= seed << 5;
-    return static_cast<uint8_t>(seed >> 8);
-}
-
 bool matches(const char* name, const char* deviceName, bool named, const char* address) {
     return (named && strcmp(name, deviceName) == 0) || strcmp(name, address) == 0;
 }
 
 }  // namespace
 
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-uint8_t (*SteamiRadio::jitterForTests)() = nullptr;
-uint32_t (*SteamiRadio::turnForTests)() = nullptr;
-uint8_t (*SteamiRadio::msgidForTests)() = nullptr;
-
-void SteamiRadio::resetForTests() {
-    active = nullptr;
-    bleStarted = false;
-    seed = 0;
-}
-#endif
+SteamiRadio* SteamiRadio::_active = nullptr;
+bool SteamiRadio::_bleStarted = false;
+uint32_t SteamiRadio::_seed = 0;
+SteamiRadio::StoredDraws SteamiRadio::_draws = {drawJitter, drawTurn, drawMsgid};
 
 // ----------------------------------------------------------------------------
 // Frames
@@ -271,7 +243,7 @@ bool SteamiRadio::begin() {
     if (_status != SteamiStatus::NOT_STARTED) {
         return _status == SteamiStatus::OK;
     }
-    if (!bleStarted) {
+    if (!_bleStarted) {
         if (BLE.begin() == 0) {
             _status = SteamiStatus::NOT_RESPONDING;
             _board->report("SteamiRadio", _status,
@@ -281,7 +253,7 @@ bool SteamiRadio::begin() {
                            STEAMI_E_NOT_ANSWERING);
             return false;
         }
-        bleStarted = true;
+        _bleStarted = true;
     }
     const String address = BLE.address();
     snprintf(_address, sizeof(_address), "%s", address.c_str());
@@ -289,11 +261,11 @@ bool SteamiRadio::begin() {
         *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
     }
     for (const char* c = _address; *c != '\0'; c++) {
-        seed = seed * 31 + static_cast<uint8_t>(*c);
+        _seed = _seed * 31 + static_cast<uint8_t>(*c);
     }
-    seed ^= millis();
-    if (seed == 0) {
-        seed = 0x5EA7u;
+    _seed ^= millis();
+    if (_seed == 0) {
+        _seed = 0x5EA7u;
     }
     // The name comes from the unique ID of the chip, as in MicroPython, not from the random
     // address STM32duinoBLE draws at each start.
@@ -304,10 +276,10 @@ bool SteamiRadio::begin() {
     _sender = static_cast<uint16_t>(strtoul(_name + 7, nullptr, 16));
     if (!_msgidReady) {
         // A board that restarts rarely repeats its last number: the start is random.
-        _msgid = firstMsgid();
+        _msgid = _draws.msgid();
         _msgidReady = true;
     }
-    active = this;
+    _active = this;
     BLE.setEventHandler(BLEDiscovered, onDiscovered);
     _status = SteamiStatus::OK;
     return true;
@@ -817,8 +789,8 @@ void SteamiRadio::end() {
     _frameHead = 0;
     _frameCount = 0;
     BLE.setEventHandler(BLEDiscovered, nullptr);
-    if (active == this) {
-        active = nullptr;
+    if (_active == this) {
+        _active = nullptr;
     }
     _frameLength = 0;
     _listening = false;
@@ -914,7 +886,7 @@ void SteamiRadio::listenPhase() {
         arm(RETRY_MS);
         return;
     }
-    arm(_frameLength > 0 && !_sniffing ? turnMs() : LISTEN_MS + jitter());
+    arm(_frameLength > 0 && !_sniffing ? _draws.turn() : LISTEN_MS + _draws.jitter());
 }
 
 void SteamiRadio::arm(uint32_t ms) {
@@ -934,42 +906,38 @@ void SteamiRadio::halt() {
 }
 
 uint32_t SteamiRadio::advertiseMs() const {
-    const uint32_t turn = turnMs();
+    const uint32_t turn = _draws.turn();
     return turn > _intervalMs ? turn : _intervalMs;
 }
 
-uint32_t SteamiRadio::turnMs() {
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    if (turnForTests != nullptr) {
-        return turnForTests();
-    }
-#endif
-    seed ^= seed << 13;
-    seed ^= seed >> 17;
-    seed ^= seed << 5;
-    return TURN_MS + ((seed >> 8) & 0xFF);  // 100 to 355 ms
+// xorshift32.
+uint32_t SteamiRadio::draw() {
+    _seed ^= _seed << 13;
+    _seed ^= _seed >> 17;
+    _seed ^= _seed << 5;
+    return _seed;
 }
 
-uint8_t SteamiRadio::jitter() {
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    if (jitterForTests != nullptr) {
-        return jitterForTests();
-    }
-#endif
-    seed ^= seed << 13;
-    seed ^= seed >> 17;
-    seed ^= seed << 5;
-    return static_cast<uint8_t>(seed & 0x7F);  // 0 to 127 ms
+uint32_t SteamiRadio::drawTurn() {
+    return TURN_MS + ((draw() >> 8) & 0xFF);  // 100 to 355 ms
+}
+
+uint8_t SteamiRadio::drawJitter() {
+    return static_cast<uint8_t>(draw() & 0x7F);  // 0 to 127 ms
+}
+
+uint8_t SteamiRadio::drawMsgid() {
+    return static_cast<uint8_t>(draw() >> 8);
 }
 
 void SteamiRadio::onDiscovered(BLEDevice device) {
-    if (active == nullptr) {
+    if (_active == nullptr) {
         return;
     }
     uint8_t adv[2 * FRAME_MAX];
     const int length = device.advertisementData(adv, sizeof(adv));
     const String address = device.address();
-    active->heardFrame(address.c_str(), device.rssi(), adv, length);
+    _active->heardFrame(address.c_str(), device.rssi(), adv, length);
 }
 
 void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, int length) {

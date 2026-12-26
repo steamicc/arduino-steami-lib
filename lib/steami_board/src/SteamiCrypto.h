@@ -46,6 +46,9 @@ constexpr size_t U64_TEXT_MAX = 21;  // 20 digits of 2^64 - 1 and the NUL
 /// printf of the board (newlib-nano) has no %llu and prints "lu".
 size_t formatU64(uint64_t value, char out[U64_TEXT_MAX]);
 
+/// steamiRsaGenerateKeys() with the 32-bit random numbers of draw.
+bool generateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2], uint32_t (*draw)());
+
 }  // namespace steami_crypto
 
 /// The text of the Caesar block: each ASCII letter of text moved by shift places in the
@@ -78,8 +81,3 @@ String steamiRsaDecipher(const String& cipher, const uint64_t key[2]);
 /// decimal digits only and fits in 64 bits. Returns false, leaving key as it was, for anything
 /// else: other text, other than two numbers, a sign, a decimal point, unbalanced brackets.
 bool steamiKeyFromText(const String& text, uint64_t key[2]);
-
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-/// Host tests only: when set, the 32-bit numbers of the generator come from this function.
-extern uint32_t (*steamiCryptoRandomForTests)();
-#endif

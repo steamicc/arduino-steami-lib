@@ -19,6 +19,7 @@
 #include "SteamiMemoryBackend.h"
 #include "SteamiRadio.h"
 #include "SteamiRadioMsg.h"
+#include "SteamiRadioTestAccess.h"
 #include "SteamiScreen.h"
 #include "SteamiTypes.h"
 
@@ -300,10 +301,10 @@ void steamiUniqueId(uint8_t id[STEAMI_UNIQUE_ID_SIZE]) {
 
 void setUp(void) {
     BLE.reset();
-    SteamiRadio::resetForTests();
-    SteamiRadio::jitterForTests = noJitter;
-    SteamiRadio::turnForTests = turnOf300;
-    SteamiRadio::msgidForTests = startMsgid;
+    SteamiRadioTestAccess::reset();
+    SteamiRadioTestAccess::setJitter(noJitter);
+    SteamiRadioTestAccess::setTurn(turnOf300);
+    SteamiRadioTestAccess::setMsgid(startMsgid);
     msgidStart = 0;
     pendingTimes.clear();
     millisClock() = 1000;
@@ -508,7 +509,7 @@ void test_value_out_of_range_is_refused(void) {
     const uint8_t sizes[] = {2, 2, 1, 1, 3, 0};
     for (int i = 0; i < 6; i++) {
         BLE.reset();
-        SteamiRadio::resetForTests();
+        SteamiRadioTestAccess::reset();
         SteamiRadio radio(board);
         TEST_ASSERT_FALSE(radio.advertise("A", values[i], sizes[i]));
         TEST_ASSERT_FALSE(BLE.advertising);
@@ -602,7 +603,7 @@ void test_listen_false_stops_at_the_end_of_the_scan(void) {
 }
 
 void test_listening_phase_gets_a_random_jitter(void) {
-    SteamiRadio::jitterForTests = fullJitter;
+    SteamiRadioTestAccess::setJitter(fullJitter);
     SteamiRadio radio(board);
     radio.listen();
     advance(radio, 426);
@@ -612,7 +613,7 @@ void test_listening_phase_gets_a_random_jitter(void) {
 }
 
 void test_jitter_of_the_board_stays_below_128_ms(void) {
-    SteamiRadio::jitterForTests = nullptr;
+    SteamiRadioTestAccess::setJitter(nullptr);
     SteamiRadio radio(board);
     radio.listen();
     uint32_t last = millisClock();
@@ -659,7 +660,7 @@ void test_turns_are_short_and_drawn_at_random(void) {
     static const uint32_t draws[] = {100, 355, 140, 300};
     static int next;
     next = 0;
-    SteamiRadio::turnForTests = [] { return draws[next++ % 4]; };
+    SteamiRadioTestAccess::setTurn([] { return draws[next++ % 4]; });
     SteamiRadio radio(board);
     radio.advertise("A", 1);
     radio.listen();
@@ -678,7 +679,7 @@ void test_turns_are_short_and_drawn_at_random(void) {
 }
 
 void test_turns_of_the_board_last_100_to_355_ms(void) {
-    SteamiRadio::turnForTests = nullptr;
+    SteamiRadioTestAccess::setTurn(nullptr);
     SteamiRadio radio(board);
     radio.advertise("A", 1);
     radio.listen();
@@ -701,7 +702,7 @@ void test_turns_of_the_board_last_100_to_355_ms(void) {
 }
 
 void test_sniffing_with_a_frame_keeps_the_long_scans(void) {
-    SteamiRadio::turnForTests = [] { return static_cast<uint32_t>(100); };
+    SteamiRadioTestAccess::setTurn([] { return static_cast<uint32_t>(100); });
     SteamiRadio radio(board);
     radio.advertise("A", 1);
     radio.sniff();
@@ -876,7 +877,7 @@ void test_other_manufacturer_data_reads_none(void) {
     };
     for (const Bytes& data : vectors) {
         BLE.reset();
-        SteamiRadio::resetForTests();
+        SteamiRadioTestAccess::reset();
         SteamiRadio radio(board);
         radio.listen();
         BLE.hear(OTHER, -60, scenarioFrame("X", data));
@@ -1448,10 +1449,11 @@ void test_msgid_random_start(void) {
     SteamiRadio first(board);
     TEST_ASSERT_TRUE(first.send("a"));
     TEST_ASSERT_EQUAL(3, advertised()[0].frame[6]);
-    // Without the hook, the start comes from the radio's own random numbers: one per start.
+    // With the draw of the library, the start comes from the radio's own random numbers: one per
+    // start.
     BLE.reset();
-    SteamiRadio::resetForTests();
-    SteamiRadio::msgidForTests = nullptr;
+    SteamiRadioTestAccess::reset();
+    SteamiRadioTestAccess::setMsgid(nullptr);
     SteamiRadio second(board);
     TEST_ASSERT_TRUE(second.send("a"));
     const uint8_t id = advertised()[0].frame[6];

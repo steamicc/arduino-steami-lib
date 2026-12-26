@@ -6,10 +6,6 @@
 #include <SteamiPlatform.h>
 #include <string.h>
 
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-uint32_t (*steamiCryptoRandomForTests)() = nullptr;
-#endif
-
 namespace steami_crypto {
 
 size_t formatU64(uint64_t value, char out[U64_TEXT_MAX]) {
@@ -152,11 +148,6 @@ void stirRandom() {
 
 // xorshift64*: the 32 high bits of the product.
 uint32_t random32() {
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    if (steamiCryptoRandomForTests != nullptr) {
-        return steamiCryptoRandomForTests();
-    }
-#endif
     if (rngState == 0) {
         stirRandom();
     }
@@ -167,11 +158,11 @@ uint32_t random32() {
 }
 
 // math_generate_prime of the blocks: a random prime in [2^(bits-1), 2^bits - 1].
-uint32_t generatePrime(uint8_t bits) {
+uint32_t generatePrime(uint8_t bits, uint32_t (*draw)()) {
     const uint32_t low = 1UL << (bits - 1);
     const uint32_t range = low;  // high - low + 1 = 2^(bits-1)
     for (;;) {
-        uint32_t n = low + random32() % range;
+        uint32_t n = low + draw() % range;
         if (n % 2 == 0) {
             n++;
         }
@@ -297,15 +288,15 @@ String steamiCaesar(const String& text, int shift, bool encrypt) {
     return out;
 }
 
-bool steamiRsaGenerateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2]) {
+bool steami_crypto::generateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2],
+                                 uint32_t (*draw)()) {
     if (bits < 8 || bits > 32 || pub == nullptr || priv == nullptr) {
         return false;
     }
-    stirRandom();
-    const uint64_t p = generatePrime(bits);
-    uint64_t q = generatePrime(bits);
+    const uint64_t p = generatePrime(bits, draw);
+    uint64_t q = generatePrime(bits, draw);
     while (p == q) {
-        q = generatePrime(bits);
+        q = generatePrime(bits, draw);
     }
     const uint64_t n = p * q;
     const uint64_t phi = (p - 1) * (q - 1);
@@ -313,8 +304,8 @@ bool steamiRsaGenerateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2]) {
     if (gcd(e, phi) != 1) {
         // 3 + a random number in [0, phi - 3): the block's random.randint(3, phi - 1).
         do {
-            const uint64_t high = random32();
-            const uint64_t low = random32();
+            const uint64_t high = draw();
+            const uint64_t low = draw();
             e = 3 + ((high << 32) | low) % (phi - 3);
         } while (gcd(e, phi) != 1);
     }
@@ -323,6 +314,11 @@ bool steamiRsaGenerateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2]) {
     priv[0] = n;
     priv[1] = inverseMod(e, phi);
     return true;
+}
+
+bool steamiRsaGenerateKeys(uint8_t bits, uint64_t pub[2], uint64_t priv[2]) {
+    stirRandom();
+    return steami_crypto::generateKeys(bits, pub, priv, random32);
 }
 
 String steamiRsaCipher(const String& message, const uint64_t key[2]) {
