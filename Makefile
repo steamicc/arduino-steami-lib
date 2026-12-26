@@ -255,6 +255,11 @@ test-native: .venv/bin/pio ## Run all host-side native tests (no board required)
 test-native-asan: .venv/bin/pio ## Run the native tests under AddressSanitizer and UndefinedBehaviorSanitizer
 	$(PIO) test -e native_asan
 
+.PHONY: sim
+sim: .venv/bin/pio ## Build the library for the simulator target and run its checks (no board required)
+	PLATFORMIO_SRC_DIR=tests/sim $(PIO) run -e sim
+	.pio/build/sim/program
+
 .PHONY: test
 test: test-native ## Alias of test-native: host-side native tests (no board required)
 
