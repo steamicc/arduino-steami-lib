@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.4...v0.85.5) (2026-12-26)
+
+### Bug Fixes
+
+* **jacdac:** Ask a sensor for a reading to make it ready. ([#635](https://github.com/steamicc/arduino-steami-lib/issues/635)) ([15f835a](https://github.com/steamicc/arduino-steami-lib/commit/15f835a63832a0d2b173a878aebd4bffc8d7c1ff))
+
 ## [0.85.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.3...v0.85.4) (2026-12-26)
 
 ### Bug Fixes
