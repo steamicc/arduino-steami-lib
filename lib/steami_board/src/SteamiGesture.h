@@ -9,8 +9,9 @@
 /// Hand gestures from the APDS-9960, shared with SteamiLight and SteamiColor. V1a and V1b only:
 /// a V1c reports E20.
 ///
-/// begin() turns the gesture engine on, and the chip serves the gesture first: while a hand is
-/// over the sensor, the light and colour readings pause and resume afterwards.
+/// begin() turns the gesture engine on, and the chip serves the gesture first: it measures no light
+/// while a hand is over the sensor. Past half a second, a light or colour reading pauses the
+/// gestures for a new measurement (0.2 s, 0.7 s at most).
 class SteamiGesture {
    public:
     /// Same order as the driver's SteamiAPDS9960::Gesture.

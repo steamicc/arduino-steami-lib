@@ -192,9 +192,15 @@ class SteamiAPDS9960 {
     Gesture _gestureMotion = Gesture::NONE;
     Gesture _gestureState = Gesture::NONE;
 
+    uint32_t _lightMs = 0;       // when the light was last measured
+    bool _lightKnown = false;    // it was measured at least once
+    bool _lightBlocked = false;  // a gesture blocked it at the last reading
+
     bool validDeviceId(uint8_t id) const;
     bool waitForLight(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
+    bool waitForNewLight();
     bool waitForLightWithoutGestures();
+    bool refreshLightDuringGesture();
     bool waitForProximity(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
     bool ensureLightEnabled();
     bool ensureProximityEnabled();

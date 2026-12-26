@@ -119,3 +119,5 @@ constexpr uint8_t APDS9960_DEFAULT_GOFFSET = 0;
 constexpr uint8_t APDS9960_DEFAULT_GPULSE = 0xC9;
 constexpr uint8_t APDS9960_DEFAULT_GCONF3 = 0;
 constexpr uint32_t APDS9960_DEFAULT_READY_TIMEOUT_MS = 500;
+// An object seen blocking the light is still the same one if the light is not older than this.
+constexpr uint32_t APDS9960_BLOCKED_MS = 2000;

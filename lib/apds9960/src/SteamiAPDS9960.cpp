@@ -474,8 +474,21 @@ bool SteamiAPDS9960::waitForProximity(uint32_t timeoutMs) {
     return false;
 }
 
+bool SteamiAPDS9960::waitForNewLight() {
+    // Reading the light clears AVALID: it may tell of a measurement made long ago.
+    uint8_t ignored = 0;
+    readReg(APDS9960_REG_CDATAL, ignored);
+    return waitForLight();
+}
+
 bool SteamiAPDS9960::ensureLightEnabled() {
-    uint8_t enabled = mode();
+    const uint8_t enabled = mode();
+    const uint8_t gesturesAndLight =
+        APDS9960_ENABLE_PON | APDS9960_ENABLE_AEN | APDS9960_ENABLE_GEN;
+
+    if ((enabled & gesturesAndLight) == gesturesAndLight && gestureModeEnabled()) {
+        return refreshLightDuringGesture();
+    }
 
     if ((enabled & APDS9960_ENABLE_PON) == 0) {
         powerOn();
@@ -485,22 +498,50 @@ bool SteamiAPDS9960::ensureLightEnabled() {
         setMode(Mode::AMBIENT_LIGHT, true);
     }
 
-    return lightReady() || waitForLight() || waitForLightWithoutGestures();
+    _lightBlocked = false;
+    if (lightReady() || waitForLight()) {
+        _lightMs = millis();
+        _lightKnown = true;
+        return true;
+    }
+    return waitForLightWithoutGestures();
+}
+
+bool SteamiAPDS9960::refreshLightDuringGesture() {
+    // The chip measures no light while its gesture engine runs, and the engine keeps running as
+    // long as something, even a reflection, stays above the exit threshold. The registers keep the
+    // last measurement: enough for the next channels, and for the length of a real gesture.
+    const uint32_t now = millis();
+    const bool blockedLately = _lightBlocked && now - _lightMs <= APDS9960_BLOCKED_MS;
+    _lightBlocked = true;
+    if (_lightKnown && now - _lightMs < APDS9960_DEFAULT_READY_TIMEOUT_MS) {
+        return true;
+    }
+
+    // Not seen blocked lately: a gesture may have just begun, let it end.
+    if (!blockedLately && waitForNewLight()) {
+        _lightBlocked = false;
+        _lightMs = millis();
+        _lightKnown = true;
+        return true;
+    }
+    return waitForLightWithoutGestures();
 }
 
 bool SteamiAPDS9960::waitForLightWithoutGestures() {
-    // The chip measures no light while its gesture engine runs, and the engine keeps running as
-    // long as something, even a reflection, stays above the exit threshold. waitForLight() has
-    // left a real gesture the time to end: pause the engine for one measurement.
     if ((mode() & APDS9960_ENABLE_GEN) == 0) {
         return false;
     }
     const bool gestureModeBefore = gestureModeEnabled();
     setMode(Mode::GESTURE, false);
     setGestureMode(false);
-    const bool ready = waitForLight();
+    const bool ready = waitForNewLight();
     setGestureMode(gestureModeBefore);
     setMode(Mode::GESTURE, true);
+    if (ready) {
+        _lightMs = millis();
+        _lightKnown = true;
+    }
     return ready;
 }
 
