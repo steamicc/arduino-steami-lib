@@ -118,7 +118,7 @@ releases get slower as the file grows, see [Long files](#long-files).
 
 | Method | Description |
 |--------|-------------|
-| `size_t read(uint8_t* buf, size_t maxLen)` | Copy the file into `buf`, up to `maxLen` bytes. Returns the number of bytes copied. |
+| `size_t read(uint8_t* buf, size_t maxLen)` | Copy the file into `buf`, up to `maxLen` bytes. Returns the number of bytes copied: `0` for an empty file, but also when the read fails (older firmware, no answer). To tell them apart, call `readSector(0, buf)`: it returns `false` on a failure, and `buf[0]` is `0xFF` for an empty file. |
 | `bool readSector(uint16_t sector, uint8_t* buf)` | Copy the 256 bytes of flash sector `sector` (0 to `DAPLINK_FLASH_MAX_SECTORS - 1`) into `buf`, which must hold 256 bytes. Bytes past the end of the file read `0xFF`. Returns `false`, without asking for the sector, when the DAPLink firmware is too old to read sectors (no config zone, 2024 builds). |
 
 Reading takes about 0.2 s per 256-byte sector.
