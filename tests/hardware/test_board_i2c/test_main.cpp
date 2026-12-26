@@ -103,6 +103,11 @@ bool devicesFor(SteamiRelease release, ReleaseDevices& out) {
     }
 }
 
+// The addresses a device may have. The others are reserved: on a V1b something acknowledges 0x7E,
+// the I3C broadcast address, and the devices then stop answering until the bus is started again.
+constexpr uint8_t kFirstAddress = 0x08;
+constexpr uint8_t kLastAddress = 0x77;
+
 bool contains(const DeviceList& list, uint8_t address) {
     for (size_t i = 0; i < list.count; i++) {
         if (list.devices[i].address == address) {
@@ -157,7 +162,7 @@ void test_no_unexpected_i2c_devices() {
     }
 
     char message[64];
-    for (uint8_t address = 1; address < 0x7F; address++) {
+    for (uint8_t address = kFirstAddress; address <= kLastAddress; address++) {
         if (!deviceResponds(address)) {
             continue;
         }
