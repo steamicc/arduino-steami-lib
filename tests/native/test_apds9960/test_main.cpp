@@ -62,6 +62,22 @@ class ApdsUnderGestures : public I2CDevice {
                     (regs[pointer_] & ~frame[i] & APDS9960_ENABLE_GEN) != 0) {
                     pauses++;
                 }
+                if (pointer_ == APDS9960_REG_ENABLE) {
+                    const uint8_t rising = frame[i] & ~regs[pointer_];
+                    if ((rising & APDS9960_ENABLE_GEN) != 0) {
+                        gesturesAt_ = millis();
+                    }
+                    if ((rising & APDS9960_ENABLE_AEN) != 0) {
+                        // A measurement starts if the gesture engine has not (read on a V1b).
+                        last_ = last_ || millis() - gesturesAt_ < 5;
+                        since_ = millis();
+                    }
+                }
+                // Drops the measurement under way (read on a V1b).
+                if (pointer_ == APDS9960_REG_ENABLE && (frame[i] & APDS9960_ENABLE_AEN) == 0) {
+                    last_ = false;
+                    regs[APDS9960_REG_STATUS] = 0;
+                }
                 regs[static_cast<uint8_t>(pointer_ + i - 1)] = frame[i];
             }
         }
@@ -80,9 +96,24 @@ class ApdsUnderGestures : public I2CDevice {
         return bytes;
     }
 
+    // The time passes and the chip runs by itself, with a hand there from `from` to `until`.
+    void wait(uint32_t ms) {
+        for (uint32_t i = 0; i < ms; i += 10) {
+            delay(10);
+            run();
+        }
+    }
+
+    void hand(uint32_t from, uint32_t until) {
+        held = true;
+        heldFrom = from;
+        heldUntil = until;
+    }
+
    private:
     uint8_t pointer_ = 0;
     uint32_t since_ = 0;
+    uint32_t gesturesAt_ = 0;
     bool last_ = false;
 
     void run() {
@@ -325,18 +356,22 @@ void test_channels_read_in_a_row_share_one_pause(void) {
     TEST_ASSERT_EQUAL_INT(1, chip.pauses);
 }
 
-void test_loop_over_a_held_sensor_waits_for_one_measurement_at_most(void) {
+void test_loop_over_a_held_sensor_waits_long_at_most_once(void) {
     ApdsUnderGestures chip;
     startUnderGestures(chip);
     chip.held = true;
+    int longWaits = 0;
     for (int i = 0; i < 100; i++) {
         delay(20);
         const uint32_t start = millis();
         uint16_t red = 0;
         TEST_ASSERT_TRUE(sensor.redLight(red));
-        TEST_ASSERT_LESS_OR_EQUAL_UINT32(150, millis() - start);
+        const uint32_t spent = millis() - start;
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(500, spent);
+        longWaits += spent > 150 ? 1 : 0;
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(700, millis() - red);
     }
+    TEST_ASSERT_LESS_OR_EQUAL_INT(1, longWaits);  // the first gesture gets the time to end
 }
 
 void test_light_read_lets_each_short_gesture_end(void) {
@@ -383,6 +418,86 @@ void test_light_read_after_a_gain_change_is_a_new_measurement(void) {
     const uint32_t changed = millis();
     TEST_ASSERT_TRUE(sensor.redLight(red));
     TEST_ASSERT_GREATER_THAN_UINT32(changed, red);
+}
+
+void test_second_gesture_close_to_the_first_is_not_cut(void) {
+    for (uint32_t gap : {200, 350, 1000, 1900}) {
+        for (uint32_t age : {10, 50, 100, 300, 480}) {
+            Wire = TwoWire();
+            sensor = SteamiAPDS9960(Wire, ADDR);
+            ApdsUnderGestures chip;
+            startUnderGestures(chip);
+            uint16_t red = 0;
+            chip.hand(millis() + 100, millis() + 350);
+            chip.wait(200);
+            TEST_ASSERT_TRUE(sensor.redLight(red));
+            chip.wait(200);
+            chip.hand(millis() + gap, millis() + gap + 490);
+            chip.wait(gap + age);
+            TEST_ASSERT_TRUE(sensor.redLight(red));
+            TEST_ASSERT_EQUAL_INT(0, chip.pauses);
+        }
+    }
+}
+
+void test_gesture_after_a_long_hold_is_not_cut(void) {
+    ApdsUnderGestures chip;
+    startUnderGestures(chip);
+    uint16_t red = 0;
+    chip.hand(millis(), UINT32_MAX);
+    for (int i = 0; i < 3; i++) {
+        chip.wait(1000);
+        TEST_ASSERT_TRUE(sensor.redLight(red));
+    }
+    const int pauses = chip.pauses;
+    TEST_ASSERT_GREATER_THAN_INT(0, pauses);
+    chip.hand(millis() + 400, millis() + 800);
+    chip.wait(450);
+    TEST_ASSERT_TRUE(sensor.redLight(red));
+    TEST_ASSERT_EQUAL_INT(pauses, chip.pauses);
+}
+
+void test_slow_loop_over_a_held_sensor_waits_long_only_once(void) {
+    ApdsUnderGestures chip;
+    startUnderGestures(chip);
+    chip.hand(millis(), UINT32_MAX);
+    for (int i = 0; i < 10; i++) {
+        chip.wait(2500);
+        const uint32_t start = millis();
+        uint16_t red = 0;
+        TEST_ASSERT_TRUE(sensor.redLight(red));
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(start, red);
+        if (i > 0) {
+            TEST_ASSERT_LESS_OR_EQUAL_UINT32(150, millis() - start);
+        }
+    }
+}
+
+void test_hand_leaving_during_the_first_reading_never_gives_an_unmeasured_light(void) {
+    for (uint32_t leaves = 300; leaves < 700; leaves += 10) {
+        Wire = TwoWire();
+        sensor = SteamiAPDS9960(Wire, ADDR);
+        millisClock() = 5000;
+        ApdsUnderGestures chip;
+        chip.hand(0, 5000 + leaves);
+        Wire.attachDevice(ADDR, &chip);
+        sensor.enableGestureSensor();
+        uint16_t red = 0;
+        TEST_ASSERT_TRUE(sensor.redLight(red));
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(5000, red);
+    }
+}
+
+void test_light_read_just_after_a_hold_is_a_new_measurement(void) {
+    ApdsUnderGestures chip;
+    startUnderGestures(chip);
+    uint16_t red = 0;
+    chip.hand(millis(), millis() + 9000);
+    chip.wait(1000);
+    TEST_ASSERT_TRUE(sensor.redLight(red));
+    chip.wait(chip.heldUntil - millis() + 20);
+    TEST_ASSERT_TRUE(sensor.redLight(red));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(chip.heldUntil, red);
 }
 
 void test_light_timeout_without_gestures_leaves_the_engine_off(void) {
@@ -563,10 +678,15 @@ int main(void) {
     RUN_TEST(test_light_read_auto_enables_sensor);
     RUN_TEST(test_light_read_pauses_a_gesture_that_does_not_end);
     RUN_TEST(test_channels_read_in_a_row_share_one_pause);
-    RUN_TEST(test_loop_over_a_held_sensor_waits_for_one_measurement_at_most);
+    RUN_TEST(test_loop_over_a_held_sensor_waits_long_at_most_once);
     RUN_TEST(test_light_read_lets_each_short_gesture_end);
     RUN_TEST(test_gesture_shorter_than_half_a_second_is_never_cut);
     RUN_TEST(test_light_read_after_a_gain_change_is_a_new_measurement);
+    RUN_TEST(test_second_gesture_close_to_the_first_is_not_cut);
+    RUN_TEST(test_gesture_after_a_long_hold_is_not_cut);
+    RUN_TEST(test_slow_loop_over_a_held_sensor_waits_long_only_once);
+    RUN_TEST(test_hand_leaving_during_the_first_reading_never_gives_an_unmeasured_light);
+    RUN_TEST(test_light_read_just_after_a_hold_is_a_new_measurement);
     RUN_TEST(test_light_timeout_without_gestures_leaves_the_engine_off);
     RUN_TEST(test_light_read_returns_false_on_i2c_error);
     RUN_TEST(test_proximity_read_returns_value_and_auto_enables);

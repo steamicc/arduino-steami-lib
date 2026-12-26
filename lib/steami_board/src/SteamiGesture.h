@@ -11,7 +11,8 @@
 ///
 /// begin() turns the gesture engine on, and the chip serves the gesture first: it measures no light
 /// while a hand is over the sensor. Past half a second, a light or colour reading pauses the
-/// gestures for a new measurement (0.2 s, up to about a second for the first one).
+/// gestures for a new measurement (0.2 s, up to about a second for the first one
+/// after the hand appeared).
 class SteamiGesture {
    public:
     /// Same order as the driver's SteamiAPDS9960::Gesture.

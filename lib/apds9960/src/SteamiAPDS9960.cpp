@@ -497,10 +497,13 @@ bool SteamiAPDS9960::ensureLightEnabled() {
 
     if ((enabled & APDS9960_ENABLE_AEN) == 0) {
         setMode(Mode::AMBIENT_LIGHT, true);
+        _lightKnown = false;
     }
 
+    // With the gestures, the registers may date from before a gesture or a gain change.
+    const bool stale = (enabled & APDS9960_ENABLE_GEN) != 0 && (_lightBlocked || !_lightKnown);
     _lightBlocked = false;
-    if (lightReady() || waitForLight()) {
+    if (stale ? waitForNewLight() : (lightReady() || waitForLight())) {
         return lightMeasured();
     }
     // A gesture may have begun during the wait.
@@ -518,7 +521,8 @@ bool SteamiAPDS9960::refreshLightDuringGesture() {
     // long as something, even a reflection, stays above the exit threshold. The registers keep the
     // last measurement: enough for the next channels, and for the length of a real gesture.
     const uint32_t now = millis();
-    if (!_lightBlocked || now - _lightMs > APDS9960_BLOCKED_MS) {
+    // A measurement ended since the last reading: the engine had stopped, it is a new gesture.
+    if (!_lightBlocked || lightReady()) {
         _blockedMs = now;
     }
     _lightBlocked = true;
@@ -528,24 +532,29 @@ bool SteamiAPDS9960::refreshLightDuringGesture() {
 
     // Leave a gesture the time to end, counted from when it was first seen.
     const uint32_t seen = now - _blockedMs;
-    if (seen < APDS9960_DEFAULT_READY_TIMEOUT_MS &&
-        waitForNewLight(APDS9960_DEFAULT_READY_TIMEOUT_MS - seen)) {
-        _lightBlocked = false;
-        return lightMeasured();
-    }
-
-    // It has just ended: the measurement is under way.
-    if (!gestureModeEnabled()) {
-        _lightBlocked = false;
-        return waitForLight() && lightMeasured();
+    if (seen < APDS9960_DEFAULT_READY_TIMEOUT_MS) {
+        const bool ready = waitForNewLight(APDS9960_DEFAULT_READY_TIMEOUT_MS - seen);
+        if (!gestureModeEnabled()) {
+            // It has just ended: a measurement is under way.
+            _lightBlocked = false;
+            return (ready || waitForLight()) && lightMeasured();
+        }
+        if (ready) {
+            return lightMeasured();
+        }
     }
 
     // Something stays there: pause the engine for one measurement.
     setMode(Mode::GESTURE, false);
     setGestureMode(false);
     const bool ready = waitForNewLight();
+    // Stop the light meanwhile: the measurement under way would end during the gesture, and
+    // AVALID tell of a gesture that has stopped. The registers keep the light.
+    setMode(Mode::AMBIENT_LIGHT, false);
     setGestureMode(true);
     setMode(Mode::GESTURE, true);
+    delay(APDS9960_GESTURE_START_MS);
+    setMode(Mode::AMBIENT_LIGHT, true);
     return ready && lightMeasured();
 }
 
