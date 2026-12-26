@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.2...v0.85.3) (2026-12-26)
+
+### Bug Fixes
+
+* **lis2mdl:** Let the measurement end before a soft reset. ([#631](https://github.com/steamicc/arduino-steami-lib/issues/631)) ([e8aa0ee](https://github.com/steamicc/arduino-steami-lib/commit/e8aa0eea1d1a067bff9a62aee9b0a005e3af6a42))
+
 ## [0.85.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.1...v0.85.2) (2026-12-26)
 
 ## [0.85.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.0...v0.85.1) (2026-12-25)
