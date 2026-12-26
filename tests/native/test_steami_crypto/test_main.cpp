@@ -230,11 +230,8 @@ void test_generate_keys_draws_again_for_p_equal_q_and_for_e(void) {
     scripted = draws;
     scriptedCount = sizeof(draws) / sizeof(draws[0]);
     scriptedUsed = 0;
-    steamiCryptoRandomForTests = scriptedRandom;
     uint64_t pub[2] = {0, 0}, priv[2] = {0, 0};
-    const bool ok = steamiRsaGenerateKeys(20, pub, priv);
-    steamiCryptoRandomForTests = nullptr;
-    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_TRUE(steami_crypto::generateKeys(20, pub, priv, scriptedRandom));
     TEST_ASSERT_EQUAL_size_t(scriptedCount, scriptedUsed);
     TEST_ASSERT_EQUAL_UINT64(917519ULL * 786433ULL, pub[0]);
     TEST_ASSERT_EQUAL_UINT64(5, pub[1]);
@@ -251,11 +248,8 @@ void test_generate_keys_makes_an_even_candidate_odd(void) {
     scripted = draws;
     scriptedCount = 2;
     scriptedUsed = 0;
-    steamiCryptoRandomForTests = scriptedRandom;
     uint64_t pub[2] = {0, 0}, priv[2] = {0, 0};
-    const bool ok = steamiRsaGenerateKeys(20, pub, priv);
-    steamiCryptoRandomForTests = nullptr;
-    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_TRUE(steami_crypto::generateKeys(20, pub, priv, scriptedRandom));
     TEST_ASSERT_EQUAL_UINT64(524309ULL * 786433ULL, pub[0]);
     TEST_ASSERT_EQUAL_UINT64(65537, pub[1]);
 }
@@ -315,9 +309,7 @@ void test_key_round_trips_through_its_text(void) {
 }
 
 void setUp() {}
-void tearDown() {
-    steamiCryptoRandomForTests = nullptr;  // a failed test must not leave its script behind
-}
+void tearDown() {}
 
 int main() {
     UNITY_BEGIN();

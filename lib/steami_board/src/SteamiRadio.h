@@ -7,6 +7,7 @@
 // STM32duinoBLE (about 40 KB of flash and 2 KB of RAM, even unused).
 #include <Arduino.h>
 #include <STM32duinoBLE.h>  // Library Manager: STM32duinoBLE
+#include <SteamiPlatform.h>
 #include <math.h>
 #include <stdint.h>
 
@@ -273,19 +274,6 @@ class SteamiRadio {
     /// received() call it first; call it in loop() too, at least every few milliseconds.
     void update();
 
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    /// Host tests only: the extra milliseconds of each scan when only listening (0 to 127 on the
-    /// board).
-    static uint8_t (*jitterForTests)();
-    /// Host tests only: the length of each turn when advertising and listening (100 to 355 ms on
-    /// the board).
-    static uint32_t (*turnForTests)();
-    /// Host tests only: forgets that STM32duinoBLE was started, as after a reset of the board.
-    static void resetForTests();
-    /// Host tests only: the first message number of a start (a random byte on the board).
-    static uint8_t (*msgidForTests)();
-#endif
-
    private:
     enum class Kind : uint8_t { NONE, INTEGER, TEXT };
     enum class Phase : uint8_t { IDLE, ADVERTISING, LISTENING };
@@ -375,8 +363,31 @@ class SteamiRadio {
     void clearTable();
     static void onDiscovered(BLEDevice device);
     uint32_t advertiseMs() const;
-    static uint32_t turnMs();
-    static uint8_t jitter();
+
+    // What the radio draws at random. A constant on the board and in a simulator, which the
+    // compiler sees through; the native tests put their own draws in it.
+    struct Draws {
+        uint8_t (*jitter)();  // extra milliseconds of each scan when only listening
+        uint32_t (*turn)();   // milliseconds of each turn when advertising and listening
+        uint8_t (*msgid)();   // first message number of a start
+    };
+#ifdef STEAMI_TARGET_HOST
+    friend class SteamiRadioTestAccess;  // tests/native/helpers
+    using StoredDraws = Draws;
+#else
+    using StoredDraws = const Draws;
+#endif
+    static StoredDraws _draws;
+    static uint8_t drawJitter();
+    static uint32_t drawTurn();
+    static uint8_t drawMsgid();
+    static uint32_t draw();
+
+    // Every STeaMi has a single radio: the BLEDiscovered handler reaches the object through this.
+    static SteamiRadio* _active;
+    // The BLE object of STM32duinoBLE is started once per program: end() keeps it.
+    static bool _bleStarted;
+    static uint32_t _seed;  // of draw(), from the address and the clock
 
     SteamiBoard* _board;
     SteamiStatus _status = SteamiStatus::NOT_STARTED;
