@@ -173,6 +173,7 @@ class SteamiLIS2MDL {
     uint8_t readReg(uint8_t reg);
     int16_t read16(uint8_t reg);
     bool readBytes(uint8_t reg, uint8_t* buffer, uint8_t length);
+    void endMeasurement();
     bool ensureData();
     int16_t toInt16(uint16_t v);
     float normalizeDeg(float a);
