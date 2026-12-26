@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.86.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.13...v0.86.0) (2026-12-26)
+
+### Features
+
+* **vl53l1x:** Add setFast() to follow a moving object. ([#653](https://github.com/steamicc/arduino-steami-lib/issues/653)) ([7f287fc](https://github.com/steamicc/arduino-steami-lib/commit/7f287fcb05cd007545944eaa18d4dd790f1f15f3))
+
 ## [0.85.13](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.12...v0.85.13) (2026-12-26)
 
 ### Bug Fixes
