@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.11](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.10...v0.85.11) (2026-12-26)
+
+### Bug Fixes
+
+* **apds9960:** Never take an old light measurement for a new one. ([#647](https://github.com/steamicc/arduino-steami-lib/issues/647)) ([131324b](https://github.com/steamicc/arduino-steami-lib/commit/131324babace77470a083408d9f224e1179d3008))
+
 ## [0.85.10](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.9...v0.85.10) (2026-12-26)
 
 ## [0.85.9](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.8...v0.85.9) (2026-12-26)
