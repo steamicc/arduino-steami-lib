@@ -194,6 +194,7 @@ class SteamiAPDS9960 {
 
     bool validDeviceId(uint8_t id) const;
     bool waitForLight(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
+    bool waitForLightWithoutGestures();
     bool waitForProximity(uint32_t timeoutMs = APDS9960_DEFAULT_READY_TIMEOUT_MS);
     bool ensureLightEnabled();
     bool ensureProximityEnabled();

@@ -485,7 +485,23 @@ bool SteamiAPDS9960::ensureLightEnabled() {
         setMode(Mode::AMBIENT_LIGHT, true);
     }
 
-    return lightReady() || waitForLight();
+    return lightReady() || waitForLight() || waitForLightWithoutGestures();
+}
+
+bool SteamiAPDS9960::waitForLightWithoutGestures() {
+    // The chip measures no light while its gesture engine runs, and the engine keeps running as
+    // long as something, even a reflection, stays above the exit threshold. waitForLight() has
+    // left a real gesture the time to end: pause the engine for one measurement.
+    if ((mode() & APDS9960_ENABLE_GEN) == 0) {
+        return false;
+    }
+    const bool gestureModeBefore = gestureModeEnabled();
+    setMode(Mode::GESTURE, false);
+    setGestureMode(false);
+    const bool ready = waitForLight();
+    setGestureMode(gestureModeBefore);
+    setMode(Mode::GESTURE, true);
+    return ready;
 }
 
 bool SteamiAPDS9960::ensureProximityEnabled() {

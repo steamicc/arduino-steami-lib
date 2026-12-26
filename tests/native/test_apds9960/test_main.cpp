@@ -39,6 +39,42 @@ static void preload16(uint8_t lowRegister, uint16_t value) {
     Wire.setRegister(ADDR, static_cast<uint8_t>(lowRegister + 1), static_cast<uint8_t>(value >> 8));
 }
 
+// The chip while something stays in front of it: its gesture engine never goes back to the light
+// measurement, so AVALID stays low until GEN and GMODE are both cleared.
+class ApdsHeldInGesture : public I2CDevice {
+   public:
+    uint8_t regs[256] = {};
+    uint8_t enableWhenMeasured = 0xFF;
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        if (!frame.empty()) {
+            pointer_ = frame[0];
+            for (size_t i = 1; i < frame.size(); i++) {
+                regs[static_cast<uint8_t>(pointer_ + i - 1)] = frame[i];
+            }
+        }
+        return 0;
+    }
+
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        const uint8_t enable = regs[APDS9960_REG_ENABLE];
+        const bool gesture = (enable & APDS9960_ENABLE_GEN) != 0 ||
+                             (regs[APDS9960_REG_GCONF4] & APDS9960_GCONF4_GMODE) != 0;
+        if (pointer_ == APDS9960_REG_STATUS && (enable & APDS9960_ENABLE_AEN) != 0 && !gesture) {
+            regs[APDS9960_REG_STATUS] |= APDS9960_STATUS_AVALID;
+            enableWhenMeasured = enable;
+        }
+        std::vector<uint8_t> bytes;
+        for (size_t i = 0; i < quantity; i++) {
+            bytes.push_back(regs[static_cast<uint8_t>(pointer_ + i)]);
+        }
+        return bytes;
+    }
+
+   private:
+    uint8_t pointer_ = 0;
+};
+
 void setUp(void) {
     Wire = TwoWire();
     preloadDeviceId();
@@ -212,6 +248,34 @@ void test_light_read_auto_enables_sensor(void) {
                           Wire.getRegister(ADDR, APDS9960_REG_ENABLE));
 }
 
+void test_light_read_pauses_a_gesture_that_does_not_end(void) {
+    ApdsHeldInGesture chip;
+    chip.regs[APDS9960_REG_ID] = APDS9960_DEVICE_ID_1;
+    chip.regs[APDS9960_REG_RDATAL] = 0x34;
+    chip.regs[APDS9960_REG_RDATAL + 1] = 0x12;
+    Wire.attachDevice(ADDR, &chip);
+    sensor.enableLightSensor();
+    sensor.enableGestureSensor();
+
+    uint16_t red = 0;
+    TEST_ASSERT_TRUE(sensor.redLight(red));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, red);
+    TEST_ASSERT_BITS_LOW(APDS9960_ENABLE_GEN, chip.enableWhenMeasured);
+    // The gesture engine runs again afterwards, as it was.
+    TEST_ASSERT_BITS_HIGH(APDS9960_ENABLE_GEN, chip.regs[APDS9960_REG_ENABLE]);
+    TEST_ASSERT_TRUE(sensor.gestureModeEnabled());
+}
+
+void test_light_timeout_without_gestures_leaves_the_engine_off(void) {
+    preloadLightReady(false);
+    sensor.enableLightSensor();
+
+    uint16_t value = 0xFFFF;
+    TEST_ASSERT_FALSE(sensor.ambientLight(value));
+    TEST_ASSERT_EQUAL_UINT16(0, value);
+    TEST_ASSERT_BITS_LOW(APDS9960_ENABLE_GEN, Wire.getRegister(ADDR, APDS9960_REG_ENABLE));
+}
+
 void test_light_read_returns_false_on_i2c_error(void) {
     preloadLightReady(true);
     Wire.setEndTransmissionResult(2);
@@ -378,6 +442,8 @@ int main(void) {
     RUN_TEST(test_enable_and_disable_gesture_sensor_control_bits);
     RUN_TEST(test_light_channel_reads_return_little_endian_values);
     RUN_TEST(test_light_read_auto_enables_sensor);
+    RUN_TEST(test_light_read_pauses_a_gesture_that_does_not_end);
+    RUN_TEST(test_light_timeout_without_gestures_leaves_the_engine_off);
     RUN_TEST(test_light_read_returns_false_on_i2c_error);
     RUN_TEST(test_proximity_read_returns_value_and_auto_enables);
     RUN_TEST(test_gesture_available_reflects_gvalid);
