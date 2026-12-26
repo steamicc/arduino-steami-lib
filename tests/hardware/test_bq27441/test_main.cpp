@@ -11,7 +11,9 @@
  */
 
 // Connect a battery to the board first: without one the BQ27441 does not answer, and every test is
-// ignored.
+// ignored. The gauge of a V1c with its battery also went silent twice, for an unknown reason
+// (arduino-steami-lib#633): the message of the tests gives the state of the bus at the first
+// silence of the run.
 
 #include <Arduino.h>
 #include <SteamiBQ27441.h>
@@ -22,15 +24,44 @@
 
 SteamiBQ27441 sensor(Steami.wire());
 
-static bool gaugeAnswers() {
+static uint8_t probe(uint8_t address) {
     TwoWire& bus = Steami.wire();
-    bus.beginTransmission(BQ27441_I2C_ADDRESS);
-    return bus.endTransmission() == 0;
+    bus.beginTransmission(address);
+    return bus.endTransmission();
+}
+
+// What the bus looked like at the first silence of the run. It goes in the message of the test:
+// PlatformIO hides the other lines unless it is verbose.
+static char silence[160];
+
+// Only reads: the levels come first, before any other traffic, then the other chips.
+static const char* describeSilence(uint8_t error, uint16_t id) {
+    if (silence[0] != '\0') {
+        return silence;
+    }
+    const int sda = digitalRead(I2C_INT_SDA);
+    const int scl = digitalRead(I2C_INT_SCL);
+    int length = snprintf(silence, sizeof(silence),
+                          "silent gauge: is a battery connected? At %lu ms error %u, id 0x%04X, "
+                          "SDA %d, SCL %d, others:",
+                          static_cast<unsigned long>(millis()), error, id, sda, scl);
+    for (uint8_t address = 0x08; address < 0x78; address++) {
+        if (address != BQ27441_I2C_ADDRESS && probe(address) == 0 &&
+            length < static_cast<int>(sizeof(silence)) - 5) {
+            length += snprintf(silence + length, sizeof(silence) - length, " 0x%02X", address);
+        }
+    }
+    return silence;
 }
 
 void setUp(void) {
-    if (!gaugeAnswers()) {
-        TEST_IGNORE_MESSAGE("no answer from the BQ27441: is a battery connected?");
+    const uint8_t error = probe(BQ27441_I2C_ADDRESS);
+    if (error != 0) {
+        TEST_IGNORE_MESSAGE(describeSilence(error, 0));
+    }
+    const uint16_t id = sensor.deviceId();
+    if (id != BQ27441_DEVICE_ID) {
+        TEST_FAIL_MESSAGE(describeSilence(error, id));
     }
     sensor.begin();
 }
