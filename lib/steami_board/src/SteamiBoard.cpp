@@ -3,6 +3,7 @@
 #include "SteamiBoard.h"
 
 #include <Arduino.h>
+#include <SteamiInternalSpi.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -275,6 +276,10 @@ TwoWire& SteamiBoard::wire() {
         _begun = true;
     }
     return *_wire;
+}
+
+SPIClass& SteamiBoard::spi() {
+    return steamiInternalSpi();
 }
 
 bool SteamiBoard::begin() {

@@ -64,17 +64,17 @@ For custom SPI wiring, pass the SPI bus and display control pins explicitly.
 
 ```cpp
 #include <SPI.h>
+#include <SteamiBoard.h>
 #include <SteamiSSD1327.h>
 
 #ifndef DATA_COMMAND_DISPLAY
 #define DATA_COMMAND_DISPLAY SPI_INT_MISO
 #endif
 
-SPIClass spiDisplay(SPI_INT_MOSI, SPI_INT_MISO, SPI_INT_SCK);
-WS_OLED_128X128_SPI display(spiDisplay, DATA_COMMAND_DISPLAY, RST_DISPLAY, CS_DISPLAY);
+WS_OLED_128X128_SPI display(Steami.spi(), DATA_COMMAND_DISPLAY, RST_DISPLAY, CS_DISPLAY);
 
 void setup() {
-    spiDisplay.begin();
+    Steami.spi().begin();
 
     if (!display.begin()) {
         return;

@@ -2,6 +2,7 @@
 
 #include "SteamiGC9A01.h"
 
+#include <SteamiInternalSpi.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -477,15 +478,11 @@ void GC9A01_SPI::writeData(const uint8_t* data, size_t len) {
 }
 
 #ifdef ARDUINO
-SPIClass& SteamiGC9A01::internalSpi() {
-    static SPIClass spi(SPI_INT_MOSI, SPI_INT_MISO, SPI_INT_SCK);
-    return spi;
-}
-
-SteamiGC9A01::SteamiGC9A01() : GC9A01_SPI(internalSpi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY) {}
+SteamiGC9A01::SteamiGC9A01()
+    : GC9A01_SPI(steamiInternalSpi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY) {}
 
 bool SteamiGC9A01::begin() {
-    internalSpi().begin();
+    steamiInternalSpi().begin();
     return GC9A01_SPI::begin();
 }
 #endif

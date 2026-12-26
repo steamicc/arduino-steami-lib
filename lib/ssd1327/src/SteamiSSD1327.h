@@ -98,9 +98,6 @@ class SteamiSSD1327 : public SSD1327_SPI {
    public:
     SteamiSSD1327();
     bool begin();
-
-   private:
-    static SPIClass& internalSpi();
 };
 #endif
 

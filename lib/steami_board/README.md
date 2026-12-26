@@ -127,6 +127,7 @@ make capture-steami_board/BoardInfo DURATION=30
 | `const char* lastError()` | The last message reported, `""` when none. |
 | `void report(const char* who, SteamiStatus s, const char* detail, uint8_t code)` | Store and log a coded message (once per pair). `who` must be a literal. |
 | `TwoWire& wire()` | The internal I2C bus; begins it the first time. |
+| `SPIClass& spi()` | The internal SPI bus, the one of the display. Not begun: the driver of the display does it. |
 | `const SteamiBoardPins& pins()` | The pins the board layer uses. |
 | `void end()` | Destroy the shared drivers, free the screen buffer and forget reported messages. The logger is kept. |
 | `SteamiDisplayBackend* display()` | The backend of the screen of the release, built but not begun; `nullptr` on an unknown board. |

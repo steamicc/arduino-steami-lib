@@ -7,6 +7,7 @@
 #include <cstring>
 #ifdef ARDUINO
 #include <SPI.h>
+#include <SteamiInternalSpi.h>
 #endif
 
 static const uint8_t font5x7[][5] = {
@@ -387,16 +388,11 @@ void SSD1327_SPI::writeData(const uint8_t* data, size_t len) {
 }
 
 #ifdef ARDUINO
-SPIClass& SteamiSSD1327::internalSpi() {
-    static SPIClass spi(SPI_INT_MOSI, SPI_INT_MISO, SPI_INT_SCK);
-    return spi;
-}
-
 SteamiSSD1327::SteamiSSD1327()
-    : SSD1327_SPI(128, 128, internalSpi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY) {}
+    : SSD1327_SPI(128, 128, steamiInternalSpi(), SPI_INT_MISO, RST_DISPLAY, CS_DISPLAY) {}
 
 bool SteamiSSD1327::begin() {
-    internalSpi().begin();
+    steamiInternalSpi().begin();
     return SSD1327::begin();
 }
 #endif

@@ -185,6 +185,10 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   `TwoWire` on `I2C_INT_SDA` / `I2C_INT_SCL`: two `TwoWire` objects on the
   same I2C peripheral break each other. The default global `Wire` sits on
   different pins and will silently fail to detect on-board sensors.
+- The internal SPI bus, the one of the display, is `Steami.spi()`: never
+  create an `SPIClass` on `SPI_INT_MOSI` / `SPI_INT_MISO` / `SPI_INT_SCK`. A
+  driver takes it from `SteamiInternalSpi.h`. `Wire` and `SPI` are the buses of
+  the edge connector.
 - Wait for USB CDC enumeration before printing diagnostics:
   `while (!Serial && millis() < 2000) {}` — otherwise early output
   vanishes.

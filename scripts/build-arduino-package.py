@@ -7,7 +7,7 @@ library.properties, a flat src/ and examples grouped by component.
 
 The umbrella header STeaMi.h includes every driver header, except those of
 OUTSIDE_UMBRELLA (SteamiRadio.h, which brings STM32duinoBLE in, and
-SteamiPlatform.h, internal). Its text is generated from the driver headers,
+SteamiPlatform.h and SteamiInternalSpi.h, internal). Its text is generated from the driver headers,
 and a copy is versioned in lib/steami/src/STeaMi.h so that PlatformIO finds it
 in the repository. The
 build fails when that copy differs from the generated text; the write mode
@@ -36,12 +36,12 @@ EXAMPLES_ONLY = ("ble",)
 
 UMBRELLA = "STeaMi.h"
 
-# Headers the umbrella header leaves out. SteamiPlatform.h is internal: the
-# drivers include it, not the sketches. SteamiRadio.h includes a third-party
+# Headers the umbrella header leaves out. SteamiPlatform.h and SteamiInternalSpi.h
+# are internal: the drivers include them, not the sketches. SteamiRadio.h includes a third-party
 # library that would be linked into every sketch including STeaMi.h:
 # STM32duinoBLE (about 40 KB of flash and 2 KB of RAM, even unused). A sketch
 # with the radio includes it by name.
-OUTSIDE_UMBRELLA = frozenset({"SteamiPlatform.h", "SteamiRadio.h"})
+OUTSIDE_UMBRELLA = frozenset({"SteamiInternalSpi.h", "SteamiPlatform.h", "SteamiRadio.h"})
 
 # Directory holding only the versioned umbrella header (src/STeaMi.h): it is
 # neither a driver of the package nor included by the umbrella header.
