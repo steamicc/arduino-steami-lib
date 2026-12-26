@@ -432,8 +432,9 @@ their "unavailable" value without any bus traffic and without printing again.
   (`proximity()`).
 * `SteamiLight`, `SteamiColor` and `SteamiGesture` interfere: `SteamiGesture`
   `begin()` turns the gesture engine on, and the chip serves the gesture
-  first. While a hand is over the sensor, the light and colour readings pause
-  and resume afterwards.
+  first: it measures no light while a hand is over the sensor. Past half a
+  second, a light or colour reading pauses the gestures for a new measurement
+  (0.2 s, up to about a second for the first one).
 * `SteamiButtons`: A, B and MENU are read on MCU pins and always work. The four
   D-PAD arrows are on the MCP23009E: when it does not answer, `begin()` returns
   `false` with one message but A, B and MENU still work and the arrows read as

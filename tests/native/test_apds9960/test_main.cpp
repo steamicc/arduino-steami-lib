@@ -47,6 +47,7 @@ class ApdsUnderGestures : public I2CDevice {
     static constexpr uint32_t MEASURE_MS = 120;
     uint8_t regs[256] = {};
     bool held = false;
+    uint32_t heldFrom = 0;
     uint32_t heldUntil = UINT32_MAX;
     int pauses = 0;  // how many times the gestures were switched off
 
@@ -87,7 +88,7 @@ class ApdsUnderGestures : public I2CDevice {
     void run() {
         const uint8_t enable = regs[APDS9960_REG_ENABLE];
         if ((enable & APDS9960_ENABLE_GEN) != 0) {
-            const bool blocked = held && millis() < heldUntil;
+            const bool blocked = held && millis() >= heldFrom && millis() < heldUntil;
             regs[APDS9960_REG_GCONF4] = blocked ? APDS9960_GCONF4_GMODE : 0;
         }
         const bool blocked = (regs[APDS9960_REG_GCONF4] & APDS9960_GCONF4_GMODE) != 0;
@@ -351,6 +352,39 @@ void test_light_read_lets_each_short_gesture_end(void) {
     TEST_ASSERT_EQUAL_INT(0, chip.pauses);
 }
 
+void test_gesture_shorter_than_half_a_second_is_never_cut(void) {
+    for (uint32_t period = 50; period <= 600; period += 50) {
+        for (uint32_t phase = 0; phase < period; phase += 10) {
+            Wire = TwoWire();
+            sensor = SteamiAPDS9960(Wire, ADDR);
+            ApdsUnderGestures chip;
+            startUnderGestures(chip);
+            chip.held = true;
+            chip.heldFrom = millis() + period + phase;
+            chip.heldUntil = chip.heldFrom + 480;
+            for (int i = 0; i < 12; i++) {
+                delay(period);
+                uint16_t red = 0;
+                TEST_ASSERT_TRUE(sensor.redLight(red));
+            }
+            TEST_ASSERT_EQUAL_INT(0, chip.pauses);
+        }
+    }
+}
+
+void test_light_read_after_a_gain_change_is_a_new_measurement(void) {
+    ApdsUnderGestures chip;
+    startUnderGestures(chip);
+    chip.held = true;
+    delay(5000);
+    uint16_t red = 0;
+    TEST_ASSERT_TRUE(sensor.redLight(red));
+    sensor.setAmbientLightGain(SteamiAPDS9960::AmbientLightGain::X64);
+    const uint32_t changed = millis();
+    TEST_ASSERT_TRUE(sensor.redLight(red));
+    TEST_ASSERT_GREATER_THAN_UINT32(changed, red);
+}
+
 void test_light_timeout_without_gestures_leaves_the_engine_off(void) {
     preloadLightReady(false);
     sensor.enableLightSensor();
@@ -531,6 +565,8 @@ int main(void) {
     RUN_TEST(test_channels_read_in_a_row_share_one_pause);
     RUN_TEST(test_loop_over_a_held_sensor_waits_for_one_measurement_at_most);
     RUN_TEST(test_light_read_lets_each_short_gesture_end);
+    RUN_TEST(test_gesture_shorter_than_half_a_second_is_never_cut);
+    RUN_TEST(test_light_read_after_a_gain_change_is_a_new_measurement);
     RUN_TEST(test_light_timeout_without_gestures_leaves_the_engine_off);
     RUN_TEST(test_light_read_returns_false_on_i2c_error);
     RUN_TEST(test_proximity_read_returns_value_and_auto_enables);

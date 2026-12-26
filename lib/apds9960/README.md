@@ -111,7 +111,7 @@ is requested while it is disabled.
 
 With the gestures enabled, the chip measures no light while something stays in front of it. After
 half a second, a light reading pauses the gestures for one measurement: that reading then takes up
-to about 0.2 s, or 0.7 s when the light had not been read for a while.
+to about 0.2 s, or about a second for the first one.
 
 | Method | Description |
 |--------|-------------|
