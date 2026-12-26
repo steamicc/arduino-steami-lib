@@ -175,6 +175,9 @@ struct SleepingJacdacSensor : FakeJacdacDevice {
     Bytes stale;
     uint32_t wakeMs = 175;
     std::map<uint8_t, uint32_t> woken;  // service index -> millis() of the wake-up
+    // The real Env Sensor: once awake, it still tells "initializing" until a reading is asked.
+    bool readyOnceAsked = false;
+    std::map<uint8_t, bool> asked;  // service index -> a reading was asked while awake
 
     using FakeJacdacDevice::FakeJacdacDevice;
 
@@ -186,6 +189,7 @@ struct SleepingJacdacSensor : FakeJacdacDevice {
     /// A reset: asleep again, and the announce counter goes back to 1.
     void restart() {
         woken.clear();
+        asked.clear();
         restarts = 1;
     }
 
@@ -200,8 +204,11 @@ struct SleepingJacdacSensor : FakeJacdacDevice {
                 woken.erase(index);
             }
         } else if (mine && command == 0x1103) {
-            const uint8_t status = awake(index) ? 0 : (woken.count(index) ? 1 : 3);
+            const bool ready = awake(index) && (!readyOnceAsked || asked[index]);
+            const uint8_t status = ready ? 0 : (woken.count(index) ? 1 : 3);
             return {fakeJacdacFrame(id, 0x00, index, command, {status, 0, 0, 0})};
+        } else if (mine && command == 0x1101 && awake(index)) {
+            asked[index] = true;
         } else if (mine && command == 0x1101 && !awake(index)) {
             if (stale.empty()) {
                 return {};

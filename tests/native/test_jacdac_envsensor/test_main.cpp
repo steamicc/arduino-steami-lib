@@ -14,6 +14,7 @@ static SleepingJacdacSensor sensor() {
     SleepingJacdacSensor d("87381adbcb37e695", {0x1421BAC7, 0x16C810B8});
     d.reg(0x101, {0x00, 0x52, 0x00, 0x00}, 1);  // 20.5 degrees, i22.10
     d.reg(0x101, {0x00, 0xA0, 0x00, 0x00}, 2);  // 40 %, u22.10
+    d.readyOnceAsked = true;
     return d;
 }
 
