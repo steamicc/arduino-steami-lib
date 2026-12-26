@@ -24,6 +24,10 @@ bool JacdacSensorService::ready() {
     return _ready;
 }
 
+void JacdacSensorService::askFirstReading() {
+    command(JACDAC_GET | JACDAC_REG_READING);  // the answer is dropped
+}
+
 bool JacdacSensorService::reading(uint8_t* out, uint8_t& len) {
     return _ready && get(JACDAC_REG_READING, out, len);
 }
@@ -43,6 +47,8 @@ bool JacdacSensorModule::configure() {
                 }
                 return false;  // tried again at the next call
             }
+            // The Env Sensor stays "initializing" until a reading is asked.
+            sensor(i).askFirstReading();
             delay(STEP_MS);
         }
     }

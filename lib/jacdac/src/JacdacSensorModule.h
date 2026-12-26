@@ -29,6 +29,8 @@ class JacdacSensorService : public JacdacService {
 
    private:
     friend class JacdacSensorModule;
+    /// Asks for a reading without waiting for it: some sensors are never ready before.
+    void askFirstReading();
     bool _ready = true;  // as told at the last wake-up
 };
 
