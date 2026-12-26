@@ -251,6 +251,10 @@ NATIVE_TEST_KEYS := $(patsubst tests/native/test_%,%,$(wildcard tests/native/tes
 test-native: .venv/bin/pio ## Run all host-side native tests (no board required)
 	$(PIO) test -e native
 
+.PHONY: test-native-asan
+test-native-asan: .venv/bin/pio ## Run the native tests under AddressSanitizer and UndefinedBehaviorSanitizer
+	$(PIO) test -e native_asan
+
 .PHONY: test
 test: test-native ## Alias of test-native: host-side native tests (no board required)
 

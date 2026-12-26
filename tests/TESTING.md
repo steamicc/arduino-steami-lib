@@ -69,6 +69,7 @@ make test-native              # all native suites
 make test-native/wsen_hids       # one suite — auto-discovered from tests/native/test_wsen_hids/
 make test-native/led
 make test-native/wire
+make test-native-asan         # all of them under AddressSanitizer and UndefinedBehaviorSanitizer
 ```
 
 No hardware required. CI-friendly.
