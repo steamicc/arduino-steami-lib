@@ -350,8 +350,11 @@ class ArbreReelTest(unittest.TestCase):
     def test_parapluie_versionne_depend_de_tous_les_pilotes(self):
         table = self.mod.table_en_tetes(ROOT)
         self.assertEqual(table["STeaMi.h"], "steami")
-        attendus = set(self.mod.pilotes_avec_src(ROOT)) - {"steami"}
-        self.assertEqual(self.mod.dependances_directes(ROOT)["steami"], attendus)
+        # SteamiPlatform.h, interne, n'est pas dans STeaMi.h : les pilotes l'incluent.
+        attendus = set(self.mod.pilotes_avec_src(ROOT)) - {"steami", "steami_platform"}
+        directes = self.mod.dependances_directes(ROOT)
+        self.assertEqual(directes["steami"], attendus)
+        self.assertIn("steami_platform", directes["im34dt05"])
 
     def test_inclusions_steami_connues(self):
         table = self.mod.table_en_tetes(ROOT)

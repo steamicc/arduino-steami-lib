@@ -3,6 +3,7 @@
 #include "SteamiCrypto.h"
 
 #include <Arduino.h>
+#include <SteamiPlatform.h>
 #include <string.h>
 
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
@@ -138,20 +139,14 @@ uint64_t splitMix(uint64_t x) {
 void stirRandom() {
     uint64_t seed = rngState;
     if (seed == 0) {
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-        seed = 0x5EA7ULL;
-#else
-        uint32_t uid[3];
-        memcpy(uid, reinterpret_cast<const void*>(UID_BASE), sizeof(uid));
+        uint32_t uid[STEAMI_UNIQUE_ID_SIZE / sizeof(uint32_t)];
+        steamiUniqueId(reinterpret_cast<uint8_t*>(uid));
         for (uint32_t word : uid) {
             seed = splitMix(seed ^ word);
         }
-#endif
     }
     seed = splitMix(seed ^ millis());
-#if defined(ARDUINO_ARCH_STM32)
-    seed = splitMix(seed ^ micros());
-#endif
+    seed = splitMix(seed ^ steamiEntropy());
     rngState = seed != 0 ? seed : 0x5EA7ULL;
 }
 

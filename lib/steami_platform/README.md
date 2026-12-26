@@ -1,0 +1,37 @@
+# STeaMi Platform
+
+What the drivers need from the chip and the Arduino API does not give. Internal to the library:
+sketches do not use it, and `STeaMi.h` leaves it out.
+
+| Function | On the board | Elsewhere, by default |
+|----------|--------------|-----------------------|
+| `steamiUniqueId()` | unique ID of the STM32 (12 bytes) | zeros |
+| `steamiCycleCounter()`, `steamiEnableCycleCounter()` | DWT cycle counter, inline | 0 |
+| `steamiEntropy()` | `micros()` | 0 |
+| `SteamiInterruptGuard` | masks the interrupts, inline | nothing |
+
+## Targets
+
+`SteamiPlatform.h` defines exactly one of these macros:
+
+| Macro | When |
+|-------|------|
+| `STEAMI_TARGET_SIM` | the build defines `STEAMI_SIM` |
+| `STEAMI_TARGET_STM32` | the STM32 Arduino core, also when a test runs on the board |
+| `STEAMI_TARGET_HOST` | the native tests (`UNIT_TEST`) |
+
+The Arduino IDE compiles every file of `src/`, so each implementation starts with its own guard.
+
+Outside the board the functions are weak: a test or a simulator defines a function of the same
+name, and the linker takes that one.
+
+## Testing
+
+```bash
+make test-native/steami_platform
+make test-hardware/steami_platform   # any STeaMi
+```
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](../../LICENSE).

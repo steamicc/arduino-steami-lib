@@ -284,8 +284,6 @@ class SteamiRadio {
     static void resetForTests();
     /// Host tests only: the first message number of a start (a random byte on the board).
     static uint8_t (*msgidForTests)();
-    /// Host tests only: the 12 bytes of the unique ID that name() reads at UID_BASE on the board.
-    static uint8_t uidForTests[12];
 #endif
 
    private:

@@ -8,6 +8,7 @@
 
 #include "SteamiRadio.h"
 
+#include <SteamiPlatform.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -115,7 +116,6 @@ bool matches(const char* name, const char* deviceName, bool named, const char* a
 #if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
 uint8_t (*SteamiRadio::jitterForTests)() = nullptr;
 uint32_t (*SteamiRadio::turnForTests)() = nullptr;
-uint8_t SteamiRadio::uidForTests[12] = {};
 uint8_t (*SteamiRadio::msgidForTests)() = nullptr;
 
 void SteamiRadio::resetForTests() {
@@ -297,12 +297,8 @@ bool SteamiRadio::begin() {
     }
     // The name comes from the unique ID of the chip, as in MicroPython, not from the random
     // address STM32duinoBLE draws at each start.
-    uint8_t uid[12];
-#if defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-    memcpy(uid, uidForTests, sizeof(uid));
-#else
-    memcpy(uid, reinterpret_cast<const void*>(UID_BASE), sizeof(uid));
-#endif
+    uint8_t uid[STEAMI_UNIQUE_ID_SIZE];
+    steamiUniqueId(uid);
     steami_radio::nameFromUid(uid, _name, sizeof(_name));
     // The sender of the messages is the four hex digits of the name, "STeaMi-XXXX".
     _sender = static_cast<uint16_t>(strtoul(_name + 7, nullptr, 16));

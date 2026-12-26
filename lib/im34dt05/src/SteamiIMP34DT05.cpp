@@ -2,6 +2,7 @@
 
 #include "SteamiIMP34DT05.h"
 
+#include <SteamiPlatform.h>
 #include <math.h>
 
 #include "SteamiPdmSai.h"
@@ -28,49 +29,11 @@ void handleBlock(const uint8_t* data, size_t length) {
     }
 }
 
-// Masks the interrupts for the lifetime of the object (no-op on the
-// host), to read or change state shared with the DMA interrupt.
-class IrqGuard {
-   public:
-#if defined(ARDUINO_ARCH_STM32)
-    IrqGuard() : _primask(__get_PRIMASK()) { __disable_irq(); }
-    ~IrqGuard() {
-        if (_primask == 0) {
-            __enable_irq();
-        }
-    }
-
-   private:
-    uint32_t _primask;
-#else
-    IrqGuard() {}  // user-provided: no unused-variable warning on the host
-#endif
-};
-
 // A PDM byte equal to 0x00 or 0xFF means eight identical bits in a row:
 // what a data line nobody drives gives. A live microphone, even in
 // silence, toggles its output all the time.
 bool isLiveByte(uint8_t value) {
     return value != 0x00 && value != 0xFF;
-}
-
-// Processor cycle counter (DWT CYCCNT, which the STM32 core starts at
-// boot). 0 on the host: the conversion statistics stay at zero there.
-uint32_t cycleCounter() {
-#if defined(ARDUINO_ARCH_STM32) && defined(DWT_BASE)
-    return DWT->CYCCNT;
-#else
-    return 0;
-#endif
-}
-
-void enableCycleCounter() {
-#if defined(ARDUINO_ARCH_STM32) && defined(DWT_BASE)
-    if ((DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0) {
-        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-    }
-#endif
 }
 
 // Filter the `perSlot` bytes of one slot of a SAI block, one PCM block
@@ -113,7 +76,7 @@ bool SteamiIMP34DT05::begin(uint32_t sampleRate) {
         return false;
     }
 
-    enableCycleCounter();
+    steamiEnableCycleCounter();
     activeMic = this;
     if (!SteamiPdmSai::begin(handleBlock)) {
         activeMic = nullptr;
@@ -216,7 +179,7 @@ bool SteamiIMP34DT05::startAndWait() {
 // --- Interrupt side ----------------------------------------------------------
 
 void SteamiIMP34DT05::processBlock(const uint8_t* data, size_t length) {
-    uint32_t startCycles = cycleCounter();
+    uint32_t startCycles = steamiCycleCounter();
     size_t perSlot = length / IMP34DT05_SAI_SLOTS;
     if (perSlot == 0) {
         return;
@@ -246,7 +209,7 @@ void SteamiIMP34DT05::processBlock(const uint8_t* data, size_t length) {
     if (deliver) {
         // Steady state only: warm-up, slot detection (two filters) and
         // settling blocks returned above or are not delivered.
-        uint32_t cycles = cycleCounter() - startCycles;
+        uint32_t cycles = steamiCycleCounter() - startCycles;
         _statBlocks = _statBlocks + 1;
         _statCycles += cycles;
         if (cycles > _statMaxCycles) {
@@ -384,12 +347,12 @@ uint32_t SteamiIMP34DT05::overruns() const {
 }
 
 void SteamiIMP34DT05::onReceive(ReceiveCallback callback) {
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     _callback = callback;
 }
 
 void SteamiIMP34DT05::resetStream() {
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     _head = 0;
     _tail = 0;
     _overruns = 0;
@@ -398,7 +361,7 @@ void SteamiIMP34DT05::resetStream() {
 // --- Volume ------------------------------------------------------------------
 
 bool SteamiIMP34DT05::setVolume(uint8_t volume) {
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     if (!_filter.setVolume(volume)) {
         return false;
     }
@@ -422,7 +385,7 @@ void SteamiIMP34DT05::setLevelWindowMs(uint16_t windowMs) {
     } else if (windowMs > IMP34DT05_LEVEL_WINDOW_MAX_MS) {
         windowMs = IMP34DT05_LEVEL_WINDOW_MAX_MS;
     }
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     _windowMs = windowMs;
     _windowSamples = static_cast<uint32_t>(windowMs) * (IMP34DT05_SAMPLE_RATE_16K / 1000);
     abandonWindow();
@@ -441,7 +404,7 @@ uint16_t SteamiIMP34DT05::levelWindowMs() const {
 }
 
 void SteamiIMP34DT05::resetLevel() {
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     abandonWindow();
     _accVolume = _filter.volume();
     _meanSquare = 0.0f;
@@ -460,7 +423,7 @@ SteamiIMP34DT05::LevelResult SteamiIMP34DT05::level() {
     uint8_t volume;
     bool valid;
     {
-        IrqGuard guard;
+        SteamiInterruptGuard guard;
         meanSquare = _meanSquare;
         peak = _windowPeak;
         volume = _windowVolume;
@@ -536,7 +499,7 @@ float SteamiIMP34DT05::dominantFrequencyHz() {
 
 bool SteamiIMP34DT05::setSlot(uint8_t slot) {
     if (slot == IMP34DT05_SLOT_AUTO) {
-        IrqGuard guard;
+        SteamiInterruptGuard guard;
         _slotMode = slot;
         if (_running) {
             _redetect = true;  // keep the current slot until the next start
@@ -548,7 +511,7 @@ bool SteamiIMP34DT05::setSlot(uint8_t slot) {
     if (slot >= IMP34DT05_SAI_SLOTS) {
         return false;
     }
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     _slotMode = slot;
     _redetect = false;
     if (_slot != slot || !_slotLocked) {
@@ -573,7 +536,7 @@ SteamiIMP34DT05::ConversionStats SteamiIMP34DT05::conversionStats() const {
     uint64_t cycles;
     uint32_t maxCycles;
     {
-        IrqGuard guard;
+        SteamiInterruptGuard guard;
         blocks = _statBlocks;
         cycles = _statCycles;
         maxCycles = _statMaxCycles;
@@ -586,7 +549,7 @@ SteamiIMP34DT05::ConversionStats SteamiIMP34DT05::conversionStats() const {
 }
 
 void SteamiIMP34DT05::resetConversionStats() {
-    IrqGuard guard;
+    SteamiInterruptGuard guard;
     _statBlocks = 0;
     _statCycles = 0;
     _statMaxCycles = 0;
