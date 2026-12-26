@@ -492,6 +492,64 @@ static void test_distance_zero_is_minus_one(void) {
     TEST_ASSERT_TRUE(isnan(distance.cm()));
 }
 
+static void test_distance_set_fast(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
+    SteamiDistance distance(board);
+    TEST_ASSERT_TRUE(distance.setFast());  // begins on first use
+    assertStatus(SteamiStatus::OK, distance.status());
+    TEST_ASSERT_EQUAL_HEX8(0x14, Wire.getRegister(0x29, 0x004B));  // short mode
+    TEST_ASSERT_EQUAL_HEX8(0xD6, Wire.getRegister(0x29, 0x005F));  // 33 ms
+    steamiFakeVl53l1xDistance(Wire, 250);
+    TEST_ASSERT_EQUAL_INT(250, distance.read());
+    TEST_ASSERT_EQUAL_UINT32(0, countLogged("(E"));
+}
+
+static void test_distance_fast_doubtful_measure_is_minus_one(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
+    SteamiDistance distance(board);
+    TEST_ASSERT_TRUE(distance.setFast());
+    steamiFakeVl53l1xDistance(Wire, 250);
+    steamiFakeVl53l1xRawRangeStatus(Wire, 7);  // raw 7: wrap-around, with a plausible distance
+    TEST_ASSERT_EQUAL_INT(-1, distance.read());
+    TEST_ASSERT_TRUE(isnan(distance.cm()));
+}
+
+static void test_distance_set_fast_is_shared_with_proximity(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
+    SteamiDistance distance(board);
+    SteamiProximity proximity(board);
+    TEST_ASSERT_TRUE(distance.setFast());
+    TEST_ASSERT_TRUE(proximity.begin());
+    TEST_ASSERT_EQUAL_HEX8(0x14, Wire.getRegister(0x29, 0x004B));
+    Wire.clearWrites();
+    steamiFakeVl53l1xDataReady(Wire, false);
+    TEST_ASSERT_EQUAL_UINT8(0, proximity.read());
+    TEST_ASSERT_TRUE(Wire.getWrites().empty());  // no new start: the measure in progress goes on
+}
+
+static void test_distance_set_fast_absent(void) {
+    steamiFakeBme280(Wire);
+    Wire.setAbsent(0x29);
+    SteamiDistance distance(board);
+    TEST_ASSERT_FALSE(distance.setFast());
+    TEST_ASSERT_EQUAL_UINT32(1, countLogged("(E10)"));
+    const uint32_t traffic = Wire.totalTransactions();
+    TEST_ASSERT_FALSE(distance.setFast());
+    TEST_ASSERT_EQUAL_UINT32(traffic, Wire.totalTransactions());
+}
+
+static void test_distance_set_fast_failed_write(void) {
+    steamiFakeBme280(Wire);
+    steamiFakeVl53l1x(Wire);
+    SteamiDistance distance(board);
+    TEST_ASSERT_TRUE(distance.begin());
+    Wire.setAbsent(0x29);
+    TEST_ASSERT_FALSE(distance.setFast());
+}
+
 static void test_distance_absent(void) {
     steamiFakeBme280(Wire);
     Wire.setAbsent(0x29);
@@ -3549,6 +3607,11 @@ int main(void) {
     RUN_TEST(test_distance_reads_mm);
     RUN_TEST(test_distance_zero_is_minus_one);
     RUN_TEST(test_distance_absent);
+    RUN_TEST(test_distance_set_fast);
+    RUN_TEST(test_distance_fast_doubtful_measure_is_minus_one);
+    RUN_TEST(test_distance_set_fast_is_shared_with_proximity);
+    RUN_TEST(test_distance_set_fast_absent);
+    RUN_TEST(test_distance_set_fast_failed_write);
     RUN_TEST(test_battery_reads_gauge);
     RUN_TEST(test_battery_discharging);
     RUN_TEST(test_battery_absent);

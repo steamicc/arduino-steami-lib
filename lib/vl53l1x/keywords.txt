@@ -20,6 +20,7 @@ powerOff	KEYWORD2
 
 startRanging	KEYWORD2
 stopRanging	KEYWORD2
+setFast	KEYWORD2
 dataReady	KEYWORD2
 distanceMm	KEYWORD2
 read	KEYWORD2

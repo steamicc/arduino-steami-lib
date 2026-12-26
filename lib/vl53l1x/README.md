@@ -96,14 +96,40 @@ units where relevant, and minimal redundant prefixes.
 |--------|-------------|
 | `void startRanging()` | Start ranging measurements. |
 | `void stopRanging()` | Stop ranging measurements. |
+| `bool setFast()` | Measure about 26 times per second, for a moving object; see [Fast distances](#fast-distances). Returns `false` when a transfer failed. |
 | `bool dataReady()` | Check whether a new measurement is available. |
 | `uint16_t distanceMm()` | Read the measured distance in millimeters; `0` when the measure is not valid (no target, weak signal…) or on a timeout. |
 | `uint16_t read()` | Alias for `distanceMm()`. |
 | `uint8_t rangeStatus() const` | Status of the last `distanceMm()`, numbered as in ST's driver: `0` valid, `1` sigma failed, `2` signal failed (no target or weak signal), `7` wrap-around, `255` unknown (no measure yet, or a timeout). |
 
+### Fast distances
+
+By default, every read that has to wait starts the measurement again: about 5 distances per
+second. After `setFast()`, the sensor measures every 38 ms on its own, about 26 times per second,
+up to about 1.3 m (short distance mode of ST's driver, 33 ms per measure). Each `distanceMm()`
+waits for the next measurement, then returns it:
+
+```cpp
+sensor.begin();
+sensor.setFast();
+while (true) {
+    Serial.println(sensor.distanceMm());
+}
+```
+
+Doubtful measurements still give `0`, with their `rangeStatus()`. To do something else while
+waiting, test `dataReady()` before `distanceMm()`. The sensor keeps a measurement until it is
+read: after a pause in the program, the first distance can be an old one.
+
+Call `setFast()` after `begin()`. It lasts until `begin()`, which goes back to the default
+settings, or until `reset()` or `powerOff()`: call `begin()` after either one, because only
+`begin()` loads the sensor configuration.
+
+The settings are those of `set_continuous(33, mode="short")` in the MicroPython driver.
+
 ### Internal behavior
 
-When `distanceMm()` is called and no data is available yet, the driver:
+When `distanceMm()` is called by default and no data is available yet, the driver:
 
 1. Starts ranging automatically
 2. Polls the sensor until data becomes available
@@ -114,7 +140,8 @@ When `distanceMm()` is called and no data is available yet, the driver:
 Only the raw status 9 of `RESULT__RANGE_STATUS` (`0x0089`, bits 4:0) is a valid measure; the
 other codes are mapped like `VL53L1X_GetRangeStatus()` in ST's ULD driver.
 
-The polling timeout is approximately 1 second.
+The polling timeout is approximately 1 second. After `setFast()`, step 1 is skipped, the timeout
+is 2 seconds, and a sensor that no longer answers on I2C gives `0` at once.
 
 ### Default configuration
 
@@ -141,6 +168,13 @@ including:
 * Default I2C address
 
 Applications can directly access low-level registers if needed.
+
+## Credits
+
+The register values of `setFast()` come from ST's
+[VL53L1X ULD driver](https://www.st.com/en/embedded-software/stsw-img009.html)
+(Copyright (c) 2017, STMicroelectronics), used under its BSD 3-clause license, whose text is in
+[`SteamiVL53L1X.cpp`](src/SteamiVL53L1X.cpp).
 
 ## Testing
 

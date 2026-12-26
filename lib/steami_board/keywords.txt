@@ -210,6 +210,7 @@ volume	KEYWORD2
 frequency	KEYWORD2
 readInto	KEYWORD2
 isLoud	KEYWORD2
+setFast	KEYWORD2
 advertise	KEYWORD2
 setInterval	KEYWORD2
 stopAdvertising	KEYWORD2

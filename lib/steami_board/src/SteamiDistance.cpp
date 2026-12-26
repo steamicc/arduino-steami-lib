@@ -10,15 +10,20 @@ constexpr SteamiFunctionInfo kInfo = {SteamiFunction::DISTANCE, "SteamiDistance"
                                       "Check the board or try another one.",
                                       "read() will return -1."};
 
+// The driver of the board, begun on first use; nullptr when unavailable.
+SteamiVL53L1X* sensorOf(SteamiHandle& handle) {
+    if (!handle.ready() || handle.chipId() != SteamiChip::VL53L1X) {
+        return nullptr;
+    }
+    return handle.board().vl53l1x();
+}
+
 }  // namespace
 
 SteamiDistance::SteamiDistance(SteamiBoard& board) : _handle(board, kInfo) {}
 
 int steamiReadDistanceMm(SteamiHandle& handle) {
-    if (!handle.ready() || handle.chipId() != SteamiChip::VL53L1X) {
-        return -1;
-    }
-    SteamiVL53L1X* sensor = handle.board().vl53l1x();
+    SteamiVL53L1X* sensor = sensorOf(handle);
     if (sensor == nullptr) {
         return -1;
     }
@@ -33,4 +38,9 @@ int SteamiDistance::read() {
 float SteamiDistance::cm() {
     const int mm = read();
     return mm < 0 ? NAN : static_cast<float>(mm) / 10.0f;
+}
+
+bool SteamiDistance::setFast() {
+    SteamiVL53L1X* sensor = sensorOf(_handle);
+    return sensor != nullptr && sensor->setFast();
 }

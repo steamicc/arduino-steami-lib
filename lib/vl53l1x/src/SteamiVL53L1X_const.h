@@ -23,6 +23,18 @@ constexpr uint16_t REG_DEFAULT_CONFIG_START = 0x2D;
 constexpr uint16_t REG_RESULT_OSC_CALIBRATE_VAL = 0x0022;
 constexpr uint16_t REG_RANGE_CONFIG_VCSEL_PERIOD_A = 0x001E;
 
+// Settings of setFast()
+constexpr uint16_t REG_VHV_TIMEOUT_LOOP_BOUND = 0x0008;
+constexpr uint16_t REG_VHV_START = 0x000B;  // no name in ST's driver
+constexpr uint16_t REG_PHASECAL_TIMEOUT = 0x004B;
+// Timeout A (2 bytes), VCSEL period A, timeout B (2 bytes), VCSEL period B
+constexpr uint16_t REG_RANGE_TIMEOUT_A = 0x005E;
+constexpr uint16_t REG_VALID_PHASE_HIGH = 0x0069;
+constexpr uint16_t REG_INTERMEASUREMENT_PERIOD = 0x006C;  // 4 bytes
+constexpr uint16_t REG_SD_CONFIG_WOI = 0x0078;  // 2 bytes, then the initial phase, 2 bytes
+constexpr uint16_t REG_OSC_CALIBRATE_VAL = 0x00DE;
+constexpr uint16_t OSC_CALIBRATE_MASK = 0x03FF;
+
 // Ranging control
 constexpr uint16_t REG_SYSTEM_START = 0x0087;
 constexpr uint8_t RANGING_START = 0x40;
