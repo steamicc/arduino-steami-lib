@@ -829,7 +829,7 @@ static void test_claim_stays_not_started_for_panels(void) {
 
 // Spec section 7, suite 2 lists this gate in this suite, beside test_steami_board's.
 static void test_sizeof_board_with_panel_slots(void) {
-    TEST_ASSERT_LESS_THAN(2560, sizeof(SteamiBoard));
+    TEST_ASSERT_LESS_THAN(2568, sizeof(SteamiBoard));
 }
 
 // The display starts the bus: beginning it again would take the D/C pin back.

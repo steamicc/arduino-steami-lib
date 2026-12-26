@@ -119,3 +119,6 @@ constexpr uint8_t APDS9960_DEFAULT_GOFFSET = 0;
 constexpr uint8_t APDS9960_DEFAULT_GPULSE = 0xC9;
 constexpr uint8_t APDS9960_DEFAULT_GCONF3 = 0;
 constexpr uint32_t APDS9960_DEFAULT_READY_TIMEOUT_MS = 500;
+// The gesture engine starts within this (2 ms were enough on a V1b): a light measurement switched
+// on earlier would run.
+constexpr uint32_t APDS9960_GESTURE_START_MS = 10;

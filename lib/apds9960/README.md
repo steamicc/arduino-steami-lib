@@ -109,6 +109,10 @@ units only when required for clarity, and avoid redundant `read` /
 The driver automatically enables the ambient light engine if a reading
 is requested while it is disabled.
 
+With the gestures enabled, the chip measures no light while something stays in front of it. After
+half a second, a light reading pauses the gestures for one measurement: that reading then takes up
+to about 0.2 s, or about a second for the first one after the object appeared.
+
 | Method | Description |
 |--------|-------------|
 | `bool ambientLight(uint16_t&)` | Read the clear channel. |

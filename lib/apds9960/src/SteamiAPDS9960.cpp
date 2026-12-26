@@ -250,6 +250,7 @@ SteamiAPDS9960::AmbientLightGain SteamiAPDS9960::ambientLightGain() {
 }
 
 void SteamiAPDS9960::setAmbientLightGain(AmbientLightGain gain) {
+    _lightKnown = false;  // the last measurement was made with another gain
     updateRegister(APDS9960_REG_CONTROL, APDS9960_CONTROL_AGAIN_MASK, static_cast<uint8_t>(gain));
 }
 
@@ -474,8 +475,21 @@ bool SteamiAPDS9960::waitForProximity(uint32_t timeoutMs) {
     return false;
 }
 
+bool SteamiAPDS9960::waitForNewLight(uint32_t timeoutMs) {
+    // Reading the light clears AVALID: it may tell of a measurement made long ago.
+    uint8_t ignored = 0;
+    readReg(APDS9960_REG_CDATAL, ignored);
+    return waitForLight(timeoutMs);
+}
+
 bool SteamiAPDS9960::ensureLightEnabled() {
-    uint8_t enabled = mode();
+    const uint8_t enabled = mode();
+    const uint8_t gesturesAndLight =
+        APDS9960_ENABLE_PON | APDS9960_ENABLE_AEN | APDS9960_ENABLE_GEN;
+
+    if ((enabled & gesturesAndLight) == gesturesAndLight && gestureModeEnabled()) {
+        return refreshLightDuringGesture();
+    }
 
     if ((enabled & APDS9960_ENABLE_PON) == 0) {
         powerOn();
@@ -483,25 +497,65 @@ bool SteamiAPDS9960::ensureLightEnabled() {
 
     if ((enabled & APDS9960_ENABLE_AEN) == 0) {
         setMode(Mode::AMBIENT_LIGHT, true);
+        _lightKnown = false;
     }
 
-    return lightReady() || waitForLight() || waitForLightWithoutGestures();
+    // With the gestures, the registers may date from before a gesture or a gain change.
+    const bool stale = (enabled & APDS9960_ENABLE_GEN) != 0 && (_lightBlocked || !_lightKnown);
+    _lightBlocked = false;
+    if (stale ? waitForNewLight() : (lightReady() || waitForLight())) {
+        return lightMeasured();
+    }
+    // A gesture may have begun during the wait.
+    return (enabled & APDS9960_ENABLE_GEN) != 0 && refreshLightDuringGesture();
 }
 
-bool SteamiAPDS9960::waitForLightWithoutGestures() {
+bool SteamiAPDS9960::lightMeasured() {
+    _lightMs = millis();
+    _lightKnown = true;
+    return true;
+}
+
+bool SteamiAPDS9960::refreshLightDuringGesture() {
     // The chip measures no light while its gesture engine runs, and the engine keeps running as
-    // long as something, even a reflection, stays above the exit threshold. waitForLight() has
-    // left a real gesture the time to end: pause the engine for one measurement.
-    if ((mode() & APDS9960_ENABLE_GEN) == 0) {
-        return false;
+    // long as something, even a reflection, stays above the exit threshold. The registers keep the
+    // last measurement: enough for the next channels, and for the length of a real gesture.
+    const uint32_t now = millis();
+    // A measurement ended since the last reading: the engine had stopped, it is a new gesture.
+    if (!_lightBlocked || lightReady()) {
+        _blockedMs = now;
     }
-    const bool gestureModeBefore = gestureModeEnabled();
+    _lightBlocked = true;
+    if (_lightKnown && now - _lightMs < APDS9960_DEFAULT_READY_TIMEOUT_MS) {
+        return true;
+    }
+
+    // Leave a gesture the time to end, counted from when it was first seen.
+    const uint32_t seen = now - _blockedMs;
+    if (seen < APDS9960_DEFAULT_READY_TIMEOUT_MS) {
+        const bool ready = waitForNewLight(APDS9960_DEFAULT_READY_TIMEOUT_MS - seen);
+        if (!gestureModeEnabled()) {
+            // It has just ended: a measurement is under way.
+            _lightBlocked = false;
+            return (ready || waitForLight()) && lightMeasured();
+        }
+        if (ready) {
+            return lightMeasured();
+        }
+    }
+
+    // Something stays there: pause the engine for one measurement.
     setMode(Mode::GESTURE, false);
     setGestureMode(false);
-    const bool ready = waitForLight();
-    setGestureMode(gestureModeBefore);
+    const bool ready = waitForNewLight();
+    // Stop the light meanwhile: the measurement under way would end during the gesture, and
+    // AVALID tell of a gesture that has stopped. The registers keep the light.
+    setMode(Mode::AMBIENT_LIGHT, false);
+    setGestureMode(true);
     setMode(Mode::GESTURE, true);
-    return ready;
+    delay(APDS9960_GESTURE_START_MS);
+    setMode(Mode::AMBIENT_LIGHT, true);
+    return ready && lightMeasured();
 }
 
 bool SteamiAPDS9960::ensureProximityEnabled() {

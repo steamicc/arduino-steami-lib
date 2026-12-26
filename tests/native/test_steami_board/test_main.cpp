@@ -246,7 +246,7 @@ static void test_chip_names_and_addresses(void) {
 }
 
 static void test_sizeof_board(void) {
-    TEST_ASSERT_LESS_THAN(2560, sizeof(SteamiBoard));
+    TEST_ASSERT_LESS_THAN(2568, sizeof(SteamiBoard));
 }
 
 // --- Release detection ---
