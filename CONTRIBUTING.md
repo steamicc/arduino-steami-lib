@@ -139,6 +139,11 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   Avoid implicit cross-driver `#include`s without a matching
   `depends=` — the build will work locally but break for downstream
   consumers.
+- A driver that needs the unique ID of the chip, the cycle counter, some
+  entropy or an interrupt mask takes them from `SteamiPlatform.h`
+  ([`lib/steami_platform/`](lib/steami_platform/)), which has one
+  implementation per target. Drivers otherwise stop at `Wire` and `SPI`:
+  there is no general hardware abstraction layer.
 - Every new C/C++ source (`.h`, `.cpp`, `.ino`) carries the SPDX license
   header on the very first line (see issue #104):
   ```

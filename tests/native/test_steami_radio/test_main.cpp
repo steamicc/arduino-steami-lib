@@ -7,6 +7,7 @@
 
 #include <Arduino.h>
 #include <STM32duinoBLE.h>
+#include <SteamiPlatform.h>
 #include <Wire.h>
 #include <string.h>
 #include <unity.h>
@@ -291,6 +292,12 @@ struct Panel {
 
 }  // namespace
 
+// The unique ID of the board under test, in place of the zeros of the host.
+void steamiUniqueId(uint8_t id[STEAMI_UNIQUE_ID_SIZE]) {
+    static_assert(sizeof(kUid) == STEAMI_UNIQUE_ID_SIZE, "12 bytes");
+    memcpy(id, kUid, sizeof(kUid));
+}
+
 void setUp(void) {
     BLE.reset();
     SteamiRadio::resetForTests();
@@ -299,7 +306,6 @@ void setUp(void) {
     SteamiRadio::msgidForTests = startMsgid;
     msgidStart = 0;
     pendingTimes.clear();
-    memcpy(SteamiRadio::uidForTests, kUid, sizeof(kUid));
     millisClock() = 1000;
     clockHook() = nullptr;
     lines.clear();

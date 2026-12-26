@@ -2,6 +2,7 @@
 #include "JacdacUartPort.h"
 
 #include <Arduino.h>
+#include <SteamiPlatform.h>
 #include <string.h>
 
 #if defined(ARDUINO_ARCH_STM32) && defined(STM32WBxx) && defined(USART1) && \
@@ -157,7 +158,9 @@ void JacdacUartPort::sendFromIsr(const uint8_t* frame, size_t n) {
 }
 
 void JacdacUartPort::boardId(uint8_t id[JACDAC_ID_SIZE]) {
-    memcpy(id, reinterpret_cast<const void*>(UID_BASE), JACDAC_ID_SIZE);  // as in MicroPython
+    uint8_t uid[STEAMI_UNIQUE_ID_SIZE];
+    steamiUniqueId(uid);
+    memcpy(id, uid, JACDAC_ID_SIZE);  // the first 8 bytes, as in MicroPython
 }
 
 void JacdacUartPort::handleDmaInterrupt() {
