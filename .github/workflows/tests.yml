@@ -62,6 +62,10 @@ jobs:
       - name: Run native tests
         run: make test-native
 
+      # Neither the board nor UNIT_TEST: proves that a third target still builds.
+      - name: Build and run the simulator target
+        run: make sim
+
   # native_asan in two jobs, complementary filters: together they run every
   # native suite, new ones included.
   display-sanitizers:

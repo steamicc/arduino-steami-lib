@@ -74,6 +74,17 @@ make test-native-asan         # all of them under AddressSanitizer and Undefined
 
 No hardware required. CI-friendly.
 
+### Simulator target (host-side)
+
+```bash
+make sim
+```
+
+Builds the library as a sketch does, but for neither the STM32 nor `UNIT_TEST`, links it with the
+program of `tests/sim/` and runs it. It proves that the code tied to the board stays behind
+`SteamiPlatform.h`: a driver that reads a register directly breaks it. It is not a simulator: no
+chip answers.
+
 ### Hardware unit tests (real board)
 
 ```bash

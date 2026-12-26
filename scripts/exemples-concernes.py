@@ -65,6 +65,7 @@ NO_EFFECT_PATTERNS = (
     "tests/hardware/*",
     "tests/integration/*",
     "tests/qualification/*",
+    "tests/sim/*",
     "scripts/tests/*",
     ".github/ISSUE_TEMPLATE/*",
     ".github/dependabot.yml",

@@ -29,6 +29,7 @@ Run `make help` for the full list of targets. The ones you'll use most:
 | `make build` | Build the STeaMi firmware (`pio run`; `steami` is the default env). |
 | `make test-native` | Run host-side unit tests (no board required). |
 | `make test-native-asan` | Run them under AddressSanitizer and UndefinedBehaviorSanitizer. |
+| `make sim` | Build the library for the simulator target and run its checks (no board required). |
 | `make test` | Alias of `make test-native`, the name used by `micropython-steami-lib` for its host-side tests. |
 | `make test-hardware` | Run on-board unit tests (STeaMi required). |
 | `make ci` | `lint + build + test-native` — the quick pre-push check. |
@@ -143,8 +144,9 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
 - A driver that needs the unique ID of the chip, the cycle counter, some
   entropy or an interrupt mask takes them from `SteamiPlatform.h`
   ([`lib/steami_platform/`](lib/steami_platform/)), which has one
-  implementation per target. Drivers otherwise stop at `Wire` and `SPI`:
-  there is no general hardware abstraction layer.
+  implementation per target: the board, the native tests and a simulator
+  (`make sim`, [`tests/sim/`](tests/sim/)). Drivers otherwise stop at `Wire`
+  and `SPI`: there is no general hardware abstraction layer.
 - Every new C/C++ source (`.h`, `.cpp`, `.ino`) carries the SPDX license
   header on the very first line (see issue #104):
   ```
@@ -593,7 +595,7 @@ others as reusable workflows:
 |-----|------|
 | `changements` | `scripts/exemples-concernes.py` — lists the examples the PR can break. |
 | `lint` (`lint.yml`) | `make lint` — clang-format + SPDX header check + clang-tidy + ruff, and the Spleen tables check. |
-| `tests` (`tests.yml`) | `make test-native`, the same suites under the sanitizers (two jobs), the mockup review and the tooling tests (`scripts/tests`). |
+| `tests` (`tests.yml`) | `make test-native`, the same suites under the sanitizers (two jobs), `make sim`, the mockup review and the tooling tests (`scripts/tests`). |
 | `arduino-package` (`arduino-package-check.yml`) | Builds and lints the Library Manager package, then compiles the selected examples with arduino-cli. |
 | `build` (`build.yml`) | `make build`, then one selected example per driver with PlatformIO, and the footprint check when `steami_board` or a display driver is concerned. |
 | `ci-ok` | Passes when every job above passed or was skipped by the selection. |
