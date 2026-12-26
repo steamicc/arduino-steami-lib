@@ -63,6 +63,7 @@
 
 #include "SteamiPdmFilter.h"
 
+#include <SteamiPlatform.h>
 #include <string.h>
 
 // The DSP extension of the Cortex-M4 (STM32WB55): SMLALD and SSAT.
@@ -203,7 +204,7 @@ constexpr OldestTable makeOldestTable() noexcept {
 // On the STM32WB55 these tables (1.5 KB) live in RAM: at 32 MHz a flash
 // read takes a wait state, and the 256-byte data cache of the flash
 // cannot hold them for random byte values. Elsewhere, in flash.
-#if defined(ARDUINO_ARCH_STM32)
+#ifdef STEAMI_TARGET_STM32
 #define STEAMI_PDM_FILTER_RAM(name) __attribute__((section(".data.steami_pdm_" name)))
 #else
 #define STEAMI_PDM_FILTER_RAM(name)

@@ -2,9 +2,10 @@
 #include "LineSampler.h"
 
 #include <Arduino.h>
+#include <SteamiPlatform.h>
 
-#if defined(ARDUINO_ARCH_STM32) && defined(STM32WBxx) && defined(DMA2_Channel1) && \
-    defined(HAL_DMA_MODULE_ENABLED) && !defined(UNIT_TEST)
+#if defined(STEAMI_TARGET_STM32) && defined(STM32WBxx) && defined(DMA2_Channel1) && \
+    defined(HAL_DMA_MODULE_ENABLED)
 #define STEAMI_LINE_SAMPLER_HARDWARE 1
 #endif
 

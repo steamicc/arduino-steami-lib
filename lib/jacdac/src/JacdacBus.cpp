@@ -3,6 +3,7 @@
 #include "JacdacBus.h"
 
 #include <Arduino.h>
+#include <SteamiPlatform.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,7 +13,7 @@
 
 JacdacBus Jacdac;
 
-#ifdef UNIT_TEST
+#ifdef STEAMI_TARGET_HOST
 __attribute__((weak)) void jacdacSerialLog(const char*) {}  // a test may define its own
 #else
 void jacdacSerialLog(const char* line) {

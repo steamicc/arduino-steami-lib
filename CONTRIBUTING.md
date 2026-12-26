@@ -150,6 +150,11 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   `steamiPdmDefaultSource()` and `jacdacDefaultPort()`, weak outside the
   board so that a test or a simulator defines its own. Drivers otherwise stop
   at `Wire` and `SPI`: there is no general hardware abstraction layer.
+- Code that depends on the target tests `STEAMI_TARGET_STM32`,
+  `STEAMI_TARGET_HOST` or `STEAMI_TARGET_SIM`, from `SteamiPlatform.h`, never
+  `UNIT_TEST` or `ARDUINO_ARCH_STM32`. `ARDUINO` only tells a sketch build,
+  the board or a simulator, from the native tests. In `src/` the guard stays
+  in the file: the Arduino IDE compiles every one of them.
 - Every new C/C++ source (`.h`, `.cpp`, `.ino`) carries the SPDX license
   header on the very first line (see issue #104):
   ```

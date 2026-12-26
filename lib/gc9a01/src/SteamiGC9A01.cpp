@@ -3,6 +3,7 @@
 #include "SteamiGC9A01.h"
 
 #include <SteamiInternalSpi.h>
+#include <SteamiPlatform.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -412,7 +413,7 @@ void GC9A01_SPI::writeCmd(uint8_t cmd) {
     endWrite();
 }
 
-#if defined(ARDUINO_ARCH_STM32) && defined(SPI_SR_FTLVL)
+#if defined(STEAMI_TARGET_STM32) && defined(SPI_SR_FTLVL)
 // Sends 8-bit frames without reading the answers. A 16-bit write puts two
 // frames in the FIFO, the low byte first: the order of the buffer.
 static void transmitOnly(SPI_TypeDef* spi, const uint8_t* data, size_t len) {
@@ -447,7 +448,7 @@ void GC9A01_SPI::writeData(const uint8_t* data, size_t len) {
         return;
     }
     beginWrite(true);
-#if defined(ARDUINO_ARCH_STM32) && defined(SPI_SR_FTLVL)
+#if defined(STEAMI_TARGET_STM32) && defined(SPI_SR_FTLVL)
     // The transfer() of the core waits for each byte to come back before it
     // sends the next one: 216 ms for an image. Here the FIFO never runs empty
     // and the received bytes are dropped: close to the time on the wire, 58 ms.
