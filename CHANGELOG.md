@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.85.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.3...v0.85.4) (2026-12-26)
+
+### Bug Fixes
+
+* **apds9960:** Read the light while an object holds the gestures. ([#632](https://github.com/steamicc/arduino-steami-lib/issues/632)) ([aecca21](https://github.com/steamicc/arduino-steami-lib/commit/aecca21839b85523934ff67ec1356dcd31352887))
+
 ## [0.85.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.2...v0.85.3) (2026-12-26)
 
 ### Bug Fixes
