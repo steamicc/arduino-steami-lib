@@ -42,6 +42,15 @@ void setup() {
         return;
     }
 
+    // read() returns 0 for an empty file and for a failed read. Look at the
+    // first byte instead (0xFF: empty file), so that a failed read never adds
+    // a second header to an existing file.
+    if (!flash.readSector(0, content)) {
+        Serial.println("Read failed (DAPLink firmware older than March 2026?).");
+        return;
+    }
+    const bool empty = content[0] == 0xFF;
+
     const size_t length = flash.read(content, sizeof(content));
     Serial.print("Current content (first ");
     Serial.print(length);
@@ -49,7 +58,7 @@ void setup() {
     Serial.write(content, length);
     Serial.println();
 
-    if (length == 0) {
+    if (empty) {
         flash.writeLine("seconds,light");
     }
     ready = true;
