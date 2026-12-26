@@ -9,6 +9,7 @@
 SteamiIMP34DT05	KEYWORD1
 SteamiPdmFilter	KEYWORD1
 SteamiPdmSai	KEYWORD1
+SteamiPdmSource	KEYWORD1
 LevelResult	KEYWORD1
 ConversionStats	KEYWORD1
 ReceiveCallback	KEYWORD1

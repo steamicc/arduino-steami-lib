@@ -239,7 +239,7 @@ window sizes and the datasheet sensitivity.
   in flash at 32 MHz).
 * `levelDbSpl()` is an estimate, not a calibrated sound level meter.
 * STM32WB55 only: on another board `begin()` returns `false` (the sources
-  still compile, for host tests and for the Library Manager package).
+  still compile, for host tests, simulators and the Library Manager package).
 
 ## Credits
 
@@ -272,8 +272,13 @@ It also replays the golden vectors shared with the MicroPython driver
 (`tests/native/test_im34dt05/golden_vectors.h`: 28 filter lines, 6 FFT
 frequencies, 54 level lines through `processBlock()` and `dbfsToDbSpl()`),
 so a change on either side fails its own CI, and drives `begin()` and
-`isAlive()` through a host stand-in for SAI1 (`SteamiPdmSai::hostSetPresent()`
-and `hostFeed()`, built only for the native tests).
+`isAlive()` through a fake PDM source
+(`tests/native/helpers/FakePdmSource.h`).
+
+The driver reads the microphone through a `SteamiPdmSource`:
+`steamiPdmDefaultSource()` gives the SAI1 of the board. Elsewhere it is a weak
+function that gives none, and a test or a simulator defines its own.
+
 The hardware suite in
 [`tests/hardware/test_im34dt05/`](../../tests/hardware/test_im34dt05/) runs
 on every release: it also prints the CPU share of the conversion (and fails

@@ -5,8 +5,6 @@
 #include <SteamiPlatform.h>
 #include <math.h>
 
-#include "SteamiPdmSai.h"
-
 namespace {
 
 constexpr uint16_t BUFFER_MASK = IMP34DT05_BUFFER_SAMPLES - 1;
@@ -72,13 +70,14 @@ bool SteamiIMP34DT05::begin(uint32_t sampleRate) {
     if (_begun) {
         end();
     }
-    if (!SteamiPdmSai::supported()) {
+    _source = steamiPdmDefaultSource();
+    if (_source == nullptr) {
         return false;
     }
 
     steamiEnableCycleCounter();
     activeMic = this;
-    if (!SteamiPdmSai::begin(handleBlock)) {
+    if (!_source->begin(handleBlock)) {
         activeMic = nullptr;
         return false;
     }
@@ -94,7 +93,7 @@ bool SteamiIMP34DT05::begin(uint32_t sampleRate) {
 
 void SteamiIMP34DT05::end() {
     if (_begun) {
-        SteamiPdmSai::end();
+        _source->end();
     }
     _running = false;
     _begun = false;
@@ -111,7 +110,7 @@ void SteamiIMP34DT05::powerOn() {
 
 void SteamiIMP34DT05::powerOff() {
     if (_running) {
-        SteamiPdmSai::stop();
+        _source->stop();
         _running = false;
     }
 }
@@ -155,7 +154,7 @@ bool SteamiIMP34DT05::startAndWait() {
     }
     _redetect = false;
 
-    if (!SteamiPdmSai::start()) {
+    if (!_source->start()) {
         return false;
     }
     _running = true;

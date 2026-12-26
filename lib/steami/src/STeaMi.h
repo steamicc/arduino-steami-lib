@@ -65,6 +65,7 @@
 #include "SteamiPad.h"
 #include "SteamiPdmFilter.h"
 #include "SteamiPdmSai.h"
+#include "SteamiPdmSource.h"
 #include "SteamiPressure.h"
 #include "SteamiProximity.h"
 #include "SteamiRadioMsg.h"

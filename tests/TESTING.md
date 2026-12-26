@@ -82,8 +82,8 @@ make sim
 
 Builds the library as a sketch does, but for neither the STM32 nor `UNIT_TEST`, links it with the
 program of `tests/sim/` and runs it. It proves that the code tied to the board stays behind
-`SteamiPlatform.h`: a driver that reads a register directly breaks it. It is not a simulator: no
-chip answers.
+`SteamiPlatform.h` and the source of the microphone behind `SteamiPdmSource.h`: a driver that reads
+a register directly breaks it. It is not a simulator: only the microphone hears something, a tone.
 
 ### Hardware unit tests (real board)
 

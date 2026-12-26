@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Proof that the library builds, links and runs for a target that is neither the board nor the
-// native tests. Not a simulator: no chip answers, and every driver must say so. The program ends
-// with the number of failed checks.
+// native tests. Not a simulator: only the microphone hears something. The program ends with the
+// number of failed checks.
 
 #include <Arduino.h>
 #include <STM32duinoBLE.h>
 #include <STeaMi.h>
 #include <SteamiPlatform.h>
 #include <SteamiRadio.h>
+#include <math.h>
 #include <string.h>
 
 #if defined(UNIT_TEST) || defined(ARDUINO_ARCH_STM32) || !defined(ARDUINO)
@@ -42,7 +43,9 @@ int main() {
     check(steamiCycleCounter() - cycles == 64000, "the simulator gives the cycle counter");
 
     SteamiIMP34DT05 microphone;
-    check(!microphone.begin(), "no PDM source: the microphone does not begin");
+    check(microphone.begin(), "the microphone begins over the PDM source of the simulator");
+    check(fabsf(microphone.dominantFrequencyHz() - 1000.0f) < 5.0f, "it hears the 1 kHz tone");
+    microphone.end();
 
     check(Jacdac.deviceCount() == 0, "no Jacdac port: no module");
 

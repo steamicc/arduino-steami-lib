@@ -32,5 +32,6 @@ class JacdacPort {
     virtual bool receiving() = 0;
 };
 
-/// The port of the board, or nullptr where there is none (native tests).
+/// The port of the board, or nullptr where there is none. Weak outside the board: a simulator
+/// defines its own. The native tests attach a fake line to the bus instead.
 JacdacPort* jacdacDefaultPort();

@@ -309,61 +309,26 @@ void SteamiPdmSai::end() {
     blockHandler = nullptr;
 }
 
-#elif defined(UNIT_TEST) && !defined(ARDUINO_ARCH_STM32)
-
-// Host seam of the native tests: a simulated SAI that the tests feed.
-
+// The class above as a SteamiPdmSource. The virtual calls stop at begin(), start(), stop() and
+// end(): the DMA interrupt calls the block handler directly.
 namespace {
 
-bool hostPresent = false;
-bool hostStarted = false;
-SteamiPdmSaiHandler hostHandler = nullptr;
+class SaiSource final : public SteamiPdmSource {
+   public:
+    bool begin(SteamiPdmBlockHandler handler) override { return SteamiPdmSai::begin(handler); }
+    bool start() override { return SteamiPdmSai::start(); }
+    void stop() override { SteamiPdmSai::stop(); }
+    void end() override { SteamiPdmSai::end(); }
+};
 
 }  // namespace
 
-void SteamiPdmSai::hostSetPresent(bool present) {
-    hostPresent = present;
-    if (!present) {
-        hostStarted = false;
-        hostHandler = nullptr;
-    }
+SteamiPdmSource* steamiPdmDefaultSource() {
+    static SaiSource source;
+    return &source;
 }
 
-void SteamiPdmSai::hostFeed(const uint8_t* data, size_t length) {
-    if (hostStarted && hostHandler != nullptr) {
-        hostHandler(data, length);
-    }
-}
-
-bool SteamiPdmSai::supported() {
-    return hostPresent;
-}
-
-bool SteamiPdmSai::begin(SteamiPdmSaiHandler handler) {
-    if (!hostPresent) {
-        return false;
-    }
-    hostHandler = handler;
-    return true;
-}
-
-bool SteamiPdmSai::start() {
-    hostStarted = hostPresent && hostHandler != nullptr;
-    return hostStarted;
-}
-
-void SteamiPdmSai::stop() {
-    hostStarted = false;
-}
-
-void SteamiPdmSai::end() {
-    hostStarted = false;
-    hostHandler = nullptr;
-}
-
-void SteamiPdmSai::handleDmaInterrupt() {}
-
-#else  // neither the hardware nor the host tests
+#else  // no SAI1
 
 bool SteamiPdmSai::supported() {
     return false;
@@ -382,5 +347,9 @@ void SteamiPdmSai::stop() {}
 void SteamiPdmSai::end() {}
 
 void SteamiPdmSai::handleDmaInterrupt() {}
+
+__attribute__((weak)) SteamiPdmSource* steamiPdmDefaultSource() {
+    return nullptr;
+}
 
 #endif  // STEAMI_PDM_SAI_HARDWARE
