@@ -123,6 +123,7 @@ static void test_unplugged_during_get() {
     TEST_ASSERT_TRUE(obj.level());
     fake.silent = true;
     line.unplug(fake);
+    delay(60);  // past the reply kept by get
     uint32_t t0 = millis();
     TEST_ASSERT_FALSE(obj.level());
     TEST_ASSERT_TRUE(millis() - t0 <= 91);

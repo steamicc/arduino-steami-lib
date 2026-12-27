@@ -36,6 +36,7 @@ static void test_is_pressed_reads_the_pressure() {
     JacdacKeycapButton button;
     TEST_ASSERT_TRUE(button.isPressed());
     fake.reg(0x101, {0, 0});
+    delay(60);  // past the reply kept by get
     TEST_ASSERT_FALSE(button.isPressed());
 }
 
