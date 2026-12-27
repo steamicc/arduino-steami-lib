@@ -93,7 +93,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   the rings): the connector gives 100 mA in all.
 - Several modules of the same kind: `JacdacRgbRing ring0(0)` and `JacdacRgbRing ring1(1)` are two
   rings, taken in the order of their device identifiers. An object keeps its module as long as it
-  answers.
+  answers. A number past the modules on the bus gives a missing module (J01) until enough modules
+  are plugged. Two objects declared with the same number use the same module: both hear its
+  events, and the module stays held until the last of them is gone.
 - Events (presses, gestures, a magnet coming) reach 4 objects per module service at most. A fifth
   one hears nothing until one of the four is destroyed.
 - The Magnet Sensor tells when a magnet comes and goes: `wasDetected()` is true once per arrival
