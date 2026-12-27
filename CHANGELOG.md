@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.103.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.103.0...v0.103.1) (2026-12-27)
+
+### Bug Fixes
+
+* **jacdac:** Align late copies, kind check and LED share with MicroPython. ([#703](https://github.com/steamicc/arduino-steami-lib/issues/703)) ([f4480a5](https://github.com/steamicc/arduino-steami-lib/commit/f4480a5db40a8d57bb5229bba322d0f8f224de33)), closes [#696](https://github.com/steamicc/arduino-steami-lib/issues/696)
+
 # [0.103.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.102.0...v0.103.0) (2026-12-27)
 
 ### Features
