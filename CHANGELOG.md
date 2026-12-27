@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.90.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.89.0...v0.90.0) (2026-12-27)
+
+### Features
+
+* **ism330dl:** Share the driver with CODAL. ([#678](https://github.com/steamicc/arduino-steami-lib/issues/678)) ([f03e37a](https://github.com/steamicc/arduino-steami-lib/commit/f03e37a3278ea5a167741fafe72709e075dcf967))
+
 # [0.89.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.88.0...v0.89.0) (2026-12-27)
 
 ### Features
