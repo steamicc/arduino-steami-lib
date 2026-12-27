@@ -20,16 +20,47 @@ FLAGS    := -g -O1 -Wall -Wextra -Werror -funsigned-char -DSTEAMI_CODAL $(INCLUD
 # The STM32 target of CODAL builds in C++23, without exceptions nor RTTI.
 CXXFLAGS := -std=c++23 -fno-exceptions -fno-rtti
 
-.PHONY: plain asan
+# The sources are compiled once for all the suites, one folder per variant.
+.PHONY: plain asan run
 plain asan: $(UNITY)
-	@set -e; for suite in $(SUITES); do \
-	  out=$(BUILD)/$@/$$suite; mkdir -p $$out; \
-	  $(CC) $(FLAGS) $(SANITIZE) -c $(UNITY)/src/unity.c -o $$out/unity.o; \
-	  $(CXX) $(CXXFLAGS) $(FLAGS) $(SANITIZE) $$suite/test_main.cpp $(SOURCES) $$out/unity.o -o $$out/test; \
-	  echo "== $$suite"; $$out/test; \
-	done
+	@$(MAKE) --no-print-directory -j$(JOBS) VARIANT=$@ build
+	@$(MAKE) --no-print-directory VARIANT=$@ run
 
-asan: SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+JOBS    ?= 4
+VARIANT ?= plain
+OUT     := $(BUILD)/$(VARIANT)
+ifeq ($(VARIANT),asan)
+SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+endif
+
+OBJECTS := $(addprefix $(OUT)/,$(notdir $(SOURCES:.cpp=.o))) $(OUT)/unity.o
+TESTS   := $(SUITES:%=$(OUT)/%)
+vpath %.cpp $(sort $(dir $(SOURCES)))
+
+.PHONY: build
+.SECONDARY:
+build: $(TESTS)
+
+run:
+	@set -e; for suite in $(SUITES); do echo "== $$suite"; $(OUT)/$$suite; done
+
+$(OUT):
+	@mkdir -p $@
+
+# Everything is compiled again when the flags or the list of drivers change.
+$(OUT)/unity.o: $(UNITY)/src/unity.c Makefile | $(OUT)
+	@$(CC) $(FLAGS) $(SANITIZE) -c $< -o $@
+
+$(OUT)/%.o: %.cpp Makefile | $(OUT)
+	@$(CXX) $(CXXFLAGS) $(FLAGS) $(SANITIZE) -MMD -MP -c $< -o $@
+
+$(OUT)/test_%.o: test_%/test_main.cpp Makefile | $(OUT)
+	@$(CXX) $(CXXFLAGS) $(FLAGS) $(SANITIZE) -MMD -MP -c $< -o $@
+
+$(OUT)/test_%: $(OUT)/test_%.o $(OBJECTS)
+	@$(CXX) $(SANITIZE) $^ -o $@
+
+-include $(wildcard $(OUT)/*.d)
 
 $(UNITY):
 	mkdir -p $(BUILD)
