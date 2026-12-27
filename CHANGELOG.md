@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.104.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.3...v0.104.4) (2026-12-27)
+
+### Bug Fixes
+
+* **steami_config:** Refuse to save an infinite or NaN calibration. ([#721](https://github.com/steamicc/arduino-steami-lib/issues/721)) ([e436449](https://github.com/steamicc/arduino-steami-lib/commit/e436449a4ad821c796f7fa44212ec8e0f784ef7b))
+
 ## [0.104.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.2...v0.104.3) (2026-12-27)
 
 ### Bug Fixes
