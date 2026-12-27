@@ -331,6 +331,16 @@ class FakeJacdacLine : public JacdacPort {
         return out;
     }
 
+    /// How many gets of register `reg` the board sent, to any module. A sensor woken up is asked
+    /// its first reading with the same frame: count from after the first read.
+    size_t gets(uint16_t reg) const {
+        size_t n = 0;
+        for (const Bytes& f : sent) {
+            n += f.size() >= 16 && (f[3] & 0x01) && (f[14] | f[15] << 8) == (0x1000 | reg);
+        }
+        return n;
+    }
+
     bool receiving() override {
         receivingCalls++;
         if (receivingSkip > 0) {

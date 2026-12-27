@@ -73,6 +73,8 @@ static void test_unplugged_sensor_gives_nan_until_it_is_back() {
     JacdacMoistureSensor s;
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, s.moisture());
     line.unplug(fake);
+    // Past the reply kept by get.
+    delay(60);
     TEST_ASSERT_TRUE(isnan(s.moisture()));  // still in the table, but no answer
     delay(2500);
     TEST_ASSERT_TRUE(isnan(s.moisture()));

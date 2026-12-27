@@ -36,6 +36,7 @@ static void test_position_is_signed_clicks() {
     JacdacRotaryButton knob;
     TEST_ASSERT_EQUAL_FLOAT(22, knob.position());
     fake.reg(0x101, i32(-3), 1);
+    delay(60);  // past the reply kept by get
     TEST_ASSERT_EQUAL_FLOAT(-3, knob.position());
 }
 

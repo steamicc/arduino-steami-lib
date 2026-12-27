@@ -65,6 +65,7 @@ void JacdacBus::attach(JacdacPort& port) {
     _count = 0;
     memset(_subscriptions, 0, sizeof(_subscriptions));
     memset(_holders, 0, sizeof(_holders));
+    memset(_kept, 0, sizeof(_kept));
     _wanted = false;
     _ackPending = false;
     _checked = millis();
@@ -192,13 +193,67 @@ bool JacdacBus::wait(uint32_t timeoutMs, const volatile bool& done) {
     return false;
 }
 
+uint8_t JacdacBus::rank(const uint8_t id[JACDAC_ID_SIZE]) const {
+    const JacdacDevice* d = find(id);  // by its id: `d` may be a copy of the caller
+    return d != nullptr ? static_cast<uint8_t>(d - _devices) : JACDAC_MAX_DEVICES;
+}
+
+JacdacBus::Kept* JacdacBus::kept(uint8_t device, uint16_t generation, uint8_t index, uint16_t reg) {
+    for (Kept& k : _kept) {
+        if (k.generation == generation && k.device == device && k.index == index && k.reg == reg) {
+            return generation != 0 ? &k : nullptr;  // 0: free slots, no device has it
+        }
+    }
+    return nullptr;
+}
+
+void JacdacBus::keep(uint8_t device, uint16_t generation, uint8_t index, uint16_t reg) {
+    if (_replyLen > JACDAC_KEPT_SIZE) {
+        return;  // asked again at each get
+    }
+    const uint32_t now = millis();
+    Kept* slot = kept(device, generation, index, reg);
+    if (slot == nullptr) {  // a free one, else the oldest one
+        slot = &_kept[0];
+        for (Kept& k : _kept) {
+            if (k.generation == 0) {
+                slot = &k;
+                break;
+            }
+            if (now - k.at > now - slot->at) {
+                slot = &k;
+            }
+        }
+    }
+    slot->at = now;
+    slot->generation = generation;
+    slot->reg = reg;
+    slot->index = index;
+    slot->len = _replyLen;
+    slot->device = device;
+    memcpy(slot->data, _reply, _replyLen);
+}
+
 bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out,
                     uint8_t& len) {
     const Guard guard(*this);
-    // `d` may move or go while waiting: only its id and mute flag are used, read first.
+    // `d` may move or go while waiting: only its id, generation and mute flag are used, read
+    // first.
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
+    const uint16_t generation = d.generation;
     const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;  // mute: probably unplugged
+    const uint8_t device = rank(id);
+    Kept* old = kept(device, generation, index, reg);
+    if (old != nullptr) {
+        if (millis() - old->at < JACDAC_KEEP_MS) {
+            const uint8_t copied = old->len < len ? old->len : len;
+            memcpy(out, old->data, copied);
+            len = copied;
+            return true;  // nothing on the line
+        }
+        old->generation = 0;  // freed: one turn of millis() later it would look young again
+    }
     const uint16_t command = JACDAC_GET | reg;
     uint8_t frame[JACDAC_HEADER_SIZE + 4];
     const size_t n =
@@ -221,6 +276,9 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
         }
         return false;
     }
+    // The slot is chosen only now: an event handler run by wait() may have read or written a
+    // register, and filled or freed slots.
+    keep(device, generation, index, reg);
     const uint8_t copied = _replyLen < len ? _replyLen : len;
     memcpy(out, _reply, copied);
     len = copied;
@@ -232,7 +290,9 @@ bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const ui
     const Guard guard(*this);
     uint8_t id[JACDAC_ID_SIZE];
     memcpy(id, d.id, sizeof(id));
+    const uint16_t generation = d.generation;
     const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;
+    const uint8_t device = rank(id);
     uint8_t frame[FRAME_CAP];
     const size_t n = jacdacPackFrame(frame, sizeof(frame), id, JACDAC_CMD_FLAG | JACDAC_ACK_FLAG,
                                      index, kind | reg, payload, len);
@@ -249,6 +309,12 @@ bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const ui
         ok = wait(JACDAC_TIMEOUT_MS, _acked);
     }
     _ackPending = false;
+    // The value changes, even without an acknowledgement (it may be the one that got lost).
+    // Looked up after the wait: an event handler may have read the register meanwhile.
+    Kept* old = kept(device, generation, index, reg);
+    if (old != nullptr) {
+        memset(old, 0, sizeof(*old));
+    }
     if (!ok) {
         JacdacDevice* device = findMutable(id);
         if (device != nullptr) {
@@ -424,7 +490,10 @@ void JacdacBus::announce(const uint8_t* id, const uint8_t* payload, uint8_t len)
         }
         memset(d, 0, sizeof(*d));
         memcpy(d->id, id, JACDAC_ID_SIZE);
-        d->generation = ++_generation;
+        if (++_generation == 0) {
+            ++_generation;  // 0 is a free slot of the kept replies
+        }
+        d->generation = _generation;
         for (Subscription& s : _subscriptions) {
             if (s.used && memcmp(s.id, id, JACDAC_ID_SIZE) == 0) {
                 s.counterKnown = false;  // its events are counted from 1 again
