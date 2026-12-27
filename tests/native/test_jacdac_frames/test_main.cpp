@@ -110,6 +110,7 @@ static std::vector<uint8_t> frameOf(const std::vector<uint8_t>& body) {
 
 // A packet that says more bytes than its frame holds is not a packet (jacdac-ts,
 // frameToPackets): nothing is read past the frame, nothing is cut to it.
+// Twin: test_packet_longer_than_its_frame_is_dropped_mock (its iter_packets line).
 static void test_next_packet_drops_a_packet_longer_than_its_frame() {
     // 8 bytes said, 4 bytes there.
     std::vector<uint8_t> frame = frameOf({0x08, 0x01, 0x01, 0x11, 0xA1, 0xA2, 0xA3, 0xA4});
@@ -120,6 +121,7 @@ static void test_next_packet_drops_a_packet_longer_than_its_frame() {
 }
 
 // The packets before it in the same frame are read; it and what follows are not.
+// Twin: test_packet_longer_than_its_frame_ends_the_frame_mock (its iter_packets line).
 static void test_next_packet_stops_at_a_packet_longer_than_its_frame() {
     std::vector<uint8_t> body = {0x02, 0x01, 0x01, 0x11, 0x10, 0x20, 0x00, 0x00};  // a reading
     const std::vector<uint8_t> tooLong = {0xC8, 0x02, 0x01, 0x11, 0xB1, 0xB2, 0xB3, 0xB4};
@@ -138,6 +140,8 @@ static void test_next_packet_stops_at_a_packet_longer_than_its_frame() {
 }
 
 // One byte too many is too many; the last packet may do without its padding.
+// Twins: test_packet_one_byte_longer_than_its_frame_is_dropped_mock and
+// test_last_packet_without_padding_is_delivered_mock.
 static void test_next_packet_reads_a_packet_that_ends_with_its_frame() {
     std::vector<uint8_t> frame = frameOf({0x03, 0x01, 0x01, 0x11, 0xC1, 0xC2, 0xC3});
     size_t pos = 12;
@@ -149,6 +153,69 @@ static void test_next_packet_reads_a_packet_that_ends_with_its_frame() {
     frame = frameOf({0x04, 0x01, 0x01, 0x11, 0xC1, 0xC2, 0xC3});
     pos = 12;
     TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+}
+
+// One to three bytes after a whole packet: no room for the header of another one, nothing more
+// is read, in the frame or after it.
+// Twin: test_packet_cut_in_its_header_is_dropped_mock.
+static void test_next_packet_drops_a_packet_cut_in_its_header() {
+    // A second packet, empty: `inside` of its 4 bytes are in the frame, the others follow it in
+    // the buffer.
+    const std::vector<uint8_t> second = {0x00, 0x01, 0x02, 0x11};
+    for (size_t inside = 1; inside <= 3; inside++) {
+        std::vector<uint8_t> body = {0x04, 0x01, 0x01, 0x11, 0xC1, 0xC2, 0xC3, 0xC4};
+        body.insert(body.end(), second.begin(), second.begin() + inside);
+        std::vector<uint8_t> buf = frameOf(body);
+        const size_t end = buf.size();
+        buf.insert(buf.end(), second.begin() + inside, second.end());
+        buf.resize(end + 8, 0x00);
+        TEST_ASSERT_EQUAL_INT(end, jacdacFrameEnd(buf.data(), 0, buf.size()));
+        size_t pos = 12;
+        JacdacPacket p;
+        TEST_ASSERT_TRUE(jacdacNextPacket(buf.data(), 0, end, pos, p));
+        TEST_ASSERT_EQUAL_UINT8(4, p.len);
+        TEST_ASSERT_EQUAL_HEX8(0xC4, p.payload[3]);
+        TEST_ASSERT_FALSE(jacdacNextPacket(buf.data(), 0, end, pos, p));
+    }
+}
+
+// Two and three packets in a frame, the last one without its padding: all read, in order, each
+// with its own bytes.
+// Twin: test_every_packet_of_a_frame_is_delivered_mock (its iter_packets line).
+static void test_next_packet_reads_every_packet_of_a_frame() {
+    const std::vector<uint8_t> first = {0x02, 0x01, 0x01, 0x11, 0x10, 0x20, 0x00, 0x00};
+    const std::vector<uint8_t> second = {0x05, 0x02, 0x02, 0x11, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5};
+    const std::vector<uint8_t> third = {0x03, 0x03, 0x03, 0x11, 0xC1, 0xC2, 0xC3};
+    for (const int count : {2, 3}) {
+        std::vector<uint8_t> body = first;
+        body.insert(body.end(), second.begin(), second.end());
+        if (count == 3) {
+            body.resize(8 + 12, 0x00);  // the second one is padded when another follows it
+            body.insert(body.end(), third.begin(), third.end());
+        }
+        std::vector<uint8_t> frame = frameOf(body);
+        TEST_ASSERT_EQUAL_INT(frame.size(), jacdacFrameEnd(frame.data(), 0, frame.size()));
+        size_t pos = 12;
+        JacdacPacket p;
+        TEST_ASSERT_TRUE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+        TEST_ASSERT_EQUAL_UINT8(1, p.serviceIndex);
+        TEST_ASSERT_EQUAL_HEX16(0x1101, p.command);
+        TEST_ASSERT_EQUAL_UINT8(2, p.len);
+        TEST_ASSERT_EQUAL_MEMORY(first.data() + 4, p.payload, 2);
+        TEST_ASSERT_TRUE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+        TEST_ASSERT_EQUAL_UINT8(2, p.serviceIndex);
+        TEST_ASSERT_EQUAL_HEX16(0x1102, p.command);
+        TEST_ASSERT_EQUAL_UINT8(5, p.len);
+        TEST_ASSERT_EQUAL_MEMORY(second.data() + 4, p.payload, 5);
+        if (count == 3) {
+            TEST_ASSERT_TRUE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+            TEST_ASSERT_EQUAL_UINT8(3, p.serviceIndex);
+            TEST_ASSERT_EQUAL_HEX16(0x1103, p.command);
+            TEST_ASSERT_EQUAL_UINT8(3, p.len);
+            TEST_ASSERT_EQUAL_MEMORY(third.data() + 4, p.payload, 3);
+        }
+        TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+    }
 }
 
 static void test_pack_frame_round_trip() {
@@ -204,6 +271,8 @@ int main() {
     RUN_TEST(test_next_packet_drops_a_packet_longer_than_its_frame);
     RUN_TEST(test_next_packet_stops_at_a_packet_longer_than_its_frame);
     RUN_TEST(test_next_packet_reads_a_packet_that_ends_with_its_frame);
+    RUN_TEST(test_next_packet_drops_a_packet_cut_in_its_header);
+    RUN_TEST(test_next_packet_reads_every_packet_of_a_frame);
     RUN_TEST(test_pack_frame_round_trip);
     RUN_TEST(test_pack_frame_pads_the_payload_to_4_bytes);
     RUN_TEST(test_pack_frame_refuses_a_small_buffer);

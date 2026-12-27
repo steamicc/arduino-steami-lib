@@ -1493,6 +1493,7 @@ struct LongReplySensor : FakeJacdacDevice {
 
 // A packet that says more bytes than its frame holds is dropped, not cut to the frame
 // (jacdac-ts, frameToPackets).
+// Twin: test_packet_longer_than_its_frame_is_dropped_mock.
 static void test_a_packet_longer_than_its_frame_is_dropped() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1505,18 +1506,54 @@ static void test_a_packet_longer_than_its_frame_is_dropped() {
     line.inject(frameOf(fake.id, 0x00, {0x08, 0x01, 0x01, 0x81, 0xA1, 0xA2, 0xA3, 0xA4}));
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(0, seen.codes.size());
-    // An announce of a new module: 12 bytes said, 8 there.
-    line.inject(frameOf(fakeJacdacHex("0102030405060708"), 0x00,
-                        {0x0C, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x63, 0xA2, 0x73, 0x14}));
+}
+
+// An announce longer than its frame makes no device: its services would be bytes of another
+// frame.
+// Twin: test_announce_longer_than_its_frame_makes_no_device_mock.
+static void test_an_announce_longer_than_its_frame_makes_no_device() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    const Bytes id = fakeJacdacHex("0102030405060708");
+    // 12 bytes said, 8 there: the restart counter and one service.
+    const Bytes tooLong = {0x0C, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x63, 0xA2, 0x73, 0x14};
+    line.inject(frameOf(id, 0x00, tooLong));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
+    Bytes whole = tooLong;  // the same announce saying its 8 bytes is read
+    whole[0] = 0x08;
+    line.inject(frameOf(id, 0x00, whole));
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
-    line.emit(fake, 1, 0x01);  // the bus still hears the frames after them
+}
+
+// The bus still hears the frames that follow a packet longer than its frame.
+// Twin: test_frame_after_a_packet_longer_than_its_frame_is_heard_mock.
+static void test_a_frame_after_a_packet_longer_than_its_frame_is_heard() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen seen;
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+    line.inject(frameOf(fake.id, 0x00, {0x08, 0x01, 0x01, 0x81, 0xA1, 0xA2, 0xA3, 0xA4}));
+    line.emit(fake, 1, 0x01, {0x07});  // right after it, in the same read
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    TEST_ASSERT_TRUE(seen.payloads[0] == Bytes{0x07});
+    line.inject(frameOf(fake.id, 0x00, {0xC8, 0x01, 0x02, 0x82, 0xB1, 0xB2, 0xB3, 0xB4}));
+    bus.poll();
+    line.emit(fake, 1, 0x02);  // and in a later one
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+    TEST_ASSERT_EQUAL_UINT8(0x02, seen.codes[1]);
 }
 
 // The packets before it in the same frame are delivered; it and what follows are not, and no
 // byte of an earlier frame is taken for its payload.
+// Twin: test_packet_longer_than_its_frame_ends_the_frame_mock.
 static void test_packets_before_one_longer_than_the_frame_are_delivered() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1549,6 +1586,7 @@ static void test_packets_before_one_longer_than_the_frame_are_delivered() {
 }
 
 // A get waits for its reply: a reply longer than its frame is not one.
+// Twin: test_get_is_not_answered_by_a_packet_longer_than_its_frame_mock.
 static void test_get_is_not_satisfied_by_a_reply_longer_than_its_frame() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1561,103 +1599,399 @@ static void test_get_is_not_satisfied_by_a_reply_longer_than_its_frame() {
     TEST_ASSERT_TRUE(fake.asked >= 1);  // it did answer
 }
 
-// Flag 0x80 (vNext): the frame may have another layout, jacdac-c drops it whole
-// (jd_physical.c, jd_rx_completed). No device, no event, no reply, no ack, nothing sent.
-static void test_a_frame_with_the_reserved_flag_changes_nothing() {
+// One packet, written by hand: `said` is the size it declares when it is not the one of
+// `payload`, and the last packet of a frame may do without its padding.
+static Bytes packetOf(uint8_t index, uint16_t command, const Bytes& payload = {}, bool pad = true,
+                      int said = -1) {
+    Bytes packet = {static_cast<uint8_t>(said < 0 ? static_cast<int>(payload.size()) : said), index,
+                    static_cast<uint8_t>(command & 0xFF), static_cast<uint8_t>(command >> 8)};
+    packet.insert(packet.end(), payload.begin(), payload.end());
+    while (pad && packet.size() % 4) {
+        packet.push_back(0);
+    }
+    return packet;
+}
+
+static Bytes joined(const std::vector<Bytes>& parts) {
+    Bytes all;
+    for (const Bytes& part : parts) {
+        all.insert(all.end(), part.begin(), part.end());
+    }
+    return all;
+}
+
+// One byte too many is too many.
+// Twin: test_packet_one_byte_longer_than_its_frame_is_dropped_mock.
+static void test_a_packet_one_byte_longer_than_its_frame_is_dropped() {
     FakeJacdacLine line;
     JacdacBus bus;
     bus.attach(line);
-    OddJacdacDevice newcomer("0102030405060708", {BUTTON});
-    newcomer.flags = 0x80;
-    line.inject(newcomer.odd(newcomer.announce()));
-    bus.poll();
-    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
-
-    OddJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
-    fake.reg(0x101, {0x2A});
-    const JacdacDevice button = plugged(bus, line, fake);  // a plain announce
-    fake.flags = 0x80;
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
     Seen seen;
     TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
-    const size_t sent = line.sent.size();
-    line.inject(fake.odd(fake.event(1, 0x01)));
+    // An event: 5 bytes said, 4 there.
+    line.inject(frameOf(fake.id, 0x00, packetOf(1, 0x8101, {0x01, 0x02, 0x03, 0x04}, true, 5)));
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(0, seen.codes.size());
-    TEST_ASSERT_EQUAL_UINT(sent, line.sent.size());
-    uint8_t out[8];
-    uint8_t len = sizeof(out);
-    TEST_ASSERT_FALSE(bus.get(button, 1, 0x101, out, len));
-    uint8_t value = 0x1A;
-    TEST_ASSERT_FALSE(bus.set(button, 1, 0x01, &value, 1));
-    TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
-    fake.flags = 0;  // and the bus still works after them
-    delay(600);      // its next announce: no longer mute
+    line.emit(fake, 1, 0x01);  // the real one, same counter: heard
     bus.poll();
-    len = sizeof(out);
-    TEST_ASSERT_TRUE(bus.get(*bus.find(fake.id.data()), 1, 0x101, out, len));
-    TEST_ASSERT_EQUAL_HEX8(0x2A, out[0]);
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    TEST_ASSERT_EQUAL_UINT(0, seen.payloads[0].size());
+}
+
+// The size compared to the frame is the one of the payload, not the padded one (jacdac-ts).
+// Twin: test_last_packet_without_padding_is_delivered_mock.
+static void test_the_last_packet_without_padding_is_delivered() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen seen;
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+    const Bytes payload = {0x01, 0x02, 0x03, 0x04, 0x05};
+    line.inject(frameOf(fake.id, 0x00, packetOf(1, 0x8101, payload, false)));  // 9 bytes of data
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    TEST_ASSERT_EQUAL_UINT8(0x01, seen.codes[0]);
+    TEST_ASSERT_TRUE(seen.payloads[0] == payload);
+}
+
+// One to three bytes after a whole packet: no room for the header of another one. The whole
+// packet is delivered, and the bytes that follow the frame on the line are not read as the end
+// of that header.
+// Twin: test_packet_cut_in_its_header_is_dropped_mock.
+static void test_a_packet_cut_in_its_header_is_dropped() {
+    const Bytes second = packetOf(1, 0x8202);  // an event after the first one, were it whole
+    for (size_t inside = 1; inside <= 3; inside++) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+        plugged(bus, line, fake);
+        Seen seen;
+        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+        const Bytes payload = {0x11, 0x22, 0x33, 0x44};
+        const Bytes cut(second.begin(), second.begin() + inside);
+        line.inject(frameOf(fake.id, 0x00, joined({packetOf(1, 0x8101, payload), cut})));
+        line.inject(Bytes(second.begin() + inside, second.end()), false);  // right after the frame
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+        TEST_ASSERT_EQUAL_UINT8(0x01, seen.codes[0]);
+        TEST_ASSERT_TRUE(seen.payloads[0] == payload);
+        TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
+    }
+}
+
+// A frame of two or three packets, the last one without its padding: all delivered, in order,
+// each with its own bytes.
+static void test_every_packet_of_a_frame_is_delivered() {
+    const Bytes first = {0x11, 0x22};
+    const Bytes second = {0x01, 0x02, 0x03, 0x04, 0x05};
+    const Bytes third = {0xC1, 0xC2, 0xC3};
+    for (const size_t count : {2u, 3u}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+        plugged(bus, line, fake);
+        Seen seen;
+        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+        std::vector<Bytes> packets = {packetOf(1, 0x8101, first),
+                                      packetOf(1, 0x8202, second, count == 3)};
+        if (count == 3) {
+            packets.push_back(packetOf(1, 0x8303, third, false));
+        }
+        line.inject(frameOf(fake.id, 0x00, joined(packets)));
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(count, seen.codes.size());
+        TEST_ASSERT_EQUAL_UINT8(0x01, seen.codes[0]);
+        TEST_ASSERT_TRUE(seen.payloads[0] == first);
+        TEST_ASSERT_EQUAL_UINT8(0x02, seen.codes[1]);
+        TEST_ASSERT_TRUE(seen.payloads[1] == second);
+        if (count == 3) {
+            TEST_ASSERT_EQUAL_UINT8(0x03, seen.codes[2]);
+            TEST_ASSERT_TRUE(seen.payloads[2] == third);
+        }
+    }
+}
+
+// Words of zeros after the last packet are empty packets of the control service, command 0: an
+// announce without a service, which makes no device. The packet before them is delivered once.
+// Twin: test_zero_bytes_after_the_last_packet_change_nothing_mock.
+static void test_zero_bytes_after_the_last_packet_change_nothing() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});  // heard, but not in the table
+    Seen seen;
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+    line.inject(frameOf(fake.id, 0x00, joined({packetOf(1, 0x8101, {0x07}), Bytes(8, 0x00)})));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    TEST_ASSERT_EQUAL_UINT8(0x01, seen.codes[0]);
+    TEST_ASSERT_TRUE(seen.payloads[0] == Bytes{0x07});
+    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
+    plugged(bus, line, fake);  // its real announce is read: one device, one service
+    TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
+    line.inject(frameOf(fake.id, 0x00, joined({packetOf(1, 0x8202, {0x08}), Bytes(8, 0x00)})));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+    TEST_ASSERT_EQUAL_UINT8(1, bus.device(0).serviceCount);  // and the zeros do not empty it
+}
+
+// What frames carrying `flags` change, the twin of _flagged() in
+// test_jacdac_frame_checks_mock.py: an announce (a device made), an event of a module heard (a
+// handler called, its counter kept), the reply to a get, the ack of a set, and the number of
+// frames the board sends meanwhile.
+struct FlagBench {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    OddJacdacDevice newcomer{"943aa9036cc36b98", {LED}};
+    OddJacdacDevice button{"5bed83affb0c5dae", {BUTTON}};
+    OddJacdacDevice light{"e031165675cb77ef", {LIGHT_LEVEL}};
+    Seen seen;
+
+    FlagBench() { bus.attach(line); }
+
+    /// The names of what changed, each followed by a space: empty when nothing did.
+    std::string changed(uint8_t flags) {
+        std::string what;
+        // An announce: no device made.
+        newcomer.flags = flags;
+        line.inject(newcomer.odd(newcomer.announce()));
+        bus.poll();
+        if (bus.deviceCount() != 0) {
+            what += "device ";
+        }
+        // An event of a module heard: no handler called, no counter kept.
+        plugged(bus, line, button);  // a plain announce
+        TEST_ASSERT_TRUE(bus.subscribe(button.id.data(), 1, record, &seen));
+        button.flags = flags;
+        const Bytes marked = button.odd(button.event(1, 0x01, {0x07}));
+        button.counter--;
+        line.inject(marked);
+        bus.poll();
+        if (!seen.codes.empty()) {
+            what += "event ";
+        }
+        line.emit(button, 1, 0x01, {}, 1);  // the real one, same counter: still new
+        bus.poll();
+        if (seen.codes.size() != 1 || seen.codes[0] != 0x01 || !seen.payloads[0].empty()) {
+            what += "counter ";
+        }
+        // The reply to a get, and the ack of a set: neither taken.
+        light.reg(0x101, {0x00, 0x80});
+        const JacdacDevice sensor = plugged(bus, line, light);  // a plain announce
+        light.flags = flags;
+        uint8_t out[8];
+        uint8_t len = sizeof(out);
+        if (bus.get(sensor, 1, 0x101, out, len)) {
+            what += "reply ";
+        }
+        const uint8_t value = 0x01;
+        if (bus.set(sensor, 1, 0x01, &value, 1)) {  // `sensor` is a copy: not mute
+            what += "ack ";
+        }
+        // Nothing sent but the three tries of the get and of the set.
+        if (line.sent.size() != 2 * (JACDAC_RETRIES + 1)) {
+            what += "sent ";
+        }
+        return what;
+    }
+
+    /// After such frames, the bus still hears the real ones.
+    void assertStillWorks() {
+        newcomer.flags = button.flags = light.flags = 0;
+        delay(600);  // the next announce of the sensor: no longer mute
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(2, bus.deviceCount());
+        uint8_t out[8];
+        uint8_t len = sizeof(out);
+        TEST_ASSERT_TRUE(bus.get(*bus.find(light.id.data()), 1, 0x101, out, len));
+        TEST_ASSERT_EQUAL_UINT8(2, len);
+        TEST_ASSERT_EQUAL_HEX8(0x80, out[1]);
+        const size_t heard = seen.codes.size();
+        line.emit(button, 1, 0x02);
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(heard + 1, seen.codes.size());
+        line.plug(newcomer);
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(3, bus.deviceCount());
+    }
+};
+
+// Flag 0x80 (vNext): the frame may have another layout, jacdac-c drops it whole
+// (jd_physical.c, jd_rx_completed). No device, no event, no counter kept, no reply, no ack,
+// nothing sent but the tries of the get and of the set; and the bus still works after them.
+// Twin: test_frame_with_the_vnext_flag_changes_nothing_mock.
+static void test_a_frame_with_the_reserved_flag_changes_nothing() {
+    FlagBench bench;
+    TEST_ASSERT_EQUAL_STRING("", bench.changed(JACDAC_VNEXT_FLAG).c_str());
+    bench.assertStillWorks();
 }
 
 // Flag 0x04: the identifier is a service class, not a device (jacdac-c, jd_client_handle_packet;
 // jacdac-ts, processPacketCore). Such a frame is never a report, an event or an ack of a module,
 // even without the command flag.
+// Twin: test_report_with_the_service_class_flag_changes_nothing_mock.
 static void test_a_report_with_the_class_flag_changes_nothing() {
+    FlagBench bench;
+    TEST_ASSERT_EQUAL_STRING("", bench.changed(JACDAC_CLASS_FLAG).c_str());
+    bench.assertStillWorks();
+}
+
+// The same two flags with the command flag: 0x05 is what the board itself broadcasts, 0x81 a
+// command in the other layout. Nothing changes either.
+static void test_frames_with_these_flags_and_the_command_flag_change_nothing() {
+    for (const uint8_t flags : {0x05, 0x81}) {
+        FlagBench bench;
+        TEST_ASSERT_EQUAL_STRING("", bench.changed(flags).c_str());
+        bench.assertStillWorks();
+    }
+}
+
+// A frame with the flag 0x80 is skipped whole: its bytes are not searched for another frame.
+// Here they are the announce of another module, CRC and all.
+// Twin: test_frame_with_the_vnext_flag_is_skipped_whole_mock.
+static void test_a_frame_with_the_reserved_flag_is_skipped_whole() {
     FakeJacdacLine line;
     JacdacBus bus;
     bus.attach(line);
-    OddJacdacDevice newcomer("0102030405060708", {BUTTON});
-    newcomer.flags = JACDAC_CLASS_FLAG;
-    line.inject(newcomer.odd(newcomer.announce()));
+    FakeJacdacDevice inside("0102030405060708", {BUTTON});
+    const Bytes outer = frameOf(fakeJacdacHex("1112131415161718"), 0x80, inside.announce());
+    line.inject(outer);
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
-
-    OddJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
-    fake.reg(0x101, {0x2A});
-    const JacdacDevice button = plugged(bus, line, fake);  // a plain announce
-    fake.flags = JACDAC_CLASS_FLAG;
-    Seen seen;
-    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
-    const size_t sent = line.sent.size();
-    line.inject(fake.odd(fake.event(1, 0x01)));
+    line.inject(inside.announce());  // the same announce, alone on the line, is read
     bus.poll();
-    TEST_ASSERT_EQUAL_UINT(0, seen.codes.size());
-    TEST_ASSERT_EQUAL_UINT(sent, line.sent.size());
-    uint8_t out[8];
-    uint8_t len = sizeof(out);
-    TEST_ASSERT_FALSE(bus.get(button, 1, 0x101, out, len));
-    uint8_t value = 0x1A;
-    TEST_ASSERT_FALSE(bus.set(button, 1, 0x01, &value, 1));
     TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
 }
 
+// The control of the tests above: the same frames without these flags (0x00, what a module
+// sets), or with a flag that says nothing of the layout (0x02 asks for an ack; 0x08, 0x10 and
+// 0x20 have no meaning yet; 0x40 marks a loopback), change everything. The tests above are not
+// green for another reason.
+// Twin: test_frames_without_these_flags_do_change_something_mock.
+static void test_frames_without_these_flags_do_change_something() {
+    for (const uint8_t flags : {0x00, 0x02, 0x08, 0x10, 0x20, 0x40}) {
+        FlagBench bench;
+        TEST_ASSERT_EQUAL_STRING("device event counter reply ack sent ",
+                                 bench.changed(flags).c_str());
+    }
+}
+
 // The service index is the low six bits of its byte (jacdac-ts, Packet.serviceIndex): an event,
-// a reply, an ack and an announce are read as such whatever the two high bits.
-static void test_the_high_bits_of_a_service_index_are_ignored() {
+// a reply, an ack and an announce are read as such whatever the two high bits. jacdac-c masks
+// the index of an event and of a reply only; the rule here is jacdac-ts, masked everywhere.
+// Twin: test_event_with_a_high_bit_in_its_service_index_is_heard_mock.
+static void test_event_with_a_high_bit_in_its_service_index_is_heard() {
+    for (const uint8_t bits : {0x40, 0x80, 0xC0}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        OddJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+        plugged(bus, line, fake);
+        fake.indexBits = bits;
+        Seen seen;
+        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+        line.inject(fake.odd(fake.event(1, 0x01, {0x07})));
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+        TEST_ASSERT_EQUAL_UINT8(0x01, seen.codes[0]);
+        TEST_ASSERT_TRUE(seen.payloads[0] == Bytes{0x07});
+    }
+}
+
+// Twin: test_reply_with_a_high_bit_in_its_service_index_is_taken_mock.
+static void test_reply_with_a_high_bit_in_its_service_index_is_taken() {
+    for (const uint8_t bits : {0x40, 0x80, 0xC0}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        OddJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+        fake.reg(0x101, {0x00, 0x80});
+        const JacdacDevice light = plugged(bus, line, fake);
+        fake.indexBits = bits;
+        uint8_t out[8] = {};
+        uint8_t len = sizeof(out);
+        TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+        TEST_ASSERT_EQUAL_UINT8(2, len);
+        TEST_ASSERT_EQUAL_HEX8(0x00, out[0]);
+        TEST_ASSERT_EQUAL_HEX8(0x80, out[1]);
+        TEST_ASSERT_EQUAL_UINT(1, line.sent.size());  // answered at the first frame
+    }
+}
+
+// The ack, 0x3F: 0x7F, 0xBF and 0xFF are acks too.
+// Twin: test_ack_with_a_high_bit_in_its_service_index_is_taken_mock.
+static void test_ack_with_a_high_bit_in_its_service_index_is_taken() {
+    for (const uint8_t bits : {0x40, 0x80, 0xC0}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        OddJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+        const JacdacDevice light = plugged(bus, line, fake);
+        fake.indexBits = bits;
+        const uint8_t value = 0x01;
+        TEST_ASSERT_TRUE(bus.set(light, 1, 0x01, &value, 1));
+        TEST_ASSERT_EQUAL_UINT(1, line.sent.size());  // acked at the first frame
+    }
+}
+
+// The control service, 0: 0x40, 0x80 and 0xC0 with the command 0 are announces too.
+// Twin: test_announce_with_a_high_bit_in_its_service_index_is_read_mock.
+static void test_announce_with_a_high_bit_in_its_service_index_is_read() {
     for (const uint8_t bits : {0x40, 0x80, 0xC0}) {
         FakeJacdacLine line;
         JacdacBus bus;
         bus.attach(line);
         OddJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
         fake.indexBits = bits;
-        fake.reg(0x101, {0x2A});
-        line.inject(fake.odd(fake.announce()));  // the control service, 0
+        line.inject(fake.odd(fake.announce()));
         bus.poll();
         TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
-        const JacdacDevice button = bus.device(0);
-        TEST_ASSERT_EQUAL_UINT8(1, button.serviceCount);
-        line.plug(fake, false);  // from now on it answers
-        Seen seen;
-        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
-        line.inject(fake.odd(fake.event(1, 0x01)));
-        bus.poll();
-        TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
-        uint8_t out[8];
-        uint8_t len = sizeof(out);
-        TEST_ASSERT_TRUE(bus.get(button, 1, 0x101, out, len));
-        TEST_ASSERT_EQUAL_HEX8(0x2A, out[0]);
-        uint8_t value = 0x1A;
-        TEST_ASSERT_TRUE(bus.set(button, 1, 0x01, &value, 1));  // the ack, 0x3F
-        TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());          // acked at the first frame
+        TEST_ASSERT_EQUAL_STRING("5bed83affb0c5dae", hexId(bus.device(0)).c_str());
+        TEST_ASSERT_EQUAL_UINT8(1, bus.device(0).serviceCount);
+        TEST_ASSERT_EQUAL_HEX32(BUTTON, bus.device(0).services[0]);
+    }
+}
+
+// A module that acks with another service index than 0x3F.
+struct AckIndexDevice : FakeJacdacDevice {
+    uint8_t ackIndex = JACDAC_ACK_INDEX;
+
+    using FakeJacdacDevice::FakeJacdacDevice;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        std::vector<Bytes> out = FakeJacdacDevice::handle(data);
+        for (Bytes& frame : out) {
+            if (frame[13] == JACDAC_ACK_INDEX) {
+                frame = frameOf(id, 0x00, packetOf(ackIndex, frame[14] | frame[15] << 8));
+            }
+        }
+        return out;
+    }
+};
+
+// 0x3F and 0 are not changed by the mask; 0x3E (pipes) is no ack, with or without high bits.
+// Twin: test_acks_and_the_control_service_keep_their_index_mock.
+static void test_acks_and_the_control_service_keep_their_index() {
+    for (const uint8_t pipes : {0x3E, 0x7E, 0xBE, 0xFE}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        AckIndexDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+        const JacdacDevice light = plugged(bus, line, fake);
+        TEST_ASSERT_EQUAL_UINT8(1, light.serviceCount);
+        TEST_ASSERT_EQUAL_HEX32(LIGHT_LEVEL, light.services[0]);
+        const uint8_t value = 0x01;
+        fake.ackIndex = pipes;
+        TEST_ASSERT_FALSE(bus.set(light, 1, 0x01, &value, 1));
+        TEST_ASSERT_EQUAL_UINT(JACDAC_RETRIES + 1, fake.writes.size());  // it did answer each
+        fake.ackIndex = JACDAC_ACK_INDEX;
+        TEST_ASSERT_TRUE(bus.set(light, 1, 0x01, &value, 1));  // `light` is a copy: not mute
     }
 }
 
@@ -1777,11 +2111,25 @@ int main() {
     RUN_TEST(test_no_client_announce_before_the_bus_is_used);
     RUN_TEST(test_a_brain_is_not_a_device);
     RUN_TEST(test_a_packet_longer_than_its_frame_is_dropped);
+    RUN_TEST(test_an_announce_longer_than_its_frame_makes_no_device);
+    RUN_TEST(test_a_frame_after_a_packet_longer_than_its_frame_is_heard);
     RUN_TEST(test_packets_before_one_longer_than_the_frame_are_delivered);
     RUN_TEST(test_get_is_not_satisfied_by_a_reply_longer_than_its_frame);
+    RUN_TEST(test_a_packet_one_byte_longer_than_its_frame_is_dropped);
+    RUN_TEST(test_the_last_packet_without_padding_is_delivered);
+    RUN_TEST(test_a_packet_cut_in_its_header_is_dropped);
+    RUN_TEST(test_every_packet_of_a_frame_is_delivered);
+    RUN_TEST(test_zero_bytes_after_the_last_packet_change_nothing);
     RUN_TEST(test_a_frame_with_the_reserved_flag_changes_nothing);
     RUN_TEST(test_a_report_with_the_class_flag_changes_nothing);
-    RUN_TEST(test_the_high_bits_of_a_service_index_are_ignored);
+    RUN_TEST(test_frames_with_these_flags_and_the_command_flag_change_nothing);
+    RUN_TEST(test_a_frame_with_the_reserved_flag_is_skipped_whole);
+    RUN_TEST(test_frames_without_these_flags_do_change_something);
+    RUN_TEST(test_event_with_a_high_bit_in_its_service_index_is_heard);
+    RUN_TEST(test_reply_with_a_high_bit_in_its_service_index_is_taken);
+    RUN_TEST(test_ack_with_a_high_bit_in_its_service_index_is_taken);
+    RUN_TEST(test_announce_with_a_high_bit_in_its_service_index_is_read);
+    RUN_TEST(test_acks_and_the_control_service_keep_their_index);
     RUN_TEST(test_a_new_bus_is_all_zeros);
     RUN_TEST(test_messages_go_to_serial_by_default);
     RUN_TEST(test_the_logger_can_be_replaced_or_removed);
