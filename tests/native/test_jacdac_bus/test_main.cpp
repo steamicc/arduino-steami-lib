@@ -122,6 +122,24 @@ static void test_the_bus_remembers_the_end_of_its_own_frame() {
     TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.endedAt[0]);
 }
 
+// A module may start a frame during the wait of 1 ms: the bus looks at the line again after it.
+static void test_the_bus_looks_again_after_the_wait_of_1_ms() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
+    const JacdacDevice& d = plugged(bus, line, ring);
+    delay(5);
+    bus.command(d, 0, 0x81);
+    line.receivingSkip = 1;  // free at the first look, a frame arriving at the second
+    line.receivingFor = 1;
+    line.receivingCalls = 0;
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_EQUAL_INT(3, line.receivingCalls);
+    TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US + JACDAC_BUSY_WAIT_US,
+                             line.sentAt[1] - line.endedAt[0]);
+}
+
 // After a frame of a module the board sends at once, as it always did: on the real kit B, a
 // wait there (0.3, 1 or 2 ms after the frames read) makes the Haptic restart three times more
 // (bench of 2026-12-27, issue #656). Only the frames of the board itself are kept apart.
@@ -854,6 +872,7 @@ int main() {
     RUN_TEST(test_send_waits_for_a_frame_being_received);
     RUN_TEST(test_a_frame_starts_1_ms_after_the_frame_sent_before);
     RUN_TEST(test_the_bus_remembers_the_end_of_its_own_frame);
+    RUN_TEST(test_the_bus_looks_again_after_the_wait_of_1_ms);
     RUN_TEST(test_a_frame_goes_out_at_once_after_a_frame_of_a_module);
     RUN_TEST(test_a_frame_goes_out_at_once_on_a_line_at_rest);
     RUN_TEST(test_frames_stay_1_ms_apart_across_the_wrap_of_the_clock);

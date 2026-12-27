@@ -40,8 +40,8 @@ Design:
 
 Two frames of the board are never less than 1 ms apart: real modules restart when a frame of
 the board starts sooner after its previous one. A sketch that sends many commands in a row
-therefore sends fewer than 1,000 of them a second (about 750 for the short ones). After a frame
-of a module, an answer for example, the board sends at once.
+therefore sends fewer than 1,000 of them a second (about 750 for the short ones). A frame of a
+module, an answer for example, adds no wait of its own.
 
 ## Modules
 

@@ -264,8 +264,9 @@ class FakeJacdacLine : public JacdacPort {
     std::vector<uint32_t> endedAt;  // and when it ended: a frame takes time on the line
     // False: the board does not hear its own frames, a test of what the bus remembers of them.
     bool echo = true;
-    int sentFromIsr = 0;   // how many of them went out with interrupts on
-    int receivingFor = 0;  // receiving() answers true this many times
+    int sentFromIsr = 0;    // how many of them went out with interrupts on
+    int receivingFor = 0;   // receiving() answers true this many times
+    int receivingSkip = 0;  // after it answered false this many times
     int receivingCalls = 0;
     int reads = 0;
     size_t readChunk = SIZE_MAX;   // at most this many bytes per read()
@@ -332,6 +333,10 @@ class FakeJacdacLine : public JacdacPort {
 
     bool receiving() override {
         receivingCalls++;
+        if (receivingSkip > 0) {
+            receivingSkip--;
+            return false;
+        }
         if (receivingFor > 0) {
             receivingFor--;
             return true;
