@@ -172,6 +172,7 @@ class BuildPackageTest(unittest.TestCase):
             "SteamiPlatform.h",
             "SteamiTarget.h",
             "SteamiI2cDevice.h",
+            "SteamiInterrupt.h",
             "SteamiPin.h",
             "SteamiTime.h",
         ):
