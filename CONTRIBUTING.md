@@ -20,7 +20,7 @@ Run `make help` for the full list of targets. The ones you'll use most:
 
 | Target | What it does |
 |--------|--------------|
-| `make format-check` | Run `clang-format --dry-run` on `lib/ src/ tests/`. |
+| `make format-check` | Run `clang-format --dry-run` on `lib/ src/ tests/ codal/`. |
 | `make format-fix` | Apply `clang-format -i` in place. |
 | `make lint` | Meta-target: `format-check` + `check-spdx` + `clang-tidy` + `ruff`. |
 | `make ruff` | Lint the Python tooling with `ruff check` (settings in `ruff.toml`, version pinned in `requirements.txt`). |
@@ -29,6 +29,8 @@ Run `make help` for the full list of targets. The ones you'll use most:
 | `make build` | Build the STeaMi firmware (`pio run`; `steami` is the default env). |
 | `make test-native` | Run host-side unit tests (no board required). |
 | `make test-native-asan` | Run them under AddressSanitizer and UndefinedBehaviorSanitizer. |
+| `make test-codal` | Run the host-side tests of `codal/`; `make test-codal-asan` adds the sanitizers. |
+| `make codal-build` | Build `tests/codal/app` with the real CODAL, in Docker: `build/codal/STM32.hex`. |
 | `make sim` | Build the library for the simulator target and run its checks (no board required). |
 | `make test` | Alias of `make test-native`, the name used by `micropython-steami-lib` for its host-side tests. |
 | `make test-hardware` | Run on-board unit tests (STeaMi required). |
@@ -154,7 +156,9 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   - `Steami<Chip>Core.{h,cpp}`: registers, computation and state. It takes the bus from
     `SteamiI2cDevice.h`, by private inheritance, and the time from `SteamiTime.h`, and never includes
     `Arduino.h`, `Wire.h` or `SPI.h` (`scripts/tests/test_target_guard_rules.py` checks it);
-  - `Steami<Chip>.h`: the class of the sketches, on top of the core. No register and no computation.
+  - `Steami<Chip>.h`: the class of the sketches, on top of the core. No register and no computation;
+  - `codal/inc/Steami<Chip>.h`: the class of the CODAL programs, with the same name and methods, plus
+    events. See [`codal/README.md`](codal/README.md).
   The other drivers stop at `Wire` and `SPI`.
 - Code that depends on the target tests `STEAMI_TARGET_STM32`, `STEAMI_TARGET_CODAL`,
   `STEAMI_TARGET_HOST` or `STEAMI_TARGET_SIM`, from `SteamiTarget.h`, never

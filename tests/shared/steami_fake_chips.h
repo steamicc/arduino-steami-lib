@@ -9,10 +9,14 @@
 // Each chip section exists only when the suite pulled in that driver (PlatformIO adds a library
 // to a test build only when the test file includes it), so a driver suite compiles its own chip
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
+//
+// The BME280 goes on any bus that has setRegister(): tests/codal uses it too.
 
 #include <stdint.h>
 
+#if __has_include("Wire.h")
 #include "Wire.h"
+#endif
 
 #if __has_include(<SteamiBME280.h>)
 #include <SteamiBME280.h>
@@ -41,17 +45,20 @@ constexpr int32_t STEAMI_FAKE_BME280_RAW_TEMP = 519888;
 constexpr int32_t STEAMI_FAKE_BME280_RAW_PRESS = 415148;
 constexpr int32_t STEAMI_FAKE_BME280_RAW_HUM = 30000;
 
-inline void steamiFakeBme280Le16(TwoWire& wire, uint8_t reg, int32_t value) {
+template <class Bus>
+inline void steamiFakeBme280Le16(Bus& wire, uint8_t reg, int32_t value) {
     wire.setRegister(BME280_DEFAULT_ADDRESS, reg, value & 0xFF);
     wire.setRegister(BME280_DEFAULT_ADDRESS, reg + 1, (value >> 8) & 0xFF);
 }
 
-inline void steamiFakeBme280ChipId(TwoWire& wire, bool valid = true) {
+template <class Bus>
+inline void steamiFakeBme280ChipId(Bus& wire, bool valid = true) {
     wire.setRegister(BME280_DEFAULT_ADDRESS, BME280_REG_CHIP_ID,
                      valid ? BME280_CHIP_ID_VALUE : 0x42);
 }
 
-inline void steamiFakeBme280Calibration(TwoWire& wire, const SteamiFakeBme280Calibration& c) {
+template <class Bus>
+inline void steamiFakeBme280Calibration(Bus& wire, const SteamiFakeBme280Calibration& c) {
     const uint8_t addr = BME280_DEFAULT_ADDRESS;
     steamiFakeBme280Le16(wire, 0x88, c.t1);
     steamiFakeBme280Le16(wire, 0x8A, c.t2);
@@ -76,7 +83,8 @@ inline void steamiFakeBme280Calibration(TwoWire& wire, const SteamiFakeBme280Cal
     wire.setRegister(addr, 0xE7, static_cast<uint8_t>(c.h6));
 }
 
-inline void steamiFakeBme280Raw(TwoWire& wire, int32_t press, int32_t temp, int32_t hum) {
+template <class Bus>
+inline void steamiFakeBme280Raw(Bus& wire, int32_t press, int32_t temp, int32_t hum) {
     const uint8_t addr = BME280_DEFAULT_ADDRESS;
     wire.setRegister(addr, 0xF7, (press >> 12) & 0xFF);
     wire.setRegister(addr, 0xF8, (press >> 4) & 0xFF);
@@ -90,7 +98,8 @@ inline void steamiFakeBme280Raw(TwoWire& wire, int32_t press, int32_t temp, int3
 
 /// Chip ID, Bosch example calibration and raw sample: reads 25.08 degC, 1006.5325 hPa and
 /// 55.3535 %RH.
-inline void steamiFakeBme280(TwoWire& wire) {
+template <class Bus>
+inline void steamiFakeBme280(Bus& wire) {
     steamiFakeBme280ChipId(wire, true);
     steamiFakeBme280Calibration(wire, STEAMI_FAKE_BME280_BOSCH);
     steamiFakeBme280Raw(wire, STEAMI_FAKE_BME280_RAW_PRESS, STEAMI_FAKE_BME280_RAW_TEMP,

@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The part of CODAL that codal/ uses, for the tests on the computer. The names and the values are
+// those of codal-core and codal-stm32: `make codal-build` compiles the same sources with the real
+// ones.
+//
+// Time only moves in fiber_sleep(): the ticks due meanwhile run there, as another fiber would.
+
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include <array>
+#include <functional>
+#include <map>
+#include <memory>
+#include <vector>
+
+#define DEVICE_ID_THERMOMETER 8
+#define DEVICE_ID_HUMIDITY 27
+#define DEVICE_ID_PRESSURE 28
+#define MESSAGE_BUS_LISTENER_DROP_IF_BUSY 0x0020
+
+enum ErrorCode {
+    DEVICE_OK = 0,
+    DEVICE_INVALID_PARAMETER = -1001,
+    DEVICE_NOT_SUPPORTED = -1002,
+    DEVICE_NO_RESOURCES = -1005,
+    DEVICE_I2C_ERROR = -1010,
+};
+
+namespace codal {
+
+// ---------------------------------------------------------------- Events
+
+class Event {
+   public:
+    uint16_t source;
+    uint16_t value;
+    Event(uint16_t source, uint16_t value);  // sends it
+};
+
+class EventModel {
+   public:
+    static inline EventModel* defaultEventBus = nullptr;
+
+    template <class T>
+    int listen(uint16_t id, uint16_t value, T* object, void (T::*handler)(Event), uint16_t flags) {
+        // As the real bus: a listener just removed is still there. It comes back, with an error.
+        for (auto& l : listeners) {
+            if (l->id == id && l->value == value && l->object == object) {
+                l->removed = false;
+                return DEVICE_NOT_SUPPORTED;
+            }
+        }
+        if (full) {
+            return DEVICE_NOT_SUPPORTED;
+        }
+        listeners.push_back(std::make_shared<Listener>(
+            Listener{id, value, flags, object, [=](Event e) { (object->*handler)(e); }}));
+        return DEVICE_OK;
+    }
+
+    template <class T>
+    int ignore(uint16_t id, uint16_t value, T* object, void (T::*)(Event)) {
+        for (auto& l : listeners) {
+            if (l->id == id && l->value == value && l->object == object) {
+                l->removed = true;
+            }
+        }
+        return DEVICE_OK;
+    }
+
+    void send(Event e) {
+        sent.push_back(e);
+        const auto now = listeners;
+        for (auto& l : now) {
+            if (l->removed || l->id != e.source || l->value != e.value) {
+                continue;
+            }
+            if (l->busy && (l->flags & MESSAGE_BUS_LISTENER_DROP_IF_BUSY)) {
+                dropped++;
+                continue;
+            }
+            l->busy = true;
+            l->call(e);
+            l->busy = false;
+        }
+    }
+
+    int active() const {
+        int n = 0;
+        for (auto& l : listeners) {
+            n += l->removed ? 0 : 1;
+        }
+        return n;
+    }
+
+    int count(uint16_t source) const {
+        int n = 0;
+        for (auto& e : sent) {
+            n += e.source == source ? 1 : 0;
+        }
+        return n;
+    }
+
+    bool full = false;  // refuses new listeners
+    std::vector<Event> sent;
+    int dropped = 0;
+
+   private:
+    struct Listener {
+        uint16_t id, value, flags;
+        void* object;
+        std::function<void(Event)> call;
+        bool busy = false;
+        bool removed = false;
+    };
+    std::vector<std::shared_ptr<Listener>> listeners;
+};
+
+inline Event::Event(uint16_t source, uint16_t value) : source(source), value(value) {
+    if (EventModel::defaultEventBus != nullptr) {
+        EventModel::defaultEventBus->send(*this);
+    }
+}
+
+// ---------------------------------------------------------------- Time
+
+struct FakeTimer {
+    struct Tick {
+        uint64_t period, next;
+        uint16_t id, value;
+    };
+    uint64_t now = 0;
+    size_t slots = 10;
+    std::vector<Tick> ticks;
+};
+inline FakeTimer fakeTimer;
+
+inline uint64_t system_timer_current_time() {
+    return fakeTimer.now;
+}
+
+inline int system_timer_event_every(uint64_t period, uint16_t id, uint16_t value) {
+    if (fakeTimer.ticks.size() >= fakeTimer.slots) {
+        return DEVICE_NO_RESOURCES;
+    }
+    fakeTimer.ticks.push_back({period, fakeTimer.now + period, id, value});
+    return DEVICE_OK;
+}
+
+inline int system_timer_cancel_event(uint16_t id, uint16_t value) {
+    auto& t = fakeTimer.ticks;
+    for (size_t i = t.size(); i-- > 0;) {
+        if (t[i].id == id && t[i].value == value) {
+            t.erase(t.begin() + static_cast<long>(i));
+        }
+    }
+    return DEVICE_OK;
+}
+
+inline void fiber_sleep(unsigned long ms) {
+    const uint64_t end = fakeTimer.now + ms;
+    while (fakeTimer.now < end) {
+        fakeTimer.now++;
+        for (size_t i = 0; i < fakeTimer.ticks.size(); i++) {
+            auto& t = fakeTimer.ticks[i];
+            if (t.next <= fakeTimer.now) {
+                t.next += t.period;
+                Event(t.id, t.value);  // may change the list of ticks
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- I2C
+
+// Chips made of 256 registers. As the real one, it has its addresses on 8 bits.
+class STM32I2C {
+   public:
+    struct Frame {
+        uint16_t address;
+        std::vector<uint8_t> bytes;
+        bool repeated;
+    };
+
+    int write(uint16_t address, uint8_t* data, int length, bool repeated) {
+        frames.push_back({address, {data, data + length}, repeated});
+        if (chips.count(address) == 0) {
+            return DEVICE_I2C_ERROR;
+        }
+        Chip& chip = chips[address];
+        if (length > 0) {
+            chip.current = data[0];
+        }
+        for (int i = 1; i < length; i++) {
+            chip.registers[chip.current] = stored ? stored(chip.current, data[i]) : data[i];
+            chip.current++;
+        }
+        return DEVICE_OK;
+    }
+
+    int read(uint16_t address, uint8_t* data, int length, bool) {
+        if (chips.count(address) == 0 || failReads) {
+            return DEVICE_I2C_ERROR;
+        }
+        Chip& chip = chips[address];
+        for (int i = 0; i < length; i++) {
+            data[i] = chip.registers[chip.current++];
+        }
+        return DEVICE_OK;
+    }
+
+    // On 7 bits, as the Wire mock of tests/native.
+    void setRegister(uint8_t address, uint8_t reg, uint8_t value) {
+        chips[static_cast<uint16_t>(address << 1)].registers[reg] = value;
+    }
+    void remove(uint8_t address) { chips.erase(static_cast<uint16_t>(address << 1)); }
+
+    bool failReads = false;
+    // What a chip keeps of a value written in a register. The value itself by default.
+    std::function<uint8_t(uint8_t reg, uint8_t value)> stored;
+    std::vector<Frame> frames;
+
+   private:
+    struct Chip {
+        std::array<uint8_t, 256> registers{};
+        uint8_t current = 0;
+    };
+    std::map<uint16_t, Chip> chips;
+};
+
+}  // namespace codal
