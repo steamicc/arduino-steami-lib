@@ -38,6 +38,7 @@ struct Watch {
     bool hasKey;  // listens to its button
     uint8_t keyIndex;
     uint8_t readingCount;
+    uint16_t generation;  // of the device when its readings were taken
     uint8_t id[JACDAC_ID_SIZE];
 };
 
@@ -154,9 +155,20 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
                 }
             }
             if (w != nullptr) {
+                if (w->generation != d->generation) {
+                    // It restarted: an encoder counts from 0 again, which is no gesture.
+                    w->generation = d->generation;
+                    for (uint8_t i = 0; i < w->readingCount; i++) {
+                        w->readings[i].known = false;
+                    }
+                }
                 if (moved(*d, *w)) {
-                    choice.picked = true;
-                    memcpy(choice.id, w->id, JACDAC_ID_SIZE);
+                    // Reading polls: a restart heard meanwhile is seen at the next pass.
+                    const JacdacDevice* after = Jacdac.find(w->id);
+                    if (after != nullptr && after->generation == w->generation) {
+                        choice.picked = true;
+                        memcpy(choice.id, w->id, JACDAC_ID_SIZE);
+                    }
                 }
                 continue;
             }
@@ -170,6 +182,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
                 continue;
             }
             w->used = true;
+            w->generation = d->generation;
             memcpy(w->id, d->id, JACDAC_ID_SIZE);
             w->choice = &choice;
             for (uint8_t i = 0; i < _count; i++) {

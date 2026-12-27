@@ -250,6 +250,83 @@ static void test_choose_rotary_by_turning_it() {
     TEST_ASSERT_EQUAL_STRING(B, knob.deviceId().c_str());
 }
 
+// A module that restarts while choose() waits counts its clicks from 0 again: that is no turn.
+static void test_rotary_that_restarts_is_not_taken_for_a_turn() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice one = rotary(A);
+    one.restarts = 5;
+    one.reg(0x101, fakeJacdacU32(7), 1);
+    line.plug(one);
+    g.at(800, [&] {
+        one.restarts = 1;
+        one.reg(0x101, fakeJacdacU32(0), 1);
+        line.announceAll();
+    });
+    JacdacRotaryButton knob;
+    TEST_ASSERT_FALSE(knob.choose("Tourne", 2000));
+}
+
+// Its readings are taken again after the restart: a turn made afterwards still chooses it.
+static void test_rotary_turned_after_a_restart_is_chosen() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice one = rotary(A);
+    one.restarts = 5;
+    one.reg(0x101, fakeJacdacU32(7), 1);
+    line.plug(one);
+    g.at(800, [&] {
+        one.restarts = 1;
+        one.reg(0x101, fakeJacdacU32(0), 1);
+        line.announceAll();
+    });
+    g.at(1600, [&] { one.reg(0x101, fakeJacdacU32(1), 1); });
+    JacdacRotaryButton knob;
+    TEST_ASSERT_TRUE(knob.choose("Tourne", 3000));
+    TEST_ASSERT_EQUAL_STRING(A, knob.deviceId().c_str());
+    TEST_ASSERT_TRUE(millis() >= 1000 + 1600);
+}
+
+/// A rotary button that restarts just as it is asked its position: the announce of the restart
+/// and the position counted from 0 again come in the same read.
+struct RestartingRotary : FakeJacdacDevice {
+    bool armed = false;
+
+    using FakeJacdacDevice::FakeJacdacDevice;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        const bool reading = data[13] == 1 && data[14] == 0x01 && data[15] == 0x11;
+        if (!armed || !reading) {
+            return FakeJacdacDevice::handle(data);
+        }
+        armed = false;
+        restarts = 1;
+        reg(0x101, fakeJacdacU32(0), 1);
+        std::vector<Bytes> out = {announce()};
+        for (Bytes& answer : FakeJacdacDevice::handle(data)) {
+            out.push_back(answer);
+        }
+        return out;
+    }
+};
+
+static void test_rotary_that_restarts_while_asked_is_not_taken_for_a_turn() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    RestartingRotary one(A, {ROTARY, BUTTON});
+    one.restarts = 5;
+    one.reg(0x101, fakeJacdacU32(7), 1);
+    one.reg(0x101, {0, 0}, 2);
+    line.plug(one);
+    g.at(800, [&] { one.armed = true; });
+    JacdacRotaryButton knob;
+    TEST_ASSERT_FALSE(knob.choose("Tourne", 2000));
+    TEST_ASSERT_FALSE(one.armed);
+}
+
 static void test_choose_rotary_by_pressing_it() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -350,6 +427,9 @@ int main() {
     RUN_TEST(test_choose_again_after_a_timeout_binds);
     RUN_TEST(test_choose_slider_by_moving_it);
     RUN_TEST(test_choose_rotary_by_turning_it);
+    RUN_TEST(test_rotary_that_restarts_is_not_taken_for_a_turn);
+    RUN_TEST(test_rotary_turned_after_a_restart_is_chosen);
+    RUN_TEST(test_rotary_that_restarts_while_asked_is_not_taken_for_a_turn);
     RUN_TEST(test_choose_rotary_by_pressing_it);
     RUN_TEST(test_keycap_choose_ignores_a_rotary_button);
     RUN_TEST(test_chosen_object_survives_a_restart);
