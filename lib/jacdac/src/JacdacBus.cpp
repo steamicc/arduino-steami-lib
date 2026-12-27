@@ -466,6 +466,10 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
         }
     } else if (_wanted && index == _wantedIndex && command == _wantedCommand &&
                memcmp(id, _wantedId, JACDAC_ID_SIZE) == 0) {
+        // A frame holds 240 bytes at most (jacdacFrameEnd), so does a payload: never past _reply.
+        if (len > sizeof(_reply)) {
+            len = sizeof(_reply);
+        }
         memcpy(_reply, payload, len);
         _replyLen = len;
         _replied = true;

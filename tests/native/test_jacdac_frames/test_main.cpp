@@ -65,6 +65,20 @@ static void test_frame_end_rejects_a_flipped_byte() {
     TEST_ASSERT_EQUAL_INT(-1, jacdacFrameEnd(frame.data(), 0, frame.size()));
 }
 
+// The size byte can say up to 255, the norm stops at 240: a longer frame is not a frame, even
+// with a right CRC (the bus copies a reply into a buffer of 240 bytes).
+static void test_frame_end_rejects_a_frame_longer_than_the_norm() {
+    for (const int size : {240, 244, 252}) {
+        std::vector<uint8_t> frame(JACDAC_HEADER_SIZE + size, 0x5A);
+        frame[2] = static_cast<uint8_t>(size);
+        const uint16_t crc = jacdacCrc16(frame.data(), 2, frame.size());
+        frame[0] = static_cast<uint8_t>(crc & 0xFF);
+        frame[1] = static_cast<uint8_t>(crc >> 8);
+        const int expected = size <= JACDAC_MAX_SIZE ? static_cast<int>(frame.size()) : -1;
+        TEST_ASSERT_EQUAL_INT(expected, jacdacFrameEnd(frame.data(), 0, frame.size()));
+    }
+}
+
 static void test_next_packet_decodes_announce() {
     std::vector<uint8_t> frame = jacdacHex(JACDAC_BENCH_RING);
     std::vector<uint8_t> id = jacdacHex("943aa9036cc36b98");
@@ -129,6 +143,7 @@ int main() {
     RUN_TEST(test_crc_of_every_byte_value);
     RUN_TEST(test_frame_end_finds_frames_in_noise);
     RUN_TEST(test_frame_end_rejects_a_flipped_byte);
+    RUN_TEST(test_frame_end_rejects_a_frame_longer_than_the_norm);
     RUN_TEST(test_next_packet_decodes_announce);
     RUN_TEST(test_pack_frame_round_trip);
     RUN_TEST(test_pack_frame_pads_the_payload_to_4_bytes);
