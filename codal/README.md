@@ -9,7 +9,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
 Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`, `SteamiLIS2MDL`, `SteamiAPDS9960`,
-`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`.
+`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`, `SteamiIMP34DT05`.
 
 ## Use it in a program
 
@@ -54,6 +54,7 @@ int main() {
 | `SteamiLIS2MDL` | all | `DEVICE_ID_COMPASS` |
 | `SteamiAPDS9960` | V1a, V1b | what is enabled: `DEVICE_ID_LIGHT_SENSOR`, `STEAMI_ID_PROXIMITY`, `STEAMI_ID_HAND_GESTURE` (its value is the gesture) |
 | `SteamiVL53L1X` | all | `DEVICE_ID_DISTANCE` |
+| `SteamiIMP34DT05` | all | `DEVICE_ID_SYSTEM_MICROPHONE` (the sound level) |
 
 So each quantity has one source, whatever the board. The WSEN-PADS measures a temperature too: `last()` gives it, without an event.
 
@@ -64,6 +65,15 @@ So each quantity has one source, whatever the board. The WSEN-PADS measures a te
 `SteamiConfig` keeps the settings of the board in the config zone. Call `load()` and `save()` from one fiber: `save()` erases the zone, then writes it.
 
 [`tests/codal/app/main.cpp`](../tests/codal/app/main.cpp) is a complete program.
+
+## Microphone
+
+`SteamiIMP34DT05` takes no bus. An interrupt filters the sound and measures its level every millisecond, as on Arduino: it takes about a sixth of the processor at 32 MHz.
+
+- Do not use `STM32SAI` nor `MP34DT01` of codal-stm32 in the same program: they configure the same SAI1.
+- DMA1 channel 1 belongs to the microphone. Jacdac uses the channels 2 and 3.
+- `read()` gives the samples: the buffer holds 64 ms. The callback of `onReceive()` runs in the interrupt: it must not sleep.
+- `begin()` writes `DMA Init: 0x00` on the serial port: this line comes from codal-stm32.
 
 ## Rules
 

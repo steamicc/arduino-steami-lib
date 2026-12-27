@@ -127,6 +127,6 @@ constexpr float IMP34DT05_SENSITIVITY_REF_DB_SPL = 94.0f;
 
 // Samples analysed by dominantFrequencyHz() (32 ms, 31.25 Hz per bin
 // before interpolation), also the largest size computeDominantFrequency()
-// accepts (its work arrays, 4 KB, live on the stack).
+// accepts (its work arrays take 4 KB: on the stack for a sketch).
 constexpr uint16_t IMP34DT05_FFT_SIZE = 512;
 constexpr uint16_t IMP34DT05_FFT_MAX_SIZE = 512;

@@ -16,8 +16,10 @@ The internal SPI bus is built in SteamiInternalSpi.h only: two SPIClass
 objects on it do not share their state.
 
 A driver core (*Core.h, *Core.cpp) is shared with CODAL: it includes the C and
-C++ library, its constants, other cores, SteamiI2cDevice.h, SteamiPin.h and
-SteamiTime.h, nothing of Arduino nor of CODAL.
+C++ library, its constants, other cores, SteamiI2cDevice.h, SteamiInterrupt.h,
+SteamiPin.h and SteamiTime.h, nothing of Arduino nor of CODAL. The filter and
+the source of the microphone (SteamiPdmFilter, SteamiPdmSource) follow the
+same rule.
 """
 
 from __future__ import annotations
@@ -34,15 +36,16 @@ RAW_MACRO = re.compile(
 )
 TARGET = re.compile(r"\bSTEAMI_TARGET_(?:STM32|CODAL|HOST|SIM)\b")
 PLATFORM_INCLUDE = re.compile(
-    r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice|Pin)\.h[>\"]"
+    r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice|Interrupt|Pin)\.h[>\"]"
 )
 INTERNAL_SPI = re.compile(r"\bSPI_INT_(?:MOSI|SCK)\b")  # SPI_INT_MISO is the D/C pin of the display
 
-CORE = re.compile(r"^lib/.*/Steami\w+Core\.(?:h|cpp)$")
+CORE = re.compile(r"^lib/.*/Steami(?:\w+Core|PdmFilter|PdmSource)\.(?:h|cpp)$")
 INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]([^>\"]+)[>\"]")
 CORE_INCLUDES = re.compile(
-    r"^(?:[a-z_]+|(?:assert|ctype|float|inttypes|limits|math|stdarg|stdbool|stddef|stdint|stdio|stdlib"
-    r"|string|time)\.h|Steami\w+(?:_const|Core)\.h|Steami(?:I2cDevice|Pin|Time)\.h)$"
+    r"^(?:[a-z_]+|(?:arm_acle|assert|ctype|float|inttypes|limits|math|stdarg|stdbool|stddef|stdint"
+    r"|stdio|stdlib|string|time)\.h|Steami\w+(?:_const|Core)\.h|Steami(?:I2cDevice|Interrupt|Pin|Target"
+    r"|Time|PdmFilter|PdmSource)\.h)$"
 )
 
 TARGET_HEADER = "lib/steami_platform/src/SteamiTarget.h"
@@ -153,6 +156,8 @@ class TargetGuardRulesTest(unittest.TestCase):
             "math.h",
             "algorithm",
             "SteamiI2cDevice.h",
+            "SteamiInterrupt.h",
+            "SteamiPdmSource.h",
             "SteamiPin.h",
             "SteamiTime.h",
             "SteamiA_const.h",

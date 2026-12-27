@@ -48,10 +48,20 @@
 
 #include "SteamiPdmSai.h"
 
-#include <Arduino.h>
-#include <SteamiPlatform.h>
+#include <SteamiTarget.h>
 
-#if defined(STEAMI_TARGET_STM32) && defined(STM32WBxx) && defined(SAI1) && \
+// The HAL and the LL of ST come from the platform.
+#ifdef STEAMI_ON_BOARD
+#ifdef STEAMI_TARGET_CODAL
+#include <STM32DMA.h>
+#include <stm32_def.h>
+#include <stm32yyxx_ll_rcc.h>
+#else
+#include <Arduino.h>
+#endif
+#endif
+
+#if defined(STEAMI_ON_BOARD) && defined(STM32WBxx) && defined(SAI1) && \
     defined(HAL_SAI_MODULE_ENABLED) && defined(HAL_DMA_MODULE_ENABLED)
 #define STEAMI_PDM_SAI_HARDWARE 1
 #endif
@@ -66,7 +76,6 @@ namespace {
 constexpr uint16_t BUFFER_BYTES = 2 * IMP34DT05_SAI_BYTES_PER_BLOCK;
 
 SAI_HandleTypeDef saiHandle;
-DMA_HandleTypeDef dmaHandle;
 alignas(4) uint8_t dmaBuffer[BUFFER_BYTES];
 SteamiPdmSaiHandler blockHandler = nullptr;
 bool initialised = false;
@@ -86,6 +95,75 @@ void onTransferComplete(DMA_HandleTypeDef* /* hdma */) {
         blockHandler(dmaBuffer + IMP34DT05_SAI_BYTES_PER_BLOCK, IMP34DT05_SAI_BYTES_PER_BLOCK);
     }
 }
+
+#ifdef STEAMI_TARGET_CODAL
+
+// codal-stm32 owns the DMA vectors: they only serve the handles of its STM32DMA objects. Made by
+// the first begin(), never before main(): its constructor writes in a global list of codal-stm32.
+codal::STM32DMA& dma() {
+    static codal::STM32DMA* const object = new codal::STM32DMA();
+    return *object;
+}
+
+DMA_HandleTypeDef& dmaHandle() {
+    return *dma().getHandle();
+}
+
+bool initDma() {
+    if (!dma().init(DMA1_Channel1, DMA_Request::SAI_1_A, DMA_Direction::PERIPH_TO_MEMORY,
+                    DMA_PeripheralIncrementMode::DISABLE, DMA_MemoryIncrementMode::ENABLE,
+                    DMA_PeripheralDataSize::BYTE, DMA_MemoryDataSize::BYTE, DMA_Mode::CIRCULAR,
+                    DMA_Priority::HIGH)) {
+        return false;
+    }
+    dma().enableIRQ(IMP34DT05_DMA_IRQ_PRIORITY, 0);
+    // enableIRQ() ignores the priority it gets, and takes the most urgent one.
+    HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, IMP34DT05_DMA_IRQ_PRIORITY, 0);
+    return true;
+}
+
+void releaseDma() {
+    if (dma().isInitialized()) {
+        dma().deinit();
+    }
+}
+
+#else
+
+DMA_HandleTypeDef& dmaHandle() {
+    static DMA_HandleTypeDef handle;
+    return handle;
+}
+
+bool initDma() {
+    __HAL_RCC_DMAMUX1_CLK_ENABLE();
+    __HAL_RCC_DMA1_CLK_ENABLE();
+
+    DMA_HandleTypeDef& handle = dmaHandle();
+    handle.Instance = DMA1_Channel1;
+    handle.Init.Request = DMA_REQUEST_SAI1_A;
+    handle.Init.Direction = DMA_PERIPH_TO_MEMORY;
+    handle.Init.PeriphInc = DMA_PINC_DISABLE;
+    handle.Init.MemInc = DMA_MINC_ENABLE;
+    handle.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
+    handle.Init.MemDataAlignment = DMA_MDATAALIGN_BYTE;
+    handle.Init.Mode = DMA_CIRCULAR;
+    handle.Init.Priority = DMA_PRIORITY_HIGH;
+
+    (void)HAL_DMA_DeInit(&handle);
+    if (HAL_DMA_Init(&handle) != HAL_OK) {
+        return false;
+    }
+    HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, IMP34DT05_DMA_IRQ_PRIORITY, 0);
+    HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+    return true;
+}
+
+void releaseDma() {
+    (void)HAL_DMA_DeInit(&dmaHandle());
+}
+
+#endif
 
 // Frequency entering the PLLs (shared by the main PLL and PLLSAI1):
 // the PLL source divided by M. 0 when the PLL has no source.
@@ -109,7 +187,7 @@ uint32_t pllInputHz() {
 }
 
 // SAI1 kernel clock = PLLSAI1 "P" = 64 MHz. On the STeaMi the PLL input
-// is HSI16 / 2 = 8 MHz, so N = 16 and P = 2. The board's
+// is HSI16 / 2 = 8 MHz, so N = 16 and P = 2, whatever the clock of the core. The board's
 // SystemClock_Config() does not use PLLSAI1 (USB and RNG run on HSI48,
 // the ADC on SYSCLK).
 bool configureClock() {
@@ -152,36 +230,12 @@ void configurePins() {
     HAL_GPIO_Init(GPIOA, &gpio);
 }
 
-bool configureDma() {
-    __HAL_RCC_DMAMUX1_CLK_ENABLE();
-    __HAL_RCC_DMA1_CLK_ENABLE();
-
-    dmaHandle.Instance = DMA1_Channel1;
-    dmaHandle.Init.Request = DMA_REQUEST_SAI1_A;
-    dmaHandle.Init.Direction = DMA_PERIPH_TO_MEMORY;
-    dmaHandle.Init.PeriphInc = DMA_PINC_DISABLE;
-    dmaHandle.Init.MemInc = DMA_MINC_ENABLE;
-    dmaHandle.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
-    dmaHandle.Init.MemDataAlignment = DMA_MDATAALIGN_BYTE;
-    dmaHandle.Init.Mode = DMA_CIRCULAR;
-    dmaHandle.Init.Priority = DMA_PRIORITY_HIGH;
-
-    (void)HAL_DMA_DeInit(&dmaHandle);
-    if (HAL_DMA_Init(&dmaHandle) != HAL_OK) {
-        return false;
-    }
-    __HAL_LINKDMA(&saiHandle, hdmarx, dmaHandle);
-
-    HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, IMP34DT05_DMA_IRQ_PRIORITY, 0);
-    HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
-    return true;
-}
-
 // SAI1 block A, master receiver, PDM interface with one microphone pair
 // on D1/CK1. Each 16-bit frame holds two 8-bit slots, one per
 // microphone of the pair, MSB = oldest PDM bit. Bit clock = 64 MHz / 25
 // = 2.56 MHz (NODIV = 1), i.e. 1.28 MHz on CK1.
 bool configureSai() {
+    __HAL_LINKDMA(&saiHandle, hdmarx, dmaHandle());
     __HAL_RCC_SAI1_CLK_ENABLE();
 
     saiHandle.Instance = SAI1_Block_A;
@@ -225,14 +279,14 @@ bool configureSai() {
 }  // namespace
 
 void SteamiPdmSai::handleDmaInterrupt() {
-    HAL_DMA_IRQHandler(&dmaHandle);
+    HAL_DMA_IRQHandler(&dmaHandle());
 }
 
 // Every object of the library is linked into every sketch (arduino-cli
 // links library archives with --whole-archive), so this handler is
 // always there. Define STEAMI_IMP34DT05_NO_DMA_IRQ_HANDLER (build_opt.h
 // file of the sketch, or build_flags) when another one is needed.
-#ifndef STEAMI_IMP34DT05_NO_DMA_IRQ_HANDLER
+#if !defined(STEAMI_TARGET_CODAL) && !defined(STEAMI_IMP34DT05_NO_DMA_IRQ_HANDLER)
 extern "C" void DMA1_Channel1_IRQHandler(void) {
     SteamiPdmSai::handleDmaInterrupt();
 }
@@ -248,13 +302,13 @@ bool SteamiPdmSai::begin(SteamiPdmSaiHandler handler) {
     }
     blockHandler = handler;
     saiHandle.Instance = SAI1_Block_A;
-    dmaHandle.Instance = DMA1_Channel1;
+    dmaHandle().Instance = DMA1_Channel1;
     if (!configureClock()) {
         end();
         return false;
     }
     configurePins();
-    if (!configureDma() || !configureSai()) {
+    if (!initDma() || !configureSai()) {
         end();
         return false;
     }
@@ -273,8 +327,8 @@ bool SteamiPdmSai::start() {
     // HAL_SAI_Rx*Callback() hooks; take them over so that sketches and
     // other libraries keep those hooks for themselves.
     __disable_irq();
-    dmaHandle.XferHalfCpltCallback = onHalfTransfer;
-    dmaHandle.XferCpltCallback = onTransferComplete;
+    dmaHandle().XferHalfCpltCallback = onHalfTransfer;
+    dmaHandle().XferCpltCallback = onTransferComplete;
     __enable_irq();
     return true;
 }
@@ -292,7 +346,7 @@ void SteamiPdmSai::end() {
     stop();
     HAL_NVIC_DisableIRQ(DMA1_Channel1_IRQn);
     (void)HAL_SAI_DeInit(&saiHandle);
-    (void)HAL_DMA_DeInit(&dmaHandle);
+    releaseDma();
     HAL_GPIO_DeInit(GPIOA, CLOCK_PIN | DATA_PIN);
     __HAL_RCC_SAI1_CLK_DISABLE();
 

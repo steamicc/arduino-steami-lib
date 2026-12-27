@@ -11,6 +11,7 @@
 #include <SteamiConfig.h>
 #include <SteamiDaplinkFlash.h>
 #include <SteamiEvents.h>
+#include <SteamiIMP34DT05.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
 #include <SteamiMCP23009E.h>
@@ -34,6 +35,7 @@ SteamiDaplinkBridge bridge(steami.i2cInt);
 SteamiDaplinkFlash flash(bridge);
 SteamiConfig config(bridge);
 SteamiMCP23009E expander(steami.i2cInt, steami.io.resetExpander);
+SteamiIMP34DT05 microphone;
 
 static bool isV1c = false;
 
@@ -102,6 +104,15 @@ static void onField(codal::Event) {
     const auto& g = imu.last().accelerationG;
     printf("MAG %.1f %.1f %.1f uT  %.0f deg\r\n", m.ut.x, m.ut.y, m.ut.z,
            magnetometer.headingFromVectorsTilt(m.raw.x, m.raw.y, m.raw.z, g.x, g.y, g.z));
+}
+
+// The level follows the sound: about 40 dB between a quiet room and a loudspeaker nearby.
+static void onSound(codal::Event) {
+    const auto& m = microphone.last();
+    const auto stats = microphone.conversionStats();
+    printf("SOUND %.1f dBFS  peak %u  %.0f Hz  %lu cycles (max %lu)\r\n", m.dbfs, m.peak,
+           microphone.dominantFrequencyHz(), static_cast<unsigned long>(stats.averageCycles),
+           static_cast<unsigned long>(stats.maxCycles));
 }
 
 // The buttons of the D-PAD pull their pin low.
@@ -218,6 +229,16 @@ int main() {
     }
 
     showDaplink();
+
+    if (microphone.begin()) {
+        codal::EventModel::defaultEventBus->listen(DEVICE_ID_SYSTEM_MICROPHONE,
+                                                   STEAMI_EVT_DATA_UPDATE, onSound);
+        microphone.setLevelWindowMs(200);
+        printf("SOUND slot %u  startEvents: %d\r\n", microphone.slot(),
+               microphone.startEvents(1000));
+    } else {
+        printf("No microphone\r\n");
+    }
 
     const bool hasBattery = battery.begin();
     if (!hasBattery) {

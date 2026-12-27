@@ -41,6 +41,7 @@ class SteamiPdmSai {
     // DMA1_Channel1_IRQHandler() to call it, unless the build defines
     // STEAMI_IMP34DT05_NO_DMA_IRQ_HANDLER (for a sketch or library that
     // has its own handler: call this function from it to keep the
-    // microphone working).
+    // microphone working). Under CODAL, the vectors belong to codal-stm32,
+    // which serves this channel by itself: nothing to call.
     static void handleDmaInterrupt();
 };
