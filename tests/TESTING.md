@@ -74,6 +74,32 @@ make test-native-asan         # all of them under AddressSanitizer and Undefined
 
 No hardware required. CI-friendly.
 
+### Jacdac catalogue
+
+`make test-native/jacdac_catalogue` checks the Jacdac drivers against the
+Jacdac catalogue of [microsoft/jacdac](https://github.com/microsoft/jacdac):
+service classes, addresses of registers, commands and events, formats of the
+readings and of what is written, product identifiers. A fake module is built
+from the catalogue alone, and the class of the library must read or drive it.
+`make test-tooling` checks the rest: every service class and product
+identifier written in `lib/jacdac/src` is one of the catalogue.
+
+Both read [`vectors/jacdac_catalogue.json`](vectors/jacdac_catalogue.json), the
+part of the catalogue the drivers use (CC-BY-4.0). It is a copy of
+`tests/golden/jacdac_catalogue.json` of micropython-steami-lib, which pins it
+(`scripts/jacdac_catalogue.py` there) and runs the same checks on the
+MicroPython drivers: the two libraries follow one reference. It is never
+edited here. After a new copy, rewrite the header of the native suite:
+
+```bash
+python3 scripts/jacdac_catalogue_header.py
+```
+
+A new service class or product identifier goes to micropython-steami-lib first.
+Where a driver differs from the catalogue on purpose (percent, centimetres, the
+axes of the accelerometer), the difference is written in the test that needs
+it, with its reason.
+
 ### Simulator target (host-side)
 
 ```bash
