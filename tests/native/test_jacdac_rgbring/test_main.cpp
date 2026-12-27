@@ -174,6 +174,52 @@ static void test_two_objects_of_one_ring_keep_the_whole_budget() {
     TEST_ASSERT_TRUE(fake.registers[std::make_pair(uint8_t(1), uint16_t(0x07))] == (Bytes{60, 0}));
 }
 
+static Bytes cap(FakeJacdacDevice& d) {
+    return d.registers[std::make_pair(uint8_t(1), uint16_t(0x07))];
+}
+
+// A ring whose object was destroyed may stay lit: it is counted as long as it is on the bus.
+static void test_a_ring_without_its_object_keeps_its_share() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice a = ring("aa00000000000001");
+    FakeJacdacDevice b = ring("bb00000000000002");
+    line.plug(a);
+    line.plug(b);
+    JacdacRgbRing ringB(1);
+    {
+        JacdacRgbRing ringA(0);
+        ringA.fill(255, 255, 255);
+        ringB.numPixels();
+        TEST_ASSERT_TRUE(cap(a) == (Bytes{30, 0}));
+        TEST_ASSERT_TRUE(cap(b) == (Bytes{30, 0}));
+    }
+    ringB.clear();
+    TEST_ASSERT_TRUE(cap(a) == (Bytes{30, 0}));
+    TEST_ASSERT_TRUE(cap(b) == (Bytes{30, 0}));
+    line.unplug(a);
+    delay(2001);
+    ringB.clear();  // gone from the bus: the whole budget
+    TEST_ASSERT_TRUE(cap(b) == (Bytes{60, 0}));
+}
+
+// It had the whole budget: its cap is lowered when another ring gets an object.
+static void test_a_ring_without_its_object_gives_a_share_to_a_new_one() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    // Other ids than in the tests before: a ring counted stays so while its id is on the bus.
+    FakeJacdacDevice a = ring("cc00000000000003");
+    FakeJacdacDevice b = ring("dd00000000000004");
+    line.plug(a);
+    line.plug(b);
+    JacdacRgbRing(0).fill(255, 255, 255);
+    TEST_ASSERT_TRUE(cap(a) == (Bytes{60, 0}));
+    JacdacRgbRing ringB(1);
+    TEST_ASSERT_EQUAL_INT(8, ringB.numPixels());
+    TEST_ASSERT_TRUE(cap(a) == (Bytes{30, 0}));
+    TEST_ASSERT_TRUE(cap(b) == (Bytes{30, 0}));
+}
+
 static void test_missing_ring_does_nothing() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -276,6 +322,8 @@ int main() {
     RUN_TEST(test_values_are_clamped);
     RUN_TEST(test_budget_is_shared);
     RUN_TEST(test_two_objects_of_one_ring_keep_the_whole_budget);
+    RUN_TEST(test_a_ring_without_its_object_keeps_its_share);
+    RUN_TEST(test_a_ring_without_its_object_gives_a_share_to_a_new_one);
     RUN_TEST(test_missing_ring_does_nothing);
     RUN_TEST(test_restart_rewrites_settings);
     RUN_TEST(test_restart_seen_while_idle_rewrites_settings);

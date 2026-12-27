@@ -10,7 +10,25 @@ namespace {
 constexpr uint16_t REG_BRIGHTNESS = 0x01;
 constexpr uint16_t REG_MAX_POWER = 0x07;
 
-JacdacPixels* lights[JACDAC_MAX_DEVICES] = {};  // objects bound to a ring or a strip
+// The rings and strips that got an object and are still on the bus: one share each, whatever
+// the objects. A light whose object was destroyed may stay lit, so it stays counted.
+struct Light {
+    uint8_t id[JACDAC_ID_SIZE];
+    uint8_t index;  // of its LED service
+    bool used;
+    int16_t cap;  // max_power last acknowledged, -1 before
+};
+
+Light lights[JACDAC_MAX_DEVICES] = {};
+
+Light* lightOf(const uint8_t id[JACDAC_ID_SIZE]) {
+    for (Light& light : lights) {
+        if (light.used && memcmp(light.id, id, JACDAC_ID_SIZE) == 0) {
+            return &light;
+        }
+    }
+    return nullptr;
+}
 
 uint8_t toByte(float value) {
     if (value <= 0) {
@@ -22,28 +40,41 @@ uint8_t toByte(float value) {
     return static_cast<uint8_t>(lroundf(value));
 }
 
-void enlist(JacdacPixels* light) {
-    for (JacdacPixels*& slot : lights) {
-        if (slot == light) {
-            return;
+// A new or restarted light: its cap is written again.
+void enlist(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+    Light* light = lightOf(id);
+    for (size_t k = 0; light == nullptr && k < JACDAC_MAX_DEVICES; k++) {
+        if (!lights[k].used) {
+            light = &lights[k];
         }
     }
-    for (JacdacPixels*& slot : lights) {
-        if (slot == nullptr) {
-            slot = light;
-            return;
-        }
+    if (light == nullptr) {
+        return;  // table full: as many lights as the bus has devices, so never
     }
+    memcpy(light->id, id, JACDAC_ID_SIZE);
+    light->index = index;
+    light->used = true;
+    light->cap = -1;
 }
 
-bool onBus(const JacdacPixels* light) {
-    return light != nullptr && light->isOnBus();
-}
-
-void delist(JacdacPixels* light) {
-    for (JacdacPixels*& slot : lights) {
-        if (slot == light) {
-            slot = nullptr;
+// Gives each light on the bus its part of the budget.
+void share() {
+    size_t live = 0;
+    for (Light& light : lights) {
+        if (light.used && Jacdac.find(light.id) == nullptr) {
+            light.used = false;  // gone: an object that went to another light leaves nothing
+        }
+        live += light.used ? 1 : 0;
+    }
+    const int16_t part = static_cast<int16_t>(JACDAC_LED_BUDGET_MA / (live > 0 ? live : 1));
+    const uint8_t payload[2] = {static_cast<uint8_t>(part & 0xFF), static_cast<uint8_t>(part >> 8)};
+    for (Light& light : lights) {
+        if (!light.used || light.cap == part) {
+            continue;
+        }
+        const JacdacDevice* d = Jacdac.find(light.id);
+        if (d != nullptr && Jacdac.set(*d, light.index, REG_MAX_POWER, payload, sizeof(payload))) {
+            light.cap = part;  // only once acknowledged: written again otherwise
         }
     }
 }
@@ -56,21 +87,7 @@ bool JacdacPixelService::setBrightness(uint8_t value) {
     return set(REG_BRIGHTNESS, &value, 1);
 }
 
-bool JacdacPixelService::setMaxPower(uint16_t milliamps) {
-    const uint8_t payload[2] = {static_cast<uint8_t>(milliamps & 0xFF),
-                                static_cast<uint8_t>(milliamps >> 8)};
-    return set(REG_MAX_POWER, payload, sizeof(payload));
-}
-
 // -- module
-
-bool JacdacPixels::isOnBus() const {
-    return bound() && Jacdac.find(boundId()) != nullptr;
-}
-
-JacdacPixels::~JacdacPixels() {
-    delist(this);
-}
 
 bool JacdacPixels::configure() {
     const int count = _leds.numPixels();
@@ -79,46 +96,17 @@ bool JacdacPixels::configure() {
     }
     _count = static_cast<uint8_t>(count < _maxPixels ? count : _maxPixels);
     const bool ok = _leds.setBrightness(_brightness);
-    _share = -1;  // a new or restarted light: write the cap again
-    enlist(this);
-    for (JacdacPixels* light : lights) {
-        if (onBus(light)) {
-            light->applyShare();
-        }
-    }
-    return ok && _share >= 0;
-}
-
-void JacdacPixels::unbound() {
-    delist(this);
-}
-
-void JacdacPixels::applyShare() {
-    // The budget is shared between the modules, not the objects: two objects of the same ring
-    // count once.
-    size_t live = 0;
-    for (size_t i = 0; i < JACDAC_MAX_DEVICES; i++) {
-        if (!onBus(lights[i])) {
-            continue;
-        }
-        bool counted = false;
-        for (size_t j = 0; j < i && !counted; j++) {
-            counted = onBus(lights[j]) &&
-                      memcmp(lights[j]->boundId(), lights[i]->boundId(), JACDAC_ID_SIZE) == 0;
-        }
-        live += counted ? 0 : 1;
-    }
-    const int32_t share = JACDAC_LED_BUDGET_MA / static_cast<int32_t>(live > 0 ? live : 1);
-    if (share != _share && _leds.setMaxPower(static_cast<uint16_t>(share))) {
-        _share = share;  // only once acknowledged: written again otherwise
-    }
+    enlist(boundId(), _leds.index());
+    share();
+    const Light* light = lightOf(boundId());
+    return ok && light != nullptr && light->cap >= 0;
 }
 
 bool JacdacPixels::ready() {
     if (!bind()) {
         return false;
     }
-    applyShare();
+    share();
     return true;
 }
 

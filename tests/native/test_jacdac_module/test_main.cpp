@@ -409,6 +409,51 @@ static void test_replugged_module_is_reconfigured() {
     TEST_ASSERT_EQUAL_INT(2, configured);
 }
 
+// A device that announces other services under the same id after a restart is not of the kind
+// any more: its object does not stay bound to it, and nothing is sent to a service it lacks.
+static void test_restarted_as_another_kind_is_not_kept() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice fake = device("aa00000000000001");
+    fake.restarts = 3;
+    line.plug(fake);
+    DemoModule obj;
+    TEST_ASSERT_TRUE(obj.level());
+    fake.restarts = 1;
+    fake.services = {BUTTON};
+    line.announceAll();
+    delay(60);  // past the reply kept by get
+    const size_t sent = line.sent.size();
+    TEST_ASSERT_FALSE(obj.isConnected());
+    TEST_ASSERT_FALSE(obj.level());
+    for (size_t k = sent; k < line.sent.size(); k++) {
+        TEST_ASSERT_NOT_EQUAL(0xFF, line.sent[k][13]);  // the service index of a class not found
+    }
+    TEST_ASSERT_EQUAL_INT(1, count(logged, "(J01)"));
+    fake.services = {LIGHT_LEVEL};  // of the kind again: it is its object's again
+    line.announceAll();
+    TEST_ASSERT_TRUE(obj.level());
+    TEST_ASSERT_EQUAL_INT(2, configured);
+}
+
+// As a lost object does: it takes a free module of the kind.
+static void test_restarted_as_another_kind_leaves_for_a_free_one() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice first = device("aa00000000000001");
+    FakeJacdacDevice second = device("bb00000000000002");
+    first.restarts = 3;
+    line.plug(first);
+    line.plug(second);
+    DemoModule obj;
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", obj.deviceId().c_str());
+    first.restarts = 1;
+    first.services = {BUTTON};
+    line.announceAll();
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", obj.deviceId().c_str());
+    TEST_ASSERT_TRUE(obj.level());
+}
+
 static void test_exclusion() {
     FakeJacdacLine line;
     fresh(line);
@@ -552,6 +597,8 @@ int main() {
     RUN_TEST(test_no_j02_when_every_module_is_used);
     RUN_TEST(test_restart_reconfigures);
     RUN_TEST(test_replugged_module_is_reconfigured);
+    RUN_TEST(test_restarted_as_another_kind_is_not_kept);
+    RUN_TEST(test_restarted_as_another_kind_leaves_for_a_free_one);
     RUN_TEST(test_exclusion);
     RUN_TEST(test_identify_sends_the_control_command);
     RUN_TEST(test_device_id_is_empty_without_the_module);

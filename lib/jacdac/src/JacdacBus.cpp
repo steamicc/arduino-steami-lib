@@ -625,8 +625,9 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     if (module._bound) {
         const JacdacDevice* current = find(module._id);
         const Holder* h = holderFor(module);
-        // Not when another object of the same number moved on: they stay together.
-        if (current != nullptr &&
+        // Not when another object of the same number moved on: they stay together. Nor when
+        // the device announces other services since a restart: not of the kind any more.
+        if (current != nullptr && module.matches(*current) &&
             (h == nullptr || memcmp(h->id, module._id, JACDAC_ID_SIZE) == 0)) {
             return current;
         }

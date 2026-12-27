@@ -983,7 +983,7 @@ static void test_two_listeners_both_hear_an_event() {
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(1, first.codes.size());
     TEST_ASSERT_EQUAL_UINT(1, second.codes.size());
-    delay(250);  // past the copies: only the event counter tells it is a repeat
+    delay(450);  // past the copies: only the event counter tells it is a repeat
     line.inject(event);
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(1, first.codes.size());
@@ -1010,7 +1010,7 @@ static void test_unsubscribing_one_listener_leaves_the_other() {
     bus.poll();
     bus.unsubscribe(fake.id.data(), 1, &second);
     TEST_ASSERT_EQUAL_UINT(1, bus.subscriptionCount());
-    delay(250);
+    delay(450);
     line.inject(event);  // a late repeat: the event counter stayed with the listener left
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(1, first.codes.size());
@@ -1187,6 +1187,64 @@ static void test_late_copy_after_a_restart_announce_is_dropped() {
     TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
 }
 
+// The time is counted when the bus is read, not when the module sends: a sketch that looks
+// every 100 ms reads the copy sent at 120 ms 200 ms after the first one.
+static void test_the_last_copy_read_late_after_a_restart_is_no_new_event() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    fake.restarts = 5;
+    plugged(bus, line, fake);
+    Seen seen;
+    bus.subscribe(fake.id.data(), 1, record, &seen);
+    fake.restarts = 1;
+    fake.counter = 0;
+    const Bytes event = fake.event(1, 0x01);  // woken before its announce
+    line.inject(event);
+    bus.poll();
+    line.announceAll();
+    delay(20);
+    line.inject(event);  // the copy sent at 20 ms
+    delay(80);           // the sketch is held: a screen refresh, a long call
+    bus.poll();
+    delay(20);
+    line.inject(event);  // the copy sent at 120 ms
+    delay(80);
+    bus.poll();  // read 200 ms after the first one
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    line.inject(fake.event(1, 0x02));  // another counter: heard at once
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+}
+
+// The price: a new press with the counter and the code of the last one is lost in that window.
+static void test_copies_are_dropped_for_400_ms_after_the_event_heard() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    fake.restarts = 5;
+    plugged(bus, line, fake);
+    Seen seen;
+    bus.subscribe(fake.id.data(), 1, record, &seen);
+    const Bytes event = fake.event(1, 0x01);
+    line.inject(event);
+    bus.poll();
+    delay(10);
+    fake.restarts = 1;
+    line.announceAll();
+    bus.poll();
+    delay(389);  // 399 ms after the event
+    line.inject(event);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    delay(1);  // 400 ms after the event: no copy is read that late, a new press
+    line.inject(event);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+}
+
 static void test_same_counter_and_code_long_after_a_restart_counts() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1198,7 +1256,7 @@ static void test_same_counter_and_code_long_after_a_restart_counts() {
     bus.subscribe(fake.id.data(), 1, record, &seen);
     line.inject(fake.event(1, 0x01));
     bus.poll();
-    delay(250);
+    delay(450);
     fake.restarts = 1;
     fake.counter = 0;
     line.announceAll();
@@ -2098,6 +2156,8 @@ int main() {
     RUN_TEST(test_restart_forgets_the_event_counters);
     RUN_TEST(test_poll_from_isr_waits_while_busy);
     RUN_TEST(test_late_copy_after_a_restart_announce_is_dropped);
+    RUN_TEST(test_the_last_copy_read_late_after_a_restart_is_no_new_event);
+    RUN_TEST(test_copies_are_dropped_for_400_ms_after_the_event_heard);
     RUN_TEST(test_same_counter_and_code_long_after_a_restart_counts);
     RUN_TEST(test_get_and_set_hold_the_bus);
     RUN_TEST(test_start_announces_the_board_as_a_client);
