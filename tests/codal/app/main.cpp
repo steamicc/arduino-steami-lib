@@ -8,6 +8,7 @@
 #include <SteamiAPDS9960.h>
 #include <SteamiBME280.h>
 #include <SteamiBQ27441.h>
+#include <SteamiConfig.h>
 #include <SteamiDaplinkFlash.h>
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
@@ -18,6 +19,7 @@
 #include <SteamiWsenPads.h>
 
 #include <cstdio>
+#include <string>
 
 codal::STeaMi steami;
 SteamiBME280 bme280(steami.i2cInt);
@@ -30,6 +32,7 @@ SteamiLIS2MDL magnetometer(steami.i2cInt);
 SteamiBQ27441 battery(steami.i2cInt);
 SteamiDaplinkBridge bridge(steami.i2cInt);
 SteamiDaplinkFlash flash(bridge);
+SteamiConfig config(bridge);
 SteamiMCP23009E expander(steami.i2cInt, steami.io.resetExpander);
 
 static bool isV1c = false;
@@ -133,10 +136,23 @@ static void showDaplink() {
     if (!bridge.firmwareReleaseName(release, sizeof(release))) {
         snprintf(release, sizeof(release), "unknown");
     }
-    static uint8_t config[DAPLINK_BRIDGE_CONFIG_SIZE];
+    static uint8_t zoneBytes[DAPLINK_BRIDGE_CONFIG_SIZE];
     const bool zone = bridge.hasConfigZone();
     printf("DAPLINK %s  config zone %s, %u bytes\r\n", release, zone ? "yes" : "no",
-           static_cast<unsigned>(bridge.readConfig(config, sizeof(config))));
+           static_cast<unsigned>(bridge.readConfig(zoneBytes, sizeof(zoneBytes))));
+
+    int32_t revision = -1;
+    std::string name;
+    MagnetometerCalibration m;
+    const bool loaded = config.begin() && config.load();
+    config.boardRevision(revision);
+    config.boardName(name);
+    printf("CONFIG %s  revision %d  name \"%s\"", loaded ? "loaded" : "error",
+           static_cast<int>(revision), name.c_str());
+    if (config.getMagnetometerCalibration(m)) {
+        printf("  hard iron %.2f %.2f %.2f", m.hardIronX, m.hardIronY, m.hardIronZ);
+    }
+    printf("\r\n");
 
     SteamiDaplinkFlash::Filename file;
     if (flash.getFilename(file)) {

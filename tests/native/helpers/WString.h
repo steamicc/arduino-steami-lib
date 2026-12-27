@@ -2,8 +2,8 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <utility>
 
@@ -22,7 +22,7 @@ class String {
     explicit String(long value) : _s(std::to_string(value)) {}
     explicit String(unsigned long value) : _s(std::to_string(value)) {}
 
-    // Arduino formats floats with a fixed number of decimals (dtostrf).
+    // Same text as dtostrf() of the STM32 Arduino core 3.1.0, see formatDouble().
     String(float value, unsigned int decimals) { formatDouble(value, decimals); }
     String(double value, unsigned int decimals) { formatDouble(value, decimals); }
 
@@ -78,10 +78,44 @@ class String {
     bool operator!=(const char* text) const { return !(*this == text); }
 
    private:
+    // The double to integer conversions of the Cortex-M: they saturate, and NaN gives 0. On the
+    // computer, an out of range conversion is undefined.
+    static uint32_t toUint32(double value) {
+        if (!(value > 0.0)) {
+            return 0;
+        }
+        return value >= 4294967295.0 ? UINT32_MAX : static_cast<uint32_t>(value);
+    }
+
+    // The core does not call printf("%f"): it adds half of the last decimal, then cuts. So a tie
+    // is rounded up (1/128 gives 0.007813, printf 0.007812), -0.0 has no sign, NaN is written 0,
+    // and from 2^31 the text is wrong: the integer part is printed as a signed 32-bit integer.
     void formatDouble(double value, unsigned int decimals) {
-        char buf[64];
-        snprintf(buf, sizeof(buf), "%.*f", static_cast<int>(decimals), value);
-        _s = buf;
+        const bool negative = value < 0.0;
+        if (negative) {
+            value = -value;
+        }
+        double rounding = 0.5;
+        double decade = 1.0;
+        for (unsigned int i = 0; i < decimals; ++i) {
+            rounding /= 10.0;
+            decade *= 10.0;
+        }
+        value += rounding;
+
+        const uint32_t whole = toUint32(value);
+        _s = negative ? "-" : "";
+        _s += std::to_string(static_cast<int32_t>(whole));
+        if (decimals > 0) {
+            const uint32_t fraction =
+                std::min<uint32_t>(toUint32((value - whole) * decade), INT32_MAX);
+            const std::string digits = std::to_string(fraction);
+            _s += ".";
+            if (digits.size() < decimals) {
+                _s.append(decimals - digits.size(), '0');
+            }
+            _s += digits;
+        }
     }
 
     std::string _s;

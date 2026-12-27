@@ -9,7 +9,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
 Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`, `SteamiLIS2MDL`, `SteamiAPDS9960`,
-`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`.
+`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`.
 
 ## Use it in a program
 
@@ -60,6 +60,8 @@ So each quantity has one source, whatever the board. The WSEN-PADS measures a te
 `SteamiBQ27441` has no event: a program reads the battery when it needs it. `SteamiMCP23009E` has none either: it runs the callbacks of `interruptOnChange()` and the like from `poll()`, as on Arduino.
 
 `SteamiDaplinkBridge` and `SteamiDaplinkFlash` have no event. Several fibers may use them: create one bridge for the whole program and give it to everything that needs it. A command and its answer stay together, the other fibers that want the bridge wait, and the rest of the program runs meanwhile, even while the DAPLink chip erases its flash.
+
+`SteamiConfig` keeps the settings of the board in the config zone. Call `load()` and `save()` from one fiber: `save()` erases the zone, then writes it.
 
 [`tests/codal/app/main.cpp`](../tests/codal/app/main.cpp) is a complete program.
 
