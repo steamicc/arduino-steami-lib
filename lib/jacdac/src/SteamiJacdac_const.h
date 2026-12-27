@@ -48,6 +48,9 @@ constexpr uint32_t JACDAC_FINAL_BREAK_US = 12;
 // From the break request of the USART to the release of the line: the last byte (10 us) leaves,
 // then the break (10 us) holds the line low.
 constexpr uint32_t JACDAC_LAST_BYTE_US = 12;
+// The break is over at most 30 us after it was armed: the byte being sent, the last one, the
+// break. send() does not wait for it any longer.
+constexpr uint32_t JACDAC_END_WAIT_US = 40;
 constexpr uint8_t JACDAC_BUSY_TRIES = 3;
 constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
 

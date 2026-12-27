@@ -102,7 +102,11 @@ void JacdacUartPort::begin() {
     DMA1_Channel3->CCR = 0;
     DMAMUX1_Channel2->CCR = DMA_REQUEST_USART1_TX;  // DMAMUX channel 2 is DMA1 channel 3
     HAL_NVIC_SetPriority(DMA1_Channel3_IRQn, JACDAC_SEND_IRQ_PRIORITY, 0);
+#ifndef STEAMI_JACDAC_NO_DMA_IRQ_HANDLER
+    // Only with the handler of this file: without one, the interrupt would end in the default
+    // handler of the core, which never returns.
     HAL_NVIC_EnableIRQ(DMA1_Channel3_IRQn);
+#endif
     _tail = 0;
     (void)HAL_DMA_Start_IT(&dmaHandle, reinterpret_cast<uint32_t>(&USART1->RDR),
                            reinterpret_cast<uint32_t>(ring), JACDAC_DMA_RING);
@@ -169,9 +173,9 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     // The DMA feeds the USART: an interrupt during the frame leaves no gap between two bytes.
     DMA1_Channel3->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_PL_1 | DMA_CCR_TCIE | DMA_CCR_EN;
     const uint32_t t0 = micros();
-    // The interrupt of the channel arms the break, at the top priority. Where it cannot run
-    // (called from an interrupt of that priority, handler left out of the sketch), this loop
-    // does it.
+    // The interrupt of the channel arms the break, at the top priority. Where it does not run
+    // (called from an interrupt of that priority or with interrupts off, interrupt left off by
+    // STEAMI_JACDAC_NO_DMA_IRQ_HANDLER), this loop does it.
     while (!breakArmed && micros() - t0 < limit) {
         noInterrupts();
         handleSendInterrupt();
@@ -187,8 +191,11 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     }
     // The break request is written when the last byte starts. The line is released while the
     // break holds it low: its slow rise gives the pulse its 12 us. Seen too late (an interrupt
-    // ran meanwhile), the break of 10 us is over and the line is released at once.
-    while ((USART1->ISR & (USART_ISR_SBKF | USART_ISR_TC)) == 0 && micros() - t0 < limit) {
+    // ran meanwhile), the break of 10 us is over and the line is released at once. The break
+    // ends at most three bytes after it was armed: no need to wait for longer.
+    const uint32_t armed = micros();
+    while ((USART1->ISR & (USART_ISR_SBKF | USART_ISR_TC)) == 0 &&
+           micros() - armed < JACDAC_END_WAIT_US) {
     }
     if ((USART1->ISR & USART_ISR_SBKF) != 0) {
         delayMicroseconds(JACDAC_LAST_BYTE_US);

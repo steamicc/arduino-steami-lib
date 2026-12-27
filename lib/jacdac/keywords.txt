@@ -60,6 +60,7 @@ choose	KEYWORD2
 printDevices	KEYWORD2
 setLogger	KEYWORD2
 handleDmaInterrupt	KEYWORD2
+handleSendInterrupt	KEYWORD2
 temperature	KEYWORD2
 humidity	KEYWORD2
 read	KEYWORD2

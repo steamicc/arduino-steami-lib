@@ -440,7 +440,9 @@ def test_frame_shape_under_interrupts_hardware(emu, board):
     # Not in the MicroPython suite: 300 reads while a timer interrupt of the sketch holds the
     # processor 150 us about every millisecond. Real modules restart when the line stays idle
     # 60 us between two bytes or before the end pulse, so no interrupt may leave a silence
-    # there (https://github.com/steamicc/arduino-steami-lib/issues/655).
+    # there (https://github.com/steamicc/arduino-steami-lib/issues/655). The emulator counts
+    # the silences above the limit of the specification, 80 us: the load of the scenario makes
+    # them 150 us long, far above both.
     if not emu.capabilities.get("physical"):
         pytest.skip("the emulator does not check the physical layer")
     emu.plug("rotary")

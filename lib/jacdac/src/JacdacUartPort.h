@@ -9,15 +9,16 @@
 // library needs that interrupt, and call JacdacUartPort::handleDmaInterrupt() from yours.
 //
 // The interrupt of channel 3 ends each frame: at the top priority, it arms the break that the
-// USART sends right after the last byte, so no other interrupt can leave a silence there (real
-// modules restart on a silence of 60 us inside a frame). This file defines
-// DMA1_Channel3_IRQHandler() too, left out by the same macro: call
-// JacdacUartPort::handleSendInterrupt() from yours. Without it frames still go out, but an
-// interrupt can delay their end.
+// USART sends right after the last byte, so an interrupt of a lower priority cannot leave a
+// silence there (real modules restart on a silence of 60 us inside a frame). This file defines
+// DMA1_Channel3_IRQHandler() too. STEAMI_JACDAC_NO_DMA_IRQ_HANDLER leaves it out and leaves
+// that interrupt off: send() then arms the break itself, later when another interrupt runs at
+// that moment. A sketch that wants it back defines DMA1_Channel3_IRQHandler(), calls
+// JacdacUartPort::handleSendInterrupt() from it and enables DMA1_Channel3_IRQn.
 //
-// The same interrupt sends the client announce of the board every 500 ms: the system tick
-// raises it when the announce is due. This file defines HAL_SYSTICK_Callback() for that; define
-// STEAMI_JACDAC_NO_SYSTICK_CALLBACK when the sketch needs its own, and call
+// The interrupt of channel 2 also sends the client announce of the board every 500 ms: the
+// system tick raises it when the announce is due. This file defines HAL_SYSTICK_Callback() for
+// that; define STEAMI_JACDAC_NO_SYSTICK_CALLBACK when the sketch needs its own, and call
 // JacdacUartPort::handleTick() from it.
 #pragma once
 
