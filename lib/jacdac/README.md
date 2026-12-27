@@ -35,7 +35,7 @@ Design:
 - `JACDAC_DATA_TX` (PB6) and `JACDAC_DATA_RX` (PB7) of USART1, tied together on the board; TX is
   open drain at rest.
 - Reception by DMA1 channel 2 (channel 1 belongs to the microphone), into a 512-byte ring.
-- Transmission by DMA1 channel 3.
+- Transmission by DMA1 channel 3, the end pulse of a frame by the break of the USART.
 - STeaMi releases: V1c (tested); V1a and V1b on a best-effort basis.
 
 ## Modules
@@ -213,13 +213,27 @@ The library defines `DMA1_Channel2_IRQHandler()`. A sketch or library that needs
 for itself defines `STEAMI_JACDAC_NO_DMA_IRQ_HANDLER` (in `build_opt.h` or `build_flags`) and
 calls `JacdacUartPort::handleDmaInterrupt()` from its own handler.
 
-DMA1 channel 3 sends the frames, without an interrupt of its own. The other interrupts stay on,
-except during the two breaks around a frame, about 12 µs each: `tone()` and the serial port keep
-working.
+DMA1 channel 3 sends the frames. Its interrupt, at the top priority, lasts less than a
+microsecond: when the last byte of a frame is handed to the USART, it arms the channel again to
+write the break request of the USART, so the end pulse follows the last byte whatever the sketch
+is doing. Real modules restart when the line stays idle 60 µs between two bytes or before the end
+pulse; a handler of a lower priority cannot leave such a silence. A handler at the top priority
+(0, the one of the system tick) or code that turns the interrupts off still can, if it lasts
+that long. The library defines `DMA1_Channel3_IRQHandler()`. `STEAMI_JACDAC_NO_DMA_IRQ_HANDLER`
+leaves it out too and leaves that interrupt off: frames still go out, but an interrupt can then
+delay their end. A sketch that wants it back defines `DMA1_Channel3_IRQHandler()`, calls
+`JacdacUartPort::handleSendInterrupt()` from it and enables `DMA1_Channel3_IRQn`.
 
-Every 500 ms the system tick raises the same interrupt to send the announce of the board, which
-takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` for
-that. A sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
+The other interrupts stay on, except during the start pulse of a frame, about 12 µs: `tone()`
+and the serial port keep working. Longer times with interrupts off are heard in a note of
+`tone()` from about 20 µs per frame. This leaves one place where a handler of the sketch shows
+on the line: between the start pulse and the first byte (60 µs), a handler makes that silence
+longer by its own length. The modules bear it far better: nothing up to 130 µs, and a Slider
+restarted 2 to 5 times in 120 frames from 230 µs on.
+
+Every 500 ms the system tick raises the interrupt of DMA1 channel 2 to send the announce of the
+board, which takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` for that. A sketch
+or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
 `JacdacUartPort::handleTick()` from its own.
 
 ## Footprint

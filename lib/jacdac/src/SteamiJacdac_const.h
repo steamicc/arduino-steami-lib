@@ -45,6 +45,12 @@ constexpr uint8_t JACDAC_RETRIES = 2;
 constexpr uint32_t JACDAC_BREAK_US = 11;
 constexpr uint32_t JACDAC_GAP_US = 60;
 constexpr uint32_t JACDAC_FINAL_BREAK_US = 12;
+// From the break request of the USART to the release of the line: the last byte (10 us) leaves,
+// then the break (10 us) holds the line low.
+constexpr uint32_t JACDAC_LAST_BYTE_US = 12;
+// The break is over at most 30 us after it was armed: the byte being sent, the last one, the
+// break. send() does not wait for it any longer.
+constexpr uint32_t JACDAC_END_WAIT_US = 40;
 constexpr uint8_t JACDAC_BUSY_TRIES = 3;
 constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
 
@@ -53,6 +59,7 @@ constexpr uint16_t JACDAC_RX_SIZE = 768;
 constexpr uint16_t JACDAC_KEEP = 512;
 constexpr uint16_t JACDAC_DMA_RING = 512;         // USART1 RX ring (JacdacUartPort)
 constexpr uint32_t JACDAC_DMA_IRQ_PRIORITY = 15;  // the lowest
+constexpr uint32_t JACDAC_SEND_IRQ_PRIORITY = 0;  // the top: it arms the end of a frame
 
 // Event counter rule: kept if unknown, or 0 < (counter - last) & 0x7F < 64.
 constexpr uint8_t JACDAC_COUNTER_MASK = 0x7F;

@@ -97,9 +97,16 @@ void JacdacUartPort::begin() {
     dmaHandle.XferCpltCallback = onDma;
     HAL_NVIC_SetPriority(DMA1_Channel2_IRQn, JACDAC_DMA_IRQ_PRIORITY, 0);
     HAL_NVIC_EnableIRQ(DMA1_Channel2_IRQn);
-    // Transmission by channel 3, polled: no interrupt handler to share.
+    // Transmission by channel 3. Its interrupt only arms the break that ends a frame, in less
+    // than a microsecond, at the top priority: no other handler may delay the end of a frame.
     DMA1_Channel3->CCR = 0;
     DMAMUX1_Channel2->CCR = DMA_REQUEST_USART1_TX;  // DMAMUX channel 2 is DMA1 channel 3
+    HAL_NVIC_SetPriority(DMA1_Channel3_IRQn, JACDAC_SEND_IRQ_PRIORITY, 0);
+#ifndef STEAMI_JACDAC_NO_DMA_IRQ_HANDLER
+    // Only with the handler of this file: without one, the interrupt would end in the default
+    // handler of the core, which never returns.
+    HAL_NVIC_EnableIRQ(DMA1_Channel3_IRQn);
+#endif
     _tail = 0;
     (void)HAL_DMA_Start_IT(&dmaHandle, reinterpret_cast<uint32_t>(&USART1->RDR),
                            reinterpret_cast<uint32_t>(ring), JACDAC_DMA_RING);
@@ -117,40 +124,84 @@ bool JacdacUartPort::receiving() {
 
 namespace {
 
-// The DMA feeds the USART: an interrupt during the frame leaves no gap between two bytes.
-// Returns when the last stop bit is out. The time limit only matters if the sketch has taken
-// the DMA channel: without it, the board would hang.
-void sendBytes(const uint8_t* frame, size_t n) {
+const uint32_t BREAK_REQUEST = USART_RQR_SBKRQ;
+volatile bool breakArmed = false;
+
+// The DMA has handed the last byte of a frame to the USART, which still sends the byte before.
+// The channel is armed again to write the break request of the USART in place of a byte: the
+// DMA writes it when the last byte moves to the shift register, so the break follows its stop
+// bit whatever the program is doing. The USART never takes that request back, so this second
+// transfer is never reported as complete: send() stops the channel.
+void armBreak() {
+    DMA1_Channel3->CCR = 0;
+    DMA1->IFCR = DMA_IFCR_CGIF3;
+    DMA1_Channel3->CPAR = reinterpret_cast<uint32_t>(&USART1->RQR);
+    DMA1_Channel3->CMAR = reinterpret_cast<uint32_t>(&BREAK_REQUEST);
+    DMA1_Channel3->CNDTR = 1;
+    DMA1_Channel3->CCR =
+        DMA_CCR_DIR | DMA_CCR_PSIZE_1 | DMA_CCR_MSIZE_1 | DMA_CCR_PL_1 | DMA_CCR_EN;
+    breakArmed = true;
+}
+
+}  // namespace
+
+void JacdacUartPort::handleSendInterrupt() {
+    if (!breakArmed && (DMA1->ISR & DMA_ISR_TCIF3) != 0) {
+        armBreak();
+    }
+}
+
+void JacdacUartPort::send(const uint8_t* frame, size_t n) {
+    // The time limit only matters if the sketch has taken the DMA channel: without it, the
+    // board would hang.
     const uint32_t limit = SEND_MARGIN_US + n * 2 * BYTE_US;
+    DMA1_Channel3->CCR = 0;
     DMA1->IFCR = DMA_IFCR_CGIF3;
     DMA1_Channel3->CPAR = reinterpret_cast<uint32_t>(&USART1->TDR);
     DMA1_Channel3->CMAR = reinterpret_cast<uint32_t>(frame);
     DMA1_Channel3->CNDTR = n;
     USART1->ICR = USART_ICR_TCCF;
+    breakArmed = false;
     __DSB();  // the frame is in memory before the DMA reads it
-    const uint32_t t0 = micros();
-    DMA1_Channel3->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_PL_1 | DMA_CCR_EN;
-    while (((DMA1->ISR & DMA_ISR_TCIF3) == 0 || (USART1->ISR & USART_ISR_TC) == 0) &&
-           micros() - t0 < limit) {
-    }
-    DMA1_Channel3->CCR = 0;
-}
-
-}  // namespace
-
-void JacdacUartPort::send(const uint8_t* frame, size_t n) {
-    // Interrupts are off for the two breaks only, about 12 us each: their length matters. For
-    // the whole frame, they would delay every edge of tone() by 240 us or more, a click.
+    // Interrupts are off for the start pulse only, about 12 us: its length matters. For longer,
+    // they would delay the edges of tone(): heard as noise in the note from 20 us on.
     noInterrupts();
     GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
     lowFor(JACDAC_BREAK_US);
     interrupts();
     delayMicroseconds(JACDAC_GAP_US);
-    sendBytes(frame, n);
-    noInterrupts();
-    lowFor(JACDAC_FINAL_BREAK_US);  // end of frame for the STM32 receivers of the modules
+    // The DMA feeds the USART: an interrupt during the frame leaves no gap between two bytes.
+    DMA1_Channel3->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_PL_1 | DMA_CCR_TCIE | DMA_CCR_EN;
+    const uint32_t t0 = micros();
+    // The interrupt of the channel arms the break, at the top priority. Where it does not run
+    // (called from an interrupt of that priority or with interrupts off, interrupt left off by
+    // STEAMI_JACDAC_NO_DMA_IRQ_HANDLER), this loop does it.
+    while (!breakArmed && micros() - t0 < limit) {
+        noInterrupts();
+        handleSendInterrupt();
+        interrupts();
+    }
+    if (!breakArmed) {  // the DMA never ended: the end pulse by hand
+        DMA1_Channel3->CCR = 0;
+        noInterrupts();
+        lowFor(JACDAC_FINAL_BREAK_US);
+        GPIOB->OTYPER |= TX_BIT;
+        interrupts();
+        return;
+    }
+    // The break request is written when the last byte starts. The line is released while the
+    // break holds it low: its slow rise gives the pulse its 12 us. Seen too late (an interrupt
+    // ran meanwhile), the break of 10 us is over and the line is released at once. The break
+    // ends at most three bytes after it was armed: no need to wait for longer.
+    const uint32_t armed = micros();
+    while ((USART1->ISR & (USART_ISR_SBKF | USART_ISR_TC)) == 0 &&
+           micros() - armed < JACDAC_END_WAIT_US) {
+    }
+    if ((USART1->ISR & USART_ISR_SBKF) != 0) {
+        delayMicroseconds(JACDAC_LAST_BYTE_US);
+    }
     GPIOB->OTYPER |= TX_BIT;
-    interrupts();
+    DMA1_Channel3->CCR = 0;
 }
 
 void JacdacUartPort::sendFromIsr(const uint8_t* frame, size_t n) {
@@ -180,6 +231,10 @@ void JacdacUartPort::handleTick() {
 extern "C" void DMA1_Channel2_IRQHandler(void) {
     JacdacUartPort::handleDmaInterrupt();
 }
+
+extern "C" void DMA1_Channel3_IRQHandler(void) {
+    JacdacUartPort::handleSendInterrupt();
+}
 #endif
 
 #ifndef STEAMI_JACDAC_NO_SYSTICK_CALLBACK
@@ -208,6 +263,7 @@ bool JacdacUartPort::receiving() {
     return false;
 }
 void JacdacUartPort::handleDmaInterrupt() {}
+void JacdacUartPort::handleSendInterrupt() {}
 void JacdacUartPort::handleTick() {}
 
 __attribute__((weak)) JacdacPort* jacdacDefaultPort() {

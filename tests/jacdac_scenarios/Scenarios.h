@@ -62,3 +62,4 @@ void scenarioClimateActionKit(const char* arg, Json& out);
 void scenarioClimateActionKitOthers(const char* arg, Json& out);
 void scenarioTraffic(const char* arg, Json& out);
 void scenarioFrameShape(const char* arg, Json& out);
+void scenarioFrameShapeUnderInterrupts(const char* arg, Json& out);

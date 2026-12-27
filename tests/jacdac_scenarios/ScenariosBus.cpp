@@ -34,28 +34,56 @@ void scenarioRestartClicks(const char*, Json& out) {
 
 namespace {
 
-// The reading loop of the traffic and frame shape scenarios: 20 reads, 60 ms apart (over
+// The reading loop of the traffic and frame shape scenarios: `reads` reads, 60 ms apart (over
 // 50 ms: no reply reused).
-void readingLoop(Json& out) {
+void readingLoop(int reads = 20, HardwareTimer* load = nullptr) {
     JacdacRotaryButton knob;
     knob.isConnected();
     sync("start");
     delay(300);
-    for (int i = 0; i < 20; i++) {
+    if (load != nullptr) {
+        load->resume();
+    }
+    for (int i = 0; i < reads; i++) {
         knob.position();
         delay(60);
     }
+    if (load != nullptr) {
+        load->pause();
+    }
     sync("end");
     delay(300);
-    out.boolean(true);
+}
+
+// What an interrupt handler of a sketch can cost: 150 us about every millisecond, at the
+// priority of tone() and of the servos. The period is not a whole number of milliseconds: the
+// reads start on a tick of delay(), and the handler must fall anywhere in a frame.
+constexpr uint32_t LOAD_PERIOD_US = 937;
+constexpr uint32_t LOAD_US = 150;
+constexpr int LOAD_READS = 300;
+volatile uint32_t loadCount = 0;
+
+void holdTheProcessor() {
+    loadCount = loadCount + 1;
+    delayMicroseconds(LOAD_US);
 }
 
 }  // namespace
 
 void scenarioTraffic(const char*, Json& out) {
-    readingLoop(out);
+    readingLoop();
+    out.boolean(true);
 }
 
 void scenarioFrameShape(const char*, Json& out) {
-    readingLoop(out);
+    readingLoop();
+    out.boolean(true);
+}
+
+void scenarioFrameShapeUnderInterrupts(const char*, Json& out) {
+    HardwareTimer load(TIM2);
+    load.setOverflow(LOAD_PERIOD_US, MICROSEC_FORMAT);
+    load.attachInterrupt(holdTheProcessor);
+    readingLoop(LOAD_READS, &load);
+    out.integer(loadCount);  // how many times the handler ran
 }
