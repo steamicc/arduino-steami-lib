@@ -187,6 +187,9 @@ uint8_t SSD1327::pixel(uint8_t x, uint8_t y) const {
 }
 
 void SSD1327::pixel(uint8_t x, uint8_t y, uint8_t color) {
+    if (_buffer == nullptr || x >= _width || y >= _height) {
+        return;
+    }
     size_t index = (x / 2) + (y * (_width / 2));
     if (x % 2 == 0) {
         _buffer[index] = (_buffer[index] & 0x0F) | ((color & 0x0F) << 4);
@@ -294,8 +297,10 @@ void SSD1327::text(const char* str, int16_t x, uint8_t y, uint8_t color) {
 
             for (uint8_t row = 0; row < 7; row++) {
                 if (line & (1 << row)) {
-                    if (x + col >= 0 && x + col < _width) {
-                        pixel(static_cast<uint8_t>(x + col), y + row, color & 0x0F);
+                    // Checked before the casts: a row past 255 would come back at the top.
+                    if (x + col >= 0 && x + col < _width && y + row < _height) {
+                        pixel(static_cast<uint8_t>(x + col), static_cast<uint8_t>(y + row),
+                              color & 0x0F);
                     }
                 }
             }
