@@ -9,7 +9,8 @@
     {"service": "humidity", "register": "humidity", "class": "JacdacHumidityService", "file": "JacdacEnvSensor", "sensor": true, "doc": "Relative humidity in percent"},
     {"service": "distance", "register": "distance", "class": "JacdacDistanceService", "file": "JacdacUltrasonicSensor", "sensor": true, "scale": 100, "about": "The distance service, shared by the Ultrasonic Sensor and the Sonar Sensor.", "doc": "Distance in centimetres"},
     {"service": "soilmoisture", "register": "moisture", "class": "JacdacSoilMoistureService", "file": "JacdacMoistureSensor", "sensor": true, "scale": 100, "doc": "Soil moisture in percent, from dry (0) to wet (100)"},
-    {"service": "reflectedlight", "register": "brightness", "class": "JacdacReflectedLightService", "file": "JacdacLineSensor", "sensor": true, "scale": 100, "doc": "Light sent back in percent, from dark (0) to bright (100)"}
+    {"service": "reflectedlight", "register": "brightness", "class": "JacdacReflectedLightService", "file": "JacdacLineSensor", "sensor": true, "scale": 100, "doc": "Light sent back in percent, from dark (0) to bright (100)"},
+    {"service": "acidity", "register": "acidity", "class": "JacdacAcidityService", "file": "JacdacPhSensor", "sensor": true, "doc": "pH of the liquid: 7 is neutral, less is acidic, more is basic"}
   ],
   "products": {
     "926152985": null,
@@ -35,6 +36,7 @@
     "932148851": null,
     "1064434129": null,
     "1054009247": null,
-    "1000568338": null
+    "1000568338": null,
+    "931094303": null
   }
 }

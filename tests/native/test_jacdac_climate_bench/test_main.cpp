@@ -22,6 +22,7 @@ struct Kind {
 static const Kind MOISTURE = {benchMoisture, 0x1D4AA3B3, 870361737, 1, {0x00, 0x80}};
 static const Kind SOLAR = {benchSolar, 0x17DC9A1C, 1005257879, 1017391393, {0x00, 0x80}};
 static const Kind SONAR = {benchSonar, 0x141A6B8A, 926591985, 983895657, {0x00, 0x80, 0, 0}};
+static const Kind PH = {benchPh, 0x1E9778C5, 931094303, 1, {0x00, 0x70}};  // half: pH 7
 static const Kind* const KINDS[] = {&MOISTURE, &SOLAR, &SONAR};
 
 static FakeJacdacDevice module(const Kind& kind, const char* id, uint32_t product, Bytes raw) {
@@ -99,6 +100,15 @@ static void test_a_distance_out_of_reach_is_refused() {
     TEST_ASSERT_FALSE(readAlone(SONAR, {0xFF, 0xFF, 0xFF, 0xFF}).plausible);
 }
 
+static void test_a_ph_is_on_its_scale() {
+    const BenchReading r = readAlone(PH, PH.half);
+    TEST_ASSERT_TRUE(r.plausible);
+    TEST_ASSERT_EQUAL_FLOAT(7.0f, r.value);
+    TEST_ASSERT_FALSE(readAlone(PH, {0xFF, 0xFF}).plausible);
+    TEST_ASSERT_TRUE(readAlone(PH, {}).present);
+    TEST_ASSERT_FALSE(readAlone(PH, {}).plausible);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_an_empty_bench_has_no_module);
@@ -107,5 +117,6 @@ int main() {
     RUN_TEST(test_a_zero_is_refused_where_the_bench_cannot_give_one);
     RUN_TEST(test_a_present_module_without_a_reading_fails);
     RUN_TEST(test_a_distance_out_of_reach_is_refused);
+    RUN_TEST(test_a_ph_is_on_its_scale);
     return UNITY_END();
 }

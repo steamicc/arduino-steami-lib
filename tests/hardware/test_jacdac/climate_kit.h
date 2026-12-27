@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Readings of the sensors of the Climate Action Kit for the bench tests. Apart from them, so that
-// tests/native/test_jacdac_climate_bench runs it on fake modules.
+// Readings of the sensors of Forward Education (Climate Action Kit, pH Sensor) for the bench tests.
+// Apart from them, so that tests/native/test_jacdac_climate_bench runs it on fake modules.
 #pragma once
 
 #include <math.h>
 
 #include "JacdacBus.h"
 #include "JacdacMoistureSensor.h"
+#include "JacdacPhSensor.h"
 #include "JacdacSolarSensor.h"
 #include "JacdacSonarSensor.h"
 
@@ -48,6 +49,13 @@ BenchReading benchRead(uint32_t product, float (Sensor::*read)()) {
 inline BenchReading benchMoisture() {
     BenchReading r = benchRead(870361737, &JacdacMoistureSensor::moisture);
     r.plausible = r.value >= 0 && r.value <= 100;
+    return r;
+}
+
+/// On the scale of pH.
+inline BenchReading benchPh() {
+    BenchReading r = benchRead(931094303, &JacdacPhSensor::ph);
+    r.plausible = r.value >= 0 && r.value <= 14;
     return r;
 }
 

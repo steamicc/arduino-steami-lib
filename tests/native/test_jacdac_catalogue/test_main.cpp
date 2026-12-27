@@ -29,6 +29,7 @@
 #include "JacdacLineSensor.h"
 #include "JacdacMagnetSensor.h"
 #include "JacdacMoistureSensor.h"
+#include "JacdacPhSensor.h"
 #include "JacdacPowerModule.h"
 #include "JacdacRelay.h"
 #include "JacdacRgbRing.h"
@@ -68,6 +69,7 @@ constexpr uint32_t SERVO = 918447378;
 constexpr uint32_t ULTRASONIC_SENSOR = 983895657;
 constexpr uint32_t SONAR_SENSOR = 926591985;
 constexpr uint32_t MOISTURE_SENSOR = 870361737;
+constexpr uint32_t PH_SENSOR = 931094303;
 constexpr uint32_t LINE_SENSOR = 1000568338;
 
 // The name printDevices() gives, when it is not the one of the catalogue.
@@ -419,6 +421,10 @@ static void test_moisture_sensor() {
         [] { return JacdacMoistureSensor().moisture(); }, times100);
 }
 
+static void test_ph_sensor() {
+    checkReading(PH_SENSOR, "acidity", "acidity", [] { return JacdacPhSensor().ph(); }, asIs);
+}
+
 static void test_line_sensor() {
     checkReading(
         LINE_SENSOR, "reflectedlight", "brightness", [] { return JacdacLineSensor().read().spot1; },
@@ -597,6 +603,7 @@ static void test_sleeping_sensors_are_woken_by_a_register_of_no_service() {
         {SONAR_SENSOR, "distance", [] { JacdacSonarSensor().distance(); }},
         {SOLAR_SENSOR, "lightlevel", [] { JacdacSolarSensor().lightLevel(); }},
         {MOISTURE_SENSOR, "soilmoisture", [] { JacdacMoistureSensor().moisture(); }},
+        {PH_SENSOR, "acidity", [] { JacdacPhSensor().ph(); }},
         {LINE_SENSOR, "reflectedlight", [] { JacdacLineSensor().read(); }},
     };
     for (const Sensor& s : sensors) {
@@ -755,6 +762,7 @@ int main() {
     RUN_TEST(test_env_sensor);
     RUN_TEST(test_distance_sensors);
     RUN_TEST(test_moisture_sensor);
+    RUN_TEST(test_ph_sensor);
     RUN_TEST(test_line_sensor);
     RUN_TEST(test_accelerometer_forces);
     RUN_TEST(test_relay_state);
