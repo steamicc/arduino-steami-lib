@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.104.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.0...v0.104.1) (2026-12-27)
+
+### Bug Fixes
+
+* **bme280:** Accept every measure and keep settings after a bus error. ([#708](https://github.com/steamicc/arduino-steami-lib/issues/708)) ([e46df47](https://github.com/steamicc/arduino-steami-lib/commit/e46df47da000d17a04b459e2937fe17dd8e66b65))
+
 # [0.104.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.103.1...v0.104.0) (2026-12-27)
 
 ### Features
