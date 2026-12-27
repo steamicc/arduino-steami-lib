@@ -2,6 +2,10 @@
 
 #include <unity.h>
 
+#include <algorithm>
+#include <array>
+#include <vector>
+
 #include "SteamiAPDS9960.h"
 #include "Wire.h"
 #include "driver_checks.h"
@@ -580,6 +584,142 @@ void test_read_gesture_returns_none_when_engine_is_disabled(void) {
                             static_cast<uint8_t>(sensor.readGesture(0)));
 }
 
+// ---- Gestures ----
+
+// The chip during a gesture: one batch of datasets {up, down, left, right} in the FIFO per turn of
+// readGesture(). The gesture ends with the last batch.
+class ApdsFifo : public I2CDevice {
+   public:
+    using Dataset = std::array<uint8_t, 4>;
+
+    std::vector<std::vector<Dataset>> batches;
+    size_t bytesPerRead = 128;  // fewer: the bus cuts the reading
+    size_t turns = 0;
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        reg_ = frame.empty() ? 0 : frame[0];
+        return 0;
+    }
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        const bool running = turns < batches.size();
+        switch (reg_) {
+            case APDS9960_REG_ENABLE:
+                return {APDS9960_ENABLE_PON | APDS9960_ENABLE_GEN};
+            case APDS9960_REG_GSTATUS:
+                return {static_cast<uint8_t>(running ? APDS9960_GSTATUS_GVALID : 0)};
+            case APDS9960_REG_GFLVL:
+                return {static_cast<uint8_t>(running ? batches[turns].size() : 0)};
+            case APDS9960_REG_GFIFO_U: {
+                std::vector<uint8_t> out;
+                for (const Dataset& d : batches[turns++]) {
+                    out.insert(out.end(), d.begin(), d.end());
+                }
+                out.resize(std::min(quantity, bytesPerRead));
+                return out;
+            }
+            default:
+                return std::vector<uint8_t>(quantity, 0);
+        }
+    }
+
+   private:
+    uint8_t reg_ = 0;
+};
+
+using Dataset = ApdsFifo::Dataset;
+
+// `count` datasets that go from `first` to `last`, with nothing seen before nor after.
+static std::vector<Dataset> swipe(Dataset first, Dataset last, int count = 8) {
+    std::vector<Dataset> batch(count, Dataset{100, 100, 100, 100});
+    batch.front() = batch.back() = {0, 0, 0, 0};
+    batch[1] = first;
+    batch[count - 2] = last;
+    return batch;
+}
+
+static void check_gesture(SteamiAPDS9960::Gesture expected,
+                          std::vector<std::vector<Dataset>> batches, size_t bytesPerRead = 128) {
+    ApdsFifo chip;
+    chip.batches = batches;
+    chip.bytesPerRead = bytesPerRead;
+    Wire.attachDevice(APDS9960_DEFAULT_ADDRESS, &chip);
+    TEST_ASSERT_EQUAL(expected, sensor.readGesture());
+}
+
+using Gesture = SteamiAPDS9960::Gesture;
+
+void test_read_gesture_tells_the_four_directions(void) {
+    check_gesture(Gesture::UP, {swipe({200, 50, 100, 100}, {50, 200, 100, 100})});
+    check_gesture(Gesture::DOWN, {swipe({50, 200, 100, 100}, {200, 50, 100, 100})});
+    check_gesture(Gesture::RIGHT, {swipe({100, 100, 50, 200}, {100, 100, 200, 50})});
+    check_gesture(Gesture::LEFT, {swipe({100, 100, 200, 50}, {100, 100, 50, 200})});
+}
+
+void test_read_gesture_keeps_the_main_direction_of_a_diagonal(void) {
+    check_gesture(Gesture::UP, {swipe({200, 50, 75, 125}, {50, 200, 135, 65})});
+    check_gesture(Gesture::RIGHT, {swipe({125, 75, 50, 200}, {65, 135, 200, 50})});
+    check_gesture(Gesture::DOWN, {swipe({50, 200, 125, 75}, {200, 50, 65, 135})});
+    check_gesture(Gesture::LEFT, {swipe({75, 125, 200, 50}, {135, 65, 50, 200})});
+}
+
+void test_read_gesture_adds_up_the_batches(void) {
+    // Each batch goes 40 points up: one is not enough, two are.
+    const auto batch = swipe({120, 80, 100, 100}, {80, 120, 100, 100});
+    check_gesture(Gesture::NONE, {batch});
+    check_gesture(Gesture::UP, {batch, batch});
+}
+
+void test_read_gesture_wants_five_datasets(void) {
+    check_gesture(Gesture::NONE, {swipe({200, 50, 100, 100}, {50, 200, 100, 100}, 4)});
+    check_gesture(Gesture::UP, {swipe({200, 50, 100, 100}, {50, 200, 100, 100}, 5)});
+}
+
+void test_read_gesture_of_a_full_fifo(void) {
+    check_gesture(Gesture::UP, {swipe({200, 50, 100, 100}, {50, 200, 100, 100}, 32)});
+}
+
+void test_read_gesture_ignores_weak_signals(void) {
+    check_gesture(Gesture::NONE, {swipe({10, 2, 10, 10}, {2, 10, 10, 10})});
+}
+
+// Something held, that moves a little: far when the last batch moves, near when it does not.
+void test_read_gesture_tells_near_and_far(void) {
+    const std::vector<Dataset> still(5, Dataset{100, 100, 100, 100});
+    const auto small = swipe({100, 100, 100, 100}, {95, 105, 100, 100});
+    std::vector<std::vector<Dataset>> batches(10, still);
+    batches.insert(batches.end(), 2, small);
+    check_gesture(Gesture::FAR, batches);
+
+    batches.assign(2, small);
+    batches.insert(batches.end(), 10, still);
+    check_gesture(Gesture::NEAR, batches);
+}
+
+// The complete datasets of a reading cut by the bus still count.
+void test_read_gesture_keeps_the_complete_datasets_of_a_short_read(void) {
+    auto batch = swipe({200, 50, 100, 100}, {50, 200, 100, 100}, 6);
+    batch.insert(batch.end(), 4, Dataset{200, 50, 100, 100});
+    check_gesture(Gesture::NONE, {batch});             // it comes back
+    check_gesture(Gesture::UP, {batch}, 6 * 4 + 3);    // the return is lost
+    check_gesture(Gesture::NONE, {batch}, 4 * 4 + 3);  // not enough datasets
+    check_gesture(Gesture::NONE, {batch}, 0);
+}
+
+void test_read_gesture_stops_at_its_timeout(void) {
+    ApdsFifo chip;
+    chip.batches.assign(100, std::vector<Dataset>(5, Dataset{100, 100, 100, 100}));
+    Wire.attachDevice(APDS9960_DEFAULT_ADDRESS, &chip);
+    const uint32_t start = millis();
+    sensor.readGesture(300);
+    TEST_ASSERT_UINT32_WITHIN(APDS9960_FIFO_PAUSE_MS, 300, millis() - start);
+    TEST_ASSERT_EQUAL(10, chip.turns);
+}
+
+void test_read_gesture_forgets_the_previous_one(void) {
+    check_gesture(Gesture::UP, {swipe({200, 50, 100, 100}, {50, 200, 100, 100})});
+    check_gesture(Gesture::RIGHT, {swipe({100, 100, 50, 200}, {100, 100, 200, 50})});
+}
+
 void test_control_field_getters_and_setters_preserve_other_bits(void) {
     Wire.setRegister(ADDR, APDS9960_REG_CONTROL, 0x00);
 
@@ -735,5 +875,15 @@ int main(void) {
     RUN_TEST(test_proximity_interrupt_thresholds_roundtrip);
     RUN_TEST(test_interrupt_enable_helpers_roundtrip);
     RUN_TEST(test_clear_interrupt_methods_read_clear_registers);
+    RUN_TEST(test_read_gesture_tells_the_four_directions);
+    RUN_TEST(test_read_gesture_keeps_the_main_direction_of_a_diagonal);
+    RUN_TEST(test_read_gesture_adds_up_the_batches);
+    RUN_TEST(test_read_gesture_wants_five_datasets);
+    RUN_TEST(test_read_gesture_of_a_full_fifo);
+    RUN_TEST(test_read_gesture_ignores_weak_signals);
+    RUN_TEST(test_read_gesture_tells_near_and_far);
+    RUN_TEST(test_read_gesture_keeps_the_complete_datasets_of_a_short_read);
+    RUN_TEST(test_read_gesture_stops_at_its_timeout);
+    RUN_TEST(test_read_gesture_forgets_the_previous_one);
     return UNITY_END();
 }
