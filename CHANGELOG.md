@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.97.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.96.0...v0.97.0) (2026-12-27)
+
+### Features
+
+* **daplink_bridge:** Drive the bridge and its flash from CODAL programs. ([#686](https://github.com/steamicc/arduino-steami-lib/issues/686)) ([31f383f](https://github.com/steamicc/arduino-steami-lib/commit/31f383f535dc6ffcc9d6ca402ec479e401d381d4))
+
 # [0.96.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.95.1...v0.96.0) (2026-12-27)
 
 ### Features
