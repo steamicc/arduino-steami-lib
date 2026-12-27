@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.104.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.2...v0.104.3) (2026-12-27)
+
+### Bug Fixes
+
+* **ssd1327:** Ignore the points off the screen. ([#720](https://github.com/steamicc/arduino-steami-lib/issues/720)) ([4031a93](https://github.com/steamicc/arduino-steami-lib/commit/4031a9355097f0d3b72a0f6a576487f2a3fdef24))
+
 ## [0.104.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.1...v0.104.2) (2026-12-27)
 
 ### Bug Fixes
