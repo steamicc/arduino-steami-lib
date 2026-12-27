@@ -41,7 +41,7 @@ INTERNAL_SPI = re.compile(r"\bSPI_INT_(?:MOSI|SCK)\b")  # SPI_INT_MISO is the D/
 CORE = re.compile(r"^lib/.*/Steami\w+Core\.(?:h|cpp)$")
 INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]([^>\"]+)[>\"]")
 CORE_INCLUDES = re.compile(
-    r"^(?:[a-z_]+|(?:assert|float|inttypes|limits|math|stdarg|stdbool|stddef|stdint|stdio|stdlib"
+    r"^(?:[a-z_]+|(?:assert|ctype|float|inttypes|limits|math|stdarg|stdbool|stddef|stdint|stdio|stdlib"
     r"|string|time)\.h|Steami\w+(?:_const|Core)\.h|Steami(?:I2cDevice|Pin|Time)\.h)$"
 )
 

@@ -8,6 +8,7 @@
 #include <SteamiAPDS9960.h>
 #include <SteamiBME280.h>
 #include <SteamiBQ27441.h>
+#include <SteamiDaplinkFlash.h>
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
@@ -27,6 +28,8 @@ SteamiVL53L1X distance(steami.i2cInt);
 SteamiISM330DL imu(steami.i2cInt);
 SteamiLIS2MDL magnetometer(steami.i2cInt);
 SteamiBQ27441 battery(steami.i2cInt);
+SteamiDaplinkBridge bridge(steami.i2cInt);
+SteamiDaplinkFlash flash(bridge);
 SteamiMCP23009E expander(steami.i2cInt, steami.io.resetExpander);
 
 static bool isV1c = false;
@@ -120,6 +123,29 @@ static bool beginDpad() {
     return ok;
 }
 
+// What the DAPLink chip keeps. It only reads: the config zone holds the calibration of the board.
+static void showDaplink() {
+    if (!bridge.begin()) {
+        printf("No DAPLink bridge\r\n");
+        return;
+    }
+    char release[24];
+    if (!bridge.firmwareReleaseName(release, sizeof(release))) {
+        snprintf(release, sizeof(release), "unknown");
+    }
+    static uint8_t config[DAPLINK_BRIDGE_CONFIG_SIZE];
+    const bool zone = bridge.hasConfigZone();
+    printf("DAPLINK %s  config zone %s, %u bytes\r\n", release, zone ? "yes" : "no",
+           static_cast<unsigned>(bridge.readConfig(config, sizeof(config))));
+
+    SteamiDaplinkFlash::Filename file;
+    if (flash.getFilename(file)) {
+        printf("FILE %s.%s\r\n", file.name, file.ext);
+    } else {
+        printf("FILE none\r\n");
+    }
+}
+
 int main() {
     steami.init();
     steami.serial.init(115200);
@@ -174,6 +200,8 @@ int main() {
     } else {
         printf("No LIS2MDL\r\n");
     }
+
+    showDaplink();
 
     const bool hasBattery = battery.begin();
     if (!hasBattery) {

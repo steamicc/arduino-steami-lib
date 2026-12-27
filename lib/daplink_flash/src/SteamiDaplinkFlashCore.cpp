@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "SteamiDaplinkFlash.h"
+#include "SteamiDaplinkFlashCore.h"
 
+#include <SteamiTime.h>
 #include <ctype.h>
 #include <string.h>
 
@@ -46,9 +47,10 @@ void unpackField(const uint8_t* src, char* dst, size_t width) {
 
 }  // namespace
 
-SteamiDaplinkFlash::SteamiDaplinkFlash(SteamiDaplinkBridge& bridge) : _bridge(&bridge) {}
+SteamiDaplinkFlashCore::SteamiDaplinkFlashCore(SteamiDaplinkBridgeCore& bridge)
+    : _bridge(&bridge) {}
 
-bool SteamiDaplinkFlash::begin() {
+bool SteamiDaplinkFlashCore::begin() {
     return _bridge->begin();
 }
 
@@ -56,7 +58,7 @@ bool SteamiDaplinkFlash::begin() {
 // Filename management
 // --------------------------------------------------
 
-bool SteamiDaplinkFlash::setFilename(const char* name, const char* ext) {
+bool SteamiDaplinkFlashCore::setFilename(const char* name, const char* ext) {
     if (name == nullptr || ext == nullptr || name[0] == '\0') {
         return false;
     }
@@ -66,6 +68,7 @@ bool SteamiDaplinkFlash::setFilename(const char* name, const char* ext) {
         return false;
     }
 
+    Exchange exchange(*_bridge);
     if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) ||
         !_bridge->sendCommand(DAPLINK_FLASH_CMD_SET_FILENAME, packed, sizeof(packed)) ||
         !_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS)) {
@@ -82,11 +85,16 @@ bool SteamiDaplinkFlash::setFilename(const char* name, const char* ext) {
     Filename stored;
     unpackField(packed, expected.name, DAPLINK_FLASH_FILENAME_LEN);
     unpackField(packed + DAPLINK_FLASH_FILENAME_LEN, expected.ext, DAPLINK_FLASH_EXT_LEN);
-    return getFilename(stored) && strcmp(stored.name, expected.name) == 0 &&
+    return readFilename(stored) && strcmp(stored.name, expected.name) == 0 &&
            strcmp(stored.ext, expected.ext) == 0;
 }
 
-bool SteamiDaplinkFlash::getFilename(Filename& filename) {
+bool SteamiDaplinkFlashCore::getFilename(Filename& filename) {
+    Exchange exchange(*_bridge);
+    return readFilename(filename);
+}
+
+bool SteamiDaplinkFlashCore::readFilename(Filename& filename) {
     filename.name[0] = '\0';
     filename.ext[0] = '\0';
 
@@ -94,7 +102,7 @@ bool SteamiDaplinkFlash::getFilename(Filename& filename) {
         !_bridge->sendCommand(DAPLINK_FLASH_CMD_GET_FILENAME)) {
         return false;
     }
-    delay(DAPLINK_FLASH_RESPONSE_DELAY_MS);
+    steamiSleepMs(DAPLINK_FLASH_RESPONSE_DELAY_MS);
 
     uint8_t raw[DAPLINK_FLASH_FILENAME_LEN + DAPLINK_FLASH_EXT_LEN];
     if (_bridge->readResponse(raw, sizeof(raw)) != sizeof(raw)) {
@@ -113,7 +121,8 @@ bool SteamiDaplinkFlash::getFilename(Filename& filename) {
 // Flash operations
 // --------------------------------------------------
 
-bool SteamiDaplinkFlash::clearFlash(uint32_t timeoutMs) {
+bool SteamiDaplinkFlashCore::clearFlash(uint32_t timeoutMs) {
+    Exchange exchange(*_bridge);
     if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) ||
         !_bridge->sendCommand(DAPLINK_FLASH_CMD_CLEAR_FLASH)) {
         return false;
@@ -125,14 +134,18 @@ bool SteamiDaplinkFlash::clearFlash(uint32_t timeoutMs) {
     }
     // CLEAR_FLASH reports no error: check that the file is now empty.
     uint8_t sector[DAPLINK_FLASH_SECTOR_SIZE];
-    return readSector(0, sector) && sector[0] == 0xFF;
+    return loadSector(0, sector) && sector[0] == 0xFF;
 }
 
-size_t SteamiDaplinkFlash::write(const uint8_t* data, size_t length) {
+size_t SteamiDaplinkFlashCore::write(const uint8_t* data, size_t length) {
     if (data == nullptr) {
         return 0;
     }
+    Exchange exchange(*_bridge);
+    return append(data, length);
+}
 
+size_t SteamiDaplinkFlashCore::append(const uint8_t* data, size_t length) {
     uint8_t args[DAPLINK_FLASH_WRITE_ARGS];
     size_t written = 0;
 
@@ -166,43 +179,51 @@ size_t SteamiDaplinkFlash::write(const uint8_t* data, size_t length) {
     return written;
 }
 
-size_t SteamiDaplinkFlash::write(const char* text) {
+size_t SteamiDaplinkFlashCore::write(const char* text) {
     if (text == nullptr) {
         return 0;
     }
     return write(reinterpret_cast<const uint8_t*>(text), strlen(text));
 }
 
-size_t SteamiDaplinkFlash::writeLine(const char* text) {
+size_t SteamiDaplinkFlashCore::writeLine(const char* text) {
     if (text == nullptr) {
         return 0;
     }
     const size_t len = strlen(text);
-    const size_t written = write(text);
+    const uint8_t* line = reinterpret_cast<const uint8_t*>(text);
+    const uint8_t newline = '\n';
+    Exchange exchange(*_bridge);
+    const size_t written = append(line, len);
     if (written != len) {
         return written;
     }
-    return written + write("\n");
+    return written + append(&newline, 1);
 }
 
 // --------------------------------------------------
 // Read operations
 // --------------------------------------------------
 
-bool SteamiDaplinkFlash::readSector(uint16_t sector, uint8_t* buf) {
+bool SteamiDaplinkFlashCore::readSector(uint16_t sector, uint8_t* buf) {
     if (buf == nullptr || sector >= DAPLINK_FLASH_MAX_SECTORS) {
         return false;
     }
+    Exchange exchange(*_bridge);
+    return loadSector(sector, buf);
+}
+
+bool SteamiDaplinkFlashCore::loadSector(uint16_t sector, uint8_t* buf) {
     const uint8_t args[2] = {static_cast<uint8_t>(sector >> 8),
                              static_cast<uint8_t>(sector & 0xFF)};
     // Firmwares without the config zone refuse 2-byte sector numbers and
     // prepare no answer: reading 256 bytes then could leave the bus stuck,
     // so such a request is never sent.
-    if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) || !_bridge->hasConfigZone() ||
+    if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) || !_bridge->supportsConfigZone() ||
         !_bridge->sendCommand(DAPLINK_FLASH_CMD_READ_SECTOR, args, sizeof(args))) {
         return false;
     }
-    delay(DAPLINK_FLASH_RESPONSE_DELAY_MS);
+    steamiSleepMs(DAPLINK_FLASH_RESPONSE_DELAY_MS);
 
     if (_bridge->readResponse(buf, DAPLINK_FLASH_SECTOR_SIZE) != DAPLINK_FLASH_SECTOR_SIZE) {
         return false;
@@ -212,7 +233,7 @@ bool SteamiDaplinkFlash::readSector(uint16_t sector, uint8_t* buf) {
     return _bridge->readError(err) && err == 0;
 }
 
-size_t SteamiDaplinkFlash::read(uint8_t* buf, size_t maxLen) {
+size_t SteamiDaplinkFlashCore::read(uint8_t* buf, size_t maxLen) {
     if (buf == nullptr) {
         return 0;
     }
