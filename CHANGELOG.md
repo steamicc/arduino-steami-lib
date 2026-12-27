@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.105.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.1...v0.105.2) (2026-12-27)
+
+### Bug Fixes
+
+* **board:** Keep listening while another board sends a message. ([#727](https://github.com/steamicc/arduino-steami-lib/issues/727)) ([b12296c](https://github.com/steamicc/arduino-steami-lib/commit/b12296cb9f7f8ab0eaeb68c9938f3b011d9076cd))
+
 ## [0.105.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.0...v0.105.1) (2026-12-27)
 
 ### Bug Fixes
