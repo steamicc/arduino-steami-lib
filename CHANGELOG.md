@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.92.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.91.0...v0.92.0) (2026-12-27)
+
+### Features
+
+* **lis2mdl:** Share the driver with CODAL. ([#679](https://github.com/steamicc/arduino-steami-lib/issues/679)) ([c50d7bd](https://github.com/steamicc/arduino-steami-lib/commit/c50d7bdc94746b5d555db4e0115880ab0e6dcc57))
+
 # [0.91.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.90.0...v0.91.0) (2026-12-27)
 
 ### Features
