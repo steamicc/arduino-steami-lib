@@ -84,11 +84,7 @@ bool JacdacPresses::choose(const char* text, uint32_t timeoutMs) {
     // Set before the object binds: the release may come while it does. Nothing clears it
     // meanwhile, the object hears no event while it waits for the gesture.
     _chosen = true;
-    const bool bound = chooseByGesture(text, timeoutMs);
-    if (!bound) {
-        _chosen = false;
-    }
-    return bound;
+    return chooseByGesture(text, timeoutMs);
 }
 
 bool JacdacPresses::isPressed() {
