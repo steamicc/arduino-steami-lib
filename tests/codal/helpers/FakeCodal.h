@@ -11,7 +11,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <array>
 #include <functional>
 #include <map>
 #include <memory>
@@ -21,6 +20,7 @@
 #define DEVICE_ID_COMPASS 6
 #define DEVICE_ID_THERMOMETER 8
 #define DEVICE_ID_LIGHT_SENSOR 17
+#define DEVICE_ID_DISTANCE 25
 #define DEVICE_ID_GYROSCOPE 26
 #define DEVICE_ID_HUMIDITY 27
 #define DEVICE_ID_PRESSURE 28
@@ -181,7 +181,8 @@ inline void fiber_sleep(unsigned long ms) {
 
 // ---------------------------------------------------------------- I2C
 
-// Chips made of 256 registers. As the real one, it has its addresses on 8 bits.
+// Chips made of 256 registers, or 65536 for the VL53L1X (0x29), as in the Wire mock. As the real
+// one, it has its addresses on 8 bits.
 class STM32I2C {
    public:
     struct Frame {
@@ -196,12 +197,14 @@ class STM32I2C {
             return DEVICE_I2C_ERROR;
         }
         Chip& chip = chips[address];
-        if (length > 0) {
-            chip.current = data[0];
+        const int header = wide(address) ? 2 : 1;
+        if (length >= header) {
+            chip.current = header == 2 ? static_cast<uint16_t>((data[0] << 8) | data[1]) : data[0];
         }
-        for (int i = 1; i < length; i++) {
-            chip.registers[chip.current] = stored ? stored(chip.current, data[i]) : data[i];
-            chip.current++;
+        for (int i = header; i < length; i++) {
+            chip.registers[chip.current] =
+                stored ? stored(static_cast<uint8_t>(chip.current), data[i]) : data[i];
+            chip.current = next(address, chip.current);
         }
         return DEVICE_OK;
     }
@@ -212,13 +215,14 @@ class STM32I2C {
         }
         Chip& chip = chips[address];
         for (int i = 0; i < length; i++) {
-            data[i] = chip.registers[chip.current++];
+            data[i] = chip.registers[chip.current];
+            chip.current = next(address, chip.current);
         }
         return DEVICE_OK;
     }
 
     // On 7 bits, as the Wire mock of tests/native.
-    void setRegister(uint8_t address, uint8_t reg, uint8_t value) {
+    void setRegister(uint8_t address, uint16_t reg, uint8_t value) {
         chips[static_cast<uint16_t>(address << 1)].registers[reg] = value;
     }
     void remove(uint8_t address) { chips.erase(static_cast<uint16_t>(address << 1)); }
@@ -230,9 +234,13 @@ class STM32I2C {
 
    private:
     struct Chip {
-        std::array<uint8_t, 256> registers{};
-        uint8_t current = 0;
+        std::map<uint16_t, uint8_t> registers;  // 0 by default
+        uint16_t current = 0;
     };
+    static bool wide(uint16_t address) { return address == 0x29 << 1; }
+    static uint16_t next(uint16_t address, uint16_t reg) {
+        return wide(address) ? static_cast<uint16_t>(reg + 1) : static_cast<uint8_t>(reg + 1);
+    }
     std::map<uint16_t, Chip> chips;
 };
 

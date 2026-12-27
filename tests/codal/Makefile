@@ -12,7 +12,7 @@ UNITY_COMMIT := cbcd08fa7de711053a3deec6339ee89cad5d2697
 UNITY        := $(BUILD)/unity-$(UNITY_COMMIT)
 
 # As CMakeLists.txt: codal/inc before lib/<driver>/src.
-DRIVERS  := bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960
+DRIVERS  := bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960 vl53l1x
 INCLUDES := -Ihelpers -I$(ROOT)/tests/shared -I$(ROOT)/codal/inc -I$(ROOT)/lib/steami_platform/src $(DRIVERS:%=-I$(ROOT)/lib/%/src) -isystem $(UNITY)/src
 SOURCES  := $(wildcard $(ROOT)/codal/source/*.cpp) $(ROOT)/lib/steami_platform/src/SteamiI2cDevice.cpp $(foreach d,$(DRIVERS),$(wildcard $(ROOT)/lib/$(d)/src/*Core.cpp))
 FLAGS    := -g -O1 -Wall -Wextra -Werror -funsigned-char -DSTEAMI_CODAL $(INCLUDES)
@@ -20,16 +20,47 @@ FLAGS    := -g -O1 -Wall -Wextra -Werror -funsigned-char -DSTEAMI_CODAL $(INCLUD
 # The STM32 target of CODAL builds in C++23, without exceptions nor RTTI.
 CXXFLAGS := -std=c++23 -fno-exceptions -fno-rtti
 
-.PHONY: plain asan
+# The sources are compiled once for all the suites, one folder per variant.
+.PHONY: plain asan run
 plain asan: $(UNITY)
-	@set -e; for suite in $(SUITES); do \
-	  out=$(BUILD)/$@/$$suite; mkdir -p $$out; \
-	  $(CC) $(FLAGS) $(SANITIZE) -c $(UNITY)/src/unity.c -o $$out/unity.o; \
-	  $(CXX) $(CXXFLAGS) $(FLAGS) $(SANITIZE) $$suite/test_main.cpp $(SOURCES) $$out/unity.o -o $$out/test; \
-	  echo "== $$suite"; $$out/test; \
-	done
+	@$(MAKE) --no-print-directory -j$(JOBS) VARIANT=$@ build
+	@$(MAKE) --no-print-directory VARIANT=$@ run
 
-asan: SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+JOBS    ?= 4
+VARIANT ?= plain
+OUT     := $(BUILD)/$(VARIANT)
+ifeq ($(VARIANT),asan)
+SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+endif
+
+OBJECTS := $(addprefix $(OUT)/,$(notdir $(SOURCES:.cpp=.o))) $(OUT)/unity.o
+TESTS   := $(SUITES:%=$(OUT)/%)
+vpath %.cpp $(sort $(dir $(SOURCES)))
+
+.PHONY: build
+.SECONDARY:
+build: $(TESTS)
+
+run:
+	@set -e; for suite in $(SUITES); do echo "== $$suite"; $(OUT)/$$suite; done
+
+$(OUT):
+	@mkdir -p $@
+
+# Everything is compiled again when the flags or the list of drivers change.
+$(OUT)/unity.o: $(UNITY)/src/unity.c Makefile | $(OUT)
+	@$(CC) $(FLAGS) $(SANITIZE) -c $< -o $@
+
+$(OUT)/%.o: %.cpp Makefile | $(OUT)
+	@$(CXX) $(CXXFLAGS) $(FLAGS) $(SANITIZE) -MMD -MP -c $< -o $@
+
+$(OUT)/test_%.o: test_%/test_main.cpp Makefile | $(OUT)
+	@$(CXX) $(CXXFLAGS) $(FLAGS) $(SANITIZE) -MMD -MP -c $< -o $@
+
+$(OUT)/test_%: $(OUT)/test_%.o $(OBJECTS)
+	@$(CXX) $(SANITIZE) $^ -o $@
+
+-include $(wildcard $(OUT)/*.d)
 
 $(UNITY):
 	mkdir -p $(BUILD)

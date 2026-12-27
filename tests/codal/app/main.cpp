@@ -10,6 +10,7 @@
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
+#include <SteamiVL53L1X.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
 
@@ -20,6 +21,7 @@ SteamiBME280 bme280(steami.i2cInt);
 SteamiWsenHids hids(steami.i2cInt);
 SteamiWsenPads pads(steami.i2cInt);
 SteamiAPDS9960 light(steami.i2cInt);
+SteamiVL53L1X distance(steami.i2cInt);
 SteamiISM330DL imu(steami.i2cInt);
 SteamiLIS2MDL magnetometer(steami.i2cInt);
 
@@ -57,6 +59,11 @@ static void onMeasure(codal::Event) {
     printf("  %u turns  %u lost\r\n", turns, lost);
     turns = 0;
     sleepWith(0x40200000, 150);
+}
+
+static void onDistance(codal::Event) {
+    const auto& m = distance.last();
+    printf("DISTANCE %u mm  status %u\r\n", m.distanceMm, m.rangeStatus);
 }
 
 static void onLight(codal::Event) {
@@ -114,6 +121,14 @@ int main() {
         } else {
             printf("No APDS-9960\r\n");
         }
+    }
+
+    if (distance.begin()) {
+        codal::EventModel::defaultEventBus->listen(DEVICE_ID_DISTANCE, STEAMI_EVT_DATA_UPDATE,
+                                                   onDistance);
+        printf("DISTANCE startEvents: %d\r\n", distance.startEvents(1000));
+    } else {
+        printf("No VL53L1X\r\n");
     }
 
     if (imu.begin()) {

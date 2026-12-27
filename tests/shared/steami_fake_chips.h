@@ -10,8 +10,8 @@
 // to a test build only when the test file includes it), so a driver suite compiles its own chip
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
 //
-// The BME280, the WSEN-HIDS, the WSEN-PADS, the LIS2MDL and the APDS-9960 go on any bus that has
-// setRegister(): tests/codal uses them too.
+// The BME280, the WSEN-HIDS, the WSEN-PADS, the LIS2MDL, the APDS-9960 and the VL53L1X go on any
+// bus that has setRegister(): tests/codal uses them too.
 
 #include <stdint.h>
 
@@ -216,27 +216,31 @@ inline void steamiFakeWsenPads(Bus& wire, float tempC, float hPa) {
 
 // --------------------------------------------------------------- VL53L1X
 
-inline void steamiFakeVl53l1xWhoAmI(TwoWire& wire, bool valid = true) {
+template <class Bus>
+inline void steamiFakeVl53l1xWhoAmI(Bus& wire, bool valid = true) {
     const uint8_t msb = valid ? static_cast<uint8_t>(VL53L1X_DEVICE_ID >> 8) : 0x42;
     const uint8_t lsb = valid ? static_cast<uint8_t>(VL53L1X_DEVICE_ID & 0xFF) : 0x42;
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, 0x010F, msb);
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, 0x0110, lsb);
 }
 
-inline void steamiFakeVl53l1xDataReady(TwoWire& wire, bool ready = true) {
+template <class Bus>
+inline void steamiFakeVl53l1xDataReady(Bus& wire, bool ready = true) {
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, static_cast<uint8_t>(REG_GPIO_HV_MUX_CTRL), 0x00);
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, static_cast<uint8_t>(REG_GPIO_TIO_HV_STATUS),
                      ready ? GPIO_TIO_HV_STATUS_DATA_READY : 0x00);
 }
 
 /// Who-am-I.
-inline void steamiFakeVl53l1x(TwoWire& wire) {
+template <class Bus>
+inline void steamiFakeVl53l1x(Bus& wire) {
     steamiFakeVl53l1xWhoAmI(wire, true);
 }
 
 /// Data ready and a distance. Call it after the driver's begin(), which resets the registers.
 // A valid measure (raw range status 9) of `mm` millimetres.
-inline void steamiFakeVl53l1xDistance(TwoWire& wire, uint16_t mm) {
+template <class Bus>
+inline void steamiFakeVl53l1xDistance(Bus& wire, uint16_t mm) {
     steamiFakeVl53l1xDataReady(wire, true);
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS, RANGE_STATUS_RAW_VALID);
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS + RESULT_DISTANCE_MSB_OFFSET,
@@ -247,7 +251,8 @@ inline void steamiFakeVl53l1xDistance(TwoWire& wire, uint16_t mm) {
 
 // Raw range status of the next measure (bits 4:0 of RESULT__RANGE_STATUS); call it after
 // steamiFakeVl53l1xDistance().
-inline void steamiFakeVl53l1xRawRangeStatus(TwoWire& wire, uint8_t raw) {
+template <class Bus>
+inline void steamiFakeVl53l1xRawRangeStatus(Bus& wire, uint8_t raw) {
     wire.setRegister(VL53L1X_I2C_DEFAULT_ADDR, REG_RESULT_RANGE_STATUS, raw);
 }
 
