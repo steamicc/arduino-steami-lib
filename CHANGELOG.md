@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.105.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.0...v0.105.1) (2026-12-27)
+
+### Bug Fixes
+
+* **im34dt05:** Wait for the output to settle before the first level. ([#722](https://github.com/steamicc/arduino-steami-lib/issues/722)) ([980cfd3](https://github.com/steamicc/arduino-steami-lib/commit/980cfd3a212ac53713569cbad639505dd7cef197))
+
 # [0.105.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.4...v0.105.0) (2026-12-27)
 
 ### Features
