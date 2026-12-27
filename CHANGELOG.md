@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.105.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.4...v0.105.0) (2026-12-27)
+
+### Features
+
+* **board:** Port SteamiRadio to CODAL. ([#718](https://github.com/steamicc/arduino-steami-lib/issues/718)) ([51de062](https://github.com/steamicc/arduino-steami-lib/commit/51de062cbee535ce6724904ef132489b05e32b04))
+
 ## [0.104.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.3...v0.104.4) (2026-12-27)
 
 ### Bug Fixes
