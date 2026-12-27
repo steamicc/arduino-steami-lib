@@ -216,21 +216,6 @@ static void test_a_replacement_module_is_not_moved() {
     TEST_ASSERT_EQUAL_UINT32(0, other.writes.size());
 }
 
-static void test_an_angle_not_acknowledged_is_set_again_at_the_next_call() {
-    Bench bench;
-    bench.fake.restarts = 5;
-    bench.line.announceAll();
-    JacdacServo servo;
-    servo.setAngle(30);
-    restart(bench);
-    bench.fake.acks = false;
-    servo.isConnected();
-    bench.fake.acks = true;
-    bench.fake.writes.clear();
-    servo.isConnected();
-    TEST_ASSERT_TRUE(bench.fake.writes == (std::vector<Packet>{angle(1, 30 * 65536), enabled(1)}));
-}
-
 static bool has(const std::vector<Packet>& writes, const Packet& packet) {
     for (const Packet& w : writes) {
         if (w == packet) {
@@ -238,6 +223,24 @@ static bool has(const std::vector<Packet>& writes, const Packet& packet) {
         }
     }
     return false;
+}
+
+static void test_an_angle_not_acknowledged_is_set_again_at_the_next_call() {
+    Bench bench;
+    bench.fake.restarts = 5;
+    bench.line.announceAll();
+    JacdacServo servo;
+    servo.setAngle(30);
+    restart(bench);
+    bench.fake.writes.clear();
+    bench.fake.acks = false;
+    servo.isConnected();
+    // Not enabled on an angle that may not be there.
+    TEST_ASSERT_FALSE(has(bench.fake.writes, enabled(1)));
+    bench.fake.acks = true;
+    bench.fake.writes.clear();
+    servo.isConnected();
+    TEST_ASSERT_TRUE(bench.fake.writes == (std::vector<Packet>{angle(1, 30 * 65536), enabled(1)}));
 }
 
 static void test_unacked_new_angle_after_a_restart_is_set_again() {
