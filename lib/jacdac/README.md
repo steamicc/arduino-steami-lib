@@ -93,7 +93,11 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   the rings): the connector gives 100 mA in all.
 - Several modules of the same kind: `JacdacRgbRing ring0(0)` and `JacdacRgbRing ring1(1)` are two
   rings, taken in the order of their device identifiers. An object keeps its module as long as it
-  answers.
+  answers. A number past the modules on the bus gives a missing module (J01) until enough modules
+  are plugged. Two objects declared with the same number use the same module: both hear its
+  events, and the module stays held until the last of them is gone.
+- Events (presses, gestures, a magnet coming) reach 4 objects per module service at most. A fifth
+  one hears nothing until one of the four is destroyed.
 - The Magnet Sensor tells when a magnet comes and goes: `wasDetected()` is true once per arrival
   since the last call, even during a `delay()`.
 - The Env Sensor and the Accelerometer sleep after a power-up. The library wakes them at the first
@@ -164,7 +168,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 
   It waits as long as it takes and reminds every 5 s while no free module of the kind is on the
   bus (J04); `choose(text, 10000)` gives up after 10 s, returns `false`, and the object then
-  behaves as a missing module.
+  behaves as a missing module. A time limit of 0 means no limit, as without one. The press that
+  made the choice is not told afterwards by `wasPressed()`, `wasReleased()` or `getPresses()`.
 
 ## Missing module
 
@@ -207,6 +212,7 @@ The same classes and the same behaviour, with these changes for C++:
    tuple.
 2. `choose()` is a method of an object declared beforehand, and returns `true` once bound
    (`false` after its timeout): `left.choose("...")` instead of `left = KeycapButton.choose(...)`.
+   A time limit of 0 means no limit, where `timeout_ms=0` gives up after one look at the bus.
 3. The J01, J02, J04, J05 and J06 lines go to a logger, `Serial` by default (`Jacdac.setLogger()`).
 4. `Jacdac.printDevices(Print&)` instead of `jacdac.devices()`.
 5. Background listening runs in the DMA interrupts (every half ring), with no hardware timer: presses

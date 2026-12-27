@@ -132,6 +132,24 @@ static void test_missing_power_module() {
                              jacdacLogged().c_str());
 }
 
+// A second object, local to a function: both hear the overload, and the first one still
+// hears once the local one is destroyed.
+static void test_two_objects_both_hear_an_overload() {
+    Bench bench(POWERING, POWERING);
+    JacdacPowerModule power;
+    TEST_ASSERT_FALSE(power.wasOverloaded());
+    {
+        JacdacPowerModule local;
+        TEST_ASSERT_FALSE(local.wasOverloaded());
+        bench.line.emit(bench.a, 1, 0x03, {OVERLOAD});
+        TEST_ASSERT_TRUE(local.wasOverloaded());
+        TEST_ASSERT_TRUE(power.wasOverloaded());
+    }
+    bench.line.emit(bench.b, 1, 0x03, {OVERLOAD});
+    TEST_ASSERT_TRUE(power.wasOverloaded());
+    TEST_ASSERT_EQUAL_UINT(2, Jacdac.subscriptionCount());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_status_of_the_two_channels);
@@ -142,5 +160,6 @@ int main() {
     RUN_TEST(test_a_third_module_takes_the_place_of_an_absent_one);
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_power_module);
+    RUN_TEST(test_two_objects_both_hear_an_overload);
     return UNITY_END();
 }

@@ -115,6 +115,27 @@ static void test_the_current_is_shared_with_the_rings() {
     TEST_ASSERT_TRUE(ring.registers[std::make_pair(uint8_t(1), uint16_t(0x07))] == (Bytes{30, 0}));
 }
 
+// The budget is shared between the modules: a second object of the ring takes nothing more.
+static void test_two_objects_of_the_ring_and_a_strip_get_half_each() {
+    Bench bench;
+    FakeJacdacDevice ring("943aa9036cc36b98", {0x1609D4F0});
+    ring.reg(0x182, {8, 0});
+    bench.line.plug(ring);
+    JacdacRgbRing first;
+    JacdacRgbRing second;
+    JacdacRgbStrip strip;
+    first.numPixels();
+    second.numPixels();
+    strip.numPixels();
+    first.clear();
+    second.clear();
+    strip.clear();
+    TEST_ASSERT_FALSE(bench.wrote(0x07, {20, 0}));
+    TEST_ASSERT_TRUE(bench.fake.registers[std::make_pair(uint8_t(1), uint16_t(0x07))] ==
+                     (Bytes{30, 0}));
+    TEST_ASSERT_TRUE(ring.registers[std::make_pair(uint8_t(1), uint16_t(0x07))] == (Bytes{30, 0}));
+}
+
 /// A strip that loses the first frames of light programs, or their acknowledgements.
 struct LossyStrip : FakeJacdacDevice {
     using FakeJacdacDevice::FakeJacdacDevice;
@@ -223,6 +244,7 @@ int main() {
     RUN_TEST(test_the_same_length_is_not_written);
     RUN_TEST(test_the_length_is_limited);
     RUN_TEST(test_the_current_is_shared_with_the_rings);
+    RUN_TEST(test_two_objects_of_the_ring_and_a_strip_get_half_each);
     RUN_TEST(test_a_lost_clear_is_sent_again);
     RUN_TEST(test_a_lost_acknowledgement_sends_the_frame_twice);
     RUN_TEST(test_the_length_is_set_again_after_a_restart);

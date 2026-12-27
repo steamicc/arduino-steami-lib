@@ -94,9 +94,19 @@ void JacdacPixels::unbound() {
 }
 
 void JacdacPixels::applyShare() {
+    // The budget is shared between the modules, not the objects: two objects of the same ring
+    // count once.
     size_t live = 0;
-    for (const JacdacPixels* light : lights) {
-        live += onBus(light) ? 1 : 0;
+    for (size_t i = 0; i < JACDAC_MAX_DEVICES; i++) {
+        if (!onBus(lights[i])) {
+            continue;
+        }
+        bool counted = false;
+        for (size_t j = 0; j < i && !counted; j++) {
+            counted = onBus(lights[j]) &&
+                      memcmp(lights[j]->boundId(), lights[i]->boundId(), JACDAC_ID_SIZE) == 0;
+        }
+        live += counted ? 0 : 1;
     }
     const int32_t share = JACDAC_LED_BUDGET_MA / static_cast<int32_t>(live > 0 ? live : 1);
     if (share != _share && _leds.setMaxPower(static_cast<uint16_t>(share))) {

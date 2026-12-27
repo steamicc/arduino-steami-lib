@@ -959,10 +959,115 @@ static void test_events_of_unsubscribed_devices_are_dropped() {
     plugged(bus, line, fake);
     Seen seen;
     bus.subscribe(fake.id.data(), 1, record, &seen);
-    bus.unsubscribe(fake.id.data(), 1);
+    bus.unsubscribe(fake.id.data(), 1, &seen);
     line.emit(fake, 1, 0x01);
     bus.poll();
     TEST_ASSERT_EQUAL_UINT(0, seen.codes.size());
+}
+
+// Two objects of the same module: each one hears the event, once.
+static void test_two_listeners_both_hear_an_event() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen first;
+    Seen second;
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &first));
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &second));
+    TEST_ASSERT_EQUAL_UINT(1, bus.subscriptionCount());  // one service heard, by two
+    const Bytes event = fake.event(1, 0x01);
+    line.inject(event);
+    line.inject(event);  // the copy the module sends
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, first.codes.size());
+    TEST_ASSERT_EQUAL_UINT(1, second.codes.size());
+    delay(250);  // past the copies: only the event counter tells it is a repeat
+    line.inject(event);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, first.codes.size());
+    TEST_ASSERT_EQUAL_UINT(1, second.codes.size());
+    line.inject(fake.event(1, 0x02));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, first.codes.size());
+    TEST_ASSERT_EQUAL_UINT(2, second.codes.size());
+}
+
+// An object destroyed takes its own listener away, not the one of the others.
+static void test_unsubscribing_one_listener_leaves_the_other() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen first;
+    Seen second;
+    bus.subscribe(fake.id.data(), 1, record, &first);
+    bus.subscribe(fake.id.data(), 1, record, &second);
+    const Bytes event = fake.event(1, 0x01);
+    line.inject(event);
+    bus.poll();
+    bus.unsubscribe(fake.id.data(), 1, &second);
+    TEST_ASSERT_EQUAL_UINT(1, bus.subscriptionCount());
+    delay(250);
+    line.inject(event);  // a late repeat: the event counter stayed with the listener left
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, first.codes.size());
+    line.inject(fake.event(1, 0x02));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, first.codes.size());
+    TEST_ASSERT_EQUAL_UINT(1, second.codes.size());
+    bus.unsubscribe(fake.id.data(), 1, &second);  // gone already: nothing changes
+    TEST_ASSERT_EQUAL_UINT(1, bus.subscriptionCount());
+    bus.unsubscribe(fake.id.data(), 1, &first);
+    TEST_ASSERT_EQUAL_UINT(0, bus.subscriptionCount());
+    uint8_t value = 0;
+    TEST_ASSERT_FALSE(bus.counter(fake.id.data(), 1, value));
+}
+
+// An object configured again after a restart of its module subscribes again.
+static void test_the_same_listener_twice_hears_once() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen seen;
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen));
+    line.inject(fake.event(1, 0x01));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+    bus.unsubscribe(fake.id.data(), 1, &seen);
+    TEST_ASSERT_EQUAL_UINT(0, bus.subscriptionCount());
+}
+
+static void test_a_service_is_heard_by_a_bounded_number_of_listeners() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen seen[JACDAC_MAX_LISTENERS + 1];
+    for (size_t k = 0; k < JACDAC_MAX_LISTENERS; k++) {
+        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &seen[k]));
+    }
+    Seen& late = seen[JACDAC_MAX_LISTENERS];
+    TEST_ASSERT_FALSE(bus.subscribe(fake.id.data(), 1, record, &late));
+    line.inject(fake.event(1, 0x01));
+    bus.poll();
+    for (size_t k = 0; k < JACDAC_MAX_LISTENERS; k++) {
+        TEST_ASSERT_EQUAL_UINT(1, seen[k].codes.size());
+    }
+    TEST_ASSERT_EQUAL_UINT(0, late.codes.size());
+    bus.unsubscribe(fake.id.data(), 1, &seen[1]);  // a place given back is taken again
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, record, &late));
+    line.inject(fake.event(1, 0x02));
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, late.codes.size());
+    TEST_ASSERT_EQUAL_UINT(1, seen[1].codes.size());
+    TEST_ASSERT_EQUAL_UINT(2, seen[0].codes.size());
 }
 
 static void test_poll_with_nothing_received_reads_once() {
@@ -1156,6 +1261,28 @@ static void test_start_announces_the_board_as_a_client() {
     const Bytes second = fakeJacdacFrame(board, 0x00, 0, 0x0000, {2, 0x0F, 1, 0});
     TEST_ASSERT_TRUE(first == announces[0]);
     TEST_ASSERT_TRUE(second == announces[1]);
+}
+
+static void test_keep_announcing_sends_only_what_is_due() {
+    JacdacBus unplugged;
+    unplugged.keepAnnouncing();  // no port: nothing to do
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();
+    line.sent.clear();
+    bus.keepAnnouncing();  // start() has just announced
+    TEST_ASSERT_EQUAL_UINT(0, line.clientAnnounces().size());
+    delay(500);
+    bus.keepAnnouncing();
+    bus.keepAnnouncing();
+    TEST_ASSERT_EQUAL_UINT(1, line.clientAnnounces().size());
+    delay(400);
+    bus.keepAnnouncing();
+    TEST_ASSERT_EQUAL_UINT(1, line.clientAnnounces().size());
+    delay(100);
+    bus.keepAnnouncing();
+    TEST_ASSERT_EQUAL_UINT(2, line.clientAnnounces().size());
 }
 
 static void test_client_announce_goes_on_while_the_sketch_waits() {
@@ -1400,6 +1527,10 @@ int main() {
     RUN_TEST(test_command_is_sent_without_ack);
     RUN_TEST(test_event_counted_once);
     RUN_TEST(test_events_of_unsubscribed_devices_are_dropped);
+    RUN_TEST(test_two_listeners_both_hear_an_event);
+    RUN_TEST(test_unsubscribing_one_listener_leaves_the_other);
+    RUN_TEST(test_the_same_listener_twice_hears_once);
+    RUN_TEST(test_a_service_is_heard_by_a_bounded_number_of_listeners);
     RUN_TEST(test_poll_with_nothing_received_reads_once);
     RUN_TEST(test_same_announce_keeps_the_device);
     RUN_TEST(test_restart_gives_a_new_device);
@@ -1411,6 +1542,7 @@ int main() {
     RUN_TEST(test_same_counter_and_code_long_after_a_restart_counts);
     RUN_TEST(test_get_and_set_hold_the_bus);
     RUN_TEST(test_start_announces_the_board_as_a_client);
+    RUN_TEST(test_keep_announcing_sends_only_what_is_due);
     RUN_TEST(test_client_announce_goes_on_while_the_sketch_waits);
     RUN_TEST(test_client_announce_waits_for_a_public_method_and_a_frame);
     RUN_TEST(test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame_of_the_board);

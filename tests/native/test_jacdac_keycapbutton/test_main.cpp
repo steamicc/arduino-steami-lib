@@ -218,6 +218,121 @@ static void test_late_copy_after_a_restart_counts_once() {
     TEST_ASSERT_FALSE(button.wasPressed());
 }
 
+// Two objects of the same number share the module: each one hears each press.
+static void test_two_objects_of_the_same_number_both_hear() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = keycap();
+    line.plug(fake);
+    JacdacKeycapButton first;
+    JacdacKeycapButton second;
+    TEST_ASSERT_TRUE(first.isConnected());
+    TEST_ASSERT_TRUE(second.isConnected());
+    press(line, fake);
+    TEST_ASSERT_TRUE(first.wasPressed());
+    TEST_ASSERT_TRUE(second.wasPressed());
+    TEST_ASSERT_TRUE(first.wasReleased());
+    TEST_ASSERT_TRUE(second.wasReleased());
+    TEST_ASSERT_EQUAL_INT(1, first.getPresses());
+    TEST_ASSERT_EQUAL_INT(1, second.getPresses());
+}
+
+// An object local to a function, of the same number as a global one ("read the button in a
+// helper"): once destroyed, the global one still hears.
+static void test_a_local_object_destroyed_leaves_the_first_one_hearing() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = keycap();
+    line.plug(fake);
+    JacdacKeycapButton button;
+    TEST_ASSERT_TRUE(button.isConnected());
+    {
+        JacdacKeycapButton local;
+        TEST_ASSERT_TRUE(local.isConnected());
+    }
+    press(line, fake);
+    TEST_ASSERT_TRUE(button.wasPressed());
+    TEST_ASSERT_EQUAL_INT(1, button.getPresses());
+    TEST_ASSERT_EQUAL_UINT(1, Jacdac.subscriptionCount());
+}
+
+// The module stays held by the objects left: no other number, no choose() takes it.
+static void test_a_shared_module_stays_held_until_its_last_object_goes() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = keycap();
+    line.plug(fake);
+    {
+        JacdacKeycapButton button;
+        TEST_ASSERT_TRUE(button.isConnected());
+        {
+            JacdacKeycapButton local;
+            TEST_ASSERT_TRUE(local.isConnected());
+        }
+        TEST_ASSERT_TRUE(Jacdac.held(fake.id.data()));
+        JacdacKeycapButton other(1);
+        TEST_ASSERT_FALSE(other.isConnected());
+        JacdacKeycapButton chosen;
+        press(line, fake);
+        TEST_ASSERT_FALSE(chosen.choose("Appuie", 1000));
+        TEST_ASSERT_TRUE(button.wasPressed());
+    }
+    TEST_ASSERT_FALSE(Jacdac.held(fake.id.data()));
+    TEST_ASSERT_EQUAL_UINT(0, Jacdac.subscriptionCount());
+}
+
+// A service is heard by 4 objects at most: a fifth one gets the place of the first one destroyed.
+static void test_a_fifth_object_hears_once_a_place_is_free() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = keycap();
+    line.plug(fake);
+    JacdacKeycapButton second;
+    JacdacKeycapButton third;
+    JacdacKeycapButton fourth;
+    JacdacKeycapButton fifth;
+    {
+        JacdacKeycapButton first;
+        TEST_ASSERT_TRUE(first.isConnected());
+        TEST_ASSERT_TRUE(second.isConnected());
+        TEST_ASSERT_TRUE(third.isConnected());
+        TEST_ASSERT_TRUE(fourth.isConnected());
+        TEST_ASSERT_TRUE(fifth.isConnected());
+        press(line, fake);
+        TEST_ASSERT_TRUE(first.wasPressed());
+        TEST_ASSERT_TRUE(second.wasPressed());
+        TEST_ASSERT_TRUE(third.wasPressed());
+        TEST_ASSERT_TRUE(fourth.wasPressed());
+        TEST_ASSERT_FALSE(fifth.wasPressed());
+    }
+    TEST_ASSERT_FALSE(fifth.wasPressed());  // a call of its own takes the place left
+    press(line, fake);
+    TEST_ASSERT_TRUE(fifth.wasPressed());
+    TEST_ASSERT_TRUE(second.wasPressed());
+}
+
+// Two objects of one number move together: the one not called while its module was away follows
+// the other one, even once the module is back.
+static void test_an_object_follows_the_module_its_number_moved_to() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice x = keycap("aa00000000000001");
+    FakeJacdacDevice y = keycap("bb00000000000002");
+    line.plug(x);
+    line.plug(y);
+    JacdacKeycapButton a;
+    JacdacKeycapButton b;
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", a.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", b.deviceId().c_str());
+    line.unplug(x);
+    delay(2001);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", a.deviceId().c_str());
+    line.plug(x);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", b.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", a.deviceId().c_str());
+    TEST_ASSERT_FALSE(Jacdac.held(x.id.data()));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_is_pressed_reads_the_pressure);
@@ -232,5 +347,10 @@ int main() {
     RUN_TEST(test_restart_keeps_listening);
     RUN_TEST(test_rotary_button_is_not_a_keycap);
     RUN_TEST(test_late_copy_after_a_restart_counts_once);
+    RUN_TEST(test_two_objects_of_the_same_number_both_hear);
+    RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
+    RUN_TEST(test_a_shared_module_stays_held_until_its_last_object_goes);
+    RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
+    RUN_TEST(test_an_object_follows_the_module_its_number_moved_to);
     return UNITY_END();
 }

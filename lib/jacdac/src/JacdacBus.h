@@ -17,6 +17,7 @@
 constexpr uint8_t JACDAC_MAX_DEVICES = 16;
 constexpr uint8_t JACDAC_MAX_SERVICES = 8;
 constexpr uint8_t JACDAC_MAX_SUBSCRIPTIONS = 16;
+constexpr uint8_t JACDAC_MAX_LISTENERS = 4;  // objects hearing the events of one service
 constexpr uint8_t JACDAC_MAX_HOLDERS = 16;
 
 class JacdacModule;
@@ -76,6 +77,11 @@ class JacdacBus {
     /// the end of a frame of the board: the next call will do.
     void announceFromIsr();
 
+    /// Sends the client announce if it is due, from the program. For a method that holds the
+    /// bus for long without sending a frame (choose() waiting for a press): announceFromIsr()
+    /// stays out meanwhile. Waits as any frame does: line free, 1 ms after the previous one.
+    void keepAnnouncing();
+
     /// Held by every public method of the modules: keeps pollFromIsr() out.
     class Guard {
        public:
@@ -104,9 +110,14 @@ class JacdacBus {
     /// Sends a command to every service of a class.
     void broadcast(uint32_t serviceClass, uint16_t command);
 
+    /// Hands the events of a service to `handler`, called with `ctx`. Several subscribers may
+    /// hear the same service (JACDAC_MAX_LISTENERS at most): each one gets each event once. The
+    /// same `ctx` again replaces its handler. False when there is no room left.
     bool subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, JacdacHandler handler,
                    void* ctx);
-    void unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+    /// Takes the subscriber `ctx` away. The service stays heard by the others; with the last
+    /// one gone its event counter is forgotten.
+    void unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, const void* ctx);
 
     const JacdacDevice* find(const uint8_t id[JACDAC_ID_SIZE]) const;
 
@@ -116,7 +127,8 @@ class JacdacBus {
 
     /// The device `module` is bound to, a free one of its kind, or nullptr.
     const JacdacDevice* claim(JacdacModule& module);
-    /// Gives back the device `module` holds.
+    /// Gives back the device `module` holds, plugged or not. It stays held while another object
+    /// of the same number uses it. Also frees what hold() kept for an object that took nothing.
     void release(JacdacModule& module);
     /// How many devices of the kind of `module` no object holds.
     size_t ignored(const JacdacModule& module) const;
@@ -139,7 +151,8 @@ class JacdacBus {
     /// For choose(): the last event counter heard on a subscription, and setting it.
     bool counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value);
     void setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t value);
-    /// For choose(): whether an object holds the device, and holding it for one.
+    /// For choose(): whether an object holds the device, and holding it for one. hold() only
+    /// keeps the device for the object: its bind() then counts it as a user.
     bool held(const uint8_t id[JACDAC_ID_SIZE]) const;
     bool hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int number);
     /// Number of event subscriptions (diagnostics).
@@ -153,14 +166,21 @@ class JacdacBus {
         uint8_t id[JACDAC_ID_SIZE];
         const char* kind;
         int number;
+        uint8_t users;  // objects of that kind and number: the last one frees the module
         bool used;
     };
 
+    // One subscriber. No handler: a free place.
+    struct Listener {
+        JacdacHandler handler;
+        void* ctx;
+    };
+
+    // One service heard: the event counter is kept once, for all its listeners.
     struct Subscription {
         uint8_t id[JACDAC_ID_SIZE];
         uint8_t index;
-        JacdacHandler handler;
-        void* ctx;
+        Listener listeners[JACDAC_MAX_LISTENERS];
         bool used;
         bool counterKnown;
         uint8_t counter;
@@ -198,6 +218,7 @@ class JacdacBus {
     void keep(uint8_t device, uint16_t generation, uint8_t index, uint16_t reg);
     Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
     const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
+    Holder* holderFor(const JacdacModule& module);
 
     JacdacPort* _port = nullptr;
     bool _started = false;

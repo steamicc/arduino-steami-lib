@@ -338,6 +338,46 @@ static void test_missing_accelerometer() {
                              jacdacLogged().c_str());
 }
 
+// A service is heard by 4 objects at most: a fifth one gets the place of the first one destroyed.
+static void test_a_fifth_object_hears_once_a_place_is_free() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    line.plug(fake);
+    JacdacAccelerometer others[3];
+    JacdacAccelerometer fifth;
+    {
+        JacdacAccelerometer first;
+        TEST_ASSERT_TRUE(first.isConnected());
+        for (JacdacAccelerometer& other : others) {
+            TEST_ASSERT_TRUE(other.isConnected());
+        }
+        TEST_ASSERT_TRUE(fifth.isConnected());
+        line.emit(fake, 1, 0x8B);  // shake
+        TEST_ASSERT_TRUE(first.wasGesture(JacdacGesture::SHAKE));
+        TEST_ASSERT_FALSE(fifth.wasGesture(JacdacGesture::SHAKE));
+    }
+    TEST_ASSERT_FALSE(fifth.wasGesture(JacdacGesture::SHAKE));  // takes the place left
+    line.emit(fake, 1, 0x8B);
+    TEST_ASSERT_TRUE(fifth.wasGesture(JacdacGesture::SHAKE));
+}
+
+static void test_a_local_object_destroyed_leaves_the_first_one_hearing() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    TEST_ASSERT_TRUE(accelerometer.isConnected());
+    {
+        JacdacAccelerometer local;
+        TEST_ASSERT_TRUE(local.isConnected());
+    }
+    line.emit(fake, 1, 0x8B);  // shake
+    TEST_ASSERT_TRUE(accelerometer.wasGesture(JacdacGesture::SHAKE));
+    TEST_ASSERT_EQUAL_UINT32(1, Jacdac.subscriptionCount());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_forces_and_gesture_agree);
@@ -357,5 +397,7 @@ int main() {
     RUN_TEST(test_a_free_fall_does_not_wake_the_module_again);
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_accelerometer);
+    RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
+    RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
     return UNITY_END();
 }

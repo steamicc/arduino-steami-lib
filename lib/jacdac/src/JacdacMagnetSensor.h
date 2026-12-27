@@ -29,6 +29,7 @@ class JacdacMagnetSensor : public JacdacModule {
 
    protected:
     bool configure() override;
+    void keepListening() override;
     void unbound() override;
 
    private:

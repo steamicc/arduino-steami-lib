@@ -46,8 +46,14 @@ bool JacdacPresses::configure() {
     }
     memcpy(_heardId, _button.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _button.index();
-    _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacPresses::onEvent, this);
+    keepListening();
     return true;
+}
+
+void JacdacPresses::keepListening() {
+    if (!_listening) {
+        _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacPresses::onEvent, this);
+    }
 }
 
 void JacdacPresses::unbound() {
@@ -56,7 +62,7 @@ void JacdacPresses::unbound() {
 
 void JacdacPresses::stopListening() {
     if (_listening) {
-        Jacdac.unsubscribe(_heardId, _heardIndex);
+        Jacdac.unsubscribe(_heardId, _heardIndex, this);
         _listening = false;
     }
 }
@@ -64,13 +70,21 @@ void JacdacPresses::stopListening() {
 void JacdacPresses::onEvent(void* ctx, uint8_t code, const uint8_t*, uint8_t) {
     JacdacPresses* self = static_cast<JacdacPresses*>(ctx);
     if (code == EVENT_DOWN) {
+        self->_chosen = false;  // a new press: its release counts
         self->_pressed = true;
         if (self->_presses < JACDAC_MAX_PRESSES) {
             self->_presses = self->_presses + 1;
         }
-    } else if (code == EVENT_UP) {
+    } else if (code == EVENT_UP && !self->_chosen) {
         self->_released = true;
     }
+}
+
+bool JacdacPresses::choose(const char* text, uint32_t timeoutMs) {
+    // Set before the object binds: the release may come while it does. Nothing clears it
+    // meanwhile, the object hears no event while it waits for the gesture.
+    _chosen = true;
+    return chooseByGesture(text, timeoutMs);
 }
 
 bool JacdacPresses::isPressed() {

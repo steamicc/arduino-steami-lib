@@ -35,7 +35,7 @@ bool JacdacAccelerometer::configure() {
     }
     memcpy(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _accelerometer.index();
-    _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacAccelerometer::onEvent, this);
+    keepListening();
     const bool ahead = _wokenAhead;
     _wokenAhead = false;
     if (ahead && _accelerometer.status() == 0) {
@@ -44,13 +44,19 @@ bool JacdacAccelerometer::configure() {
     return JacdacSensorModule::configure();
 }
 
+void JacdacAccelerometer::keepListening() {
+    if (!_listening) {
+        _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacAccelerometer::onEvent, this);
+    }
+}
+
 void JacdacAccelerometer::unbound() {
     stopListening();
 }
 
 void JacdacAccelerometer::stopListening() {
     if (_listening) {
-        Jacdac.unsubscribe(_heardId, _heardIndex);
+        Jacdac.unsubscribe(_heardId, _heardIndex, this);
         _listening = false;
     }
 }

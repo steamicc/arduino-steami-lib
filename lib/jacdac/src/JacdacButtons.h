@@ -34,10 +34,9 @@ class JacdacPresses : public JacdacModule {
     bool wasReleased();
     int getPresses();
     /// Prints `text`, waits until a free module of the kind is pressed, turned or moved, and
-    /// binds to it. 0: no timeout. False when it timed out.
-    bool choose(const char* text, uint32_t timeoutMs = 0) {
-        return chooseByGesture(text, timeoutMs);
-    }
+    /// binds to it. 0: no timeout. False when it timed out. The press that made the choice is
+    /// not told by wasPressed(), wasReleased() or getPresses() afterwards.
+    bool choose(const char* text, uint32_t timeoutMs = 0);
 
    protected:
     JacdacPresses(const char* name, const char* className, JacdacService* const* services,
@@ -47,6 +46,7 @@ class JacdacPresses : public JacdacModule {
           _button(button) {}
 
     bool configure() override;
+    void keepListening() override;
     void unbound() override;
 
    private:
@@ -59,6 +59,7 @@ class JacdacPresses : public JacdacModule {
     uint8_t _heardIndex = 0;
     volatile bool _pressed = false;
     volatile bool _released = false;
+    volatile bool _chosen = false;  // by choose(): the release of that press is not counted
     volatile uint8_t _presses = 0;
 };
 

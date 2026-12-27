@@ -40,7 +40,8 @@ class JacdacModule {
     /// with one of the `excludes` classes is not one of this kind. Touches no hardware.
     JacdacModule(const char* name, const char* className, JacdacService* const* services,
                  uint8_t count, const uint32_t* excludes, uint8_t excludeCount, int number);
-    /// Frees its module for the other objects (a local object, a new choose()).
+    /// Frees its module for the other objects (a local object, a new choose()), unless another
+    /// object of the same number still uses it.
     virtual ~JacdacModule();
     JacdacModule(const JacdacModule&) = delete;
     JacdacModule& operator=(const JacdacModule&) = delete;
@@ -61,6 +62,9 @@ class JacdacModule {
     void reconfigure() { _configured = false; }
     /// Writes the settings of the module. False: tried again at the next call.
     virtual bool configure() { return true; }
+    /// Run at each bind(), after configure(). For the modules that hear events: a service takes
+    /// JACDAC_MAX_LISTENERS objects, so one more takes the first place left free.
+    virtual void keepListening() {}
     /// The module is gone and no other one of the kind is free.
     virtual void unbound() {}
     /// True for a module that needs more current than the connector gives (J05).
@@ -75,8 +79,9 @@ class JacdacModule {
     const char* name() const { return _name; }
     const char* kind() const { return _className; }
     /// Waits for a gesture on a free module of the kind (a press, a click, a 10 % move), prints
-    /// `text` first, and binds to it for good. 0: no timeout. False when it timed out: the
-    /// object then stays missing until the next choose().
+    /// `text` first, and binds to it for good. `timeoutMs` 0: no time limit, it waits as long
+    /// as it takes (in MicroPython, `timeout_ms=0` gives up after one look at the bus). False
+    /// when it timed out: the object then stays missing until the next choose().
     bool chooseByGesture(const char* text, uint32_t timeoutMs);
 
     /// True once bound, and the id of the device bound to (kept while it is unplugged).
@@ -96,6 +101,7 @@ class JacdacModule {
     uint8_t _excludeCount;
     int _number;
     bool _bound = false;
+    bool _holding = false;  // counted in the holder of its module, kept while it is unplugged
     uint8_t _id[JACDAC_ID_SIZE] = {};
     uint16_t _generation = 0;
     bool _configured = false;

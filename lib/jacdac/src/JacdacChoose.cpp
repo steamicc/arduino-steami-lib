@@ -38,6 +38,7 @@ struct Watch {
     bool hasKey;  // listens to its button
     uint8_t keyIndex;
     uint8_t readingCount;
+    uint16_t generation;  // of the device when its readings were taken
     uint8_t id[JACDAC_ID_SIZE];
 };
 
@@ -109,8 +110,8 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
     if (!Jacdac.started()) {
         Jacdac.start();
     }
-    if (_bound) {  // chosen again: give the current module back
-        Jacdac.release(*this);
+    Jacdac.release(*this);  // chosen again: give the current module back, even unplugged
+    if (_bound) {
         _bound = false;
         unbound();
     }
@@ -125,6 +126,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
     uint32_t quiet = start;
     while (!choice.picked) {
         Jacdac.poll();
+        Jacdac.keepAnnouncing();  // a button is only listened to: no other frame goes out
         const uint32_t now = millis();
         // Copied first: reading the modules polls, and the table may change meanwhile.
         uint8_t freeIds[JACDAC_MAX_DEVICES][JACDAC_ID_SIZE];
@@ -153,9 +155,20 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
                 }
             }
             if (w != nullptr) {
+                if (w->generation != d->generation) {
+                    // It restarted: an encoder counts from 0 again, which is no gesture.
+                    w->generation = d->generation;
+                    for (uint8_t i = 0; i < w->readingCount; i++) {
+                        w->readings[i].known = false;
+                    }
+                }
                 if (moved(*d, *w)) {
-                    choice.picked = true;
-                    memcpy(choice.id, w->id, JACDAC_ID_SIZE);
+                    // Reading polls: a restart heard meanwhile is seen at the next pass.
+                    const JacdacDevice* after = Jacdac.find(w->id);
+                    if (after != nullptr && after->generation == w->generation) {
+                        choice.picked = true;
+                        memcpy(choice.id, w->id, JACDAC_ID_SIZE);
+                    }
                 }
                 continue;
             }
@@ -169,6 +182,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
                 continue;
             }
             w->used = true;
+            w->generation = d->generation;
             memcpy(w->id, d->id, JACDAC_ID_SIZE);
             w->choice = &choice;
             for (uint8_t i = 0; i < _count; i++) {
@@ -206,7 +220,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
         Watch& w = watched[k];
         if (w.used && w.hasKey) {
             known[k] = Jacdac.counter(w.id, w.keyIndex, counters[k]);
-            Jacdac.unsubscribe(w.id, w.keyIndex);
+            Jacdac.unsubscribe(w.id, w.keyIndex, &w);
         }
     }
     if (!choice.picked) {
@@ -215,6 +229,9 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
     }
     Jacdac.hold(choice.id, _className, _number);
     bind();
+    if (!_holding) {  // gone since its choice: hold() kept it for nobody
+        Jacdac.release(*this);
+    }
     for (size_t k = 0; k < JACDAC_MAX_DEVICES; k++) {  // late repeats of the choosing press
         if (known[k]) {
             Jacdac.setCounter(watched[k].id, watched[k].keyIndex, counters[k]);

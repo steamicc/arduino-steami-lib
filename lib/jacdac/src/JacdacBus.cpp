@@ -147,6 +147,14 @@ void JacdacBus::announceIfDue() {
     transmit(frame, packClientAnnounce(frame, sizeof(frame)));
 }
 
+void JacdacBus::keepAnnouncing() {
+    if (_port == nullptr) {
+        return;
+    }
+    const Guard guard(*this);
+    announceIfDue();
+}
+
 void JacdacBus::announceFromIsr() {
     if (_busy || _wanted || _ackPending || !announceDue() || _port->receiving() ||
         micros() - _ended < JACDAC_APART_US) {  // too close to a frame of the board: next tick
@@ -343,10 +351,9 @@ bool JacdacBus::subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, Jacda
         for (Subscription& free : _subscriptions) {
             if (!free.used) {
                 s = &free;
+                memset(s, 0, sizeof(*s));
                 memcpy(s->id, id, JACDAC_ID_SIZE);
                 s->index = index;
-                s->counterKnown = false;
-                s->heard = false;
                 break;
             }
         }
@@ -354,16 +361,39 @@ bool JacdacBus::subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, Jacda
     if (s == nullptr) {
         return false;
     }
-    s->handler = handler;
-    s->ctx = ctx;
+    Listener* place = nullptr;
+    for (Listener& l : s->listeners) {
+        if (l.handler != nullptr && l.ctx == ctx) {
+            place = &l;  // the same subscriber again
+            break;
+        }
+        if (l.handler == nullptr && place == nullptr) {
+            place = &l;
+        }
+    }
+    if (place == nullptr) {
+        return false;  // the service is heard already, so the slot is in use
+    }
+    place->ctx = ctx;  // before the handler: an interrupt calls no half-written listener
+    place->handler = handler;
     s->used = true;
     return true;
 }
 
-void JacdacBus::unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+void JacdacBus::unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, const void* ctx) {
     Subscription* s = findSubscription(id, index);
-    if (s != nullptr) {
-        s->used = false;
+    if (s == nullptr) {
+        return;
+    }
+    bool heard = false;
+    for (Listener& l : s->listeners) {
+        if (l.handler != nullptr && l.ctx == ctx) {
+            l.handler = nullptr;
+        }
+        heard = heard || l.handler != nullptr;
+    }
+    if (!heard) {
+        s->used = false;  // the last one: the slot and its event counter are free
     }
 }
 
@@ -462,7 +492,11 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
             s->heard = true;
             s->code = command & 0xFF;
             s->heardAt = millis();
-            s->handler(s->ctx, command & 0xFF, payload, len);
+            for (const Listener& l : s->listeners) {
+                if (l.handler != nullptr) {
+                    l.handler(l.ctx, command & 0xFF, payload, len);
+                }
+            }
         }
     } else if (_wanted && index == _wantedIndex && command == _wantedCommand &&
                memcmp(id, _wantedId, JACDAC_ID_SIZE) == 0) {
@@ -572,10 +606,22 @@ const JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) c
     return const_cast<JacdacBus*>(this)->holderOf(id);
 }
 
+JacdacBus::Holder* JacdacBus::holderFor(const JacdacModule& module) {
+    for (Holder& h : _holders) {
+        if (h.used && module.isKey(h.kind, h.number)) {
+            return &h;
+        }
+    }
+    return nullptr;
+}
+
 const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     if (module._bound) {
         const JacdacDevice* current = find(module._id);
-        if (current != nullptr) {
+        const Holder* h = holderFor(module);
+        // Not when another object of the same number moved on: they stay together.
+        if (current != nullptr &&
+            (h == nullptr || memcmp(h->id, module._id, JACDAC_ID_SIZE) == 0)) {
             return current;
         }
     }
@@ -589,7 +635,8 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
         }
         const Holder* h = holderOf(d.id);
         if (h != nullptr && module.isKey(h->kind, h->number)) {
-            return &d;  // an object with the same number holds it
+            pick = &d;  // its own module plugged back, or an object with the same number holds it
+            break;
         }
         if (h == nullptr) {
             if (firstFree == nullptr) {
@@ -601,31 +648,48 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
         }
         candidate++;
     }
-    if (pick == nullptr) {
+    // A lost object takes any free one; a new one too when its own is held, but nothing when
+    // its number is past the modules of the kind.
+    if (pick == nullptr && (module._boundOnce || module._number < candidate)) {
         pick = firstFree;
     }
-    if (pick != nullptr) {
-        for (Holder& h : _holders) {
-            if (!h.used) {
-                memcpy(h.id, pick->id, JACDAC_ID_SIZE);
-                h.kind = module.kind();
-                h.number = module._number;
-                h.used = true;
-                break;
-            }
+    if (pick == nullptr) {
+        return nullptr;
+    }
+    // One holder for a kind and a number: the one kept for an unplugged module moves with the
+    // objects to the module taken instead, so the old module is free again.
+    Holder* h = holderFor(module);
+    for (size_t k = 0; h == nullptr && k < JACDAC_MAX_HOLDERS; k++) {
+        if (!_holders[k].used) {
+            h = &_holders[k];
+            h->kind = module.kind();
+            h->number = module._number;
+            h->users = 0;
+            h->used = true;
+        }
+    }
+    if (h != nullptr) {
+        memcpy(h->id, pick->id, JACDAC_ID_SIZE);
+        if (!module._holding && h->users < UINT8_MAX) {
+            h->users++;
+            module._holding = true;
         }
     }
     return pick;
 }
 
 void JacdacBus::release(JacdacModule& module) {
-    if (!module._bound) {
-        return;
+    // By kind and number, not by device id: the module may be unplugged.
+    Holder* h = holderFor(module);
+    if (h != nullptr) {
+        if (module._holding && h->users > 0) {
+            h->users--;
+        }
+        if (h->users == 0) {  // also what hold() kept for an object that did not take it
+            h->used = false;
+        }
     }
-    Holder* h = holderOf(module._id);
-    if (h != nullptr && module.isKey(h->kind, h->number)) {
-        h->used = false;
-    }
+    module._holding = false;
 }
 
 size_t JacdacBus::ignored(const JacdacModule& module) const {
@@ -677,6 +741,9 @@ bool JacdacBus::hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int num
     }
     if (h == nullptr) {
         return false;
+    }
+    if (!h->used) {
+        h->users = 0;  // the bind() of the object counts it, not this
     }
     memcpy(h->id, id, JACDAC_ID_SIZE);
     h->kind = kind;

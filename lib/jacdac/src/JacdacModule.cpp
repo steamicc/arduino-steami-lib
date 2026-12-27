@@ -72,8 +72,7 @@ bool JacdacModule::bind() {
     Jacdac.poll();
     const JacdacDevice* d = Jacdac.claim(*this);
     if (d == nullptr) {
-        if (_bound) {
-            Jacdac.release(*this);
+        if (_bound) {  // its holder is kept: plugged back, the module is its again
             _bound = false;
             unbound();
         }
@@ -85,9 +84,6 @@ bool JacdacModule::bind() {
     }
     if (!_bound || d->generation != _generation) {  // a new device, or the same one restarted
         const bool moved = _bound && memcmp(d->id, _id, JACDAC_ID_SIZE) != 0;
-        if (moved) {
-            Jacdac.release(*this);
-        }
         memcpy(_id, d->id, JACDAC_ID_SIZE);
         _generation = d->generation;
         _bound = true;
@@ -106,6 +102,7 @@ bool JacdacModule::bind() {
     if (!_configured) {  // until a whole configuration got its answers
         _configured = configure();
     }
+    keepListening();
     return true;
 }
 

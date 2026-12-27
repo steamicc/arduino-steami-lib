@@ -59,6 +59,7 @@ class JacdacAccelerometer : public JacdacSensorModule {
 
    protected:
     bool configure() override;
+    void keepListening() override;
     void unbound() override;
 
    private:
