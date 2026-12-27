@@ -65,10 +65,12 @@ int main() {
 ```
 
 - `steami` is the object of CODAL: the pins, the buses, the buttons. `Steami` is the board of this library. The program must create `codal::STeaMi` before it uses `Steami`: the library takes the buses and the pins from it.
-- Ready: `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiLight`, `SteamiColor`, `SteamiProximity`, `SteamiGesture`, `SteamiDistance`, `SteamiAccelerometer`, `SteamiGyroscope`, `SteamiMagnetometer`, `SteamiCompass`, `SteamiBattery`, `SteamiPad`, `SteamiDisplay`, `SteamiUsbFile`. Not yet: `SteamiScreen`, `SteamiLed`, `SteamiButtons`, `SteamiMicrophone`, `SteamiRadio`. On Arduino, `<STeaMi.h>` brings them all; here, include each class.
+- Ready: `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiLight`, `SteamiColor`, `SteamiProximity`, `SteamiGesture`, `SteamiDistance`, `SteamiAccelerometer`, `SteamiGyroscope`, `SteamiMagnetometer`, `SteamiCompass`, `SteamiBattery`, `SteamiPad`, `SteamiLed`, `SteamiButtons`, `SteamiDisplay`, `SteamiUsbFile`. Not yet: `SteamiScreen`, `SteamiMicrophone`, `SteamiRadio`. On Arduino, `<STeaMi.h>` brings them all; here, include each class.
 - The release comes from `Steami.begin(SteamiRelease::V1B)`, else from the config zone, else from the sensors that answer. Without a config zone, a V1a and a V1b are the same: `releaseName()` gives `V1a/V1b`.
 - A quantity that the board does not have gives `NAN` or 0, with one message on the serial port. `status()` and `error()` say why.
 - Several fibers may use `Steami`: the board starts a chip once, and the others wait. Each quantity still belongs to one fiber. The function given to `setLogger()` must not call `Steami`.
+- `SteamiButtons` reads the seven buttons, D-PAD included. It takes the interrupts of `steami.io.buttonA`, `buttonB` and `buttonMenu`: do not make a `codal::Button` on them. `steami.io.buttonUp` and the like are not connected. A callback registered on the expander must not call `SteamiButtons`.
+- `toggle()` of `SteamiLed` follows the other `SteamiLed` objects, not `steami.io.ledRed.setDigitalValue()`.
 - Do not make a second driver for a chip that `Steami` drives: take it from `Steami.bme280()` and the like.
 
 [`tests/codal/board/main.cpp`](../tests/codal/board/main.cpp) is a complete program.
@@ -87,6 +89,9 @@ int main() {
 | `SteamiAPDS9960` | V1a, V1b | what is enabled: `DEVICE_ID_LIGHT_SENSOR`, `STEAMI_ID_PROXIMITY`, `STEAMI_ID_HAND_GESTURE` (its value is the gesture) |
 | `SteamiVL53L1X` | all | `DEVICE_ID_DISTANCE` |
 | `SteamiIMP34DT05` | all | `DEVICE_ID_SYSTEM_MICROPHONE` (the sound level) |
+| `SteamiButtonEvents` | all | `DEVICE_ID_BUTTON_A`, `_B`, `_UP`, `_DOWN`, `_LEFT`, `_RIGHT`, and `STEAMI_ID_BUTTON_MENU` |
+
+`SteamiButtonEvents` sends `DEVICE_BUTTON_EVT_DOWN` and `DEVICE_BUTTON_EVT_UP` instead: `startEvents()` looks at the buttons every 20 ms. A program that uses it does not need a `SteamiButtons`.
 
 So each quantity has one source, whatever the board. The WSEN-PADS measures a temperature too: `last()` gives it, without an event.
 

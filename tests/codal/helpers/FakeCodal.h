@@ -29,6 +29,15 @@
 #define DEVICE_ID_GYROSCOPE 26
 #define DEVICE_ID_HUMIDITY 27
 #define DEVICE_ID_PRESSURE 28
+#define DEVICE_ID_BUTTON_A 1
+#define DEVICE_ID_BUTTON_B 2
+#define DEVICE_ID_BUTTON_UP 2000
+#define DEVICE_ID_BUTTON_DOWN 2001
+#define DEVICE_ID_BUTTON_LEFT 2002
+#define DEVICE_ID_BUTTON_RIGHT 2003
+#define DEVICE_BUTTON_EVT_DOWN 1
+#define DEVICE_BUTTON_EVT_UP 2
+#define DEVICE_PIN_INTERRUPT_ON_EDGE 1
 #define MESSAGE_BUS_LISTENER_DROP_IF_BUSY 0x0020
 
 enum ErrorCode {
@@ -196,6 +205,8 @@ inline void fiber_sleep(unsigned long ms) {
 
 // ---------------------------------------------------------------- Pins
 
+enum class PullMode : uint8_t { None = 0, Down, Up };
+
 class STM32Pin {
    public:
     int setDigitalValue(int value) {
@@ -203,14 +214,47 @@ class STM32Pin {
             taken = false;  // the real one configures the pin only then
             disconnected = false;
         }
+        input = false;
         levels.push_back(value);
         return DEVICE_OK;
+    }
+    // As the real one, it turns the pin into an input.
+    int getDigitalValue() {
+        input = true;
+        return wire;
+    }
+    int setPull(PullMode mode) {
+        pull = mode;
+        eventType = 0;  // the real one disconnects the pin
+        return DEVICE_OK;
+    }
+    int setIRQ(void (*handler)(int)) {
+        irq = handler;
+        return DEVICE_OK;
+    }
+    int eventOn(int type) {
+        input = true;
+        eventType = type;
+        return DEVICE_OK;
+    }
+    // What a button does on the wire: an edge runs the interrupt.
+    void drive(int value) {
+        const bool edge = wire != value;
+        wire = value;
+        if (edge && eventType == DEVICE_PIN_INTERRUPT_ON_EDGE && irq != nullptr) {
+            irq(value);
+        }
     }
     void disconnect() { disconnected = true; }
     int level() const { return levels.empty() ? -1 : levels.back(); }
 
     std::vector<int> levels;  // written so far
     bool disconnected = false;
+    bool input = false;
+    int wire = 1;  // the level given by the outside
+    PullMode pull = PullMode::None;
+    int eventType = 0;
+    void (*irq)(int) = nullptr;
     bool taken = false;  // given to a peripheral: the level written is not on the wire
 };
 

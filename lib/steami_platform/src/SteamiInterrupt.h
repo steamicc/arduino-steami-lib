@@ -43,6 +43,24 @@ inline void steamiEnableCycleCounter() {
 #endif
 }
 
+#ifdef STEAMI_TARGET_CODAL
+
+// CODAL counts its masks, and unmasks when its count is zero: with a mask of our own, any call that
+// masks for a moment (steamiMillis() for example) would unmask in the middle.
+extern "C" void target_disable_irq();
+extern "C" void target_enable_irq();
+
+/// Masks the interrupts for the lifetime of the object, then restores the previous state.
+class SteamiInterruptGuard {
+   public:
+    SteamiInterruptGuard() { target_disable_irq(); }
+    ~SteamiInterruptGuard() { target_enable_irq(); }
+    SteamiInterruptGuard(const SteamiInterruptGuard&) = delete;
+    SteamiInterruptGuard& operator=(const SteamiInterruptGuard&) = delete;
+};
+
+#else
+
 /// Masks the interrupts for the lifetime of the object, then restores the previous state.
 class SteamiInterruptGuard {
    public:
@@ -61,6 +79,8 @@ class SteamiInterruptGuard {
    private:
     uint32_t _primask;
 };
+
+#endif
 
 #else
 

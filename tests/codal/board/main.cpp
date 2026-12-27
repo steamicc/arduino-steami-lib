@@ -4,14 +4,20 @@
 // release (V1a, V1b, V1c), and each quantity comes from the chip that this release has. The display
 // shows the measures, the serial port prints them.
 
+#include <AbstractButton.h>
+#include <CodalComponent.h>
 #include <CodalFiber.h>
+#include <MessageBus.h>
 #include <STeaMi.h>
 #include <SteamiAccelerometer.h>
 #include <SteamiBattery.h>
 #include <SteamiBoard.h>
+#include <SteamiButtonEvents.h>
 #include <SteamiDisplay.h>
 #include <SteamiDistance.h>
+#include <SteamiEvents.h>
 #include <SteamiHumidity.h>
+#include <SteamiLed.h>
 #include <SteamiLight.h>
 #include <SteamiPressure.h>
 #include <SteamiTemperature.h>
@@ -29,6 +35,8 @@ SteamiDistance distance;
 SteamiAccelerometer accelerometer;
 SteamiBattery battery;
 SteamiDisplay display;
+SteamiLed led;
+SteamiButtonEvents buttons;
 
 // The distance and the battery have their own fiber: it asks the board for its chips while the main
 // one does the same.
@@ -41,6 +49,47 @@ static void measureSlowly() {
         lastDistance = distance.read();
         lastPercent = battery.percent();
         steami.sleep(500);
+    }
+}
+
+static const struct {
+    uint16_t source;
+    const char* name;
+} kButtons[] = {{DEVICE_ID_BUTTON_A, "A"},        {DEVICE_ID_BUTTON_B, "B"},
+                {STEAMI_ID_BUTTON_MENU, "MENU"},  {DEVICE_ID_BUTTON_UP, "UP"},
+                {DEVICE_ID_BUTTON_DOWN, "DOWN"},  {DEVICE_ID_BUTTON_LEFT, "LEFT"},
+                {DEVICE_ID_BUTTON_RIGHT, "RIGHT"}};
+
+// A, B and MENU light the red, green and blue LED while they are held.
+static void onButton(codal::Event event) {
+    const bool down = event.value == DEVICE_BUTTON_EVT_DOWN;
+    for (unsigned i = 0; i < 7; i++) {
+        if (kButtons[i].source != event.source) {
+            continue;
+        }
+        printf("BUTTON %s %s\r\n", kButtons[i].name, down ? "pressed" : "released");
+        if (i < 3) {
+            const auto color = static_cast<SteamiLed::Color>(i);
+            down ? led.on(color) : led.off(color);
+        }
+    }
+}
+
+static void startButtons() {
+    for (const auto& button : kButtons) {
+        for (const uint16_t value : {DEVICE_BUTTON_EVT_DOWN, DEVICE_BUTTON_EVT_UP}) {
+            codal::EventModel::defaultEventBus->listen(button.source, value, onButton);
+        }
+    }
+    printf("BUTTONS startEvents: %d\r\n", buttons.startEvents());
+}
+
+// One short flash of each color.
+static void showLed() {
+    for (const auto color : {SteamiLed::RED, SteamiLed::GREEN, SteamiLed::BLUE}) {
+        led.toggle(color);
+        steami.sleep(200);
+        led.toggle(color);
     }
 }
 
@@ -81,6 +130,9 @@ int main() {
     }
     printf("DISPLAY %s  %d x %d\r\n", display.begin() ? "ready" : display.error(), display.width(),
            display.height());
+
+    showLed();
+    startButtons();
 
     for (unsigned turn = 0;; turn++) {
         const float celsius = temperature.read();

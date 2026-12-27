@@ -2,34 +2,17 @@
 
 #include "SteamiLed.h"
 
-#include <Arduino.h>
-
-namespace {
-
-// The pins of the variant, lit when HIGH.
-constexpr uint32_t kPins[3] = {static_cast<uint32_t>(LED_RED), static_cast<uint32_t>(LED_GREEN),
-                               static_cast<uint32_t>(LED_BLUE)};
-
-}  // namespace
-
 SteamiLed::SteamiLed() = default;
-
-uint32_t SteamiLed::pin(Color c) {
-    if (!_ready) {
-        _ready = true;
-        // Without a write: an LED that another SteamiLed object lit stays on.
-        for (uint32_t p : kPins) {
-            pinMode(p, OUTPUT);
-        }
-    }
-    return kPins[c];
-}
 
 void SteamiLed::write(Color c, bool lit) {
     if (c >= COUNT) {
         return;
     }
-    digitalWrite(pin(c), lit ? HIGH : LOW);
+    if (!_ready) {
+        _ready = true;
+        beginPins();
+    }
+    writePin(c, lit);
 }
 
 void SteamiLed::on(Color c) {
@@ -47,9 +30,7 @@ void SteamiLed::off(Color c) {
 }
 
 void SteamiLed::toggle(Color c) {
-    if (c >= COUNT) {
-        return;
+    if (c < COUNT) {
+        write(c, !isLit(c));
     }
-    const uint32_t p = pin(c);
-    digitalWrite(p, digitalRead(p) == HIGH ? LOW : HIGH);
 }
