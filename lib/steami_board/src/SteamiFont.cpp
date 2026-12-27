@@ -29,7 +29,7 @@
 // THE SOFTWARE.
 //
 // The 5x7 glyphs 32..126 are the kFont5x7 table of the GC9A01 driver
-// (lib/gc9a01/src/SteamiGC9A01.cpp). In both tables, code 127 is the degree
+// (lib/gc9a01/src/SteamiGC9A01Core.cpp). In both tables, code 127 is the degree
 // sign (MicroPython's 127 is a checkerboard).
 
 #include "SteamiFont.h"

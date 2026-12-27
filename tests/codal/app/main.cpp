@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The program of `make codal-build`: the sensors of the board, by events, on the serial port. The
-// climate comes from the BME280 on a V1c, from the WSEN-HIDS and the WSEN-PADS on a V1a/V1b.
+// climate comes from the BME280 on a V1c, from the WSEN-HIDS and the WSEN-PADS on a V1a/V1b. The
+// display of the board shows a test card.
 
+#include <CodalHeapAllocator.h>
 #include <MessageBus.h>
 #include <STeaMi.h>
 #include <SteamiAPDS9960.h>
@@ -11,6 +13,7 @@
 #include <SteamiConfig.h>
 #include <SteamiDaplinkFlash.h>
 #include <SteamiEvents.h>
+#include <SteamiGC9A01.h>
 #include <SteamiIMP34DT05.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
@@ -18,6 +21,7 @@
 #include <SteamiVL53L1X.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
+#include <Timer.h>
 
 #include <cstdio>
 #include <string>
@@ -36,6 +40,8 @@ SteamiDaplinkFlash flash(bridge);
 SteamiConfig config(bridge);
 SteamiMCP23009E expander(steami.i2cInt, steami.io.resetExpander);
 SteamiIMP34DT05 microphone;
+SteamiGC9A01 colorDisplay(steami.spiInt, steami.io.misoDisplay, steami.io.resetDisplay,
+                          steami.io.csDisplay);
 
 static bool isV1c = false;
 
@@ -173,6 +179,51 @@ static void showDaplink() {
     }
 }
 
+// The free bytes of the heap: its blocks, one after the other, each with its length in words.
+static unsigned freeHeap() {
+    const auto* block = reinterpret_cast<const PROCESSOR_WORD_TYPE*>(codal_heap_start);
+    const auto* end = block + device_heap_size(0) / DEVICE_HEAP_BLOCK_SIZE;
+    unsigned words = 0;
+    while (block < end) {
+        const PROCESSOR_WORD_TYPE length = *block & ~DEVICE_HEAP_BLOCK_FREE;
+        words += (*block & DEVICE_HEAP_BLOCK_FREE) ? length : 0;
+        block += length;
+    }
+    return words * DEVICE_HEAP_BLOCK_SIZE;
+}
+
+// Eight bars, a frame at the edge of the panel, and a text to see that the image is not mirrored.
+static void drawColorCard() {
+    static const uint16_t bars[] = {GC9A01_WHITE, GC9A01_YELLOW,  GC9A01_CYAN, GC9A01_GREEN,
+                                    GC9A01_RED,   GC9A01_MAGENTA, GC9A01_BLUE, GC9A01_GREY};
+    for (int16_t i = 0; i < 8; i++) {
+        colorDisplay.fillRect(i * 30, 0, 30, 160, bars[i]);
+    }
+    colorDisplay.fillRect(0, 160, 240, 80, GC9A01_BLACK);
+    colorDisplay.line(119, 160, 119, 239, GC9A01_WHITE);
+    colorDisplay.text("STeaMi CODAL", 84, 180, GC9A01_WHITE);
+}
+
+// Prints the time of show(), and of a part of the image.
+template <class Display>
+static void showCard(const char* name, Display& display, void (*draw)()) {
+    const unsigned before = freeHeap();
+    if (!display.begin()) {
+        printf("DISPLAY %s error\r\n", name);
+        return;
+    }
+    const unsigned after = freeHeap();
+    draw();
+    const auto start = codal::system_timer_current_time();
+    display.show();
+    const auto whole = codal::system_timer_current_time();
+    display.showRows(0, 16);
+    const auto rows = codal::system_timer_current_time();
+    printf("DISPLAY %s show %u ms  16 rows %u ms  heap %u then %u bytes\r\n", name,
+           static_cast<unsigned>(whole - start), static_cast<unsigned>(rows - whole), before,
+           after);
+}
+
 int main() {
     steami.init();
     steami.serial.init(115200);
@@ -180,6 +231,10 @@ int main() {
     while (!(isV1c = bme280.begin()) && !(hids.begin() && pads.begin())) {
         printf("No BME280 and no WSEN pair\r\n");
         steami.sleep(2000);
+    }
+
+    if (isV1c) {
+        showCard("GC9A01", colorDisplay, drawColorCard);
     }
 
     // On a V1c, the pressure is the last event of a measure. On a V1a/V1b, it comes from the

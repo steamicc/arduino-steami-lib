@@ -152,7 +152,7 @@ void spiWriteBytes(SPIClass& spi, const uint8_t* data, size_t len) {
 #endif
 }
 
-// GC9A01 register init sequence, matching SteamiGC9A01.cpp.
+// GC9A01 register init sequence, matching SteamiGC9A01Core.cpp.
 // clang-format off
 const uint8_t kGc9a01InitSequence[] = {
     GC9A01_CMD_INREGEN2, 0,

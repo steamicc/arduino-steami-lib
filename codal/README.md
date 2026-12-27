@@ -9,7 +9,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
 Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`, `SteamiLIS2MDL`, `SteamiAPDS9960`,
-`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`, `SteamiIMP34DT05`.
+`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`, `SteamiIMP34DT05`, `SteamiGC9A01`.
 
 ## Use it in a program
 
@@ -74,6 +74,25 @@ So each quantity has one source, whatever the board. The WSEN-PADS measures a te
 - DMA1 channel 1 belongs to the microphone. Jacdac uses the channels 2 and 3.
 - `read()` gives the samples: the buffer holds 64 ms. The callback of `onReceive()` runs in the interrupt: it must not sleep.
 - `begin()` writes `DMA Init: 0x00` on the serial port: this line comes from codal-stm32.
+
+## Displays
+
+A display takes its bus and its pins, then has the methods of the Arduino class:
+
+```cpp
+#include <SteamiGC9A01.h>  // the display of the V1c
+
+SteamiGC9A01 display(steami.spiInt, steami.io.misoDisplay, steami.io.resetDisplay, steami.io.csDisplay);
+
+display.begin();
+display.fill(GC9A01_BLACK);
+display.text("Hello", 90, 116, GC9A01_WHITE);
+display.show();
+```
+
+- `begin()` of `SteamiGC9A01` takes 115 200 bytes in one block, more than half of the RAM. Call it early: without this memory, CODAL stops the program (panic) and `begin()` does not return `false`.
+- `show()` returns when the image is sent. The other fibers do not run meanwhile. `showRows()` sends a part of the image, faster.
+- `SteamiDisplaySpi.h` holds what the displays share. It sends a block without a copy when `codal::STM32SPI` has `transfer(data, length)`. Otherwise it sends chunks of 256 bytes, at 8 MHz at most: the image is right, `show()` is slower.
 
 ## Rules
 
