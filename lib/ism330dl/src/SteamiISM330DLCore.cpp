@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "SteamiISM330DL.h"
+#include "SteamiISM330DLCore.h"
 
+#include <SteamiTime.h>
 #include <math.h>
 
 namespace {
@@ -37,15 +38,13 @@ constexpr uint32_t kGyroSettleMs[] = {
     300,  // 1.66 kHz: measured 259 ms; datasheet 70 + 135 samples
 };
 
-uint32_t gyroSettleMs(SteamiISM330DL::GyroOdr odr) {
+uint32_t gyroSettleMs(SteamiISM330DLCore::GyroOdr odr) {
     return kGyroSettleMs[static_cast<uint8_t>(odr)];
 }
 
 }  // namespace
 
-SteamiISM330DL::SteamiISM330DL(TwoWire& wire, uint8_t address) : _wire(wire), _address(address) {}
-
-bool SteamiISM330DL::begin() {
+bool SteamiISM330DLCore::begin() {
     if (!isConnected()) {
         return false;
     }
@@ -59,22 +58,22 @@ bool SteamiISM330DL::begin() {
     return true;
 }
 
-uint8_t SteamiISM330DL::deviceId() {
+uint8_t SteamiISM330DLCore::deviceId() {
     uint8_t id = 0;
     return readReg(ISM330DL_REG_WHO_AM_I, id) ? id : 0;
 }
 
-bool SteamiISM330DL::isConnected() {
+bool SteamiISM330DLCore::isConnected() {
     uint8_t id = 0;
     return readReg(ISM330DL_REG_WHO_AM_I, id) && id == ISM330DL_WHO_AM_I_VALUE;
 }
 
-bool SteamiISM330DL::softReset() {
+bool SteamiISM330DLCore::softReset() {
     if (!writeReg(ISM330DL_REG_CTRL3_C, ISM330DL_CTRL3_C_SW_RESET)) {
         return false;
     }
 
-    const uint32_t start = millis();
+    const uint32_t start = steamiMillis();
     uint8_t ctrl3 = 0;
     do {
         if (!readReg(ISM330DL_REG_CTRL3_C, ctrl3)) {
@@ -83,8 +82,8 @@ bool SteamiISM330DL::softReset() {
         if ((ctrl3 & ISM330DL_CTRL3_C_SW_RESET) == 0) {
             break;
         }
-        delay(1);
-    } while (millis() - start < 100U);
+        steamiSleepMs(1);
+    } while (steamiMillis() - start < 100U);
 
     if ((ctrl3 & ISM330DL_CTRL3_C_SW_RESET) != 0) {
         return false;
@@ -94,7 +93,7 @@ bool SteamiISM330DL::softReset() {
     return writeReg(ISM330DL_REG_CTRL3_C, ISM330DL_CTRL3_C_BDU | ISM330DL_CTRL3_C_IF_INC);
 }
 
-bool SteamiISM330DL::configureAccel(AccelOdr odr, AccelScale scale) {
+bool SteamiISM330DLCore::configureAccel(AccelOdr odr, AccelScale scale) {
     uint8_t scaleBits = 0;
     if (!accelOdrValid(odr) || !accelScaleBits(scale, scaleBits)) {
         return false;
@@ -112,7 +111,7 @@ bool SteamiISM330DL::configureAccel(AccelOdr odr, AccelScale scale) {
     return true;
 }
 
-bool SteamiISM330DL::configureGyro(GyroOdr odr, GyroScale scale) {
+bool SteamiISM330DLCore::configureGyro(GyroOdr odr, GyroScale scale) {
     uint8_t scaleBits = 0;
     bool fs125 = false;
     if (!gyroOdrValid(odr) || !gyroScaleBits(scale, scaleBits, fs125)) {
@@ -131,25 +130,25 @@ bool SteamiISM330DL::configureGyro(GyroOdr odr, GyroScale scale) {
     if (_gyroRunning) {
         _gyroOdr = odr;
         if (!wasRunning) {
-            delay(gyroSettleMs(odr));
+            steamiSleepMs(gyroSettleMs(odr));
         }
     }
     return true;
 }
 
-bool SteamiISM330DL::accelerationRaw(RawVector& value) {
+bool SteamiISM330DLCore::accelerationRaw(RawVector& value) {
     return ensureData() && readVector(ISM330DL_REG_OUTX_L_XL, value);
 }
 
-bool SteamiISM330DL::gyroscopeRaw(RawVector& value) {
+bool SteamiISM330DLCore::gyroscopeRaw(RawVector& value) {
     return ensureData() && readVector(ISM330DL_REG_OUTX_L_G, value);
 }
 
-bool SteamiISM330DL::temperatureRaw(int16_t& value) {
+bool SteamiISM330DLCore::temperatureRaw(int16_t& value) {
     return ensureData() && readInt16(ISM330DL_REG_OUT_TEMP_L, value);
 }
 
-bool SteamiISM330DL::accelerationG(Vector3& value) {
+bool SteamiISM330DLCore::accelerationG(Vector3& value) {
     RawVector raw{};
     if (!accelerationRaw(raw)) {
         return false;
@@ -161,7 +160,7 @@ bool SteamiISM330DL::accelerationG(Vector3& value) {
     return true;
 }
 
-bool SteamiISM330DL::accelerationMs2(Vector3& value) {
+bool SteamiISM330DLCore::accelerationMs2(Vector3& value) {
     if (!accelerationG(value)) {
         return false;
     }
@@ -171,7 +170,7 @@ bool SteamiISM330DL::accelerationMs2(Vector3& value) {
     return true;
 }
 
-bool SteamiISM330DL::gyroscopeDps(Vector3& value) {
+bool SteamiISM330DLCore::gyroscopeDps(Vector3& value) {
     RawVector raw{};
     if (!gyroscopeRaw(raw)) {
         return false;
@@ -183,7 +182,7 @@ bool SteamiISM330DL::gyroscopeDps(Vector3& value) {
     return true;
 }
 
-bool SteamiISM330DL::gyroscopeRads(Vector3& value) {
+bool SteamiISM330DLCore::gyroscopeRads(Vector3& value) {
     if (!gyroscopeDps(value)) {
         return false;
     }
@@ -193,7 +192,7 @@ bool SteamiISM330DL::gyroscopeRads(Vector3& value) {
     return true;
 }
 
-bool SteamiISM330DL::temperature(float& value) {
+bool SteamiISM330DLCore::temperature(float& value) {
     int16_t raw = 0;
     if (!temperatureRaw(raw)) {
         return false;
@@ -203,21 +202,21 @@ bool SteamiISM330DL::temperature(float& value) {
     return true;
 }
 
-void SteamiISM330DL::setAccelOffset(float x, float y, float z) {
+void SteamiISM330DLCore::setAccelOffset(float x, float y, float z) {
     _accelOffset = {x, y, z};
 }
 
-SteamiISM330DL::Vector3 SteamiISM330DL::accelOffset() const {
+SteamiISM330DLCore::Vector3 SteamiISM330DLCore::accelOffset() const {
     return _accelOffset;
 }
 
-void SteamiISM330DL::setTemperatureOffset(float offsetC) {
+void SteamiISM330DLCore::setTemperatureOffset(float offsetC) {
     _tempGain = 1.0F;
     _tempOffset = offsetC;
 }
 
-bool SteamiISM330DL::calibrateTemperature(float refLow, float measuredLow, float refHigh,
-                                          float measuredHigh) {
+bool SteamiISM330DLCore::calibrateTemperature(float refLow, float measuredLow, float refHigh,
+                                              float measuredHigh) {
     const float delta = measuredHigh - measuredLow;
     if (delta == 0.0F) {
         return false;
@@ -227,7 +226,7 @@ bool SteamiISM330DL::calibrateTemperature(float refLow, float measuredLow, float
     return true;
 }
 
-bool SteamiISM330DL::orientation(Orientation& value) {
+bool SteamiISM330DLCore::orientation(Orientation& value) {
     Vector3 accel{};
     if (!accelerationG(accel)) {
         return false;
@@ -251,7 +250,7 @@ bool SteamiISM330DL::orientation(Orientation& value) {
     return true;
 }
 
-bool SteamiISM330DL::motion(Motion& value) {
+bool SteamiISM330DLCore::motion(Motion& value) {
     Vector3 gyro{};
     if (!gyroscopeDps(gyro)) {
         return false;
@@ -290,7 +289,7 @@ bool SteamiISM330DL::motion(Motion& value) {
     return true;
 }
 
-const char* SteamiISM330DL::orientationToString(Orientation value) {
+const char* SteamiISM330DLCore::orientationToString(Orientation value) {
     switch (value) {
         case Orientation::SCREEN_DOWN:
             return "SCREEN_DOWN";
@@ -309,7 +308,7 @@ const char* SteamiISM330DL::orientationToString(Orientation value) {
     }
 }
 
-const char* SteamiISM330DL::motionToString(MotionType value) {
+const char* SteamiISM330DLCore::motionToString(MotionType value) {
     switch (value) {
         case MotionType::TURNING_RIGHT:
             return "TURNING_RIGHT";
@@ -328,28 +327,28 @@ const char* SteamiISM330DL::motionToString(MotionType value) {
     }
 }
 
-uint8_t SteamiISM330DL::status() {
+uint8_t SteamiISM330DLCore::status() {
     uint8_t value = 0;
     return readReg(ISM330DL_REG_STATUS, value) ? value : 0;
 }
 
-bool SteamiISM330DL::accelReady() {
+bool SteamiISM330DLCore::accelReady() {
     return (status() & ISM330DL_STATUS_XLDA) != 0;
 }
 
-bool SteamiISM330DL::gyroReady() {
+bool SteamiISM330DLCore::gyroReady() {
     return (status() & ISM330DL_STATUS_GDA) != 0;
 }
 
-bool SteamiISM330DL::temperatureReady() {
+bool SteamiISM330DLCore::temperatureReady() {
     return (status() & ISM330DL_STATUS_TDA) != 0;
 }
 
-bool SteamiISM330DL::dataReady() {
+bool SteamiISM330DLCore::dataReady() {
     return (status() & ISM330DL_STATUS_ALL_READY) == ISM330DL_STATUS_ALL_READY;
 }
 
-bool SteamiISM330DL::powerOff() {
+bool SteamiISM330DLCore::powerOff() {
     if (!writeReg(ISM330DL_REG_CTRL1_XL, 0) || !writeReg(ISM330DL_REG_CTRL2_G, 0)) {
         return false;
     }
@@ -357,49 +356,21 @@ bool SteamiISM330DL::powerOff() {
     return true;
 }
 
-bool SteamiISM330DL::powerOn() {
+bool SteamiISM330DLCore::powerOn() {
     return configureAccel(_accelOdr, _accelScale) && configureGyro(_gyroOdr, _gyroScale);
 }
 
-bool SteamiISM330DL::readReg(uint8_t reg, uint8_t& value) {
-    return readBytes(reg, &value, 1);
+bool SteamiISM330DLCore::readReg(uint8_t reg, uint8_t& value) {
+    return i2cRead(reg, &value, 1);
 }
 
-bool SteamiISM330DL::writeReg(uint8_t reg, uint8_t value) {
-    _wire.beginTransmission(_address);
-    _wire.write(reg);
-    _wire.write(value);
-    return _wire.endTransmission() == 0;
+bool SteamiISM330DLCore::writeReg(uint8_t reg, uint8_t value) {
+    return i2cWrite(reg, &value, 1);
 }
 
-bool SteamiISM330DL::readBytes(uint8_t reg, uint8_t* buffer, size_t length) {
-    if (buffer == nullptr || length == 0 || length > 255) {
-        return false;
-    }
-    _wire.beginTransmission(_address);
-    _wire.write(reg);
-    if (_wire.endTransmission(false) != 0) {
-        return false;
-    }
-    const size_t received = _wire.requestFrom(_address, static_cast<uint8_t>(length));
-    if (received != length) {
-        while (_wire.available()) {
-            _wire.read();
-        }
-        return false;
-    }
-    for (size_t i = 0; i < length; ++i) {
-        if (!_wire.available()) {
-            return false;
-        }
-        buffer[i] = static_cast<uint8_t>(_wire.read());
-    }
-    return true;
-}
-
-bool SteamiISM330DL::readInt16(uint8_t reg, int16_t& value) {
+bool SteamiISM330DLCore::readInt16(uint8_t reg, int16_t& value) {
     uint8_t data[2]{};
-    if (!readBytes(reg, data, sizeof(data))) {
+    if (!i2cRead(reg, data, sizeof(data))) {
         return false;
     }
     value = static_cast<int16_t>(static_cast<uint16_t>(data[0]) |
@@ -407,9 +378,9 @@ bool SteamiISM330DL::readInt16(uint8_t reg, int16_t& value) {
     return true;
 }
 
-bool SteamiISM330DL::readVector(uint8_t reg, RawVector& value) {
+bool SteamiISM330DLCore::readVector(uint8_t reg, RawVector& value) {
     uint8_t data[6]{};
-    if (!readBytes(reg, data, sizeof(data))) {
+    if (!i2cRead(reg, data, sizeof(data))) {
         return false;
     }
     value.x = static_cast<int16_t>(static_cast<uint16_t>(data[0]) |
@@ -421,7 +392,7 @@ bool SteamiISM330DL::readVector(uint8_t reg, RawVector& value) {
     return true;
 }
 
-bool SteamiISM330DL::isPowerDown(bool& value) {
+bool SteamiISM330DLCore::isPowerDown(bool& value) {
     uint8_t ctrl1 = 0;
     uint8_t ctrl2 = 0;
     if (!readReg(ISM330DL_REG_CTRL1_XL, ctrl1) || !readReg(ISM330DL_REG_CTRL2_G, ctrl2)) {
@@ -431,7 +402,7 @@ bool SteamiISM330DL::isPowerDown(bool& value) {
     return true;
 }
 
-bool SteamiISM330DL::ensureData() {
+bool SteamiISM330DLCore::ensureData() {
     bool poweredDown = false;
     if (!isPowerDown(poweredDown)) {
         return false;
@@ -442,7 +413,7 @@ bool SteamiISM330DL::ensureData() {
     if (!powerOn()) {
         return false;
     }
-    const uint32_t start = millis();
+    const uint32_t start = steamiMillis();
     do {
         uint8_t currentStatus = 0;
         if (!readReg(ISM330DL_REG_STATUS, currentStatus)) {
@@ -451,20 +422,20 @@ bool SteamiISM330DL::ensureData() {
         if ((currentStatus & ISM330DL_STATUS_ALL_READY) == ISM330DL_STATUS_ALL_READY) {
             return true;
         }
-        delay(10);
-    } while (millis() - start < 500U);
+        steamiSleepMs(10);
+    } while (steamiMillis() - start < 500U);
     return false;
 }
 
-bool SteamiISM330DL::accelOdrValid(AccelOdr odr) {
+bool SteamiISM330DLCore::accelOdrValid(AccelOdr odr) {
     return static_cast<uint8_t>(odr) <= static_cast<uint8_t>(AccelOdr::HZ_1660);
 }
 
-bool SteamiISM330DL::gyroOdrValid(GyroOdr odr) {
+bool SteamiISM330DLCore::gyroOdrValid(GyroOdr odr) {
     return static_cast<uint8_t>(odr) <= static_cast<uint8_t>(GyroOdr::HZ_1660);
 }
 
-bool SteamiISM330DL::accelScaleBits(AccelScale scale, uint8_t& bits) {
+bool SteamiISM330DLCore::accelScaleBits(AccelScale scale, uint8_t& bits) {
     switch (scale) {
         case AccelScale::G_2:
             bits = 0x00;
@@ -483,7 +454,7 @@ bool SteamiISM330DL::accelScaleBits(AccelScale scale, uint8_t& bits) {
     }
 }
 
-bool SteamiISM330DL::gyroScaleBits(GyroScale scale, uint8_t& bits, bool& fs125) {
+bool SteamiISM330DLCore::gyroScaleBits(GyroScale scale, uint8_t& bits, bool& fs125) {
     fs125 = false;
     switch (scale) {
         case GyroScale::DPS_125:
@@ -507,7 +478,7 @@ bool SteamiISM330DL::gyroScaleBits(GyroScale scale, uint8_t& bits, bool& fs125) 
     }
 }
 
-float SteamiISM330DL::accelSensitivityMg(AccelScale scale) {
+float SteamiISM330DLCore::accelSensitivityMg(AccelScale scale) {
     switch (scale) {
         case AccelScale::G_2:
             return 0.061F;
@@ -522,7 +493,7 @@ float SteamiISM330DL::accelSensitivityMg(AccelScale scale) {
     }
 }
 
-float SteamiISM330DL::gyroSensitivityMdps(GyroScale scale) {
+float SteamiISM330DLCore::gyroSensitivityMdps(GyroScale scale) {
     switch (scale) {
         case GyroScale::DPS_125:
             return 4.375F;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include <Arduino.h>
+#include <stdint.h>
 
 // I2C addresses and identity
 constexpr uint8_t ISM330DL_I2C_ADDR_LOW = 0x6A;
