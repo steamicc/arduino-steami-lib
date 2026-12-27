@@ -311,6 +311,28 @@ static void test_a_fifth_object_hears_once_a_place_is_free() {
     TEST_ASSERT_TRUE(second.wasPressed());
 }
 
+// Two objects of one number move together: the one not called while its module was away follows
+// the other one, even once the module is back.
+static void test_an_object_follows_the_module_its_number_moved_to() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice x = keycap("aa00000000000001");
+    FakeJacdacDevice y = keycap("bb00000000000002");
+    line.plug(x);
+    line.plug(y);
+    JacdacKeycapButton a;
+    JacdacKeycapButton b;
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", a.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", b.deviceId().c_str());
+    line.unplug(x);
+    delay(2001);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", a.deviceId().c_str());
+    line.plug(x);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", b.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", a.deviceId().c_str());
+    TEST_ASSERT_FALSE(Jacdac.held(x.id.data()));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_is_pressed_reads_the_pressure);
@@ -329,5 +351,6 @@ int main() {
     RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
     RUN_TEST(test_a_shared_module_stays_held_until_its_last_object_goes);
     RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
+    RUN_TEST(test_an_object_follows_the_module_its_number_moved_to);
     return UNITY_END();
 }
