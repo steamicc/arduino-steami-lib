@@ -138,6 +138,7 @@ every check that can fail without touching the zone first.
 | `NONE` | The last `save()` succeeded (or none ran yet). | Holds the in-memory configuration. |
 | `NO_CONFIG_ZONE` | No bridge, or a DAPLink firmware without the config zone. | Not touched. |
 | `TOO_LARGE` | The JSON does not fit in the zone. | Not touched. |
+| `INVALID_VALUE` | A calibration is NaN, infinite, or 2^31 and more, for example after a division by zero. | Not touched. |
 | `ERASE_FAILED` | The erase command failed. | May be partly erased. |
 | `WRITE_FAILED` | The zone was erased, then the write failed. | Empty, or a truncated JSON. |
 

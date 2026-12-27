@@ -394,6 +394,55 @@ void test_save_rejects_config_larger_than_zone(void) {
                                  8);
 }
 
+// Values that no calibration has, and that the text of the zone cannot hold.
+static const float kNotStorable[] = {NAN, INFINITY, -INFINITY, 2147483648.0f, -2147483648.0f};
+
+// save() must refuse the settings, and leave the zone as it was.
+static void checkInvalidValueIsRefused(FakeDaplinkBridge& firmware) {
+    TEST_ASSERT_FALSE(config.save());
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::INVALID_VALUE);
+    TEST_ASSERT_EQUAL_STRING_LEN("{\"bc\":1}", reinterpret_cast<const char*>(firmware.zone.data()),
+                                 8);
+    config.clear();
+}
+
+void test_save_refuses_the_values_that_are_not_storable(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.store("{\"bc\":1}");
+
+    for (const float bad : kNotStorable) {
+        // Every float of the zone.
+        TEST_ASSERT_TRUE(config.setTemperatureCalibration("bme280", bad, 0.0f));
+        checkInvalidValueIsRefused(firmware);
+        TEST_ASSERT_TRUE(config.setTemperatureCalibration("hts221", 1.0f, bad));
+        checkInvalidValueIsRefused(firmware);
+        for (int i = 0; i < 6; ++i) {
+            float v[6] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
+            v[i] = bad;
+            config.setMagnetometerCalibration(v[0], v[1], v[2], v[3], v[4], v[5]);
+            checkInvalidValueIsRefused(firmware);
+        }
+        for (int i = 0; i < 3; ++i) {
+            float v[3] = {0.0f, 0.0f, 0.0f};
+            v[i] = bad;
+            config.setAccelerometerCalibration(v[0], v[1], v[2]);
+            checkInvalidValueIsRefused(firmware);
+        }
+        config.setMicrophoneCalibration(bad);
+        checkInvalidValueIsRefused(firmware);
+    }
+}
+
+void test_save_succeeds_once_the_invalid_value_is_cleared(void) {
+    attachFirmware();
+    config.setBootCount(2);
+    config.setMagnetometerCalibration(INFINITY);
+    TEST_ASSERT_FALSE(config.save());
+    config.clearMagnetometerCalibration();
+    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(config.lastSaveError() == SteamiConfig::SaveError::NONE);
+}
+
 void test_load_rejects_truncated_json(void) {
     FakeDaplinkBridge& firmware = attachFirmware();
     firmware.store("{\"rev\":3,\"bc\":4");
@@ -559,7 +608,7 @@ void test_save_error_text_names_every_error(void) {
     const SteamiConfig::SaveError errors[] = {
         SteamiConfig::SaveError::NONE,         SteamiConfig::SaveError::NO_CONFIG_ZONE,
         SteamiConfig::SaveError::TOO_LARGE,    SteamiConfig::SaveError::ERASE_FAILED,
-        SteamiConfig::SaveError::WRITE_FAILED,
+        SteamiConfig::SaveError::WRITE_FAILED, SteamiConfig::SaveError::INVALID_VALUE,
     };
     const size_t count = sizeof(errors) / sizeof(errors[0]);
     for (size_t i = 0; i < count; ++i) {
@@ -578,6 +627,8 @@ void test_save_error_zone_may_be_lost_only_after_the_erase_started(void) {
         SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::NO_CONFIG_ZONE));
     TEST_ASSERT_FALSE(
         SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::TOO_LARGE));
+    TEST_ASSERT_FALSE(
+        SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::INVALID_VALUE));
     TEST_ASSERT_TRUE(
         SteamiConfig::saveErrorMayHaveEmptiedZone(SteamiConfig::SaveError::ERASE_FAILED));
     TEST_ASSERT_TRUE(
@@ -826,12 +877,7 @@ void test_json_text_of_the_floats(void) {
         {16777216.0f, "16777216"},
         {-2147483520.0f, "-2147483520"},
         {1e-30f, "0"},
-        // Text of the values that no calibration has. It is wrong, but frozen as it is.
-        {NAN, "0"},
-        {2147483648.0f, "-2147483648"},
-        {INFINITY, "-1.2147483647"},
-        {-INFINITY, "--1.2147483647"},
-        {-3.4e38f, "--1.2147483647"},
+        {2147483520.0f, "2147483520"},  // the largest that save() accepts
     };
     for (const auto& c : cases) {
         TEST_ASSERT_EQUAL_STRING(c.text, savedFloat(c.value).c_str());
@@ -881,11 +927,11 @@ void test_json_text_of_many_floats(void) {
     };
 
     for (int i = 0; i < 11000; ++i) {
-        // Any bit pattern: tiny, huge, subnormal, NaN and infinite.
+        // Any bit pattern that save() accepts: tiny, huge, subnormal.
         const uint32_t bits = next();
         float any = 0.0f;
         memcpy(&any, &bits, sizeof(any));
-        values.push_back(any);
+        values.push_back(fabsf(any) < 2147483648.0f ? any : 0.0f);
         // The range of the calibrations.
         values.push_back((static_cast<float>(next() % 2000001) - 1000000.0f) / 1000.0f);
         values.push_back((static_cast<float>(next() % 2000001) - 1000000.0f) / 1000000.0f);
@@ -920,6 +966,8 @@ int main(void) {
     RUN_TEST(test_load_reads_micropython_json);
     RUN_TEST(test_save_and_load_config_longer_than_256_bytes);
     RUN_TEST(test_save_rejects_config_larger_than_zone);
+    RUN_TEST(test_save_refuses_the_values_that_are_not_storable);
+    RUN_TEST(test_save_succeeds_once_the_invalid_value_is_cleared);
     RUN_TEST(test_load_rejects_truncated_json);
     RUN_TEST(test_is_empty_tracks_every_field);
     RUN_TEST(test_load_of_empty_zone_gives_empty_config);
