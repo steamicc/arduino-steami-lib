@@ -98,6 +98,12 @@ class TwoWire {
         if (absent_.count(address) != 0) {
             return 0;
         }
+        if (requestsBeforeFailure_ >= 0) {
+            requestsBeforeFailure_--;
+            if (requestsBeforeFailure_ < 0) {
+                return 0;
+            }
+        }
         auto device = devices_.find(address);
         if (device != devices_.end()) {
             rxBuffer_ = device->second->onRead(quantity);
@@ -146,6 +152,11 @@ class TwoWire {
     // From now on the address NACKs: endTransmission() returns 2 and
     // requestFrom() returns 0.
     void setAbsent(uint8_t address) { absent_.insert(address); }
+
+    // One requestFrom() fails, after `count` good ones; the next ones work again.
+    void failRequestAfter(int count) { requestsBeforeFailure_ = count; }
+    // False once that failure has happened.
+    bool requestFailurePending() const { return requestsBeforeFailure_ >= 0; }
 
     // One per endTransmission() and one per requestFrom(), per address.
     size_t transactions(uint8_t address) const {
@@ -212,6 +223,7 @@ class TwoWire {
     std::vector<WriteOp> writes_;
     std::vector<Frame> frames_;
     uint8_t endTransmissionResult_ = 0;
+    int requestsBeforeFailure_ = -1;
     std::map<uint8_t, I2CDevice*> devices_;
     std::set<uint8_t> absent_;
     std::map<uint8_t, size_t> transactions_;
