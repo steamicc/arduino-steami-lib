@@ -442,6 +442,10 @@ static void test_get_asks_again_after_50_ms() {
     TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
     TEST_ASSERT_EQUAL_HEX8(0x40, out[1]);
     TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));  // the new reply is the one kept
+    TEST_ASSERT_EQUAL_HEX8(0x40, out[1]);
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
     TEST_ASSERT_EQUAL_UINT32(50, JACDAC_KEEP_MS);
 }
 
@@ -596,7 +600,8 @@ static void test_a_set_without_ack_forgets_the_kept_reply() {
     TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
 }
 
-// The gets are 1 ms apart, so that one reply is the oldest.
+// Slots are filled in order. The first one is freed by a set and read again, so that it holds the
+// newest reply and the oldest one, of 0x101, is in the second slot.
 static void test_a_full_table_drops_the_oldest_reply() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -606,17 +611,26 @@ static void test_a_full_table_drops_the_oldest_reply() {
         fake.reg(0x100 + r, {static_cast<uint8_t>(r)});
     }
     const JacdacDevice& light = plugged(bus, line, fake);
-    for (uint16_t r = 0; r <= JACDAC_MAX_KEPT; r++) {
+    const uint32_t t0 = millis();
+    for (uint16_t r = 0; r < JACDAC_MAX_KEPT; r++) {
         TEST_ASSERT_EQUAL_INT(r, got(bus, light, 1, 0x100 + r));
         delay(1);
     }
-    TEST_ASSERT_EQUAL_UINT(JACDAC_MAX_KEPT + 1, line.sent.size());
-    for (uint16_t r = 1; r <= JACDAC_MAX_KEPT; r++) {
-        TEST_ASSERT_EQUAL_INT(r, got(bus, light, 1, 0x100 + r));  // the last 16 are kept
+    const uint8_t zero = 0;
+    TEST_ASSERT_TRUE(bus.set(light, 1, 0x100, &zero, 1));
+    TEST_ASSERT_EQUAL_INT(0, got(bus, light, 1, 0x100));
+    delay(1);
+    TEST_ASSERT_EQUAL_INT(JACDAC_MAX_KEPT, got(bus, light, 1, 0x100 + JACDAC_MAX_KEPT));
+    const size_t sent = line.sent.size();
+    for (uint16_t r = 0; r <= JACDAC_MAX_KEPT; r++) {
+        if (r != 1) {
+            TEST_ASSERT_EQUAL_INT(r, got(bus, light, 1, 0x100 + r));  // the others are kept
+        }
     }
-    TEST_ASSERT_EQUAL_UINT(JACDAC_MAX_KEPT + 1, line.sent.size());
-    TEST_ASSERT_EQUAL_INT(0, got(bus, light, 1, 0x100));  // the first one gave its slot
-    TEST_ASSERT_EQUAL_UINT(JACDAC_MAX_KEPT + 2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(sent, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(1, got(bus, light, 1, 0x101));  // the oldest one gave its slot
+    TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
+    TEST_ASSERT_TRUE(millis() - t0 < JACDAC_KEEP_MS);  // nothing got too old meanwhile
 }
 
 // A device seen after attach() has a generation no kept reply holds: only a reference taken
@@ -806,6 +820,49 @@ static void test_get_from_the_cache_sends_nothing_and_takes_no_time() {
     TEST_ASSERT_EQUAL_INT(reads, line.reads);  // not even a look at the line
     TEST_ASSERT_EQUAL_UINT32(ms, millis());
     TEST_ASSERT_EQUAL_UINT32(us, micros());
+}
+
+// A module that tells an event before it acknowledges a set.
+struct EventBeforeAckDevice : FakeJacdacDevice {
+    using FakeJacdacDevice::FakeJacdacDevice;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        std::vector<Bytes> out = FakeJacdacDevice::handle(data);
+        if ((data[15] & 0xF0) == 0x20) {
+            out.insert(out.begin(), event(1, 0x01));
+        }
+        return out;
+    }
+};
+
+struct ReadInHandler {
+    JacdacBus* bus;
+    const JacdacDevice* device;
+    int value;
+};
+
+static void readInHandler(void* ctx, uint8_t, const uint8_t*, uint8_t) {
+    ReadInHandler* read = static_cast<ReadInHandler*>(ctx);
+    read->value = got(*read->bus, *read->device, 1, 0x01);
+}
+
+// What a handler reads while the set waits for its acknowledgement is not served after it.
+static void test_a_reply_read_by_a_handler_during_a_set_is_forgotten() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    EventBeforeAckDevice fake("943aa9036cc36b98", {LED});
+    fake.reg(0x01, {0x10});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    ReadInHandler read = {&bus, &ring, -1};
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, readInHandler, &read));
+    const uint8_t value = 0x1A;
+    TEST_ASSERT_TRUE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_INT(0x1A, read.value);  // the handler ran, and its get was answered
+    fake.reg(0x01, {0x2B});
+    const size_t sent = line.sent.size();
+    TEST_ASSERT_EQUAL_INT(0x2B, got(bus, ring, 1, 0x01));
+    TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
 }
 
 static void test_set_waits_for_ack_and_retries() {
@@ -1313,6 +1370,7 @@ int main() {
     RUN_TEST(test_a_kept_reply_is_served_while_the_device_is_mute);
     RUN_TEST(test_kept_replies_survive_the_wrap_of_millis);
     RUN_TEST(test_get_from_the_cache_sends_nothing_and_takes_no_time);
+    RUN_TEST(test_a_reply_read_by_a_handler_during_a_set_is_forgotten);
     RUN_TEST(test_set_waits_for_ack_and_retries);
     RUN_TEST(test_set_gives_up_after_three_frames);
     RUN_TEST(test_command_is_sent_without_ack);
