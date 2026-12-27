@@ -277,8 +277,9 @@ void test_humidity_is_clamped_to_0_100(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sensor.humidity());
 }
 
-void test_skipped_channels_report_nan(void) {
+void test_disabled_channels_report_nan(void) {
     sensor.begin();
+    sensor.setOversampling(BME280_OSRS_X1, BME280_OSRS_SKIP, BME280_OSRS_SKIP);
     sensor.powerOn();
     // 0x80000 / 0x8000 is what the chip outputs for a disabled channel.
     preloadRaw(BME280_RAW_SKIPPED_20BIT, RAW_TEMP, BME280_RAW_SKIPPED_16BIT);
@@ -287,11 +288,121 @@ void test_skipped_channels_report_nan(void) {
     TEST_ASSERT_TRUE(isnan(r.pressure));
     TEST_ASSERT_TRUE(isnan(r.humidity));
 
+    // Without a temperature, nothing can be compensated.
+    sensor.setOversampling(BME280_OSRS_SKIP, BME280_OSRS_X1, BME280_OSRS_X1);
     preloadRaw(RAW_PRESS, BME280_RAW_SKIPPED_20BIT, RAW_HUM);
     r = sensor.read();
     TEST_ASSERT_TRUE(isnan(r.temperature));
     TEST_ASSERT_TRUE(isnan(r.pressure));
     TEST_ASSERT_TRUE(isnan(r.humidity));
+}
+
+// The output of a disabled channel is also a normal measure (issue #707).
+static void assertBetweenNeighbours(float below, float value, float above) {
+    TEST_ASSERT_FALSE(isnan(value));
+    TEST_ASSERT_FLOAT_WITHIN(fabsf(above - below), (below + above) / 2, value);
+}
+
+void test_the_value_of_a_disabled_channel_is_also_a_measure(void) {
+    sensor.begin();
+    for (const bool continuous : {false, true}) {
+        if (continuous) {
+            sensor.powerOn();
+        }
+        preloadRaw(RAW_PRESS, BME280_RAW_SKIPPED_20BIT - 16, RAW_HUM);
+        const auto below = sensor.read();
+        preloadRaw(RAW_PRESS, BME280_RAW_SKIPPED_20BIT + 16, RAW_HUM);
+        const auto above = sensor.read();
+        preloadRaw(RAW_PRESS, BME280_RAW_SKIPPED_20BIT, RAW_HUM);
+        const auto exact = sensor.read();
+        assertBetweenNeighbours(below.temperature, exact.temperature, above.temperature);
+        TEST_ASSERT_FLOAT_WITHIN(0.1f, below.pressure, exact.pressure);
+        TEST_ASSERT_FLOAT_WITHIN(0.1f, below.humidity, exact.humidity);
+
+        preloadRaw(BME280_RAW_SKIPPED_20BIT, RAW_TEMP, BME280_RAW_SKIPPED_16BIT);
+        const auto others = sensor.read();
+        TEST_ASSERT_FALSE(isnan(others.pressure));
+        TEST_ASSERT_FALSE(isnan(others.humidity));
+    }
+}
+
+void test_a_finished_measure_is_trusted_with_the_temperature_alone(void) {
+    sensor.begin();
+    sensor.setOversampling(BME280_OSRS_X1, BME280_OSRS_SKIP, BME280_OSRS_SKIP);
+    preloadRaw(BME280_RAW_SKIPPED_20BIT, BME280_RAW_SKIPPED_20BIT, BME280_RAW_SKIPPED_16BIT);
+    TEST_ASSERT_FALSE(isnan(sensor.read().temperature));
+    TEST_ASSERT_FALSE(isnan(sensor.readOneShot().temperature));
+}
+
+// In continuous mode, read() does not wait: the registers may still hold their reset values.
+void test_nothing_measured_yet_reports_nan(void) {
+    sensor.begin();
+    sensor.setContinuous(BME280_STANDBY_62_5_MS);
+    preloadRaw(BME280_RAW_SKIPPED_20BIT, BME280_RAW_SKIPPED_20BIT, BME280_RAW_SKIPPED_16BIT);
+    const auto r = sensor.read();
+    TEST_ASSERT_TRUE(isnan(r.temperature));
+    TEST_ASSERT_TRUE(isnan(r.pressure));
+    TEST_ASSERT_TRUE(isnan(r.humidity));
+}
+
+// --- One failure of the bus, then it works again: the settings of the chip must survive.
+
+static void assertSettings(uint8_t mode) {
+    TEST_ASSERT_EQUAL_HEX8(BME280_OSRS_X2, Wire.getRegister(ADDR, BME280_REG_CTRL_HUM));
+    TEST_ASSERT_EQUAL_HEX8(
+        (BME280_OSRS_X4 << BME280_OSRS_T_SHIFT) | (BME280_OSRS_X8 << BME280_OSRS_P_SHIFT),
+        Wire.getRegister(ADDR, BME280_REG_CTRL_MEAS) & ~BME280_MODE_MASK);
+    TEST_ASSERT_EQUAL_HEX8(mode, Wire.getRegister(ADDR, BME280_REG_CTRL_MEAS) & BME280_MODE_MASK);
+}
+
+static void assertSettings() {
+    assertSettings(Wire.getRegister(ADDR, BME280_REG_CTRL_MEAS) & BME280_MODE_MASK);
+}
+
+// Runs `action` with a failure of its first request, then of its second one, and so on, and checks
+// each time once the bus works again.
+template <typename Action, typename Check>
+static void failEachRequest(bool continuous, Action action, Check check) {
+    int failures = 0;
+    for (bool failed = true; failed; failures += failed) {
+        setUp();
+        preloadMeasurement();
+        sensor.begin();
+        sensor.setOversampling(BME280_OSRS_X4, BME280_OSRS_X8, BME280_OSRS_X2);
+        if (continuous) {
+            sensor.powerOn();
+        }
+        Wire.failRequestAfter(failures);
+        action();
+        failed = !Wire.requestFailurePending();
+        Wire.failRequestAfter(-1);
+        check();
+    }
+    TEST_ASSERT_GREATER_THAN(0, failures);
+}
+
+void test_a_bus_failure_during_a_continuous_read_keeps_the_settings(void) {
+    failEachRequest(
+        true, [] { sensor.read(); },
+        [] {
+            assertSettings(BME280_MODE_NORMAL);
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, 25.08f, sensor.read().temperature);
+        });
+}
+
+void test_a_bus_failure_during_a_one_shot_keeps_the_settings(void) {
+    failEachRequest(false, [] { sensor.triggerOneShot(); }, [] { assertSettings(); });
+}
+
+void test_a_bus_failure_keeps_the_other_settings(void) {
+    failEachRequest(
+        true, [] { sensor.setIirFilter(BME280_FILTER_4); },
+        [] { assertSettings(BME280_MODE_NORMAL); });
+    failEachRequest(
+        true, [] { sensor.setOversampling(BME280_OSRS_KEEP, BME280_OSRS_X8, BME280_OSRS_KEEP); },
+        [] { assertSettings(BME280_MODE_NORMAL); });
+    failEachRequest(true, [] { sensor.powerOff(); }, [] { assertSettings(); });
+    failEachRequest(false, [] { sensor.powerOn(); }, [] { assertSettings(); });
 }
 
 // --- Auto-trigger, one-shot and continuous ---
@@ -663,7 +774,13 @@ int main(void) {
     RUN_TEST(test_read_returns_all_channels);
     RUN_TEST(test_signed_humidity_calibration_is_decoded);
     RUN_TEST(test_humidity_is_clamped_to_0_100);
-    RUN_TEST(test_skipped_channels_report_nan);
+    RUN_TEST(test_disabled_channels_report_nan);
+    RUN_TEST(test_the_value_of_a_disabled_channel_is_also_a_measure);
+    RUN_TEST(test_a_finished_measure_is_trusted_with_the_temperature_alone);
+    RUN_TEST(test_nothing_measured_yet_reports_nan);
+    RUN_TEST(test_a_bus_failure_during_a_continuous_read_keeps_the_settings);
+    RUN_TEST(test_a_bus_failure_during_a_one_shot_keeps_the_settings);
+    RUN_TEST(test_a_bus_failure_keeps_the_other_settings);
     RUN_TEST(test_read_auto_triggers_forced_mode_when_sleeping);
     RUN_TEST(test_read_does_not_trigger_in_normal_mode);
     RUN_TEST(test_read_returns_nan_on_timeout);

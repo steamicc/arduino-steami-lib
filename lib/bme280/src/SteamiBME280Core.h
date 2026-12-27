@@ -165,12 +165,17 @@ class SteamiBME280Core : private SteamiI2cDevice {
     bool loadCalibration();
     void configureDefault();
     void writeConfig(uint8_t mask, uint8_t shift, uint8_t value);
+    static uint32_t measurementTimeMs(uint8_t ctrlMeas, uint8_t ctrlHum);
+    // False on a bus error; the chip then keeps its settings.
+    bool setMode(uint8_t mode);
+    bool startForced();
     bool isSleeping();
     bool conversionIdle();
     bool oneShotDone();
     bool waitMeasurement(bool settle = true);
-    bool ensureData();
-    ReadResult readData();
+    // `measured`: a measure has just ended, so the data registers hold it.
+    bool ensureData(bool& measured);
+    ReadResult readData(bool measured);
 
     int32_t compensateTemperature(int32_t rawTemp);
     uint32_t compensatePressure(int32_t rawPress);

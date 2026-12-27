@@ -115,6 +115,11 @@ bus fault) and when `begin()` has not succeeded, the methods return `NAN`, so
 `isnan()` catches every failure. A channel whose oversampling is
 `BME280_OSRS_SKIP` also reads as `NAN`.
 
+In continuous mode, a read returns the last conversion without waiting: right
+after `setContinuous()`, before the first conversion is over, it returns `NAN`.
+With the temperature channel alone, that first read cannot be told from a
+measure: wait for `measurementTimeMs()` before it.
+
 | Method | Description |
 |--------|-------------|
 | `float temperature()` | Celsius, with the user calibration applied. |

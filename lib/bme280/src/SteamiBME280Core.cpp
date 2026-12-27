@@ -35,14 +35,12 @@ void SteamiBME280Core::softReset() {
 }
 
 void SteamiBME280Core::powerOn() {
-    uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
-    writeReg(BME280_REG_CTRL_MEAS, (ctrl & ~BME280_MODE_MASK) | BME280_MODE_NORMAL);
+    setMode(BME280_MODE_NORMAL);
     _oneShotPending = false;
 }
 
 void SteamiBME280Core::powerOff() {
-    uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
-    writeReg(BME280_REG_CTRL_MEAS, ctrl & ~BME280_MODE_MASK);
+    setMode(BME280_MODE_SLEEP);
     _oneShotPending = false;
 }
 
@@ -78,10 +76,11 @@ float SteamiBME280Core::pressureHpa() {
 }
 
 SteamiBME280Core::ReadResult SteamiBME280Core::read() {
-    if (!_initialized || !ensureData()) {
+    bool measured = false;
+    if (!_initialized || !ensureData(measured)) {
         return {NAN, NAN, NAN};
     }
-    return readData();
+    return readData(measured);
 }
 
 void SteamiBME280Core::setContinuous(uint8_t standby) {
@@ -90,30 +89,28 @@ void SteamiBME280Core::setContinuous(uint8_t standby) {
 }
 
 void SteamiBME280Core::triggerOneShot() {
-    _oneShotDurationMs = measurementTimeMs();
-    uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
-    writeReg(BME280_REG_CTRL_MEAS, (ctrl & ~BME280_MODE_MASK) | BME280_MODE_FORCED);
-    _oneShotStartMs = steamiMillis();
-    _oneShotPending = true;
+    _oneShotPending = startForced();
 }
 
 SteamiBME280Core::ReadResult SteamiBME280Core::readOneShot() {
     if (!_initialized) {
         return {NAN, NAN, NAN};
     }
-    triggerOneShot();
     _oneShotPending = false;
-    if (!waitMeasurement()) {
+    if (!startForced() || !waitMeasurement()) {
         return {NAN, NAN, NAN};
     }
-    return readData();
+    return readData(true);
 }
 
 void SteamiBME280Core::setOversampling(uint8_t temperature, uint8_t pressure, uint8_t humidity) {
     if (humidity != BME280_OSRS_KEEP) {
         writeReg(BME280_REG_CTRL_HUM, humidity & BME280_OSRS_MASK);
     }
-    uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
+    uint8_t ctrl;
+    if (!readRegs(BME280_REG_CTRL_MEAS, &ctrl, 1)) {
+        return;
+    }
     if (temperature != BME280_OSRS_KEEP) {
         ctrl = (ctrl & ~(BME280_OSRS_MASK << BME280_OSRS_T_SHIFT)) |
                ((temperature & BME280_OSRS_MASK) << BME280_OSRS_T_SHIFT);
@@ -136,10 +133,13 @@ void SteamiBME280Core::setStandby(uint8_t standby) {
 }
 
 uint32_t SteamiBME280Core::measurementTimeMs() {
-    uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
+    return measurementTimeMs(readReg(BME280_REG_CTRL_MEAS), readReg(BME280_REG_CTRL_HUM));
+}
+
+uint32_t SteamiBME280Core::measurementTimeMs(uint8_t ctrl, uint8_t ctrlHum) {
     uint8_t osrsT = (ctrl >> BME280_OSRS_T_SHIFT) & BME280_OSRS_MASK;
     uint8_t osrsP = (ctrl >> BME280_OSRS_P_SHIFT) & BME280_OSRS_MASK;
-    uint8_t osrsH = readReg(BME280_REG_CTRL_HUM) & BME280_OSRS_MASK;
+    uint8_t osrsH = ctrlHum & BME280_OSRS_MASK;
 
     // Datasheet section 9.1, in microseconds. Codes above x16 behave as x16.
     auto samples = [](uint8_t osrs) -> uint32_t {
@@ -282,21 +282,56 @@ void SteamiBME280Core::configureDefault() {
 void SteamiBME280Core::writeConfig(uint8_t mask, uint8_t shift, uint8_t value) {
     // The chip may ignore CONFIG writes in normal mode: drop to sleep for
     // the write and restore the previous CTRL_MEAS afterwards.
-    uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
+    uint8_t ctrl;
+    if (!readRegs(BME280_REG_CTRL_MEAS, &ctrl, 1)) {
+        return;
+    }
     bool normal = (ctrl & BME280_MODE_MASK) == BME280_MODE_NORMAL;
     if (normal) {
         writeReg(BME280_REG_CTRL_MEAS, ctrl & ~BME280_MODE_MASK);
     }
-    uint8_t config = readReg(BME280_REG_CONFIG);
-    config = (config & ~(mask << shift)) | ((value & mask) << shift);
-    writeReg(BME280_REG_CONFIG, config);
+    uint8_t config;
+    if (readRegs(BME280_REG_CONFIG, &config, 1)) {
+        config = (config & ~(mask << shift)) | ((value & mask) << shift);
+        writeReg(BME280_REG_CONFIG, config);
+    }
     if (normal) {
         writeReg(BME280_REG_CTRL_MEAS, ctrl);
     }
 }
 
+// CTRL_MEAS also holds the oversampling: after a failed read, writing it back would disable the
+// channels.
+bool SteamiBME280Core::setMode(uint8_t mode) {
+    uint8_t ctrl;
+    if (!readRegs(BME280_REG_CTRL_MEAS, &ctrl, 1)) {
+        return false;
+    }
+    ctrl = (ctrl & ~BME280_MODE_MASK) | mode;
+    return i2cWrite(BME280_REG_CTRL_MEAS, &ctrl, 1);
+}
+
+bool SteamiBME280Core::startForced() {
+    // CTRL_HUM, STATUS and CTRL_MEAS in one burst.
+    uint8_t regs[BME280_REG_CTRL_MEAS - BME280_REG_CTRL_HUM + 1];
+    if (!readRegs(BME280_REG_CTRL_HUM, regs, sizeof(regs))) {
+        return false;
+    }
+    uint8_t ctrl = regs[BME280_REG_CTRL_MEAS - BME280_REG_CTRL_HUM];
+    _oneShotDurationMs = measurementTimeMs(ctrl, regs[0]);
+    ctrl = (ctrl & ~BME280_MODE_MASK) | BME280_MODE_FORCED;
+    if (!i2cWrite(BME280_REG_CTRL_MEAS, &ctrl, 1)) {
+        return false;
+    }
+    _oneShotStartMs = steamiMillis();
+    return true;
+}
+
 bool SteamiBME280Core::isSleeping() {
-    return (readReg(BME280_REG_CTRL_MEAS) & BME280_MODE_MASK) == BME280_MODE_SLEEP;
+    // A failed read is not "sleeping", as in conversionIdle().
+    uint8_t ctrl;
+    return readRegs(BME280_REG_CTRL_MEAS, &ctrl, 1) &&
+           (ctrl & BME280_MODE_MASK) == BME280_MODE_SLEEP;
 }
 
 bool SteamiBME280Core::conversionIdle() {
@@ -322,7 +357,7 @@ bool SteamiBME280Core::waitMeasurement(bool settle) {
     // duration before polling (the MEASURING flag may lag the trigger).
     // The poll has a 2x margin so slow oversampling settings never time
     // out spuriously.
-    uint32_t nominal = measurementTimeMs();
+    uint32_t nominal = _oneShotDurationMs;
     if (settle) {
         steamiSleepMs(nominal);
     }
@@ -337,7 +372,8 @@ bool SteamiBME280Core::waitMeasurement(bool settle) {
     return false;
 }
 
-bool SteamiBME280Core::ensureData() {
+bool SteamiBME280Core::ensureData(bool& measured) {
+    measured = true;
     if (_oneShotPending) {
         // Sleep through what is left of the nominal conversion time, then
         // poll dataReady(), which still applies the one-shot conditions.
@@ -349,20 +385,30 @@ bool SteamiBME280Core::ensureData() {
         _oneShotPending = false;
         return ok;
     }
-    if (isSleeping()) {
-        triggerOneShot();
-        _oneShotPending = false;
-        return waitMeasurement();
+    uint8_t ctrl;
+    if (!readRegs(BME280_REG_CTRL_MEAS, &ctrl, 1)) {
+        return false;
     }
+    if ((ctrl & BME280_MODE_MASK) == BME280_MODE_SLEEP) {
+        return startForced() && waitMeasurement();
+    }
+    measured = false;  // continuous mode: nothing says that the first measure is over
     return true;
 }
 
-SteamiBME280Core::ReadResult SteamiBME280Core::readData() {
-    uint8_t d[BME280_DATA_BLOCK_SIZE];
-    if (!readRegs(BME280_REG_DATA_START, d, sizeof(d))) {
+SteamiBME280Core::ReadResult SteamiBME280Core::readData(bool measured) {
+    // One burst from CTRL_HUM to the end of the data: the oversampling tells the disabled channels.
+    uint8_t regs[BME280_REG_DATA_START - BME280_REG_CTRL_HUM + BME280_DATA_BLOCK_SIZE];
+    if (!readRegs(BME280_REG_CTRL_HUM, regs, sizeof(regs))) {
         return {NAN, NAN, NAN};
     }
+    const uint8_t ctrlMeas = regs[BME280_REG_CTRL_MEAS - BME280_REG_CTRL_HUM];
+    const bool hasHum = (regs[0] & BME280_OSRS_MASK) != BME280_OSRS_SKIP;
+    const bool hasTemp = ((ctrlMeas >> BME280_OSRS_T_SHIFT) & BME280_OSRS_MASK) != BME280_OSRS_SKIP;
+    const bool hasPress =
+        ((ctrlMeas >> BME280_OSRS_P_SHIFT) & BME280_OSRS_MASK) != BME280_OSRS_SKIP;
 
+    const uint8_t* d = &regs[BME280_REG_DATA_START - BME280_REG_CTRL_HUM];
     int32_t rawPress =
         (static_cast<int32_t>(d[0]) << 12) | (static_cast<int32_t>(d[1]) << 4) | (d[2] >> 4);
     int32_t rawTemp =
@@ -371,16 +417,22 @@ SteamiBME280Core::ReadResult SteamiBME280Core::readData() {
 
     ReadResult result = {NAN, NAN, NAN};
     // Without a temperature there is no t_fine: nothing can be compensated.
-    if (rawTemp == BME280_RAW_SKIPPED_20BIT) {
+    if (!hasTemp) {
+        return result;
+    }
+    // The reset values are also normal measures: only all of them at once, in continuous mode, mean
+    // that the chip has not measured anything yet.
+    if (!measured && rawTemp == BME280_RAW_SKIPPED_20BIT && rawPress == BME280_RAW_SKIPPED_20BIT &&
+        rawHum == BME280_RAW_SKIPPED_16BIT) {
         return result;
     }
 
     float tempC = static_cast<float>(compensateTemperature(rawTemp)) / 100.0f;
     result.temperature = _tempGain * tempC + _tempOffset;
-    if (rawPress != BME280_RAW_SKIPPED_20BIT) {
+    if (hasPress) {
         result.pressure = static_cast<float>(compensatePressure(rawPress)) / 25600.0f;
     }
-    if (rawHum != BME280_RAW_SKIPPED_16BIT) {
+    if (hasHum) {
         result.humidity = static_cast<float>(compensateHumidity(rawHum)) / 1024.0f;
     }
     return result;

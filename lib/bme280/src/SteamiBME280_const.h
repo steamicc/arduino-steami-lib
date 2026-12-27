@@ -75,7 +75,8 @@ constexpr uint8_t BME280_STANDBY_20_MS = 0x07;
 constexpr uint8_t BME280_STANDBY_MASK = 0x07;
 constexpr uint8_t BME280_STANDBY_SHIFT = 5;
 
-// Raw ADC value reported for a channel whose oversampling is "skip".
+// Raw ADC value of a channel after a reset, or when its oversampling is "skip". It is also a normal
+// measure (around 23 degrees Celsius for the temperature): never enough alone to reject a value.
 constexpr int32_t BME280_RAW_SKIPPED_20BIT = 0x80000;
 constexpr int32_t BME280_RAW_SKIPPED_16BIT = 0x8000;
 
