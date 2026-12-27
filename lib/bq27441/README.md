@@ -109,14 +109,14 @@ included in method names only where they carry ambiguity.
 
 | Method | Description |
 |--------|-------------|
-| `uint16_t setCapacity(uint16_t capacity_mAh)` | Write the design capacity to the IC's extended memory. |
+| `uint16_t setCapacity(uint16_t capacity_mAh)` | Write the design capacity to the IC's extended memory. Nothing to do when the gauge has it already. |
 | `bool setGpoutPolarity(bool active_high)` | Set GPOUT pin polarity. |
 | `uint16_t gpoutPolarity()` | Read current GPOUT polarity setting. |
 | `uint16_t gpoutFunction()` | Read current GPOUT function (SOC_INT or BAT_LOW). |
 | `bool setGpoutFunction(bool gpout_function)` | `true` drives GPOUT as BAT_LOW, `false` as SOC_INT. |
 | `bool sealed()` | Returns `true` if the IC is in sealed access mode. |
 | `bool seal()` / `bool unseal()` | Seal or unseal the data flash. |
-| `bool enterConfig(bool user_control)` / `bool exitConfig(bool resim = true)` | Enter or leave the configuration mode. With `user_control = true` and a `true` return, the setters below write without entering or leaving it themselves until `exitConfig()`, so several writes share one session. A failed `enterConfig(true)` opens no session; `exitConfig()` always ends it. |
+| `bool enterConfig(bool user_control)` / `bool exitConfig(bool resim = true)` | Enter or leave the configuration mode. With `user_control = true` and a `true` return, the setters below write without entering or leaving it themselves until `exitConfig()`, so several writes share one session. A failed `enterConfig(true)` opens no session; `exitConfig()` always ends it. After `exitConfig()`, the gauge refuses a new session for about 4 s: `enterConfig()` waits for it, so group the writes. |
 | `bool reset()` / `bool softReset()` | Full reset, or soft reset (resimulation). |
 
 ### State-of-charge alerts
