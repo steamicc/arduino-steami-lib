@@ -103,6 +103,54 @@ void test_ssd1327_pixel_reads_back_the_level(void) {
     TEST_ASSERT_EQUAL_UINT8(0x0, display->pixel(0, 128));
 }
 
+// Number of points of the frame that are not black.
+static size_t litPixels(const SSD1327& screen, uint8_t width, uint8_t height) {
+    size_t lit = 0;
+    for (uint16_t y = 0; y < height; y++) {
+        for (uint16_t x = 0; x < width; x++) {
+            if (screen.pixel(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) != 0)
+                lit++;
+        }
+    }
+    return lit;
+}
+
+void test_ssd1327_pixel_off_the_panel_is_ignored(void) {
+    display->fill(0);
+    display->pixel(128, 0, 0xF);  // would appear on the next line
+    display->pixel(255, 10, 0xF);
+    display->pixel(0, 128, 0xF);  // would write after the frame buffer
+    display->pixel(0, 200, 0xF);
+    display->pixel(255, 255, 0xF);
+    TEST_ASSERT_EQUAL_UINT32(0, litPixels(*display, 128, 128));
+}
+
+void test_ssd1327_pixel_off_a_smaller_panel_is_ignored(void) {
+    SSD1327_I2C small(64, 32, Wire, ADDR);
+    small.fill(0);
+    small.pixel(64, 0, 0xF);
+    small.pixel(0, 32, 0xF);
+    TEST_ASSERT_EQUAL_UINT32(0, litPixels(small, 64, 32));
+    small.pixel(63, 31, 0xF);
+    TEST_ASSERT_EQUAL_UINT8(0xF, small.pixel(63, 31));
+}
+
+void test_ssd1327_line_is_cut_at_the_edges(void) {
+    display->fill(0);
+    display->line(100, 0, 200, 0, 0xF);
+    display->line(0, 100, 0, 255, 0xF);
+    TEST_ASSERT_EQUAL_UINT32(28 + 28, litPixels(*display, 128, 128));
+}
+
+void test_ssd1327_text_is_cut_at_the_bottom(void) {
+    display->fill(0);
+    display->text("H", 0, 126, 0xF);  // two rows left: 2 + 2 points
+    TEST_ASSERT_EQUAL_UINT32(4, litPixels(*display, 128, 128));
+    display->fill(0);
+    display->text("H", 0, 252, 0xF);  // must not come back at the top
+    TEST_ASSERT_EQUAL_UINT32(0, litPixels(*display, 128, 128));
+}
+
 void test_ssd1327_i2c_fill_rect_fills_correct_pixels(void) {
     display->fill(0);
     Wire.clearWrites();
@@ -295,6 +343,10 @@ int main() {
     RUN_TEST(test_ssd1327_i2c_pixel_even_x_sets_high_nibble);
     RUN_TEST(test_ssd1327_i2c_pixel_odd_x_sets_low_nibble);
     RUN_TEST(test_ssd1327_pixel_reads_back_the_level);
+    RUN_TEST(test_ssd1327_pixel_off_the_panel_is_ignored);
+    RUN_TEST(test_ssd1327_pixel_off_a_smaller_panel_is_ignored);
+    RUN_TEST(test_ssd1327_line_is_cut_at_the_edges);
+    RUN_TEST(test_ssd1327_text_is_cut_at_the_bottom);
     RUN_TEST(test_ssd1327_i2c_fill_rect_fills_correct_pixels);
     RUN_TEST(test_ssd1327_i2c_contrast_sends_correct_cmd);
     RUN_TEST(test_ssd1327_i2c_invert_sends_correct_mode);

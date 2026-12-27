@@ -21,6 +21,7 @@ class SSD1327 {
     // nothing when none is left.
     void showRows(int16_t y, int16_t h);
     void fill(uint8_t color);
+    // A point off the panel is ignored.
     void pixel(uint8_t x, uint8_t y, uint8_t color);
     // Grey level 0..15 of a pixel of the frame buffer, 0 off the panel.
     uint8_t pixel(uint8_t x, uint8_t y) const;
