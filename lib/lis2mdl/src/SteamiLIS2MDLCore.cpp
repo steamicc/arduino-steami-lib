@@ -1,9 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "SteamiLIS2MDL.h"
+#include "SteamiLIS2MDLCore.h"
 
+#include <SteamiTime.h>
 #include <math.h>
 #include <string.h>
+
+namespace {
+
+// Mean and standard deviation of a series, without keeping its values (Welford).
+class RunningStats {
+   public:
+    void add(float value) {
+        _count++;
+        const float delta = value - _mean;
+        _mean += delta / _count;
+        _squares += delta * (value - _mean);
+    }
+    float mean() const { return _mean; }
+    float deviation() const { return sqrtf(_squares / _count); }
+
+   private:
+    float _count = 0.0f;
+    float _mean = 0.0f;
+    float _squares = 0.0f;
+};
+
+}  // namespace
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -15,16 +38,15 @@
 #define degrees(rad) ((rad) * 180.0f / M_PI)
 #endif
 
-SteamiLIS2MDL::SteamiLIS2MDL(TwoWire& wire, uint8_t address, int odrHz, bool tempComp,
-                             bool lowPower, bool drdyEnable)
-    : _wire(&wire),
-      _address(address),
+SteamiLIS2MDLCore::SteamiLIS2MDLCore(SteamiI2cBus& bus, uint8_t address, int odrHz, bool tempComp,
+                                     bool lowPower, bool drdyEnable)
+    : SteamiI2cDevice(bus, address),
       _odrHz(odrHz >= 0 && odrHz <= UINT8_MAX ? static_cast<uint8_t>(odrHz) : 0),
       _tempComp(tempComp),
       _lowPower(lowPower),
       _drdyEnable(drdyEnable) {}
 
-bool SteamiLIS2MDL::begin() {
+bool SteamiLIS2MDLCore::begin() {
     if (deviceId() != LIS2MDL_WHO_AM_I_VAL) {
         return false;
     }
@@ -49,7 +71,7 @@ bool SteamiLIS2MDL::begin() {
 
     endMeasurement();
     writeReg(LIS2MDL_CFG_REG_A, 0x20);
-    delay(10);
+    steamiSleepMs(10);
 
     uint8_t comp = _tempComp ? 1 : 0;
     uint8_t lp = _lowPower ? 1 : 0;
@@ -68,7 +90,7 @@ bool SteamiLIS2MDL::begin() {
 // -------------------- SET functions --------------------
 //--------------------------------------------------------
 
-bool SteamiLIS2MDL::setMode(const char* mode) {
+bool SteamiLIS2MDLCore::setMode(const char* mode) {
     // "idle" is the name getMode() returns and MicroPython set_mode() takes; "powerdown" is
     // its former Arduino spelling, kept as a synonym.
     if (mode == nullptr) {
@@ -91,7 +113,7 @@ bool SteamiLIS2MDL::setMode(const char* mode) {
     return true;
 }
 
-bool SteamiLIS2MDL::setOdr(int hz) {
+bool SteamiLIS2MDLCore::setOdr(int hz) {
     uint8_t odrBits;
     switch (hz) {
         case 10:
@@ -116,25 +138,25 @@ bool SteamiLIS2MDL::setOdr(int hz) {
     return true;
 }
 
-bool SteamiLIS2MDL::setContinuous(int hz) {
+bool SteamiLIS2MDLCore::setContinuous(int hz) {
     return setOdr(hz) && setMode("continuous");
 }
 
-void SteamiLIS2MDL::triggerOneShot() {
+void SteamiLIS2MDLCore::triggerOneShot() {
     setMode("single");
 }
 
-MagneticField SteamiLIS2MDL::readOneShot() {
+MagneticField SteamiLIS2MDLCore::readOneShot() {
     triggerOneShot();
     for (int i = 0; i < 50; i++) {
         if (dataReady())
             return magneticField();
-        delay(2);
+        steamiSleepMs(2);
     }
     return {0, 0, 0};
 }
 
-void SteamiLIS2MDL::setLowPower(bool enabled) {
+void SteamiLIS2MDLCore::setLowPower(bool enabled) {
     uint8_t reg = readReg(LIS2MDL_CFG_REG_A);
     if (enabled) {
         reg |= 1 << 4;
@@ -144,7 +166,7 @@ void SteamiLIS2MDL::setLowPower(bool enabled) {
     writeReg(LIS2MDL_CFG_REG_A, reg);
 }
 
-void SteamiLIS2MDL::setLowPass(bool enabled) {
+void SteamiLIS2MDLCore::setLowPass(bool enabled) {
     uint8_t reg = readReg(LIS2MDL_CFG_REG_B);
     if (enabled) {
         reg |= 1 << 0;
@@ -154,7 +176,7 @@ void SteamiLIS2MDL::setLowPass(bool enabled) {
     writeReg(LIS2MDL_CFG_REG_B, reg);
 }
 
-void SteamiLIS2MDL::setOffsetCancellation(bool enabled, bool oneShot) {
+void SteamiLIS2MDLCore::setOffsetCancellation(bool enabled, bool oneShot) {
     // OFF_CANC (bit1), OFF_CANC_ONE_SHOT (bit4)
     uint8_t reg = readReg(LIS2MDL_CFG_REG_B);
     if (enabled) {
@@ -170,7 +192,7 @@ void SteamiLIS2MDL::setOffsetCancellation(bool enabled, bool oneShot) {
     writeReg(LIS2MDL_CFG_REG_B, reg);
 }
 
-void SteamiLIS2MDL::setBdu(bool enabled) {
+void SteamiLIS2MDLCore::setBdu(bool enabled) {
     uint8_t reg = readReg(LIS2MDL_CFG_REG_C);
     if (enabled) {
         reg |= 1 << 4;
@@ -180,7 +202,7 @@ void SteamiLIS2MDL::setBdu(bool enabled) {
     writeReg(LIS2MDL_CFG_REG_C, reg);
 }
 
-void SteamiLIS2MDL::setEndianness(bool bigEndian) {
+void SteamiLIS2MDLCore::setEndianness(bool bigEndian) {
     uint8_t reg = readReg(LIS2MDL_CFG_REG_C);
     if (bigEndian) {
         reg |= 1 << 3;
@@ -190,7 +212,7 @@ void SteamiLIS2MDL::setEndianness(bool bigEndian) {
     writeReg(LIS2MDL_CFG_REG_C, reg);
 }
 
-void SteamiLIS2MDL::useSpi4wire(bool enable) {
+void SteamiLIS2MDLCore::useSpi4wire(bool enable) {
     uint8_t reg = readReg(LIS2MDL_CFG_REG_C);
     if (enable) {
         reg |= 1 << 2;
@@ -200,31 +222,25 @@ void SteamiLIS2MDL::useSpi4wire(bool enable) {
     writeReg(LIS2MDL_CFG_REG_C, reg);
 }
 
-void SteamiLIS2MDL::setHeadingOffset(float deg) {
+void SteamiLIS2MDLCore::setHeadingOffset(float deg) {
     _headingOffsetDeg = deg;
 }
 
-void SteamiLIS2MDL::setDeclination(float deg) {
+void SteamiLIS2MDLCore::setDeclination(float deg) {
     _declinationDeg = deg;
 }
 
-void SteamiLIS2MDL::writeReg(uint8_t reg, uint8_t data) {
-    _writeBuffer[0] = data;
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    _wire->write(_writeBuffer[0]);
-    _wire->endTransmission();
+void SteamiLIS2MDLCore::writeReg(uint8_t reg, uint8_t data) {
+    i2cWrite(reg, &data, 1);
 }
 
-void SteamiLIS2MDL::write16(uint8_t regL, int16_t value) {
-    _wire->beginTransmission(_address);
-    _wire->write(regL);
-    _wire->write(value & 0xFF);
-    _wire->write((value >> 8) & 0xFF);
-    _wire->endTransmission();
+void SteamiLIS2MDLCore::write16(uint8_t regL, int16_t value) {
+    const uint8_t data[2] = {static_cast<uint8_t>(value & 0xFF),
+                             static_cast<uint8_t>((value >> 8) & 0xFF)};
+    i2cWrite(regL, data, sizeof(data));
 }
 
-void SteamiLIS2MDL::setHwOffsets(int16_t x, int16_t y, int16_t z) {
+void SteamiLIS2MDLCore::setHwOffsets(int16_t x, int16_t y, int16_t z) {
     write16(LIS2MDL_OFFSET_X_REG_L, x);
     write16(LIS2MDL_OFFSET_Y_REG_L, y);
     write16(LIS2MDL_OFFSET_Z_REG_L, z);
@@ -234,73 +250,69 @@ void SteamiLIS2MDL::setHwOffsets(int16_t x, int16_t y, int16_t z) {
 // -------------------- READ functions --------------------
 //--------------------------------------------------------
 
-void SteamiLIS2MDL::endMeasurement() {
+void SteamiLIS2MDLCore::endMeasurement() {
     // A soft reset during a measurement makes the next temperature wrong, up to 280 C on a board.
     // Go idle and leave the measurement in progress the time to end.
     if (!isIdle()) {
         setMode("idle");
-        delay(10);
+        steamiSleepMs(10);
     }
 }
 
-bool SteamiLIS2MDL::ensureData() {
+bool SteamiLIS2MDLCore::ensureData() {
     // Trigger a single conversion if the sensor is in idle mode.
     if (isIdle()) {
         setMode("single");
         for (int i = 0; i < 50; i++) {
             if (dataReady())
                 return true;
-            delay(2);
+            steamiSleepMs(2);
         }
         return false;
     }
     return true;
 }
 
-MagneticField SteamiLIS2MDL::magneticFieldRaw() {
+MagneticField SteamiLIS2MDLCore::magneticFieldRaw() {
     // Reads the raw magnetic field (LSB). Same as magnetic_field(), but more explicit.
     return magneticField();
 }
 
-uint8_t SteamiLIS2MDL::status() {
+uint8_t SteamiLIS2MDLCore::status() {
     return readReg(LIS2MDL_STATUS_REG);
 }
 
-bool SteamiLIS2MDL::dataReady() {
+bool SteamiLIS2MDLCore::dataReady() {
     // True if a new XYZ triplet is ready (Zyxda bit).
     return (status() & (1 << 3)) != 0;
 }
 
-uint8_t SteamiLIS2MDL::readIntSource() {
+uint8_t SteamiLIS2MDLCore::readIntSource() {
     // Reads INT_SOURCE_REG (0x64): source of the interrupt.
     return readReg(LIS2MDL_INT_SOURCE_REG);
 }
 
-uint8_t SteamiLIS2MDL::readReg(uint8_t reg) {
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, (uint8_t)1);
-    if (_wire->available())
-        return _wire->read();
-    return 0;
+uint8_t SteamiLIS2MDLCore::readReg(uint8_t reg) {
+    uint8_t value = 0;
+    i2cRead(reg, &value, 1);
+    return value;
 }
 
-MagneticFieldUt SteamiLIS2MDL::magneticFieldUt() {
+MagneticFieldUt SteamiLIS2MDLCore::toUt(const MagneticField& raw) {
+    return {raw.x * MAG_LSB_TO_UT, raw.y * MAG_LSB_TO_UT, raw.z * MAG_LSB_TO_UT};
+}
+
+MagneticFieldUt SteamiLIS2MDLCore::magneticFieldUt() {
     // Reads the magnetic field in µT, uncalibrated (simple conversion from LSB). NAN on a bus
     // error.
     MagneticField raw;
     if (!magneticField(raw)) {
         return {NAN, NAN, NAN};
     }
-    MagneticFieldUt f;
-    f.x = raw.x * MAG_LSB_TO_UT;
-    f.y = raw.y * MAG_LSB_TO_UT;
-    f.z = raw.z * MAG_LSB_TO_UT;
-    return f;
+    return toUt(raw);
 }
 
-CalibratedField SteamiLIS2MDL::calibratedField() {
+CalibratedField SteamiLIS2MDLCore::calibratedField() {
     // Reads the calibrated field (offset/scale per axis), normalized (unitless, ~circle in XY).
     // NAN on a bus error.
     MagneticField raw;
@@ -314,31 +326,31 @@ CalibratedField SteamiLIS2MDL::calibratedField() {
     return f;
 }
 
-float SteamiLIS2MDL::magnitudeUt() {
+float SteamiLIS2MDLCore::magnitudeUt() {
     // Total magnetic field strength (µT). NAN on a bus error.
     MagneticFieldUt f = magneticFieldUt();
     return sqrt(f.x * f.x + f.y * f.y + f.z * f.z);
 }
 
-int16_t SteamiLIS2MDL::toInt16(uint16_t v) {
+int16_t SteamiLIS2MDLCore::toInt16(uint16_t v) {
     // Convert an unsigned 16-bit value to a signed 16-bit value.
     return (v & 0x8000) ? (int16_t)(v - 0x10000) : (int16_t)v;
 }
 
-MagneticField SteamiLIS2MDL::magneticField() {
+MagneticField SteamiLIS2MDLCore::magneticField() {
     // Read the raw magnetic field data (X, Y, Z) from the sensor; {0, 0, 0} on failure.
     MagneticField f;
     magneticField(f);
     return f;
 }
 
-bool SteamiLIS2MDL::magneticField(MagneticField& value) {
+bool SteamiLIS2MDLCore::magneticField(MagneticField& value) {
     // X, Y and Z in one burst from OUTX_L (the address auto-increments), with BDU set by
     // begin(): one transaction on the shared bus, and a bus error or a data-ready timeout is
     // reported instead of being read as a plausible field.
     value = {0, 0, 0};
     uint8_t buf[6];
-    if (!ensureData() || !readBytes(LIS2MDL_OUTX_L_REG, buf, sizeof(buf))) {
+    if (!ensureData() || !i2cRead(LIS2MDL_OUTX_L_REG, buf, sizeof(buf))) {
         return false;
     }
     value.x = toInt16(buf[0] | ((uint16_t)buf[1] << 8));
@@ -347,29 +359,7 @@ bool SteamiLIS2MDL::magneticField(MagneticField& value) {
     return true;
 }
 
-bool SteamiLIS2MDL::readBytes(uint8_t reg, uint8_t* buffer, uint8_t length) {
-    // Consecutive registers in one transaction; false when the chip does not answer.
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    if (_wire->endTransmission(false) != 0) {
-        return false;
-    }
-    if (_wire->requestFrom(_address, length) != length) {
-        while (_wire->available()) {
-            _wire->read();
-        }
-        return false;
-    }
-    for (uint8_t i = 0; i < length; i++) {
-        if (!_wire->available()) {
-            return false;
-        }
-        buffer[i] = static_cast<uint8_t>(_wire->read());
-    }
-    return true;
-}
-
-int16_t SteamiLIS2MDL::readTemperatureRaw() {
+int16_t SteamiLIS2MDLCore::readTemperatureRaw() {
     // Reads the raw temperature (LSB), 8 LSB/°C, absolute offset not guaranteed.
     ensureData();
     uint16_t lo = readReg(LIS2MDL_TEMP_OUT_L_REG);
@@ -377,7 +367,7 @@ int16_t SteamiLIS2MDL::readTemperatureRaw() {
     return toInt16((hi << 8) | lo);
 }
 
-float SteamiLIS2MDL::temperature() {
+float SteamiLIS2MDLCore::temperature() {
     /* Temperature in °C (8 LSB/°C + empirical offset).
 
         The LIS2MDL temperature sensor has no guaranteed absolute zero
@@ -390,7 +380,7 @@ float SteamiLIS2MDL::temperature() {
     // the other temperature drivers do, instead of the 25 C base of a register read as 0. The
     // MicroPython driver raises OSError.
     uint8_t buf[2];
-    if (!ensureData() || !readBytes(LIS2MDL_TEMP_OUT_L_REG, buf, sizeof(buf))) {
+    if (!ensureData() || !i2cRead(LIS2MDL_TEMP_OUT_L_REG, buf, sizeof(buf))) {
         return NAN;
     }
     const int16_t raw = toInt16(buf[0] | ((uint16_t)buf[1] << 8));
@@ -398,7 +388,7 @@ float SteamiLIS2MDL::temperature() {
     return _tempGain * factory + _tempOffset;
 }
 
-void SteamiLIS2MDL::setTemperatureOffset(float offset) {
+void SteamiLIS2MDLCore::setTemperatureOffset(float offset) {
     /*Set a temperature offset in °C (gain is reset to 1.0).
 
         Replaces any two-point correction set by calibrateTemperature().
@@ -409,14 +399,14 @@ void SteamiLIS2MDL::setTemperatureOffset(float offset) {
     _tempOffset = offset;
 }
 
-void SteamiLIS2MDL::setTempOffset(float offset) {
+void SteamiLIS2MDLCore::setTempOffset(float offset) {
     // Alias of setTemperatureOffset(), the name shared by every
     // temperature-capable driver (see CONTRIBUTING.md).
     setTemperatureOffset(offset);
 }
 
-bool SteamiLIS2MDL::calibrateTemperature(float refLow, float measuredLow, float refHigh,
-                                         float measuredHigh) {
+bool SteamiLIS2MDLCore::calibrateTemperature(float refLow, float measuredLow, float refHigh,
+                                             float measuredHigh) {
     /*Two-point calibration from reference measurements.
 
         Computes gain and offset so that the sensor reading is adjusted
@@ -435,19 +425,19 @@ bool SteamiLIS2MDL::calibrateTemperature(float refLow, float measuredLow, float 
     return true;
 }
 
-uint8_t SteamiLIS2MDL::deviceId() {
+uint8_t SteamiLIS2MDLCore::deviceId() {
     // Reads WHO_AM_I (should be 0x40).
     return readReg(LIS2MDL_WHO_AM_I);
 }
 
-int16_t SteamiLIS2MDL::read16(uint8_t reg) {
+int16_t SteamiLIS2MDLCore::read16(uint8_t reg) {
     // Reads a signed 16-bit value from a _L (LSB) register.
     uint16_t lo = readReg(reg);
     uint16_t hi = readReg(reg + 1);
     return toInt16((hi << 8) | lo);
 }
 
-HwOffsets SteamiLIS2MDL::readHwOffsets() {
+HwOffsets SteamiLIS2MDLCore::readHwOffsets() {
     // Reads the hardware offsets (OFFSET_* registers).
     HwOffsets o;
     o.x = read16(LIS2MDL_OFFSET_X_REG_L);
@@ -456,21 +446,12 @@ HwOffsets SteamiLIS2MDL::readHwOffsets() {
     return o;
 }
 
-void SteamiLIS2MDL::readRegisters(uint8_t startAddr, uint8_t length, uint8_t* buffer) {
+void SteamiLIS2MDLCore::readRegisters(uint8_t startAddr, uint8_t length, uint8_t* buffer) {
     // Dump of consecutive registers (useful for debugging).
-    for (uint8_t i = 0; i < length; i++) {
-        buffer[i] = 0;
-    }
-    _wire->beginTransmission(_address);
-    _wire->write(startAddr);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, length);
-    for (uint8_t i = 0; i < length && _wire->available(); i++) {
-        buffer[i] = _wire->read();
-    }
+    i2cRead(startAddr, buffer, length);
 }
 
-ReadAll SteamiLIS2MDL::readAll() {
+ReadAll SteamiLIS2MDLCore::readAll() {
     // Grouped reading useful for debug & logs.
     ReadAll r;
     r.raw = magneticFieldRaw();
@@ -481,7 +462,7 @@ ReadAll SteamiLIS2MDL::readAll() {
     return r;
 }
 
-bool SteamiLIS2MDL::isIdle() {
+bool SteamiLIS2MDLCore::isIdle() {
     return (readReg(LIS2MDL_CFG_REG_A) & 0b11) == 0b11;
 }
 
@@ -489,8 +470,8 @@ bool SteamiLIS2MDL::isIdle() {
 // -------------------- CALIBRATIONS ---------------------
 //--------------------------------------------------------
 
-void SteamiLIS2MDL::setCalibrateStep(float xoff, float yoff, float zoff, float xscale, float yscale,
-                                     float zscale) {
+void SteamiLIS2MDLCore::setCalibrateStep(float xoff, float yoff, float zoff, float xscale,
+                                         float yscale, float zscale) {
     // Set the calibration offsets and scales manually.
     xOff = xoff;
     yOff = yoff;
@@ -500,7 +481,7 @@ void SteamiLIS2MDL::setCalibrateStep(float xoff, float yoff, float zoff, float x
     zScale = zscale;
 }
 
-bool SteamiLIS2MDL::calibrateMinmax2d(uint16_t samples, uint16_t delayMs) {
+bool SteamiLIS2MDLCore::calibrateMinmax2d(uint16_t samples, uint16_t delayMs) {
     /*MIN/MAX calibration while flat (XY only).
         Slowly rotate the board FLAT during acquisition.
         Updates x_off, y_off, x_scale, y_scale (leaves Z unchanged).
@@ -523,7 +504,7 @@ bool SteamiLIS2MDL::calibrateMinmax2d(uint16_t samples, uint16_t delayMs) {
     return true;
 }
 
-bool SteamiLIS2MDL::calibrateMinmax3d(uint16_t samples, uint16_t delayMs) {
+bool SteamiLIS2MDLCore::calibrateMinmax3d(uint16_t samples, uint16_t delayMs) {
     /*MIN/MAX calibration on 3 axes (rotate the board in ALL directions).
         Updates offsets + scales for X, Y, Z.
         All or nothing: false, with the calibration unchanged, when samples is 0 or a read
@@ -543,8 +524,8 @@ bool SteamiLIS2MDL::calibrateMinmax3d(uint16_t samples, uint16_t delayMs) {
     return true;
 }
 
-bool SteamiLIS2MDL::sampleMinmax(uint16_t samples, uint16_t delayMs, float& xmin, float& xmax,
-                                 float& ymin, float& ymax, float& zmin, float& zmax) {
+bool SteamiLIS2MDLCore::sampleMinmax(uint16_t samples, uint16_t delayMs, float& xmin, float& xmax,
+                                     float& ymin, float& ymax, float& zmin, float& zmax) {
     // Min/max of `samples` raw readings. Stops at the first failed read: a calibration
     // computed from the samples that happened to succeed could rest on a single one.
     if (samples == 0) {
@@ -563,12 +544,12 @@ bool SteamiLIS2MDL::sampleMinmax(uint16_t samples, uint16_t delayMs, float& xmin
         ymax = f.y > ymax ? f.y : ymax;
         zmin = f.z < zmin ? f.z : zmin;
         zmax = f.z > zmax ? f.z : zmax;
-        delay(delayMs);
+        steamiSleepMs(delayMs);
     }
     return true;
 }
 
-CalibratedField SteamiLIS2MDL::calibrateApply(float x, float y, float z) {
+CalibratedField SteamiLIS2MDLCore::calibrateApply(float x, float y, float z) {
     /*Applies the current calibration (offset + scale per axis).
         Returns normalized ~unitless values.*/
     CalibratedField f;
@@ -578,7 +559,7 @@ CalibratedField SteamiLIS2MDL::calibrateApply(float x, float y, float z) {
     return f;
 }
 
-CalibrationQuality SteamiLIS2MDL::calibrateQuality(uint16_t samplesCheck, uint16_t delayMs) {
+CalibrationQuality SteamiLIS2MDLCore::calibrateQuality(uint16_t samplesCheck, uint16_t delayMs) {
     /* Evaluates the quality of the current calibration over a short sample.
         Returns a dict with useful metrics: center (mean), anisotropy, XY radius dispersion.
         (Move the board a bit while flat during the measurement.)*/
@@ -590,65 +571,35 @@ CalibrationQuality SteamiLIS2MDL::calibrateQuality(uint16_t samplesCheck, uint16
     if (samplesCheck > MAX_SAMPLES) {
         samplesCheck = MAX_SAMPLES;
     }
-    float xs[MAX_SAMPLES], ys[MAX_SAMPLES], zs[MAX_SAMPLES];
+    RunningStats xs, ys, zs, radius;
     for (uint16_t i = 0; i < samplesCheck; i++) {
-        CalibratedField cal = calibratedField();
-        xs[i] = cal.x;
-        ys[i] = cal.y;
-        zs[i] = cal.z;
-        delay(delayMs);
+        const CalibratedField cal = calibratedField();
+        xs.add(cal.x);
+        ys.add(cal.y);
+        zs.add(cal.z);
+        radius.add(sqrtf(cal.x * cal.x + cal.y * cal.y));
+        steamiSleepMs(delayMs);
     }
 
-    float mx = 0.0f, my = 0.0f, mz = 0.0f;
-    for (uint16_t i = 0; i < samplesCheck; i++) {
-        mx += xs[i];
-        my += ys[i];
-        mz += zs[i];
-    }
-    mx /= samplesCheck;
-    my /= samplesCheck;
-    mz /= samplesCheck;
-
-    float rMean = 0.0f;
-    for (uint16_t i = 0; i < samplesCheck; i++) {
-        rMean += sqrt(xs[i] * xs[i] + ys[i] * ys[i]);
-    }
-    rMean /= samplesCheck;
-
-    float rVar = 0.0f;
-    for (uint16_t i = 0; i < samplesCheck; i++) {
-        float r = sqrt(xs[i] * xs[i] + ys[i] * ys[i]);
-        rVar += (r - rMean) * (r - rMean);
-    }
-    rVar /= samplesCheck;
-
-    float sx = 0.0f, sy = 0.0f, sz = 0.0f;
-    for (uint16_t i = 0; i < samplesCheck; i++) {
-        sx += (xs[i] - mx) * (xs[i] - mx);
-        sy += (ys[i] - my) * (ys[i] - my);
-        sz += (zs[i] - mz) * (zs[i] - mz);
-    }
-    sx = sqrt(sx / samplesCheck);
-    sy = sqrt(sy / samplesCheck);
-    sz = sqrt(sz / samplesCheck);
-
-    float minSxy = (sx < sy ? sx : sy);
-    float maxSxy = (sx > sy ? sx : sy);
+    const float sx = xs.deviation();
+    const float sy = ys.deviation();
+    const float minSxy = (sx < sy ? sx : sy);
+    const float maxSxy = (sx > sy ? sx : sy);
 
     CalibrationQuality q;
-    q.meanX = mx;
-    q.meanY = my;
-    q.meanZ = mz;
+    q.meanX = xs.mean();
+    q.meanY = ys.mean();
+    q.meanZ = zs.mean();
     q.stdX = sx;
     q.stdY = sy;
-    q.stdZ = sz;
-    q.rMeanXY = rMean;
-    q.rStdXY = sqrt(rVar);
+    q.stdZ = zs.deviation();
+    q.rMeanXY = radius.mean();
+    q.rStdXY = radius.deviation();
     q.anisotropyXY = maxSxy / (minSxy + 1e-9f);
     return q;
 }
 
-void SteamiLIS2MDL::calibrateReset() {
+void SteamiLIS2MDLCore::calibrateReset() {
     // Resets to a 'neutral' calibration (useful before re-calibrating).
     xOff = 0.0f;
     yOff = 0.0f;
@@ -658,15 +609,15 @@ void SteamiLIS2MDL::calibrateReset() {
     zScale = 1.0f;
 }
 
-MagCalibration SteamiLIS2MDL::readCalibration() const {
+MagCalibration SteamiLIS2MDLCore::readCalibration() const {
     return {xOff, yOff, zOff, xScale, yScale, zScale};
 }
 
-bool SteamiLIS2MDL::calibrateStep() {
+bool SteamiLIS2MDLCore::calibrateStep() {
     return calibrateMinmax3d();
 }
 
-char SteamiLIS2MDL::unturnedAxis(bool flat) const {
+char SteamiLIS2MDLCore::unturnedAxis(bool flat) const {
     const float scales[3] = {xScale, yScale, zScale};
     const char axes[3] = {'X', 'Y', 'Z'};
     const uint8_t count = flat ? 2 : 3;
@@ -683,7 +634,7 @@ char SteamiLIS2MDL::unturnedAxis(bool flat) const {
 // -------------------- Heading functions ----------------
 //--------------------------------------------------------
 
-void SteamiLIS2MDL::setHeadingFilter(float alpha) {
+void SteamiLIS2MDLCore::setHeadingFilter(float alpha) {
     /*alpha=0 -> no filtering. 0.1..0.3 = light/medium smoothing.
         Filter by averaging cos/sin to avoid artifacts at 0/360°.*/
     _hfAlpha = (alpha < 0.0f) ? 0.0f : (alpha > 1.0f) ? 1.0f : alpha;
@@ -691,7 +642,7 @@ void SteamiLIS2MDL::setHeadingFilter(float alpha) {
     _hfSin = 0.0f;
 }
 
-float SteamiLIS2MDL::normalizeDeg(float a) {
+float SteamiLIS2MDLCore::normalizeDeg(float a) {
     a = fmod(a, 360.0f);
     if (a < 0.0f) {
         a += 360.0f;
@@ -700,12 +651,12 @@ float SteamiLIS2MDL::normalizeDeg(float a) {
     return a >= 360.0f ? 0.0f : a;
 }
 
-float SteamiLIS2MDL::applyHeadingOffsets(float angleDeg) {
+float SteamiLIS2MDLCore::applyHeadingOffsets(float angleDeg) {
     angleDeg = angleDeg + _headingOffsetDeg + _declinationDeg;
     return normalizeDeg(angleDeg);
 }
 
-float SteamiLIS2MDL::filterHeading(float angleDeg) {
+float SteamiLIS2MDLCore::filterHeading(float angleDeg) {
     // Filters the angle via vector averaging; returns filtered angle (or raw if alpha=0).
     if (_hfAlpha <= 0.0f) {
         return angleDeg;
@@ -730,7 +681,7 @@ float SteamiLIS2MDL::filterHeading(float angleDeg) {
     return normalizeDeg(degrees(atan2(_hfSin, _hfCos)));
 }
 
-float SteamiLIS2MDL::headingFromVectors(float x, float y, float z, bool calibrated) {
+float SteamiLIS2MDLCore::headingFromVectors(float x, float y, float /* z */, bool calibrated) {
     /*Computes the angle (0..360°) from a triplet.
         - calibrated=True: applies offset/scale per axis (recommended)
         - flat only (uses XY)*/
@@ -745,7 +696,7 @@ float SteamiLIS2MDL::headingFromVectors(float x, float y, float z, bool calibrat
     return filterHeading(angle);
 }
 
-float SteamiLIS2MDL::headingFlatOnly() {
+float SteamiLIS2MDLCore::headingFlatOnly() {
     /*Reads the sensor and returns the angle (0..360°) assuming the board is FLAT.
         Uses XY (no tilt compensation). NAN on a bus error; the heading filter is left as is.*/
     MagneticField f;
@@ -755,8 +706,8 @@ float SteamiLIS2MDL::headingFlatOnly() {
     return headingFromVectors(f.x, f.y, f.z, true);
 }
 
-float SteamiLIS2MDL::headingFromVectorsTilt(float x, float y, float z, float ax, float ay, float az,
-                                            bool calibrated) {
+float SteamiLIS2MDLCore::headingFromVectorsTilt(float x, float y, float z, float ax, float ay,
+                                                float az, bool calibrated) {
     /*Tilt-compensated angle (0..360°) from a field triplet and an ISM330DL acceleration in g.
         Board frame and axes: see LIS2MDL_MAG_Z_SIGN. The field is projected on the horizontal
         plane: east = b x up, north = up x east, heading = atan2(T . east, T . north).*/
@@ -782,7 +733,7 @@ float SteamiLIS2MDL::headingFromVectorsTilt(float x, float y, float z, float ax,
     return filterHeading(angle);
 }
 
-float SteamiLIS2MDL::headingWithTiltCompensation(const Vec3f& accel) {
+float SteamiLIS2MDLCore::headingWithTiltCompensation(const Vec3f& accel) {
     MagneticField f;
     if (!magneticField(f)) {
         return NAN;
@@ -790,7 +741,7 @@ float SteamiLIS2MDL::headingWithTiltCompensation(const Vec3f& accel) {
     return headingFromVectorsTilt(f.x, f.y, f.z, accel.x, accel.y, accel.z, true);
 }
 
-float SteamiLIS2MDL::headingWithTiltCompensation(Vec3f (*readAccel)()) {
+float SteamiLIS2MDLCore::headingWithTiltCompensation(Vec3f (*readAccel)()) {
     /*Tilt-compensated compass. readAccel() returns the ISM330DL acceleration (ax, ay, az) in g.*/
     MagneticField f;
     if (!magneticField(f)) {
@@ -800,7 +751,7 @@ float SteamiLIS2MDL::headingWithTiltCompensation(Vec3f (*readAccel)()) {
     return headingFromVectorsTilt(f.x, f.y, f.z, accel.x, accel.y, accel.z, true);
 }
 
-const char* SteamiLIS2MDL::directionLabel(float angle) {
+const char* SteamiLIS2MDLCore::directionLabel(float angle) {
     // Returns N/NE/E/... ; if angle=-1, reads headingFlatOnly(). "" for NAN (failed read).
     if (angle < 0.0f) {
         angle = headingFlatOnly();
@@ -816,7 +767,7 @@ const char* SteamiLIS2MDL::directionLabel(float angle) {
 // -------------------- Power/reset functions ------------
 //--------------------------------------------------------
 
-const char* SteamiLIS2MDL::getMode() {
+const char* SteamiLIS2MDLCore::getMode() {
     uint8_t r = readReg(LIS2MDL_CFG_REG_A);
     uint8_t md = r & 0b11;
     if (md == 0b00)
@@ -826,14 +777,14 @@ const char* SteamiLIS2MDL::getMode() {
     return "idle";
 }
 
-void SteamiLIS2MDL::powerOff() {
+void SteamiLIS2MDLCore::powerOff() {
     // Switches to IDLE mode (low power).
     uint8_t r = readReg(LIS2MDL_CFG_REG_A);
     r = (r & ~0b11) | 0b11;
     writeReg(LIS2MDL_CFG_REG_A, r);
 }
 
-bool SteamiLIS2MDL::powerOn(const char* mode) {
+bool SteamiLIS2MDLCore::powerOn(const char* mode) {
     // Power on the sensor: 'continuous' (default) or 'single'.
     if (mode == nullptr) {
         return false;
@@ -852,7 +803,7 @@ bool SteamiLIS2MDL::powerOn(const char* mode) {
     return true;
 }
 
-void SteamiLIS2MDL::softReset(uint16_t waitMs) {
+void SteamiLIS2MDLCore::softReset(uint16_t waitMs) {
     /*SOFT_RST (bit5) in CFG_REG_A.
         The bit auto-clears; after reset, the sensor returns to default values (idle mode expected).
         */
@@ -860,15 +811,15 @@ void SteamiLIS2MDL::softReset(uint16_t waitMs) {
     uint8_t r = readReg(LIS2MDL_CFG_REG_A);
     r |= 1 << 5;
     writeReg(LIS2MDL_CFG_REG_A, r);
-    delay(waitMs);
+    steamiSleepMs(waitMs);
 }
 
-void SteamiLIS2MDL::reboot(uint16_t waitMs) {
+void SteamiLIS2MDLCore::reboot(uint16_t waitMs) {
     /*REBOOT (bit6) in CFG_REG_A: reload internal registers.
         The bit auto-clears.
         */
     uint8_t r = readReg(LIS2MDL_CFG_REG_A);
     r |= 1 << 6;
     writeReg(LIS2MDL_CFG_REG_A, r);
-    delay(waitMs);
+    steamiSleepMs(waitMs);
 }

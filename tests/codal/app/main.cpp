@@ -8,6 +8,7 @@
 #include <SteamiBME280.h>
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
+#include <SteamiLIS2MDL.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
 
@@ -18,6 +19,7 @@ SteamiBME280 bme280(steami.i2cInt);
 SteamiWsenHids hids(steami.i2cInt);
 SteamiWsenPads pads(steami.i2cInt);
 SteamiISM330DL imu(steami.i2cInt);
+SteamiLIS2MDL magnetometer(steami.i2cInt);
 
 static bool isV1c = false;
 
@@ -66,6 +68,18 @@ static void onMotion(codal::Event) {
            m.accelerationG.z, m.gyroscopeDps.x, m.gyroscopeDps.y, m.gyroscopeDps.z);
 }
 
+// 10 measures a second, and one line for 10. The heading is not calibrated.
+static void onField(codal::Event) {
+    static unsigned count = 0;
+    if (++count % 10 != 0) {
+        return;
+    }
+    const auto& m = magnetometer.last();
+    const auto& g = imu.last().accelerationG;
+    printf("MAG %.1f %.1f %.1f uT  %.0f deg\r\n", m.ut.x, m.ut.y, m.ut.z,
+           magnetometer.headingFromVectorsTilt(m.raw.x, m.raw.y, m.raw.z, g.x, g.y, g.z));
+}
+
 int main() {
     steami.init();
     steami.serial.init(115200);
@@ -93,6 +107,16 @@ int main() {
         printf("IMU startEvents: %d\r\n", imu.startEvents(20));
     } else {
         printf("No ISM330DL\r\n");
+    }
+
+    if (magnetometer.begin()) {
+        codal::EventModel::defaultEventBus->listen(DEVICE_ID_COMPASS, STEAMI_EVT_DATA_UPDATE,
+                                                   onField);
+        const auto q = magnetometer.calibrateQuality(50, 10);
+        printf("MAG quality: radius %.0f +- %.1f LSB\r\n", q.rMeanXY, q.rStdXY);
+        printf("MAG startEvents: %d\r\n", magnetometer.startEvents(100));
+    } else {
+        printf("No LIS2MDL\r\n");
     }
 
     while (true) {
