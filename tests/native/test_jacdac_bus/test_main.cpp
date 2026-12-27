@@ -170,6 +170,89 @@ static void test_a_frame_goes_out_at_once_on_a_line_at_rest() {
     TEST_ASSERT_EQUAL_UINT32(now, line.sentAt[0]);
 }
 
+// The port asks for a window of silence before a frame (JACDAC_QUIET_US): the fake line plays
+// it with the same rule as the board, on a line told by its timeline.
+constexpr uint32_t QUIET_WINDOW_US = 100;
+constexpr uint32_t START_PULSE_US = 12;
+constexpr uint32_t LONGEST_START_GAP_US = 89;  // the specification: 60 to 89 us
+
+static void test_a_frame_goes_out_once_the_line_stayed_quiet() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
+    const JacdacDevice& d = plugged(bus, line, ring);
+    delay(5);
+    line.timed = true;
+    line.quietUs = QUIET_WINDOW_US;
+    const uint32_t now = micros();
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    TEST_ASSERT_UINT32_WITHIN(3, QUIET_WINDOW_US + 2, line.sentAt[0] - now);
+}
+
+static void test_a_frame_of_a_module_starting_in_the_window_holds_the_send() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
+    const JacdacDevice& d = plugged(bus, line, ring);
+    delay(5);
+    line.timed = true;
+    line.quietUs = QUIET_WINDOW_US;
+    const FakeJacdacTraffic frame = {micros() + 30, LONGEST_START_GAP_US, 20};
+    line.traffic.push_back(frame);
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    const uint32_t after = line.sentAt[0] - frame.end();
+    TEST_ASSERT_LESS_THAN_UINT32(0x80000000, after);  // not before the end of that frame
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(QUIET_WINDOW_US, after);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(QUIET_WINDOW_US + JACDAC_BUSY_WAIT_US + 5, after);
+}
+
+// The hole the window closes: the start pulse of a module ended just before the look, its first
+// byte is still 89 us away, and the USART is not busy yet.
+static void test_the_start_gap_of_a_module_holds_the_send() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
+    const JacdacDevice& d = plugged(bus, line, ring);
+    delay(5);
+    line.timed = true;
+    line.quietUs = QUIET_WINDOW_US;
+    const FakeJacdacTraffic frame = {micros() - START_PULSE_US, LONGEST_START_GAP_US, 20};
+    line.traffic.push_back(frame);
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    const uint32_t after = line.sentAt[0] - frame.end();
+    TEST_ASSERT_LESS_THAN_UINT32(0x80000000, after);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(QUIET_WINDOW_US, after);
+}
+
+// A window of 0 is the look of before: only a byte being received holds the frame, so the board
+// starts in the start gap of the module.
+static void test_without_the_window_the_start_gap_is_not_seen() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
+    const JacdacDevice& d = plugged(bus, line, ring);
+    delay(5);
+    line.timed = true;
+    line.quietUs = 0;
+    const uint32_t now = micros();
+    line.traffic.push_back({now - START_PULSE_US, LONGEST_START_GAP_US, 20});
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_EQUAL_UINT32(now, line.sentAt[0]);
+    line.traffic.clear();  // and a byte being received still holds it
+    delay(5);
+    const FakeJacdacTraffic frame = {micros() - 150, LONGEST_START_GAP_US, 20};
+    line.traffic.push_back(frame);
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_LESS_THAN_UINT32(0x80000000, line.sentAt[1] - frame.end());
+}
+
 static void test_frames_stay_1_ms_apart_across_the_wrap_of_the_clock() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -2103,6 +2186,10 @@ int main() {
     RUN_TEST(test_the_bus_looks_again_after_the_wait_of_1_ms);
     RUN_TEST(test_a_frame_goes_out_at_once_after_a_frame_of_a_module);
     RUN_TEST(test_a_frame_goes_out_at_once_on_a_line_at_rest);
+    RUN_TEST(test_a_frame_goes_out_once_the_line_stayed_quiet);
+    RUN_TEST(test_a_frame_of_a_module_starting_in_the_window_holds_the_send);
+    RUN_TEST(test_the_start_gap_of_a_module_holds_the_send);
+    RUN_TEST(test_without_the_window_the_start_gap_is_not_seen);
     RUN_TEST(test_frames_stay_1_ms_apart_across_the_wrap_of_the_clock);
     RUN_TEST(test_poll_fills_the_table_from_bench_announces);
     RUN_TEST(test_frame_split_across_polls_is_kept);

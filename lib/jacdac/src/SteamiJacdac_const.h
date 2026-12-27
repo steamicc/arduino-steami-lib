@@ -65,6 +65,15 @@ constexpr uint32_t JACDAC_APART_US = 1000;
 // Looks at the line before a frame: one after the wait of 1 ms, the others 100 us apart.
 constexpr uint8_t JACDAC_BUSY_TRIES = 10;
 constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
+// Prototype, to be measured on the bench: the silence the port of the board asks for before a
+// frame (line never low, no byte received). Longer than the start gap of a module (46 us
+// measured, 60 to 89 us in the specification), so a module between its start pulse and its first
+// byte is seen. 0: the look of before, the busy flag of the USART alone. A build chooses with
+// -DSTEAMI_JACDAC_QUIET_US=<us>.
+#ifndef STEAMI_JACDAC_QUIET_US
+#define STEAMI_JACDAC_QUIET_US 100
+#endif
+constexpr uint32_t JACDAC_QUIET_US = STEAMI_JACDAC_QUIET_US;
 
 // Receive buffers.
 constexpr uint16_t JACDAC_RX_SIZE = 768;

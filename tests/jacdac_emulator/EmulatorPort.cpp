@@ -46,3 +46,9 @@ void EmulatorPort::send(const uint8_t* frame, size_t n) {
     lowFor(JACDAC_FINAL_BREAK_US);  // end of frame for the STM32 receivers of the modules
     GPIOB->OTYPER |= TX_BIT;
 }
+
+// The busy flag of the USART alone, without the window of silence of the library port
+// (JACDAC_QUIET_US): the main loop of the emulator asks at each turn and must not wait there.
+bool EmulatorPort::receiving() {
+    return (USART1->ISR & USART_ISR_BUSY) != 0;
+}

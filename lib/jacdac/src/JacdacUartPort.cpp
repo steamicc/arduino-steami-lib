@@ -13,6 +13,7 @@
 #ifdef STEAMI_JACDAC_HARDWARE
 
 #include "JacdacBus.h"
+#include "JacdacQuiet.h"
 #include "JacdacRing.h"
 #include "SteamiJacdac_const.h"
 
@@ -118,8 +119,28 @@ size_t JacdacUartPort::read(uint8_t* out, size_t cap) {
                           cap);
 }
 
+namespace {
+
+// The line as jacdacLineQuiet() looks at it. PB7 is read as a pin too: the start pulse of a
+// module is too short for the USART to call it a byte in progress.
+struct LineProbe {
+    static uint32_t now() { return micros(); }
+    static bool low() { return (GPIOB->IDR & RX_PIN) == 0 || (USART1->ISR & USART_ISR_BUSY) != 0; }
+    static size_t received() { return __HAL_DMA_GET_COUNTER(&dmaHandle); }
+};
+
+}  // namespace
+
 bool JacdacUartPort::receiving() {
-    return (USART1->ISR & USART_ISR_BUSY) != 0;
+    if ((USART1->ISR & USART_ISR_BUSY) != 0) {
+        return true;
+    }
+    if (JACDAC_QUIET_US == 0) {
+        return false;
+    }
+    // Interrupts stay on during the window: nothing is added to what delays the edges of tone().
+    LineProbe line;
+    return !jacdacLineQuiet(line, JACDAC_QUIET_US);
 }
 
 namespace {
