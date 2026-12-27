@@ -99,11 +99,11 @@ in method names when they carry ambiguity, no `read` / `get` prefix.
 | `uint8_t deviceId()` | Reads `WHO_AM_I` (always `0x40`). |
 | `void softReset(uint16_t waitMs = 10)` | Software reset via `SOFT_RST` bit in `CFG_REG_A`. |
 | `void reboot(uint16_t waitMs = 10)` | Reload internal registers via `REBOOT` bit in `CFG_REG_A`. |
-| `bool powerOn(const char* mode = "continuous")` | Exit idle mode. Pass `"continuous"` or `"single"`; any other mode writes nothing and returns `false`. |
+| `bool powerOn(const char* mode = "continuous")` | Exit idle mode. Pass `"continuous"` or `"single"`; any other mode writes nothing and returns `false`, as does a bus error. |
 | `void powerOff()` | Switch to idle mode (low power). |
 | `bool isIdle()` | Returns `true` if `MD1..0 == 0b11`. |
 | `const char* getMode()` | Returns `"continuous"`, `"single"`, or `"idle"`. |
-| `bool setMode(const char* mode)` | Write the `MD` bits of `CFG_REG_A`: `"continuous"`, `"single"` or `"idle"` (as in MicroPython and `getMode()`); `"powerdown"` is a synonym of `"idle"`. Any other mode writes nothing and returns `false`. |
+| `bool setMode(const char* mode)` | Write the `MD` bits of `CFG_REG_A`: `"continuous"`, `"single"` or `"idle"` (as in MicroPython and `getMode()`); `"powerdown"` is a synonym of `"idle"`. Any other mode writes nothing and returns `false`, as does a bus error. |
 
 ### Reading
 
@@ -156,7 +156,7 @@ correction: `setTemperatureOffset()` resets the gain to 1.0.
 | `bool setContinuous(int hz = 10)` | Continuous mode at the given ODR (10, 20, 50, or 100 Hz). Any other rate writes nothing, keeps the mode and returns `false`. |
 | `void triggerOneShot()` | Non-blocking: start a single conversion. |
 | `MagneticField readOneShot()` | Trigger + wait + return. Returns `{0, 0, 0}` on timeout. |
-| `bool setOdr(int hz)` | Set ODR bits only (10, 20, 50, or 100 Hz), without changing mode. Any other rate writes nothing and returns `false`. |
+| `bool setOdr(int hz)` | Set ODR bits only (10, 20, 50, or 100 Hz), without changing mode. Any other rate writes nothing and returns `false`, as does a bus error. |
 
 ### Calibration
 

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "BusFailures.h"
 #include "SteamiMCP23009E.h"
 #include "Wire.h"
 #include "steami_fake_mcp23009.h"
@@ -1598,6 +1599,33 @@ void testWatchOnAChipHeldInResetEnablesNothing(void) {
     TEST_ASSERT_EQUAL_HEX8(1 << LEFT, chip.regs[MCP23009_GPINTEN]);
 }
 
+// --- One failed read, then the bus works again: the other pins must keep their settings.
+
+static void checkFailures(void (*action)()) {
+    checkRegistersSurvive(
+        ADDR, {MCP23009_IODIR, MCP23009_GPPU, MCP23009_IPOL, MCP23009_OLAT},
+        [] {
+            tearDown();
+            setUp();
+            Wire.setRegister(ADDR, MCP23009_IODIR, 0xF6);
+            Wire.setRegister(ADDR, MCP23009_GPPU, 0xF0);
+            Wire.setRegister(ADDR, MCP23009_IPOL, 0x50);
+            Wire.setRegister(ADDR, MCP23009_OLAT, 0x09);
+        },
+        action);
+}
+
+void testAFailedReadKeepsTheOtherPins(void) {
+    checkFailures(
+        [] { mcp->setup(1, MCP23009_DIR_OUTPUT, MCP23009_NO_PULLUP, MCP23009_POL_SAME); });
+    checkFailures([] { mcp->setLevel(0, MCP23009_LOGIC_LOW); });
+}
+
+// A failed read of IODIR reads as 0, "output": the level of an input must not be written.
+void testAFailedReadDoesNotWriteTheLevelOfAnInput(void) {
+    checkFailures([] { mcp->setLevel(1, MCP23009_LOGIC_HIGH); });
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(testBeginConfiguresResetPinAsOutput);
@@ -1708,5 +1736,7 @@ int main(void) {
     RUN_TEST(testWatchOnAPinOfTheSketchKeepsItsCallbacks);
     RUN_TEST(testWatchRemovedByNullptrAndByReset);
     RUN_TEST(testWatchOnAChipHeldInResetEnablesNothing);
+    RUN_TEST(testAFailedReadKeepsTheOtherPins);
+    RUN_TEST(testAFailedReadDoesNotWriteTheLevelOfAnInput);
     return UNITY_END();
 }

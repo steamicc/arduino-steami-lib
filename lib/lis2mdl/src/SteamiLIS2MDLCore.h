@@ -62,7 +62,7 @@ class SteamiLIS2MDLCore : private SteamiI2cDevice {
     // odrHz of the constructor is not 10, 20, 50 or 100.
     bool begin();
     // setMode(), setOdr(), setContinuous() and powerOn() write nothing and return false for a
-    // value they do not know. true does not tell that the I2C write succeeded.
+    // value they do not know. They also return false on a bus error.
     // "continuous", "single" or "idle" ("powerdown" is a synonym of "idle").
     bool setMode(const char* mode);
     // 10, 20, 50 or 100 Hz.

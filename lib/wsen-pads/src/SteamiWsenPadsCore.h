@@ -76,14 +76,13 @@ class SteamiWsenPadsCore : private SteamiI2cDevice {
     uint8_t readReg(uint8_t reg);
     bool readBlock(uint8_t reg, uint8_t* buf, size_t len);
     void writeReg(uint8_t reg, uint8_t value);
-    void updateReg(uint8_t reg, uint8_t mask, uint8_t value);
 
     // Boot helpers
     bool waitBoot(uint32_t timeoutMs = 20);
     void configureDefault();
 
     // Data path
-    bool isPoweredOn();
+    bool ensureData();
     bool waitForDataReady(uint32_t timeoutMs = 100);
     int32_t pressureRaw();     // returns INT32_MIN on failure
     int32_t temperatureRaw();  // returns INT32_MIN on failure

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <unity.h>
 
+#include "BusFailures.h"
 #include "SteamiBME280.h"
 #include "Wire.h"
 #include "driver_checks.h"
@@ -359,31 +360,21 @@ static void assertSettings() {
     assertSettings(Wire.getRegister(ADDR, BME280_REG_CTRL_MEAS) & BME280_MODE_MASK);
 }
 
-// Runs `action` with a failure of its first request, then of its second one, and so on, and checks
-// each time once the bus works again.
-template <typename Action, typename Check>
-static void failEachRequest(bool continuous, Action action, Check check) {
-    int failures = 0;
-    for (bool failed = true; failed; failures += failed) {
-        setUp();
-        preloadMeasurement();
-        sensor.begin();
-        sensor.setOversampling(BME280_OSRS_X4, BME280_OSRS_X8, BME280_OSRS_X2);
-        if (continuous) {
-            sensor.powerOn();
-        }
-        Wire.failRequestAfter(failures);
-        action();
-        failed = !Wire.requestFailurePending();
-        Wire.failRequestAfter(-1);
-        check();
-    }
-    TEST_ASSERT_GREATER_THAN(0, failures);
+static void prepareSleeping() {
+    setUp();
+    preloadMeasurement();
+    sensor.begin();
+    sensor.setOversampling(BME280_OSRS_X4, BME280_OSRS_X8, BME280_OSRS_X2);
+}
+
+static void prepareContinuous() {
+    prepareSleeping();
+    sensor.powerOn();
 }
 
 void test_a_bus_failure_during_a_continuous_read_keeps_the_settings(void) {
     failEachRequest(
-        true, [] { sensor.read(); },
+        prepareContinuous, [] { sensor.read(); },
         [] {
             assertSettings(BME280_MODE_NORMAL);
             TEST_ASSERT_FLOAT_WITHIN(0.001f, 25.08f, sensor.read().temperature);
@@ -391,18 +382,19 @@ void test_a_bus_failure_during_a_continuous_read_keeps_the_settings(void) {
 }
 
 void test_a_bus_failure_during_a_one_shot_keeps_the_settings(void) {
-    failEachRequest(false, [] { sensor.triggerOneShot(); }, [] { assertSettings(); });
+    failEachRequest(prepareSleeping, [] { sensor.triggerOneShot(); }, [] { assertSettings(); });
 }
 
 void test_a_bus_failure_keeps_the_other_settings(void) {
     failEachRequest(
-        true, [] { sensor.setIirFilter(BME280_FILTER_4); },
+        prepareContinuous, [] { sensor.setIirFilter(BME280_FILTER_4); },
         [] { assertSettings(BME280_MODE_NORMAL); });
     failEachRequest(
-        true, [] { sensor.setOversampling(BME280_OSRS_KEEP, BME280_OSRS_X8, BME280_OSRS_KEEP); },
+        prepareContinuous,
+        [] { sensor.setOversampling(BME280_OSRS_KEEP, BME280_OSRS_X8, BME280_OSRS_KEEP); },
         [] { assertSettings(BME280_MODE_NORMAL); });
-    failEachRequest(true, [] { sensor.powerOff(); }, [] { assertSettings(); });
-    failEachRequest(false, [] { sensor.powerOn(); }, [] { assertSettings(); });
+    failEachRequest(prepareContinuous, [] { sensor.powerOff(); }, [] { assertSettings(); });
+    failEachRequest(prepareSleeping, [] { sensor.powerOn(); }, [] { assertSettings(); });
 }
 
 // --- Auto-trigger, one-shot and continuous ---

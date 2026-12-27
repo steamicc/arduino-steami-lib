@@ -158,6 +158,8 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   - `Steami<Chip>Core.{h,cpp}`: registers, computation and state. It takes the bus from
     `SteamiI2cDevice.h`, by private inheritance, the time from `SteamiTime.h` and an
     output pin from `SteamiPin.h`, an interrupt mask from `SteamiInterrupt.h`, and never includes `Arduino.h`, `Wire.h` or `SPI.h` (`scripts/tests/test_target_guard_rules.py` checks it);
+    To change some bits of a register, use `i2cUpdate()`: after a failed read it writes
+    nothing, where a hand-written read then write would erase the other settings.
   - `Steami<Chip>.h`: the class of the sketches, on top of the core. No register and no computation;
   - `codal/inc/Steami<Chip>.h`: the class of the CODAL programs, with the same name and methods, plus
     events. See [`codal/README.md`](codal/README.md).

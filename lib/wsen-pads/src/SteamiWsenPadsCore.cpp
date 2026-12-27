@@ -29,13 +29,13 @@ uint8_t SteamiWsenPadsCore::deviceId() {
 }
 
 void SteamiWsenPadsCore::softReset() {
-    updateReg(REG_CTRL_2, CTRL2_SWRESET, CTRL2_SWRESET);
+    i2cUpdate(REG_CTRL_2, CTRL2_SWRESET, CTRL2_SWRESET);
     steamiSleepMs(1);
     configureDefault();
 }
 
 void SteamiWsenPadsCore::reboot() {
-    updateReg(REG_CTRL_2, CTRL2_BOOT, CTRL2_BOOT);
+    i2cUpdate(REG_CTRL_2, CTRL2_BOOT, CTRL2_BOOT);
     waitBoot();
     configureDefault();
 }
@@ -43,7 +43,7 @@ void SteamiWsenPadsCore::reboot() {
 void SteamiWsenPadsCore::powerOff() {
     // ODR = 000 puts the part in power-down. ONE_SHOT is only effective
     // from this state.
-    updateReg(REG_CTRL_1, CTRL1_ODR_MASK, ODR_POWER_DOWN << CTRL1_ODR_SHIFT);
+    i2cUpdate(REG_CTRL_1, CTRL1_ODR_MASK, ODR_POWER_DOWN << CTRL1_ODR_SHIFT);
 }
 
 void SteamiWsenPadsCore::powerOn() {
@@ -88,11 +88,8 @@ float SteamiWsenPadsCore::temperature() {
 }
 
 SteamiWsenPadsCore::ReadResult SteamiWsenPadsCore::read() {
-    if (!isPoweredOn()) {
-        triggerOneShot();
-        if (!waitForDataReady()) {
-            return {NAN, NAN};
-        }
+    if (!ensureData()) {
+        return {NAN, NAN};
     }
     return readSensorData();
 }
@@ -135,7 +132,7 @@ void SteamiWsenPadsCore::triggerOneShot() {
     // (to confirm on this chip): a sample left unread must not be taken for
     // the new one.
     (void)readSensorData();
-    updateReg(REG_CTRL_2, CTRL2_ONE_SHOT, CTRL2_ONE_SHOT);
+    i2cUpdate(REG_CTRL_2, CTRL2_ONE_SHOT, CTRL2_ONE_SHOT);
 }
 
 SteamiWsenPadsCore::ReadResult SteamiWsenPadsCore::readOneShot() {
@@ -171,31 +168,23 @@ bool SteamiWsenPadsCore::calibrateTemperature(float refLow, float measLow, float
 // ---------------------------------------------------------------------
 
 void SteamiWsenPadsCore::enableLowPass(bool strong) {
-    uint8_t current = readReg(REG_CTRL_1);
-    current |= CTRL1_EN_LPFP;
-    if (strong) {
-        current |= CTRL1_LPFP_CFG;
-    } else {
-        current &= ~CTRL1_LPFP_CFG;
-    }
-    writeReg(REG_CTRL_1, current);
+    i2cUpdate(REG_CTRL_1, CTRL1_EN_LPFP | CTRL1_LPFP_CFG,
+              CTRL1_EN_LPFP | (strong ? CTRL1_LPFP_CFG : 0));
 }
 
 void SteamiWsenPadsCore::disableLowPass() {
-    uint8_t current = readReg(REG_CTRL_1);
-    current &= ~(CTRL1_EN_LPFP | CTRL1_LPFP_CFG);
-    writeReg(REG_CTRL_1, current);
+    i2cUpdate(REG_CTRL_1, CTRL1_EN_LPFP | CTRL1_LPFP_CFG, 0);
 }
 
 void SteamiWsenPadsCore::enableLowNoise() {
     // Datasheet: LOW_NOISE_EN must only be modified while in power-down.
     // Caller is expected to be in power-down (e.g. right after begin())
     // or to call powerOff() first.
-    updateReg(REG_CTRL_2, CTRL2_LOW_NOISE_EN, CTRL2_LOW_NOISE_EN);
+    i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, CTRL2_LOW_NOISE_EN);
 }
 
 void SteamiWsenPadsCore::disableLowNoise() {
-    updateReg(REG_CTRL_2, CTRL2_LOW_NOISE_EN, 0);
+    i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, 0);
 }
 
 // ---------------------------------------------------------------------
@@ -220,12 +209,6 @@ void SteamiWsenPadsCore::writeReg(uint8_t reg, uint8_t value) {
     i2cWrite(reg, &value, 1);
 }
 
-void SteamiWsenPadsCore::updateReg(uint8_t reg, uint8_t mask, uint8_t value) {
-    uint8_t current = readReg(reg);
-    current = (current & ~mask) | (value & mask);
-    writeReg(reg, current);
-}
-
 // ---------------------------------------------------------------------
 // Boot helpers
 // ---------------------------------------------------------------------
@@ -244,7 +227,7 @@ bool SteamiWsenPadsCore::waitBoot(uint32_t timeoutMs) {
 void SteamiWsenPadsCore::configureDefault() {
     // Auto-increment for multi-byte reads, low-noise off, BDU enabled,
     // ODR = power-down. LPF is left untouched.
-    updateReg(REG_CTRL_2, CTRL2_IF_ADD_INC | CTRL2_LOW_NOISE_EN, CTRL2_IF_ADD_INC);
+    i2cUpdate(REG_CTRL_2, CTRL2_IF_ADD_INC | CTRL2_LOW_NOISE_EN, CTRL2_IF_ADD_INC);
     writeReg(REG_CTRL_1, CTRL1_BDU);
 }
 
@@ -252,8 +235,17 @@ void SteamiWsenPadsCore::configureDefault() {
 // Data path
 // ---------------------------------------------------------------------
 
-bool SteamiWsenPadsCore::isPoweredOn() {
-    return (readReg(REG_CTRL_1) & CTRL1_ODR_MASK) != 0;
+bool SteamiWsenPadsCore::ensureData() {
+    // A failed read is not "power-down": a one-shot would stop the continuous mode.
+    uint8_t ctrl1;
+    if (!i2cRead(REG_CTRL_1, &ctrl1, 1)) {
+        return false;
+    }
+    if ((ctrl1 & CTRL1_ODR_MASK) != 0) {
+        return true;
+    }
+    triggerOneShot();
+    return waitForDataReady();
 }
 
 bool SteamiWsenPadsCore::waitForDataReady(uint32_t timeoutMs) {
@@ -272,11 +264,8 @@ uint8_t SteamiWsenPadsCore::status() {
 }
 
 int32_t SteamiWsenPadsCore::pressureRaw() {
-    if (!isPoweredOn()) {
-        triggerOneShot();
-        if (!waitForDataReady()) {
-            return INT32_MIN;
-        }
+    if (!ensureData()) {
+        return INT32_MIN;
     }
     uint8_t data[3];
     if (!readBlock(REG_DATA_P_XL, data, 3)) {
@@ -288,11 +277,8 @@ int32_t SteamiWsenPadsCore::pressureRaw() {
 }
 
 int32_t SteamiWsenPadsCore::temperatureRaw() {
-    if (!isPoweredOn()) {
-        triggerOneShot();
-        if (!waitForDataReady()) {
-            return INT32_MIN;
-        }
+    if (!ensureData()) {
+        return INT32_MIN;
     }
     uint8_t data[2];
     if (!readBlock(REG_DATA_T_L, data, 2)) {

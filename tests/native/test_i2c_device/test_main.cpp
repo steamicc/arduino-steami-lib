@@ -98,6 +98,22 @@ void test_read_keeps_the_bus_after_the_register(void) {
     TEST_ASSERT_FALSE(wire.getFrames()[0].stop);
 }
 
+void test_update_keeps_the_other_bits(void) {
+    TwoWire wire;
+    wire.setRegister(ADDRESS, 0x50, 0xA5);
+    TEST_ASSERT_TRUE(SteamiI2cDevice(wire, ADDRESS).i2cUpdate(0x50, 0x0F, 0xFC));
+    TEST_ASSERT_EQUAL_HEX8(0xAC, wire.getRegister(ADDRESS, 0x50));
+}
+
+void test_update_writes_nothing_after_a_failed_read(void) {
+    TwoWire wire;
+    wire.setRegister(ADDRESS, 0x50, 0xA5);
+    wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(SteamiI2cDevice(wire, ADDRESS).i2cUpdate(0x50, 0x0F, 0x0C));
+    TEST_ASSERT_EQUAL_HEX8(0xA5, wire.getRegister(ADDRESS, 0x50));
+    TEST_ASSERT_EQUAL(0, wire.getWrites().size());
+}
+
 void test_read_sends_the_register_unchanged(void) {
     TwoWire wire;
     uint8_t data;
@@ -190,6 +206,8 @@ int main() {
     RUN_TEST(test_write_takes_eight_bytes_and_refuses_nine);
     RUN_TEST(test_write_tells_a_refusal);
     RUN_TEST(test_read_keeps_the_bus_after_the_register);
+    RUN_TEST(test_update_keeps_the_other_bits);
+    RUN_TEST(test_update_writes_nothing_after_a_failed_read);
     RUN_TEST(test_read_sends_the_register_unchanged);
     RUN_TEST(test_read_asks_nothing_after_a_refused_register);
     RUN_TEST(test_a_short_read_fails_and_leaves_zeros);

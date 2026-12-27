@@ -135,7 +135,7 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
 
     bool loadCalibration();
     // PD = 1 and ODR != one-shot: a conversion runs periodically.
-    bool isContinuous();
+    static bool isContinuous(uint8_t ctrl1);
     ReadResult readOutputs();
     // 200 ms: more than two periods at 12.5 Hz, as the MicroPython
     // DEFAULT_ONE_SHOT_TIMEOUT_MS.
