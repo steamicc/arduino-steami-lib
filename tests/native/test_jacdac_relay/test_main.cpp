@@ -34,6 +34,26 @@ static void test_on_and_off() {
     TEST_ASSERT_FALSE(output.isOn());
 }
 
+// A get reuses a reply younger than 50 ms, but not across a set of the same register.
+static void test_is_on_follows_on_and_off_at_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = relay();
+    FakeJacdacDevice power("118bb46cb0c1ab67", {0x1FA4C95A});
+    line.plug(power);
+    line.plug(fake);
+    JacdacRelay output;
+    TEST_ASSERT_FALSE(output.isOn());
+    const uint32_t t0 = millis();
+    output.on();
+    TEST_ASSERT_TRUE(output.isOn());
+    output.off();
+    TEST_ASSERT_FALSE(output.isOn());
+    output.on();
+    TEST_ASSERT_TRUE(output.isOn());
+    TEST_ASSERT_EQUAL_UINT32(t0, millis());  // all in the same millisecond
+}
+
 static void test_a_restarted_relay_stays_open() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -87,6 +107,7 @@ static void test_missing_relay() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_on_and_off);
+    RUN_TEST(test_is_on_follows_on_and_off_at_once);
     RUN_TEST(test_a_restarted_relay_stays_open);
     RUN_TEST(test_hint_without_a_power_module);
     RUN_TEST(test_no_hint_with_a_power_module);

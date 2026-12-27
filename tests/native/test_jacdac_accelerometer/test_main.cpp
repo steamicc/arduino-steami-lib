@@ -65,6 +65,25 @@ static void test_forces_and_gesture_agree() {
     }
 }
 
+// A get reuses a reply younger than 50 ms: the three calls are one measurement, not three.
+static void test_x_y_z_share_one_measurement() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor(0.25f, 0.5f, 1);
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();  // woken up, and asked its first reading
+    delay(60);             // past the reply kept by get
+    const size_t before = line.gets(0x101);
+    const float x = accelerometer.x(), y = accelerometer.y(), z = accelerometer.z();
+    TEST_ASSERT_EQUAL_UINT(before + 1, line.gets(0x101));
+    const JacdacForces g = accelerometer.read();
+    TEST_ASSERT_EQUAL_UINT(before + 1, line.gets(0x101));
+    TEST_ASSERT_EQUAL_FLOAT(g.x, x);
+    TEST_ASSERT_EQUAL_FLOAT(g.y, y);
+    TEST_ASSERT_EQUAL_FLOAT(g.z, z);
+}
+
 static void test_strength() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -322,6 +341,7 @@ static void test_missing_accelerometer() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_forces_and_gesture_agree);
+    RUN_TEST(test_x_y_z_share_one_measurement);
     RUN_TEST(test_strength);
     RUN_TEST(test_each_event_code_is_one_gesture);
     RUN_TEST(test_a_gesture_counts_once);

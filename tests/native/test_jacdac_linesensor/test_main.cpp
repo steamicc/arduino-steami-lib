@@ -47,6 +47,23 @@ static void test_read_gives_the_three_spots_in_order() {
     assertSpots(0, 50, 100, JacdacLineSensor().read());
 }
 
+// A get reuses a reply younger than 50 ms: read() then isBright() ask each spot once.
+static void test_read_asks_each_spot_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = sensor({BELOW_HALF, HALF, FULL});
+    line.plug(fake);
+    JacdacLineSensor s;
+    s.read();   // a sensor woken up is asked its first reading with the frame of a get
+    delay(60);  // past the reply kept by get
+    const size_t before = line.gets(0x101);
+    assertSpots(49.999f, 50.001f, 100, s.read());
+    TEST_ASSERT_FALSE(s.isBright(1));
+    TEST_ASSERT_TRUE(s.isBright(2));
+    TEST_ASSERT_TRUE(s.isBright(3));
+    TEST_ASSERT_EQUAL_UINT(before + 3, line.gets(0x101));
+}
+
 static void test_is_bright_from_half() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -164,6 +181,7 @@ static void test_replaced_by_a_module_with_fewer_spots() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_read_gives_the_three_spots_in_order);
+    RUN_TEST(test_read_asks_each_spot_once);
     RUN_TEST(test_is_bright_from_half);
     RUN_TEST(test_an_unknown_spot_is_not_bright);
     RUN_TEST(test_missing_module);
