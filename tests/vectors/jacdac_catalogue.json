@@ -1,0 +1,4259 @@
+{
+ "source": {
+  "repository": "https://github.com/microsoft/jacdac",
+  "commit": "0c480fa7d79025f23ec18fd5bcb2f48b3b3056c6",
+  "license": "CC-BY-4.0",
+  "sha256": {
+   "dist/services.json": "2aeab2951d4faade61e491b86d3335710f19b8a2606e60ba593591bbac931f2b",
+   "dist/devices.json": "cfbf9ff0addfc454f0c9ba91bcb2e023531725b1118139defc6f99ea4c00db68"
+  }
+ },
+ "services": [
+  {
+   "name": "Control",
+   "shortId": "control",
+   "classIdentifier": 0,
+   "status": "stable",
+   "extends": [
+    "_base"
+   ],
+   "enums": {
+    "AnnounceFlags": {
+     "name": "AnnounceFlags",
+     "storage": 2,
+     "isFlags": true,
+     "members": {
+      "RestartCounterSteady": 15,
+      "RestartCounter1": 1,
+      "RestartCounter2": 2,
+      "RestartCounter4": 4,
+      "RestartCounter8": 8,
+      "StatusLightNone": 0,
+      "StatusLightMono": 16,
+      "StatusLightRgbNoFade": 32,
+      "StatusLightRgbFade": 48,
+      "SupportsACK": 256,
+      "SupportsBroadcast": 512,
+      "SupportsFrames": 1024,
+      "IsClient": 2048,
+      "SupportsReliableCommands": 4096
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "services",
+     "identifier": 0,
+     "fields": []
+    },
+    {
+     "kind": "report",
+     "name": "services",
+     "identifier": 0,
+     "packFormat": "u16 u8 u8 r: u32",
+     "fields": [
+      {
+       "name": "flags",
+       "type": "AnnounceFlags",
+       "storage": 2
+      },
+      {
+       "name": "packet_count",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "reserved",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "service_class",
+       "type": "u32",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "noop",
+     "identifier": 128,
+     "fields": []
+    },
+    {
+     "kind": "command",
+     "name": "identify",
+     "identifier": 129,
+     "fields": []
+    },
+    {
+     "kind": "command",
+     "name": "reset",
+     "identifier": 130,
+     "fields": []
+    },
+    {
+     "kind": "command",
+     "name": "flood_ping",
+     "identifier": 131,
+     "packFormat": "u32 u32 u8",
+     "fields": [
+      {
+       "name": "num_responses",
+       "type": "u32",
+       "storage": 4
+      },
+      {
+       "name": "start_counter",
+       "type": "u32",
+       "storage": 4
+      },
+      {
+       "name": "size",
+       "type": "u8",
+       "unit": "B",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "report",
+     "name": "flood_ping",
+     "identifier": 131,
+     "packFormat": "u32 b",
+     "fields": [
+      {
+       "name": "counter",
+       "type": "u32",
+       "storage": 4
+      },
+      {
+       "name": "dummy_payload",
+       "type": "bytes",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "set_status_light",
+     "identifier": 132,
+     "packFormat": "u8 u8 u8 u8",
+     "fields": [
+      {
+       "name": "to_red",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "to_green",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "to_blue",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "speed",
+       "type": "u8",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "proxy",
+     "identifier": 133,
+     "fields": []
+    },
+    {
+     "kind": "command",
+     "name": "reliable_commands",
+     "identifier": 134,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "seed",
+       "type": "u32",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "report",
+     "name": "reliable_commands",
+     "identifier": 134,
+     "packFormat": "b[12]",
+     "fields": [
+      {
+       "name": "commands",
+       "type": "pipe",
+       "storage": 12
+      }
+     ]
+    },
+    {
+     "kind": "pipe_command",
+     "name": "wrapped_command",
+     "identifier": 0,
+     "packFormat": "u8 u8 u16 b",
+     "fields": [
+      {
+       "name": "service_size",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "service_index",
+       "type": "u8",
+       "storage": 1
+      },
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "payload",
+       "type": "bytes",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "standby",
+     "identifier": 135,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "duration",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "reset_in",
+     "identifier": 128,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "us",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "device_description",
+     "identifier": 384,
+     "packFormat": "s",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "product_identifier",
+     "identifier": 385,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "bootloader_product_identifier",
+     "identifier": 388,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "firmware_version",
+     "identifier": 389,
+     "packFormat": "s",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "mcu_temperature",
+     "identifier": 386,
+     "packFormat": "i16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i16",
+       "unit": "°C",
+       "storage": -2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "uptime",
+     "identifier": 390,
+     "packFormat": "u64",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u64",
+       "unit": "us",
+       "storage": 8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Rotary encoder",
+   "shortId": "rotaryencoder",
+   "classIdentifier": 284830153,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "position",
+     "identifier": 257,
+     "packFormat": "i32",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i32",
+       "unit": "#",
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "clicks_per_turn",
+     "identifier": 384,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "clicker",
+     "identifier": 385,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reflected light",
+   "shortId": "reflectedlight",
+   "classIdentifier": 309087410,
+   "status": "rc",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "InfraredDigital": 1,
+      "InfraredAnalog": 2
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "brightness",
+     "identifier": 257,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "LED Strip",
+   "shortId": "ledstrip",
+   "classIdentifier": 309264608,
+   "status": "stable",
+   "extends": [
+    "_base"
+   ],
+   "enums": {
+    "LightType": {
+     "name": "LightType",
+     "storage": 1,
+     "members": {
+      "WS2812B_GRB": 0,
+      "APA102": 16,
+      "SK9822": 17
+     }
+    },
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Strip": 1,
+      "Ring": 2,
+      "Stick": 3,
+      "Jewel": 4,
+      "Matrix": 5
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "brightness",
+     "identifier": 1,
+     "packFormat": "u0.8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.8",
+       "unit": "/",
+       "shift": 8,
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "actual_brightness",
+     "identifier": 384,
+     "packFormat": "u0.8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.8",
+       "unit": "/",
+       "shift": 8,
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "light_type",
+     "identifier": 128,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "LightType",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "num_pixels",
+     "identifier": 129,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "num_columns",
+     "identifier": 131,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "max_power",
+     "identifier": 7,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "mA",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_pixels",
+     "identifier": 385,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "num_repeats",
+     "identifier": 130,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "run",
+     "identifier": 129,
+     "packFormat": "b",
+     "fields": [
+      {
+       "name": "program",
+       "type": "bytes",
+       "storage": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Servo",
+   "shortId": "servo",
+   "classIdentifier": 318542083,
+   "status": "stable",
+   "extends": [
+    "_base"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "angle",
+     "identifier": 2,
+     "packFormat": "i16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i16.16",
+       "unit": "°",
+       "shift": 16,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "enabled",
+     "identifier": 1,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "offset",
+     "identifier": 129,
+     "packFormat": "i16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i16.16",
+       "unit": "°",
+       "shift": 16,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "min_angle",
+     "identifier": 272,
+     "packFormat": "i16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i16.16",
+       "unit": "°",
+       "shift": 16,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "min_pulse",
+     "identifier": 131,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "us",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_angle",
+     "identifier": 273,
+     "packFormat": "i16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i16.16",
+       "unit": "°",
+       "shift": 16,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "max_pulse",
+     "identifier": 133,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "us",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "stall_torque",
+     "identifier": 384,
+     "packFormat": "u16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16.16",
+       "unit": "kg/cm",
+       "shift": 16,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "response_speed",
+     "identifier": 385,
+     "packFormat": "u16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16.16",
+       "unit": "s/60°",
+       "shift": 16,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "actual_angle",
+     "identifier": 257,
+     "packFormat": "i16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i16.16",
+       "unit": "°",
+       "shift": 16,
+       "storage": -4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Magnetic field level",
+   "shortId": "magneticfieldlevel",
+   "classIdentifier": 318642191,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "AnalogNS": 1,
+      "AnalogN": 2,
+      "AnalogS": 3,
+      "DigitalNS": 4,
+      "DigitalN": 5,
+      "DigitalS": 6
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "strength",
+     "identifier": 257,
+     "packFormat": "i1.15",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i1.15",
+       "unit": "/",
+       "shift": 15,
+       "storage": -2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "detected",
+     "identifier": 385,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "active",
+     "identifier": 1,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "inactive",
+     "identifier": 2,
+     "fields": []
+    }
+   ]
+  },
+  {
+   "name": "Distance",
+   "shortId": "distance",
+   "classIdentifier": 337275786,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Ultrasonic": 1,
+      "Infrared": 2,
+      "LiDAR": 3,
+      "Laser": 4
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "distance",
+     "identifier": 257,
+     "packFormat": "u16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16.16",
+       "unit": "m",
+       "shift": 16,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "distance_error",
+     "identifier": 262,
+     "packFormat": "u16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16.16",
+       "unit": "m",
+       "shift": 16,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "min_range",
+     "identifier": 260,
+     "packFormat": "u16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16.16",
+       "unit": "m",
+       "shift": 16,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_range",
+     "identifier": 261,
+     "packFormat": "u16.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16.16",
+       "unit": "m",
+       "shift": 16,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Temperature",
+   "shortId": "temperature",
+   "classIdentifier": 337754823,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Outdoor": 1,
+      "Indoor": 2,
+      "Body": 3
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "temperature",
+     "identifier": 257,
+     "packFormat": "i22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i22.10",
+       "unit": "°C",
+       "shift": 10,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "min_temperature",
+     "identifier": 260,
+     "packFormat": "i22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i22.10",
+       "unit": "°C",
+       "shift": 10,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_temperature",
+     "identifier": 261,
+     "packFormat": "i22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "i22.10",
+       "unit": "°C",
+       "shift": 10,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "temperature_error",
+     "identifier": 262,
+     "packFormat": "u22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u22.10",
+       "unit": "°C",
+       "shift": 10,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Button",
+   "shortId": "button",
+   "classIdentifier": 343122531,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "pressure",
+     "identifier": 257,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "analog",
+     "identifier": 384,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "pressed",
+     "identifier": 385,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "down",
+     "identifier": 1,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "up",
+     "identifier": 2,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "time",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "hold",
+     "identifier": 129,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "time",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "LED",
+   "shortId": "led",
+   "classIdentifier": 369743088,
+   "status": "stable",
+   "extends": [
+    "_base"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Strip": 1,
+      "Ring": 2,
+      "Stick": 3,
+      "Jewel": 4,
+      "Matrix": 5
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "pixels",
+     "identifier": 2,
+     "packFormat": "b",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bytes",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "brightness",
+     "identifier": 1,
+     "packFormat": "u0.8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.8",
+       "unit": "/",
+       "shift": 8,
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "actual_brightness",
+     "identifier": 384,
+     "packFormat": "u0.8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.8",
+       "unit": "/",
+       "shift": 8,
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "num_pixels",
+     "identifier": 386,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "num_columns",
+     "identifier": 387,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "max_power",
+     "identifier": 7,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "mA",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "leds_per_pixel",
+     "identifier": 388,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "#",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "wave_length",
+     "identifier": 389,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "nm",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "luminous_intensity",
+     "identifier": 390,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "mcd",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Humidity",
+   "shortId": "humidity",
+   "classIdentifier": 382210232,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "humidity",
+     "identifier": 257,
+     "packFormat": "u22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u22.10",
+       "unit": "%RH",
+       "shift": 10,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "humidity_error",
+     "identifier": 262,
+     "packFormat": "u22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u22.10",
+       "unit": "%RH",
+       "shift": 10,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "min_humidity",
+     "identifier": 260,
+     "packFormat": "u22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u22.10",
+       "unit": "%RH",
+       "shift": 10,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_humidity",
+     "identifier": 261,
+     "packFormat": "u22.10",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u22.10",
+       "unit": "%RH",
+       "shift": 10,
+       "storage": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Light level",
+   "shortId": "lightlevel",
+   "classIdentifier": 400333340,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "PhotoResistor": 1,
+      "ReverseBiasedLED": 2
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "light_level",
+     "identifier": 257,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "light_level_error",
+     "identifier": 262,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Vibration motor",
+   "shortId": "vibrationmotor",
+   "classIdentifier": 406832290,
+   "status": "stable",
+   "extends": [
+    "_base"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "vibrate",
+     "identifier": 128,
+     "packFormat": "r: u8 u0.8",
+     "fields": [
+      {
+       "name": "duration",
+       "type": "u8",
+       "unit": "8ms",
+       "storage": 1
+      },
+      {
+       "name": "intensity",
+       "type": "u0.8",
+       "unit": "/",
+       "shift": 8,
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_vibrations",
+     "identifier": 384,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Relay",
+   "shortId": "relay",
+   "classIdentifier": 406840918,
+   "status": "stable",
+   "extends": [
+    "_base"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Electromechanical": 1,
+      "SolidState": 2,
+      "Reed": 3
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "active",
+     "identifier": 1,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_switching_current",
+     "identifier": 384,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "mA",
+       "storage": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Soil moisture",
+   "shortId": "soilmoisture",
+   "classIdentifier": 491430835,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Resistive": 1,
+      "Capacitive": 2
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "moisture",
+     "identifier": 257,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "moisture_error",
+     "identifier": 262,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Accelerometer",
+   "shortId": "accelerometer",
+   "classIdentifier": 521405449,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "forces",
+     "identifier": 257,
+     "packFormat": "i12.20 i12.20 i12.20",
+     "fields": [
+      {
+       "name": "x",
+       "type": "i12.20",
+       "unit": "g",
+       "shift": 20,
+       "storage": -4
+      },
+      {
+       "name": "y",
+       "type": "i12.20",
+       "unit": "g",
+       "shift": 20,
+       "storage": -4
+      },
+      {
+       "name": "z",
+       "type": "i12.20",
+       "unit": "g",
+       "shift": 20,
+       "storage": -4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "forces_error",
+     "identifier": 262,
+     "packFormat": "u12.20",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u12.20",
+       "unit": "g",
+       "shift": 20,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "max_force",
+     "identifier": 8,
+     "packFormat": "u12.20",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u12.20",
+       "unit": "g",
+       "shift": 20,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_forces_supported",
+     "identifier": 266,
+     "packFormat": "r: u12.20",
+     "fields": [
+      {
+       "name": "max_force",
+       "type": "u12.20",
+       "unit": "g",
+       "shift": 20,
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "tilt_up",
+     "identifier": 129,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "tilt_down",
+     "identifier": 130,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "tilt_left",
+     "identifier": 131,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "tilt_right",
+     "identifier": 132,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "face_up",
+     "identifier": 133,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "face_down",
+     "identifier": 134,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "freefall",
+     "identifier": 135,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "shake",
+     "identifier": 139,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "force_2g",
+     "identifier": 140,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "force_3g",
+     "identifier": 136,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "force_6g",
+     "identifier": 137,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "force_8g",
+     "identifier": 138,
+     "fields": []
+    }
+   ]
+  },
+  {
+   "name": "Potentiometer",
+   "shortId": "potentiometer",
+   "classIdentifier": 522667846,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {
+    "Variant": {
+     "name": "Variant",
+     "storage": 1,
+     "members": {
+      "Slider": 1,
+      "Rotary": 2,
+      "Hall": 3
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "position",
+     "identifier": 257,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "variant",
+     "identifier": 263,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "Variant",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Power",
+   "shortId": "power",
+   "classIdentifier": 530893146,
+   "status": "experimental",
+   "extends": [
+    "_base"
+   ],
+   "enums": {
+    "PowerStatus": {
+     "name": "PowerStatus",
+     "storage": 1,
+     "members": {
+      "Disallowed": 0,
+      "Powering": 1,
+      "Overload": 2,
+      "Overprovision": 3
+     }
+    }
+   },
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "allowed",
+     "identifier": 1,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "bool",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "max_power",
+     "identifier": 7,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "mA",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "power_status",
+     "identifier": 385,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "_",
+       "type": "PowerStatus",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "current_draw",
+     "identifier": 257,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "mA",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "battery_voltage",
+     "identifier": 384,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "mV",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "battery_charge",
+     "identifier": 386,
+     "packFormat": "u0.16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u0.16",
+       "unit": "/",
+       "shift": 16,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "battery_capacity",
+     "identifier": 387,
+     "packFormat": "u32",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "mWh",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "keep_on_pulse_duration",
+     "identifier": 128,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "ms",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "keep_on_pulse_period",
+     "identifier": 129,
+     "packFormat": "u16",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u16",
+       "unit": "ms",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "command",
+     "name": "shutdown",
+     "identifier": 128,
+     "fields": []
+    },
+    {
+     "kind": "event",
+     "name": "power_status_changed",
+     "identifier": 3,
+     "packFormat": "u8",
+     "fields": [
+      {
+       "name": "power_status",
+       "type": "PowerStatus",
+       "storage": 1
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "devices": [
+  {
+   "id": "forward-education-dialbuttonv10",
+   "name": "Dial Button",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    932148851
+   ],
+   "services": [
+    343122531,
+    284830153
+   ]
+  },
+  {
+   "id": "forward-education-ledlightsv10",
+   "name": "LED Lights",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    1054009247
+   ],
+   "services": [
+    369743088
+   ]
+  },
+  {
+   "id": "forward-education-linesensorv10",
+   "name": "Line Sensor",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    1000568338
+   ],
+   "services": [
+    309087410,
+    309087410,
+    309087410
+   ]
+  },
+  {
+   "id": "forward-education-moisturesensorv10",
+   "name": "Moisture Sensor",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    870361737
+   ],
+   "services": [
+    491430835
+   ]
+  },
+  {
+   "id": "forward-education-solarsensorv10",
+   "name": "Solar Sensor",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    1005257879
+   ],
+   "services": [
+    400333340
+   ]
+  },
+  {
+   "id": "forward-education-sonarsensorv10",
+   "name": "Sonar Sensor",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    926591985
+   ],
+   "services": [
+    337275786
+   ]
+  },
+  {
+   "id": "forward-education-touchsensorv10",
+   "name": "Touch Sensor",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    1064434129
+   ],
+   "services": [
+    343122531
+   ]
+  },
+  {
+   "id": "kittenbot-accelerometerv10",
+   "name": "Accelerometer",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    1031216668
+   ],
+   "services": [
+    521405449
+   ]
+  },
+  {
+   "id": "kittenbot-envsensorv10",
+   "name": "Env Sensor",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    998683858
+   ],
+   "services": [
+    337754823,
+    382210232
+   ]
+  },
+  {
+   "id": "kittenbot-hapticoutputv10",
+   "name": "Haptic Output",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    837852806
+   ],
+   "services": [
+    406832290
+   ]
+  },
+  {
+   "id": "kittenbot-keycapbuttonv10",
+   "name": "Keycap Button",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    926152985
+   ],
+   "services": [
+    343122531
+   ]
+  },
+  {
+   "id": "kittenbot-lightsensorv10",
+   "name": "Light Sensor",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    973683863,
+    1017391393
+   ],
+   "services": [
+    400333340
+   ]
+  },
+  {
+   "id": "kittenbot-magnetsensorv10",
+   "name": "Magnet Sensor",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    881631743,
+    1018441315
+   ],
+   "services": [
+    318642191
+   ]
+  },
+  {
+   "id": "kittenbot-powerv10",
+   "name": "Power",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    1015787249
+   ],
+   "services": [
+    530893146
+   ]
+  },
+  {
+   "id": "kittenbot-relayv10",
+   "name": "Relay",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    830413461
+   ],
+   "services": [
+    406840918
+   ]
+  },
+  {
+   "id": "kittenbot-rgbringv10",
+   "name": "RGB Ring",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    924243657
+   ],
+   "services": [
+    369743088
+   ]
+  },
+  {
+   "id": "kittenbot-rgbstripv10",
+   "name": "RGB Strip",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    1033734884
+   ],
+   "services": [
+    309264608
+   ]
+  },
+  {
+   "id": "kittenbot-rotarybuttonv10",
+   "name": "Rotary Button",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    984959466
+   ],
+   "services": [
+    284830153,
+    343122531
+   ]
+  },
+  {
+   "id": "kittenbot-servov10",
+   "name": "Servo",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    918447378
+   ],
+   "services": [
+    318542083
+   ]
+  },
+  {
+   "id": "kittenbot-sliderv10",
+   "name": "Slider",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    1054684252
+   ],
+   "services": [
+    522667846
+   ]
+  },
+  {
+   "id": "kittenbot-ultrasonicsensorv10",
+   "name": "Ultrasonic Sensor",
+   "company": "KittenBot",
+   "productIdentifiers": [
+    983895657
+   ],
+   "services": [
+    337275786
+   ]
+  },
+  {
+   "id": "microsoft-research-jmrgbring67v37",
+   "name": "JM RGB-Ring",
+   "company": "Microsoft Research",
+   "productIdentifiers": [
+    946180442
+   ],
+   "services": [
+    309264608
+   ]
+  }
+ ]
+}
