@@ -613,8 +613,11 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
         if (!module.matches(d)) {
             continue;
         }
-        const Holder* h = holderOf(d.id);
+        Holder* h = holderOf(d.id);
         if (h != nullptr && module.isKey(h->kind, h->number)) {
+            if (h->users < UINT8_MAX) {
+                h->users++;
+            }
             return &d;  // an object with the same number holds it
         }
         if (h == nullptr) {
@@ -636,6 +639,7 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
                 memcpy(h.id, pick->id, JACDAC_ID_SIZE);
                 h.kind = module.kind();
                 h.number = module._number;
+                h.users = 1;
                 h.used = true;
                 break;
             }
@@ -650,7 +654,12 @@ void JacdacBus::release(JacdacModule& module) {
     }
     Holder* h = holderOf(module._id);
     if (h != nullptr && module.isKey(h->kind, h->number)) {
-        h->used = false;
+        if (h->users > 0) {
+            h->users--;
+        }
+        if (h->users == 0) {
+            h->used = false;
+        }
     }
 }
 
@@ -703,6 +712,9 @@ bool JacdacBus::hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int num
     }
     if (h == nullptr) {
         return false;
+    }
+    if (!h->used) {
+        h->users = 0;  // the bind() of the object counts it, not this
     }
     memcpy(h->id, id, JACDAC_ID_SIZE);
     h->kind = kind;

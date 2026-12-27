@@ -122,7 +122,8 @@ class JacdacBus {
 
     /// The device `module` is bound to, a free one of its kind, or nullptr.
     const JacdacDevice* claim(JacdacModule& module);
-    /// Gives back the device `module` holds.
+    /// Gives back the device `module` holds. It stays held while another object of the same
+    /// number is bound to it.
     void release(JacdacModule& module);
     /// How many devices of the kind of `module` no object holds.
     size_t ignored(const JacdacModule& module) const;
@@ -145,7 +146,8 @@ class JacdacBus {
     /// For choose(): the last event counter heard on a subscription, and setting it.
     bool counter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t& value);
     void setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint8_t value);
-    /// For choose(): whether an object holds the device, and holding it for one.
+    /// For choose(): whether an object holds the device, and holding it for one. hold() only
+    /// keeps the device for the object: its bind() then counts it as a user.
     bool held(const uint8_t id[JACDAC_ID_SIZE]) const;
     bool hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int number);
     /// Number of event subscriptions (diagnostics).
@@ -159,6 +161,7 @@ class JacdacBus {
         uint8_t id[JACDAC_ID_SIZE];
         const char* kind;
         int number;
+        uint8_t users;  // bound objects of that kind and number: the last one frees the module
         bool used;
     };
 
