@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.100.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.100.0...v0.100.1) (2026-12-27)
+
+### Bug Fixes
+
+* **jacdac:** Check received frames as the reference does. ([#700](https://github.com/steamicc/arduino-steami-lib/issues/700)) ([d9b2ae3](https://github.com/steamicc/arduino-steami-lib/commit/d9b2ae33528e5361e68427d49caabd7e52546d4c)), closes [#697](https://github.com/steamicc/arduino-steami-lib/issues/697)
+
 # [0.100.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.99.0...v0.100.0) (2026-12-27)
 
 ### Features
