@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.104.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.103.1...v0.104.0) (2026-12-27)
+
+### Features
+
+* **board:** Share SteamiMicrophone with CODAL. ([#706](https://github.com/steamicc/arduino-steami-lib/issues/706)) ([b4079be](https://github.com/steamicc/arduino-steami-lib/commit/b4079bea3fe2d69ea752cf0eede984e1e68f75da))
+
 ## [0.103.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.103.0...v0.103.1) (2026-12-27)
 
 ### Bug Fixes
