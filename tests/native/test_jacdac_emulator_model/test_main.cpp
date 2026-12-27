@@ -71,7 +71,7 @@ static void test_climate_action_kit_kinds_match_the_catalogue() {
     }
 }
 
-static void test_other_climate_action_kit_kinds_match_the_catalogue() {
+static void test_other_forward_education_kinds_match_the_catalogue() {
     const uint32_t button = 0x1473A263, encoder = 0x10FA29C9, reflected = 0x126C4CB2;
     const struct {
         const char* name;
@@ -81,7 +81,8 @@ static void test_other_climate_action_kit_kinds_match_the_catalogue() {
     } expected[] = {{"dial", 18, 932148851, {button, encoder}},
                     {"touch", 19, 1064434129, {button}},
                     {"lights", 20, 1054009247, {0x1609D4F0}},
-                    {"line", 21, 1000568338, {reflected, reflected, reflected}}};
+                    {"line", 21, 1000568338, {reflected, reflected, reflected}},
+                    {"ph", 22, 931094303, {0x1E9778C5}}};
     for (const auto& e : expected) {
         const KindInfo* k = findKind(e.name);
         TEST_ASSERT_NOT_NULL_MESSAGE(k, e.name);
@@ -190,7 +191,7 @@ static void test_registers_are_those_the_kit_modules_answer() {
     // The variant of the kit Light Sensor was not read.
     assertAnswers("light", 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
     // Only the registers the specification requires.
-    for (const char* kind : {"moisture", "solar"})
+    for (const char* kind : {"moisture", "solar", "ph"})
         assertAnswers(kind, 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
     assertAnswers("sonar", 1, {{0x003, none}, {0x004, interval}, {0x101, {0, 0, 0, 0}}});
     for (uint8_t index : {1, 2, 3})
@@ -282,7 +283,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_kinds_match_the_micropython_table);
     RUN_TEST(test_climate_action_kit_kinds_match_the_catalogue);
-    RUN_TEST(test_other_climate_action_kit_kinds_match_the_catalogue);
+    RUN_TEST(test_other_forward_education_kinds_match_the_catalogue);
     RUN_TEST(test_announce_payload_carries_the_restart_counter_and_services);
     RUN_TEST(test_announce_payload_is_the_one_of_the_kit_light_sensor);
     RUN_TEST(test_climb_stops_at_15);

@@ -258,6 +258,10 @@ void scenarioClimateActionKit(const char*, Json& out) {
     out.endArray();
 }
 
+void scenarioPhSensor(const char*, Json& out) {
+    jsonPercent(out, JacdacPhSensor().ph());
+}
+
 void scenarioClimateActionKitOthers(const char*, Json& out) {
     JacdacRotaryButton dial;
     JacdacKeycapButton touch;

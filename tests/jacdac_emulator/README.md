@@ -9,6 +9,7 @@ micropython-steami-lib, and answers the same commands (`hello` answers `impl: ar
 The kinds of the Climate Action Kit are `moisture` and `solar` (`level <id> <percent>`), `sonar`
 (`distance <id> <cm>`, 0 to 1000), `line` (`line <id> <1> <2> <3>`: the light sent back to each spot,
 0 to 100), `dial` (the commands of `rotary`), `touch` (those of `keycap`) and `lights` (as `ring`).
+The kind `ph` is the pH Sensor of Forward Education (`ph <id> <value>`, 0 to 14).
 
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).
