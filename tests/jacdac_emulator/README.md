@@ -74,8 +74,14 @@ physical panic_window <us>  default 1, from 0 to 20
 The `physical` answer holds `on`, the two settings (`rx_ready_us`, `panic_window_us`), `frames`,
 `unmeasured` (frames delivered without a verdict), `lost_samples` (timer requests the DMA did not
 serve: it should stay 0), `dropped` with its causes in `drop`, `would_panic`, the counters
-`out_of_spec` per measure, and `last` with the measures of the last command frame in
-microseconds. Reading it clears the counters, not the settings nor `last`.
+`out_of_spec` per measure, `frame_gap_min_us` (the smallest time between the end of a command
+frame and the start of the next command frame, `null` when no two of them followed each other),
+and `last` with the measures of the last command frame in microseconds. Reading it clears the
+counters and `frame_gap_min_us`, not the settings nor `last`.
+
+`out_of_spec.frame_gap` counts the command frames that start less than 200 us after the previous
+command frame; real modules ask for more (1 ms, see
+https://github.com/steamicc/arduino-steami-lib/issues/656), hence `frame_gap_min_us`.
 
 The `out_of_spec` counters are measures against the windows of the specification, not verdicts on
 a module: the KittenBot modules themselves sit outside the start-data window (their gap is 46 us,

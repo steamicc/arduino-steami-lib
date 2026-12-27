@@ -120,8 +120,12 @@ void PhysicalCheck::shapes(const std::vector<FrameShape>& list, uint32_t nowMs) 
                 c.endGap++;
             if (!s.hasEnd || s.endPulse < SPEC_END_PULSE_MIN || s.endPulse > SPEC_END_PULSE_MAX)
                 c.endPulse++;
-            if (prevCommand_ && s.hasFrameGap && s.frameGap < SPEC_FRAME_GAP_MIN)
-                c.frameGap++;
+            if (prevCommand_ && s.hasFrameGap) {
+                if (s.frameGap < SPEC_FRAME_GAP_MIN)
+                    c.frameGap++;
+                if (s.frameGap < c.frameGapMin)
+                    c.frameGapMin = s.frameGap;
+            }
             last_.any = true;
             last_.shape = s;
             last_.shape.bytes.clear();  // the measures only
@@ -251,8 +255,6 @@ void PhysicalCheck::write(Json& out) {
     out.key("end_pulse").integer(c.endPulse);
     out.key("frame_gap").integer(c.frameGap);
     out.endObject();
-    out.key("last").beginObject();
-    const FrameShape& s = last_.shape;
     auto measure = [&out](const char* name, bool present, uint32_t ticks) {
         out.key(name);
         if (present)
@@ -260,6 +262,9 @@ void PhysicalCheck::write(Json& out) {
         else
             out.null();
     };
+    measure("frame_gap_min_us", c.frameGapMin != UINT32_MAX, c.frameGapMin);
+    out.key("last").beginObject();
+    const FrameShape& s = last_.shape;
     measure("start_pulse_us", last_.any, s.startPulse);
     measure("start_gap_us", last_.any, s.startGap);
     measure("byte_gap_us", last_.any, s.maxByteGap);
