@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.104.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.1...v0.104.2) (2026-12-27)
+
+### Bug Fixes
+
+* **board:** Keep the settings of a chip after a failed read. ([#711](https://github.com/steamicc/arduino-steami-lib/issues/711)) ([29eb9b3](https://github.com/steamicc/arduino-steami-lib/commit/29eb9b3b7d09a5b8ed43747f90586036dc84e2a8))
+
 ## [0.104.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.104.0...v0.104.1) (2026-12-27)
 
 ### Bug Fixes
