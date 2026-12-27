@@ -8,7 +8,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | Arduino class | `lib/<driver>/src/Steami<Chip>.h` | what a sketch uses |
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
-Drivers ready for CODAL: `SteamiBME280`.
+Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`.
 
 ## Use it in a program
 
@@ -42,12 +42,23 @@ int main() {
 
 ## Events
 
-`startEvents(periodMs)` measures by itself, then sends the event `STEAMI_EVT_DATA_UPDATE` from `DEVICE_ID_THERMOMETER`, `DEVICE_ID_HUMIDITY` and `DEVICE_ID_PRESSURE`. A listener reads the values with `last()`. [`tests/codal/app/main.cpp`](../tests/codal/app/main.cpp) is a complete program.
+`startEvents(periodMs)` measures by itself, then sends the event `STEAMI_EVT_DATA_UPDATE` from the quantities of the sensor. A listener reads the values with `last()`.
+
+| Class | Board | Sources |
+|-------|-------|---------|
+| `SteamiBME280` | V1c | `DEVICE_ID_THERMOMETER`, `DEVICE_ID_HUMIDITY`, `DEVICE_ID_PRESSURE` |
+| `SteamiWsenHids` | V1a, V1b | `DEVICE_ID_THERMOMETER`, `DEVICE_ID_HUMIDITY` |
+| `SteamiWsenPads` | V1a, V1b | `DEVICE_ID_PRESSURE` |
+
+So each quantity has one source, whatever the board. The WSEN-PADS measures a temperature too: `last()` gives it, without an event.
+
+[`tests/codal/app/main.cpp`](../tests/codal/app/main.cpp) is a complete program.
 
 ## Rules
 
 - Addresses are on 7 bits, as on Arduino. `SteamiI2cDeviceCodal.cpp` alone converts them.
 - A CODAL class has no register and no computation: they belong to the core.
+- `SteamiSampler` holds what the sensors share for the events: a class only reads its chip and sends its events.
 - Use a driver from one fiber, never from an interrupt or an idle callback.
 - The build compiles only the drivers listed in `STEAMI_DRIVERS`, in [`CMakeLists.txt`](../CMakeLists.txt).
 

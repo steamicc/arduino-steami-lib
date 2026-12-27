@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "SteamiWsenHids.h"
+#include "SteamiWsenHidsCore.h"
 
+#include <SteamiTime.h>
 #include <math.h>
 
-SteamiWsenHids::SteamiWsenHids(TwoWire& wire, uint8_t address) : _wire(&wire), _address(address) {}
-
-bool SteamiWsenHids::begin() {
+bool SteamiWsenHidsCore::begin() {
     if (deviceId() != WSEN_HIDS_WHO_AM_I_VALUE) {
         return false;
     }
@@ -22,15 +21,14 @@ bool SteamiWsenHids::begin() {
     writeReg(WSEN_HIDS_REG_CTRL2, 0x00);
     writeReg(WSEN_HIDS_REG_CTRL1, _bdu);
 
-    loadCalibration();
-    return true;
+    return loadCalibration();
 }
 
-uint8_t SteamiWsenHids::deviceId() {
+uint8_t SteamiWsenHidsCore::deviceId() {
     return readReg(WSEN_HIDS_REG_WHO_AM_I);
 }
 
-void SteamiWsenHids::reboot() {
+void SteamiWsenHidsCore::reboot() {
     writeReg(WSEN_HIDS_REG_CTRL2, WSEN_HIDS_CTRL2_BOOT);
     // BOOT clears itself when the reload completes. Poll with a bounded
     // timeout so a stuck bus doesn't hang the caller.
@@ -38,46 +36,46 @@ void SteamiWsenHids::reboot() {
         if ((readReg(WSEN_HIDS_REG_CTRL2) & WSEN_HIDS_CTRL2_BOOT) == 0) {
             return;
         }
-        delay(5);
+        steamiSleepMs(5);
     }
 }
 
-void SteamiWsenHids::softReset() {
+void SteamiWsenHidsCore::softReset() {
     reboot();
 }
 
-void SteamiWsenHids::powerOn() {
+void SteamiWsenHidsCore::powerOn() {
     uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
     writeReg(WSEN_HIDS_REG_CTRL1, (ctrl1 & ~WSEN_HIDS_CTRL1_BDU) | WSEN_HIDS_CTRL1_PD | _bdu);
 }
 
-void SteamiWsenHids::powerOff() {
+void SteamiWsenHidsCore::powerOff() {
     uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
     writeReg(WSEN_HIDS_REG_CTRL1, ctrl1 & ~WSEN_HIDS_CTRL1_PD);
 }
 
-bool SteamiWsenHids::dataReady() {
+bool SteamiWsenHidsCore::dataReady() {
     return (status() & (WSEN_HIDS_STATUS_H_DA | WSEN_HIDS_STATUS_T_DA)) ==
            (WSEN_HIDS_STATUS_H_DA | WSEN_HIDS_STATUS_T_DA);
 }
 
-bool SteamiWsenHids::temperatureReady() {
+bool SteamiWsenHidsCore::temperatureReady() {
     return (status() & WSEN_HIDS_STATUS_T_DA) != 0;
 }
 
-bool SteamiWsenHids::humidityReady() {
+bool SteamiWsenHidsCore::humidityReady() {
     return (status() & WSEN_HIDS_STATUS_H_DA) != 0;
 }
 
-float SteamiWsenHids::temperature() {
+float SteamiWsenHidsCore::temperature() {
     return read().temperature;
 }
 
-float SteamiWsenHids::humidity() {
+float SteamiWsenHidsCore::humidity() {
     return read().humidity;
 }
 
-SteamiWsenHids::ReadResult SteamiWsenHids::read() {
+SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::read() {
     if (!isContinuous()) {
         // Power-down, or PD = 1 with ODR = 00 (after powerOn() on a fresh
         // chip): no conversion is running, so the output registers are
@@ -100,11 +98,13 @@ SteamiWsenHids::ReadResult SteamiWsenHids::read() {
     return readOutputs();
 }
 
-SteamiWsenHids::ReadResult SteamiWsenHids::readOutputs() {
+SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::readOutputs() {
     uint8_t humBytes[2];
     uint8_t tempBytes[2];
-    readRegs(WSEN_HIDS_REG_HUMIDITY_OUT_L, humBytes, 2);
-    readRegs(WSEN_HIDS_REG_TEMP_OUT_L, tempBytes, 2);
+    if (!readRegs(WSEN_HIDS_REG_HUMIDITY_OUT_L, humBytes, 2) ||
+        !readRegs(WSEN_HIDS_REG_TEMP_OUT_L, tempBytes, 2)) {
+        return {NAN, NAN};
+    }
 
     int16_t humRaw = static_cast<int16_t>(humBytes[0] | (humBytes[1] << 8));
     int16_t tempRaw = static_cast<int16_t>(tempBytes[0] | (tempBytes[1] << 8));
@@ -112,24 +112,24 @@ SteamiWsenHids::ReadResult SteamiWsenHids::readOutputs() {
     return {computeTemperature(tempRaw), computeHumidity(humRaw)};
 }
 
-void SteamiWsenHids::setContinuous(uint8_t odr) {
+void SteamiWsenHidsCore::setContinuous(uint8_t odr) {
     uint8_t ctrl1 = WSEN_HIDS_CTRL1_PD | _bdu | (odr & WSEN_HIDS_CTRL1_ODR_MASK);
     writeReg(WSEN_HIDS_REG_CTRL1, ctrl1);
 }
 
-void SteamiWsenHids::enableBdu(bool enabled) {
+void SteamiWsenHidsCore::enableBdu(bool enabled) {
     _bdu = enabled ? WSEN_HIDS_CTRL1_BDU : 0;
     uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
     writeReg(WSEN_HIDS_REG_CTRL1, (ctrl1 & ~WSEN_HIDS_CTRL1_BDU) | _bdu);
 }
 
-void SteamiWsenHids::setOneShotMode() {
+void SteamiWsenHidsCore::setOneShotMode() {
     uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
     ctrl1 &= static_cast<uint8_t>(~(WSEN_HIDS_CTRL1_ODR_MASK | WSEN_HIDS_CTRL1_BDU));
     writeReg(WSEN_HIDS_REG_CTRL1, ctrl1 | WSEN_HIDS_CTRL1_PD | _bdu | WSEN_HIDS_ODR_ONE_SHOT);
 }
 
-void SteamiWsenHids::enableHeater(bool enabled) {
+void SteamiWsenHidsCore::enableHeater(bool enabled) {
     uint8_t ctrl2 = readReg(WSEN_HIDS_REG_CTRL2);
     if (enabled) {
         ctrl2 |= WSEN_HIDS_CTRL2_HEATER;
@@ -139,14 +139,14 @@ void SteamiWsenHids::enableHeater(bool enabled) {
     writeReg(WSEN_HIDS_REG_CTRL2, ctrl2);
 }
 
-void SteamiWsenHids::triggerOneShot() {
+void SteamiWsenHidsCore::triggerOneShot() {
     // Must be powered on at ODR=one-shot for the ONE_SHOT bit to matter.
     // Read-modify-write of CTRL2 keeps the heater as the caller set it.
     setOneShotMode();
     writeReg(WSEN_HIDS_REG_CTRL2, readReg(WSEN_HIDS_REG_CTRL2) | WSEN_HIDS_CTRL2_ONE_SHOT);
 }
 
-SteamiWsenHids::ReadResult SteamiWsenHids::readOneShot() {
+SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::readOneShot() {
     // One sample in continuous mode at 12.5 Hz, then CTRL1 back as it was
     // (power-down after begin()), also on timeout. CTRL2.ONE_SHOT is not
     // used: it converts nothing on the STeaMi V1a/V1b (#425). Same flow as
@@ -164,20 +164,20 @@ SteamiWsenHids::ReadResult SteamiWsenHids::readOneShot() {
     return result;
 }
 
-void SteamiWsenHids::setAveraging(uint8_t humidityAvg, uint8_t temperatureAvg) {
+void SteamiWsenHidsCore::setAveraging(uint8_t humidityAvg, uint8_t temperatureAvg) {
     uint8_t value = static_cast<uint8_t>(humidityAvg & WSEN_HIDS_AV_CONF_AVGH_MASK) |
                     static_cast<uint8_t>((temperatureAvg << WSEN_HIDS_AV_CONF_AVGT_SHIFT) &
                                          WSEN_HIDS_AV_CONF_AVGT_MASK);
     writeReg(WSEN_HIDS_REG_AV_CONF, value);
 }
 
-void SteamiWsenHids::setTemperatureOffset(float offset) {
+void SteamiWsenHidsCore::setTemperatureOffset(float offset) {
     _tempGain = 1.0f;
     _tempOffset = offset;
 }
 
-bool SteamiWsenHids::calibrateTemperature(float refLow, float measLow, float refHigh,
-                                          float measHigh) {
+bool SteamiWsenHidsCore::calibrateTemperature(float refLow, float measLow, float refHigh,
+                                              float measHigh) {
     const float span = measHigh - measLow;
     if (span == 0.0f) {
         return false;
@@ -187,48 +187,29 @@ bool SteamiWsenHids::calibrateTemperature(float refLow, float measLow, float ref
     return true;
 }
 
-uint8_t SteamiWsenHids::status() {
+uint8_t SteamiWsenHidsCore::status() {
     return readReg(WSEN_HIDS_REG_STATUS);
 }
 
-uint8_t SteamiWsenHids::readReg(uint8_t reg) {
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, static_cast<uint8_t>(1));
-    if (_wire->available()) {
-        return static_cast<uint8_t>(_wire->read());
-    }
-    return 0;
+uint8_t SteamiWsenHidsCore::readReg(uint8_t reg) {
+    uint8_t value = 0;
+    i2cRead(reg, &value, 1);
+    return value;
 }
 
-void SteamiWsenHids::writeReg(uint8_t reg, uint8_t value) {
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    _wire->write(value);
-    _wire->endTransmission();
+void SteamiWsenHidsCore::writeReg(uint8_t reg, uint8_t value) {
+    i2cWrite(reg, &value, 1);
 }
 
-void SteamiWsenHids::readRegs(uint8_t reg, uint8_t* buf, size_t len) {
-    // Zero-init up front so a short bus read leaves defined bytes in buf
-    // rather than whatever was on the stack — callers assume every slot
-    // was written.
-    for (size_t i = 0; i < len; ++i) {
-        buf[i] = 0;
-    }
-
-    _wire->beginTransmission(_address);
-    _wire->write(reg | WSEN_HIDS_AUTO_INCREMENT);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, static_cast<uint8_t>(len));
-    for (size_t i = 0; i < len && _wire->available(); ++i) {
-        buf[i] = static_cast<uint8_t>(_wire->read());
-    }
+bool SteamiWsenHidsCore::readRegs(uint8_t reg, uint8_t* buf, size_t len) {
+    return i2cRead(reg | WSEN_HIDS_AUTO_INCREMENT, buf, len);
 }
 
-void SteamiWsenHids::loadCalibration() {
+bool SteamiWsenHidsCore::loadCalibration() {
     uint8_t block[16];
-    readRegs(WSEN_HIDS_REG_H0_RH_X2, block, 16);
+    if (!readRegs(WSEN_HIDS_REG_H0_RH_X2, block, 16)) {
+        return false;
+    }
 
     // H0_rH and H1_rH are stored as %RH * 2.
     float h0Rh = block[0] * 0.5f;
@@ -258,30 +239,31 @@ void SteamiWsenHids::loadCalibration() {
         _humSlope = (h1Rh - h0Rh) / static_cast<float>(h1Out - h0Out);
         _humIntercept = h0Rh - _humSlope * static_cast<float>(h0Out);
     }
+    return true;
 }
 
-bool SteamiWsenHids::isContinuous() {
+bool SteamiWsenHidsCore::isContinuous() {
     uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
     return (ctrl1 & WSEN_HIDS_CTRL1_PD) != 0 && (ctrl1 & WSEN_HIDS_CTRL1_ODR_MASK) != 0;
 }
 
-bool SteamiWsenHids::waitForDataReady(uint32_t timeoutMs) {
-    uint32_t start = millis();
-    while (millis() - start < timeoutMs) {
+bool SteamiWsenHidsCore::waitForDataReady(uint32_t timeoutMs) {
+    uint32_t start = steamiMillis();
+    while (steamiMillis() - start < timeoutMs) {
         if (dataReady()) {
             return true;
         }
-        delay(1);
+        steamiSleepMs(1);
     }
     return false;
 }
 
-float SteamiWsenHids::computeTemperature(int16_t raw) {
+float SteamiWsenHidsCore::computeTemperature(int16_t raw) {
     float factory = _tempIntercept + _tempSlope * static_cast<float>(raw);
     return _tempGain * factory + _tempOffset;
 }
 
-float SteamiWsenHids::computeHumidity(int16_t raw) {
+float SteamiWsenHidsCore::computeHumidity(int16_t raw) {
     float value = _humIntercept + _humSlope * static_cast<float>(raw);
     if (value < 0.0f)
         return 0.0f;

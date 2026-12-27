@@ -720,6 +720,70 @@ void test_set_one_shot_mode_writes_pd_and_odr_00(void) {
                            Wire.getRegister(ADDR, WSEN_HIDS_REG_CTRL1));
 }
 
+// ---- I2C errors ----
+
+// The chip answers, except when the driver reads from `broken`.
+class BrokenRegister : public I2CDevice {
+   public:
+    std::map<uint8_t, uint8_t> regs;
+    int broken = -1;
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        if (!frame.empty()) {
+            _current = frame[0];
+        }
+        for (size_t i = 1; i < frame.size(); i++) {
+            regs[static_cast<uint8_t>(_current + i - 1)] = frame[i];
+        }
+        return 0;
+    }
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        std::vector<uint8_t> data;
+        for (size_t i = 0; i < quantity && _current != broken; i++) {
+            data.push_back(regs[static_cast<uint8_t>(_current + i)]);
+        }
+        return data;
+    }
+
+   private:
+    uint8_t _current = 0;
+};
+
+void test_without_begin_a_reading_is_nan(void) {
+    preloadMeasurement(25.0f, 50.0f);
+    auto r = sensor.read();
+    TEST_ASSERT_TRUE(isnan(r.temperature));
+    TEST_ASSERT_TRUE(isnan(r.humidity));
+}
+
+void test_begin_fails_when_the_calibration_cannot_be_read(void) {
+    BrokenRegister broken;
+    broken.regs[WSEN_HIDS_REG_WHO_AM_I] = WSEN_HIDS_WHO_AM_I_VALUE;
+    broken.broken = CAL_BASE;
+    Wire.attachDevice(ADDR, &broken);
+    TEST_ASSERT_FALSE(sensor.begin());
+    TEST_ASSERT_TRUE(isnan(sensor.temperature()));
+}
+
+void test_a_failed_read_of_the_outputs_gives_nan(void) {
+    for (uint8_t reg : {HUM_OUT_BASE, TEMP_OUT_BASE}) {
+        BrokenRegister broken;
+        for (int i = 0; i < 256; i++) {
+            broken.regs[i] = i;  // any calibration
+        }
+        broken.regs[WSEN_HIDS_REG_WHO_AM_I] = WSEN_HIDS_WHO_AM_I_VALUE;
+        Wire.attachDevice(ADDR, &broken);
+        TEST_ASSERT_TRUE(sensor.begin());
+        sensor.setContinuous(WSEN_HIDS_ODR_1_HZ);
+        TEST_ASSERT_FALSE(isnan(sensor.read().temperature));
+
+        broken.broken = reg;
+        auto r = sensor.read();
+        TEST_ASSERT_TRUE(isnan(r.temperature));
+        TEST_ASSERT_TRUE(isnan(r.humidity));
+    }
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -767,5 +831,8 @@ int main(void) {
     RUN_TEST(test_enable_heater_defaults_to_on_and_keeps_other_bits);
     RUN_TEST(test_trigger_one_shot_keeps_heater);
     RUN_TEST(test_set_one_shot_mode_writes_pd_and_odr_00);
+    RUN_TEST(test_without_begin_a_reading_is_nan);
+    RUN_TEST(test_begin_fails_when_the_calibration_cannot_be_read);
+    RUN_TEST(test_a_failed_read_of_the_outputs_gives_nan);
     return UNITY_END();
 }

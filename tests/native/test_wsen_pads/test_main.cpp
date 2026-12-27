@@ -389,6 +389,53 @@ void test_trigger_one_shot_is_not_ready_before_the_conversion_ends(void) {
     TEST_ASSERT_TRUE(sensor.dataReady());
 }
 
+// ---- I2C errors ----
+
+// The chip answers, except when the driver reads from `broken`.
+class BrokenRegister : public I2CDevice {
+   public:
+    std::map<uint8_t, uint8_t> regs;
+    int broken = -1;
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        if (!frame.empty()) {
+            _current = frame[0];
+        }
+        for (size_t i = 1; i < frame.size(); i++) {
+            regs[static_cast<uint8_t>(_current + i - 1)] = frame[i];
+        }
+        return 0;
+    }
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        std::vector<uint8_t> data;
+        for (size_t i = 0; i < quantity && _current != broken; i++) {
+            data.push_back(regs[static_cast<uint8_t>(_current + i)]);
+        }
+        return data;
+    }
+
+   private:
+    uint8_t _current = 0;
+};
+
+void test_a_failed_read_of_the_outputs_gives_nan(void) {
+    for (uint8_t reg : {REG_DATA_P_XL, REG_DATA_T_L}) {
+        BrokenRegister broken;
+        broken.regs[REG_DEVICE_ID] = WSEN_PADS_DEVICE_ID;
+        Wire.attachDevice(WSEN_PADS_I2C_DEFAULT_ADDR, &broken);
+        TEST_ASSERT_TRUE(sensor.begin());
+        sensor.setContinuous(ODR_1_HZ);
+        TEST_ASSERT_FALSE(isnan(sensor.read().pressure));
+
+        broken.broken = reg;
+        auto r = sensor.read();
+        TEST_ASSERT_TRUE(isnan(r.pressure));
+        TEST_ASSERT_TRUE(isnan(r.temperature));
+        TEST_ASSERT_EQUAL(reg == REG_DATA_P_XL, isnan(sensor.pressureHpa()));
+        TEST_ASSERT_EQUAL(reg == REG_DATA_T_L, isnan(sensor.temperature()));
+    }
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -420,5 +467,6 @@ int main(void) {
     RUN_TEST(test_temperature_drops_an_unread_sample_when_powered_down);
     RUN_TEST(test_one_shot_reads_time_out_despite_an_unread_sample);
     RUN_TEST(test_trigger_one_shot_is_not_ready_before_the_conversion_ends);
+    RUN_TEST(test_a_failed_read_of_the_outputs_gives_nan);
     return UNITY_END();
 }
