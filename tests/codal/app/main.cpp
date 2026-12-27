@@ -15,15 +15,18 @@ SteamiBME280 sensor(steami.i2cInt);
 // Turns of the main fiber: about 10 between two measures when the measures let it run.
 static unsigned turns = 0;
 
-// Sleeps that gave back another floating point value: 0, or the switch of fiber loses S16.
+// Sleeps that gave back another value of S16: 0, or the switch of fiber loses the floating point
+// registers.
 static unsigned lost = 0;
 
-static void sleepWith(float value, uint32_t ms) {
-    float after;
-    asm volatile("vmov s16, %0" : : "t"(value) : "s16");
+// The value goes through integer registers only: the compiler could keep a float to compare with in
+// S17, which would be lost together with S16.
+static void sleepWith(uint32_t bits, uint32_t ms) {
+    uint32_t after;
+    asm volatile("vmov s16, %0" : : "r"(bits) : "s16");
     steami.sleep(ms);
-    asm volatile("vmov %0, s16" : "=t"(after) : : "s16");
-    if (after != value) {
+    asm volatile("vmov %0, s16" : "=r"(after) : : "s16");
+    if (after != bits) {
         lost++;
     }
 }
@@ -33,7 +36,7 @@ static void onMeasure(codal::Event) {
     printf("%.2f C  %.1f %%  %.2f hPa  %u turns  %u lost\r\n", r.temperature, r.humidity,
            r.pressure, turns, lost);
     turns = 0;
-    sleepWith(2.5F, 150);
+    sleepWith(0x40200000, 150);
 }
 
 int main() {
@@ -53,6 +56,6 @@ int main() {
 
     while (true) {
         turns++;
-        sleepWith(1.5F, 100);
+        sleepWith(0x3FC00000, 100);
     }
 }
