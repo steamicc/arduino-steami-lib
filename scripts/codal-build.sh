@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Builds tests/codal/app with this library for a STeaMi, with the real CODAL: build/codal/STM32.hex.
-# Runs in the CODAL toolchain image: directly when arm-none-eabi-gcc and cmake are there (the CI),
-# in Docker otherwise.
+# Always with the tools of the CODAL image, in Docker: a recent CMake refuses the CMakeLists.txt of CODAL.
 #
 # Usage: scripts/codal-build.sh
 
@@ -13,8 +12,8 @@ IMAGE=letssteam/makecode-toolchain:latest@sha256:957c27d3d589234f31a24e7ecb4dd5d
 
 # Exact versions, never a branch: a change of CODAL comes here on purpose.
 CODAL=2732d6f1ca3c2439380005ef2aae3b7c34fd2fe9
-CODAL_CORE=02c59a859bac46cea65acc268a1ca01036ea7dae
-CODAL_STM32=7d66b96f293ba8ed566bb85052b69e79c7166fcc
+CODAL_CORE=730bccb25a563c9a6b4989bf32ed63998a42dde1
+CODAL_STM32=814a5ea605f6712171fb57d154ae469b88e20fa9
 CODAL_STEAMI=a04783625fd7702d2d98100554130180f04c842d
 
 cd "$(dirname "$0")/.."
@@ -67,7 +66,7 @@ if [ -z "${CODAL_IN_DOCKER:-}" ]; then
 JSON
 fi
 
-if command -v arm-none-eabi-gcc > /dev/null && command -v cmake > /dev/null; then
+if [ -n "${CODAL_IN_DOCKER:-}" ]; then
     (cd "$OUT" && python3 build.py && arm-none-eabi-size build/STM32)
 else
     docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CODAL_IN_DOCKER=1 \
