@@ -12,3 +12,8 @@ constexpr uint16_t STEAMI_EVT_DATA_UPDATE = 1;
 
 /// Source of the internal ticks that start the measures. Their value is the address of the chip.
 constexpr uint16_t STEAMI_ID_SAMPLER = 50;
+
+/// Sources of the measures that have no identifier in CODAL. DEVICE_ID_GESTURE is the one of the
+/// gestures of an accelerometer.
+constexpr uint16_t STEAMI_ID_HAND_GESTURE = 51;
+constexpr uint16_t STEAMI_ID_PROXIMITY = 52;

@@ -10,8 +10,8 @@
 // to a test build only when the test file includes it), so a driver suite compiles its own chip
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
 //
-// The BME280, the WSEN-HIDS, the WSEN-PADS and the LIS2MDL go on any bus that has setRegister():
-// tests/codal uses them too.
+// The BME280, the WSEN-HIDS, the WSEN-PADS, the LIS2MDL and the APDS-9960 go on any bus that has
+// setRegister(): tests/codal uses them too.
 
 #include <stdint.h>
 
@@ -336,7 +336,8 @@ inline void steamiFakeLis2mdl(Bus& wire, int16_t x, int16_t y, int16_t z) {
 // ------------------------------------------------------------- APDS-9960
 
 /// ID 0xAB, STATUS with AVALID and the clear, red, green and blue channels.
-inline void steamiFakeApds9960(TwoWire& wire, uint16_t clear, uint16_t red, uint16_t green,
+template <class Bus>
+inline void steamiFakeApds9960(Bus& wire, uint16_t clear, uint16_t red, uint16_t green,
                                uint16_t blue) {
     const uint8_t addr = APDS9960_DEFAULT_ADDRESS;
     wire.setRegister(addr, APDS9960_REG_ID, APDS9960_DEVICE_ID_1);

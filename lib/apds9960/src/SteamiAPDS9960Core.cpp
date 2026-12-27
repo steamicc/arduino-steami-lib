@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "SteamiAPDS9960.h"
+#include "SteamiAPDS9960Core.h"
 
+#include <SteamiTime.h>
 #include <stdlib.h>
+#include <string.h>
 
-SteamiAPDS9960::SteamiAPDS9960(TwoWire& wire, uint8_t address) : _wire(&wire), _address(address) {}
-
-bool SteamiAPDS9960::begin() {
+bool SteamiAPDS9960Core::begin() {
     uint8_t id = deviceId();
     if (!validDeviceId(id)) {
         return false;
@@ -51,25 +51,25 @@ bool SteamiAPDS9960::begin() {
     return true;
 }
 
-uint8_t SteamiAPDS9960::deviceId() {
+uint8_t SteamiAPDS9960Core::deviceId() {
     uint8_t value = 0;
     readReg(APDS9960_REG_ID, value);
     return value;
 }
 
-uint8_t SteamiAPDS9960::status() {
+uint8_t SteamiAPDS9960Core::status() {
     uint8_t value = 0;
     readReg(APDS9960_REG_STATUS, value);
     return value;
 }
 
-uint8_t SteamiAPDS9960::mode() {
+uint8_t SteamiAPDS9960Core::mode() {
     uint8_t value = 0;
     readReg(APDS9960_REG_ENABLE, value);
     return value;
 }
 
-bool SteamiAPDS9960::setMode(Mode selectedMode, bool enable) {
+bool SteamiAPDS9960Core::setMode(Mode selectedMode, bool enable) {
     uint8_t rawMode = static_cast<uint8_t>(selectedMode);
     if (rawMode > static_cast<uint8_t>(Mode::ALL)) {
         return false;
@@ -87,51 +87,51 @@ bool SteamiAPDS9960::setMode(Mode selectedMode, bool enable) {
     return writeReg(APDS9960_REG_ENABLE, value);
 }
 
-void SteamiAPDS9960::powerOn() {
+void SteamiAPDS9960Core::powerOn() {
     setMode(Mode::POWER, true);
 }
 
-void SteamiAPDS9960::powerOff() {
+void SteamiAPDS9960Core::powerOff() {
     setMode(Mode::POWER, false);
 }
 
-bool SteamiAPDS9960::dataReady() {
+bool SteamiAPDS9960Core::dataReady() {
     uint8_t value = status();
     return (value & (APDS9960_STATUS_AVALID | APDS9960_STATUS_PVALID)) ==
            (APDS9960_STATUS_AVALID | APDS9960_STATUS_PVALID);
 }
 
-bool SteamiAPDS9960::lightReady() {
+bool SteamiAPDS9960Core::lightReady() {
     return (status() & APDS9960_STATUS_AVALID) != 0;
 }
 
-bool SteamiAPDS9960::proximityReady() {
+bool SteamiAPDS9960Core::proximityReady() {
     return (status() & APDS9960_STATUS_PVALID) != 0;
 }
 
-void SteamiAPDS9960::enableLightSensor(bool interrupts) {
+void SteamiAPDS9960Core::enableLightSensor(bool interrupts) {
     setAmbientLightInterrupt(interrupts);
     powerOn();
     setMode(Mode::AMBIENT_LIGHT, true);
 }
 
-void SteamiAPDS9960::disableLightSensor() {
+void SteamiAPDS9960Core::disableLightSensor() {
     setAmbientLightInterrupt(false);
     setMode(Mode::AMBIENT_LIGHT, false);
 }
 
-void SteamiAPDS9960::enableProximitySensor(bool interrupts) {
+void SteamiAPDS9960Core::enableProximitySensor(bool interrupts) {
     setProximityInterrupt(interrupts);
     powerOn();
     setMode(Mode::PROXIMITY, true);
 }
 
-void SteamiAPDS9960::disableProximitySensor() {
+void SteamiAPDS9960Core::disableProximitySensor() {
     setProximityInterrupt(false);
     setMode(Mode::PROXIMITY, false);
 }
 
-void SteamiAPDS9960::enableGestureSensor(bool interrupts) {
+void SteamiAPDS9960Core::enableGestureSensor(bool interrupts) {
     resetGestureParameters();
     writeReg(APDS9960_REG_WTIME, 0xFF);
     writeReg(APDS9960_REG_PPULSE, APDS9960_DEFAULT_GESTURE_PPULSE);
@@ -144,30 +144,30 @@ void SteamiAPDS9960::enableGestureSensor(bool interrupts) {
     setMode(Mode::GESTURE, true);
 }
 
-void SteamiAPDS9960::disableGestureSensor() {
+void SteamiAPDS9960Core::disableGestureSensor() {
     resetGestureParameters();
     setGestureInterrupt(false);
     setGestureMode(false);
     setMode(Mode::GESTURE, false);
 }
 
-bool SteamiAPDS9960::ambientLight(uint16_t& value) {
+bool SteamiAPDS9960Core::ambientLight(uint16_t& value) {
     return readColorChannel(APDS9960_REG_CDATAL, value);
 }
 
-bool SteamiAPDS9960::redLight(uint16_t& value) {
+bool SteamiAPDS9960Core::redLight(uint16_t& value) {
     return readColorChannel(APDS9960_REG_RDATAL, value);
 }
 
-bool SteamiAPDS9960::greenLight(uint16_t& value) {
+bool SteamiAPDS9960Core::greenLight(uint16_t& value) {
     return readColorChannel(APDS9960_REG_GDATAL, value);
 }
 
-bool SteamiAPDS9960::blueLight(uint16_t& value) {
+bool SteamiAPDS9960Core::blueLight(uint16_t& value) {
     return readColorChannel(APDS9960_REG_BDATAL, value);
 }
 
-bool SteamiAPDS9960::proximity(uint8_t& value) {
+bool SteamiAPDS9960Core::proximity(uint8_t& value) {
     if (!ensureProximityEnabled()) {
         value = 0;
         return false;
@@ -175,19 +175,19 @@ bool SteamiAPDS9960::proximity(uint8_t& value) {
     return readReg(APDS9960_REG_PDATA, value);
 }
 
-bool SteamiAPDS9960::gestureAvailable() {
+bool SteamiAPDS9960Core::gestureAvailable() {
     uint8_t value = 0;
     return readReg(APDS9960_REG_GSTATUS, value) && (value & APDS9960_GSTATUS_GVALID) != 0;
 }
 
-SteamiAPDS9960::Gesture SteamiAPDS9960::readGesture(uint32_t timeoutMs) {
+SteamiAPDS9960Core::Gesture SteamiAPDS9960Core::readGesture(uint32_t timeoutMs) {
     if ((mode() & (APDS9960_ENABLE_PON | APDS9960_ENABLE_GEN)) !=
             (APDS9960_ENABLE_PON | APDS9960_ENABLE_GEN) ||
         !gestureAvailable()) {
         return Gesture::NONE;
     }
 
-    uint32_t started = millis();
+    uint32_t started = steamiMillis();
     do {
         uint8_t fifoLevel = 0;
         if (!readReg(APDS9960_REG_GFLVL, fifoLevel)) {
@@ -222,8 +222,8 @@ SteamiAPDS9960::Gesture SteamiAPDS9960::readGesture(uint32_t timeoutMs) {
             _gestureData.total = 0;
         }
 
-        delay(APDS9960_FIFO_PAUSE_MS);
-    } while (gestureAvailable() && millis() - started < timeoutMs);
+        steamiSleepMs(APDS9960_FIFO_PAUSE_MS);
+    } while (gestureAvailable() && steamiMillis() - started < timeoutMs);
 
     decodeGesture();
     Gesture result = _gestureMotion;
@@ -231,7 +231,7 @@ SteamiAPDS9960::Gesture SteamiAPDS9960::readGesture(uint32_t timeoutMs) {
     return result;
 }
 
-void SteamiAPDS9960::resetGestureParameters() {
+void SteamiAPDS9960Core::resetGestureParameters() {
     _gestureData = GestureData{};
     _gestureUdDelta = 0;
     _gestureLrDelta = 0;
@@ -243,246 +243,246 @@ void SteamiAPDS9960::resetGestureParameters() {
     _gestureState = Gesture::NONE;
 }
 
-SteamiAPDS9960::AmbientLightGain SteamiAPDS9960::ambientLightGain() {
+SteamiAPDS9960Core::AmbientLightGain SteamiAPDS9960Core::ambientLightGain() {
     uint8_t value = 0;
     readReg(APDS9960_REG_CONTROL, value);
     return static_cast<AmbientLightGain>(value & APDS9960_CONTROL_AGAIN_MASK);
 }
 
-void SteamiAPDS9960::setAmbientLightGain(AmbientLightGain gain) {
+void SteamiAPDS9960Core::setAmbientLightGain(AmbientLightGain gain) {
     _lightKnown = false;  // the last measurement was made with another gain
     updateRegister(APDS9960_REG_CONTROL, APDS9960_CONTROL_AGAIN_MASK, static_cast<uint8_t>(gain));
 }
 
-SteamiAPDS9960::ProximityGain SteamiAPDS9960::proximityGain() {
+SteamiAPDS9960Core::ProximityGain SteamiAPDS9960Core::proximityGain() {
     uint8_t value = 0;
     readReg(APDS9960_REG_CONTROL, value);
     return static_cast<ProximityGain>((value & APDS9960_CONTROL_PGAIN_MASK) >> 2);
 }
 
-void SteamiAPDS9960::setProximityGain(ProximityGain gain) {
+void SteamiAPDS9960Core::setProximityGain(ProximityGain gain) {
     updateRegister(APDS9960_REG_CONTROL, APDS9960_CONTROL_PGAIN_MASK,
                    static_cast<uint8_t>(static_cast<uint8_t>(gain) << 2));
 }
 
-SteamiAPDS9960::LedDrive SteamiAPDS9960::ledDrive() {
+SteamiAPDS9960Core::LedDrive SteamiAPDS9960Core::ledDrive() {
     uint8_t value = 0;
     readReg(APDS9960_REG_CONTROL, value);
     return static_cast<LedDrive>((value & APDS9960_CONTROL_LDRIVE_MASK) >> 6);
 }
 
-void SteamiAPDS9960::setLedDrive(LedDrive drive) {
+void SteamiAPDS9960Core::setLedDrive(LedDrive drive) {
     updateRegister(APDS9960_REG_CONTROL, APDS9960_CONTROL_LDRIVE_MASK,
                    static_cast<uint8_t>(static_cast<uint8_t>(drive) << 6));
 }
 
-SteamiAPDS9960::LedBoost SteamiAPDS9960::ledBoost() {
+SteamiAPDS9960Core::LedBoost SteamiAPDS9960Core::ledBoost() {
     uint8_t value = 0;
     readReg(APDS9960_REG_CONFIG2, value);
     return static_cast<LedBoost>((value & APDS9960_CONFIG2_LED_BOOST_MASK) >> 4);
 }
 
-void SteamiAPDS9960::setLedBoost(LedBoost boost) {
+void SteamiAPDS9960Core::setLedBoost(LedBoost boost) {
     updateRegister(APDS9960_REG_CONFIG2, APDS9960_CONFIG2_LED_BOOST_MASK,
                    static_cast<uint8_t>(static_cast<uint8_t>(boost) << 4));
 }
 
-bool SteamiAPDS9960::proximityGainCompensationEnabled() {
+bool SteamiAPDS9960Core::proximityGainCompensationEnabled() {
     uint8_t value = 0;
     readReg(APDS9960_REG_CONFIG3, value);
     return (value & APDS9960_CONFIG3_PCMP) != 0;
 }
 
-void SteamiAPDS9960::setProximityGainCompensation(bool enable) {
+void SteamiAPDS9960Core::setProximityGainCompensation(bool enable) {
     updateRegister(APDS9960_REG_CONFIG3, APDS9960_CONFIG3_PCMP, enable ? APDS9960_CONFIG3_PCMP : 0);
 }
 
-uint8_t SteamiAPDS9960::proximityPhotodiodeMask() {
+uint8_t SteamiAPDS9960Core::proximityPhotodiodeMask() {
     uint8_t value = 0;
     readReg(APDS9960_REG_CONFIG3, value);
     return value & APDS9960_CONFIG3_PMASK_MASK;
 }
 
-void SteamiAPDS9960::setProximityPhotodiodeMask(uint8_t mask) {
+void SteamiAPDS9960Core::setProximityPhotodiodeMask(uint8_t mask) {
     updateRegister(APDS9960_REG_CONFIG3, APDS9960_CONFIG3_PMASK_MASK,
                    mask & APDS9960_CONFIG3_PMASK_MASK);
 }
 
-uint8_t SteamiAPDS9960::gestureEnterThreshold() {
+uint8_t SteamiAPDS9960Core::gestureEnterThreshold() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GPENTH, value);
     return value;
 }
 
-void SteamiAPDS9960::setGestureEnterThreshold(uint8_t threshold) {
+void SteamiAPDS9960Core::setGestureEnterThreshold(uint8_t threshold) {
     writeReg(APDS9960_REG_GPENTH, threshold);
 }
 
-uint8_t SteamiAPDS9960::gestureExitThreshold() {
+uint8_t SteamiAPDS9960Core::gestureExitThreshold() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GEXTH, value);
     return value;
 }
 
-void SteamiAPDS9960::setGestureExitThreshold(uint8_t threshold) {
+void SteamiAPDS9960Core::setGestureExitThreshold(uint8_t threshold) {
     writeReg(APDS9960_REG_GEXTH, threshold);
 }
 
-SteamiAPDS9960::GestureGain SteamiAPDS9960::gestureGain() {
+SteamiAPDS9960Core::GestureGain SteamiAPDS9960Core::gestureGain() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GCONF2, value);
     return static_cast<GestureGain>((value & APDS9960_GCONF2_GGAIN_MASK) >> 5);
 }
 
-void SteamiAPDS9960::setGestureGain(GestureGain gain) {
+void SteamiAPDS9960Core::setGestureGain(GestureGain gain) {
     updateRegister(APDS9960_REG_GCONF2, APDS9960_GCONF2_GGAIN_MASK,
                    static_cast<uint8_t>(static_cast<uint8_t>(gain) << 5));
 }
 
-SteamiAPDS9960::LedDrive SteamiAPDS9960::gestureLedDrive() {
+SteamiAPDS9960Core::LedDrive SteamiAPDS9960Core::gestureLedDrive() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GCONF2, value);
     return static_cast<LedDrive>((value & APDS9960_GCONF2_GLDRIVE_MASK) >> 3);
 }
 
-void SteamiAPDS9960::setGestureLedDrive(LedDrive drive) {
+void SteamiAPDS9960Core::setGestureLedDrive(LedDrive drive) {
     updateRegister(APDS9960_REG_GCONF2, APDS9960_GCONF2_GLDRIVE_MASK,
                    static_cast<uint8_t>(static_cast<uint8_t>(drive) << 3));
 }
 
-SteamiAPDS9960::GestureWaitTime SteamiAPDS9960::gestureWaitTime() {
+SteamiAPDS9960Core::GestureWaitTime SteamiAPDS9960Core::gestureWaitTime() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GCONF2, value);
     return static_cast<GestureWaitTime>(value & APDS9960_GCONF2_GWTIME_MASK);
 }
 
-void SteamiAPDS9960::setGestureWaitTime(GestureWaitTime waitTime) {
+void SteamiAPDS9960Core::setGestureWaitTime(GestureWaitTime waitTime) {
     updateRegister(APDS9960_REG_GCONF2, APDS9960_GCONF2_GWTIME_MASK,
                    static_cast<uint8_t>(waitTime));
 }
 
-uint16_t SteamiAPDS9960::lightInterruptLowThreshold() {
+uint16_t SteamiAPDS9960Core::lightInterruptLowThreshold() {
     uint8_t bytes[2] = {};
     readRegs(APDS9960_REG_AILTL, bytes, 2);
     return static_cast<uint16_t>(bytes[0] | (static_cast<uint16_t>(bytes[1]) << 8));
 }
 
-void SteamiAPDS9960::setLightInterruptLowThreshold(uint16_t threshold) {
+void SteamiAPDS9960Core::setLightInterruptLowThreshold(uint16_t threshold) {
     writeReg(APDS9960_REG_AILTL, static_cast<uint8_t>(threshold));
     writeReg(APDS9960_REG_AILTH, static_cast<uint8_t>(threshold >> 8));
 }
 
-uint16_t SteamiAPDS9960::lightInterruptHighThreshold() {
+uint16_t SteamiAPDS9960Core::lightInterruptHighThreshold() {
     uint8_t bytes[2] = {};
     readRegs(APDS9960_REG_AIHTL, bytes, 2);
     return static_cast<uint16_t>(bytes[0] | (static_cast<uint16_t>(bytes[1]) << 8));
 }
 
-void SteamiAPDS9960::setLightInterruptHighThreshold(uint16_t threshold) {
+void SteamiAPDS9960Core::setLightInterruptHighThreshold(uint16_t threshold) {
     writeReg(APDS9960_REG_AIHTL, static_cast<uint8_t>(threshold));
     writeReg(APDS9960_REG_AIHTH, static_cast<uint8_t>(threshold >> 8));
 }
 
-uint8_t SteamiAPDS9960::proximityInterruptLowThreshold() {
+uint8_t SteamiAPDS9960Core::proximityInterruptLowThreshold() {
     uint8_t value = 0;
     readReg(APDS9960_REG_PILT, value);
     return value;
 }
 
-void SteamiAPDS9960::setProximityInterruptLowThreshold(uint8_t threshold) {
+void SteamiAPDS9960Core::setProximityInterruptLowThreshold(uint8_t threshold) {
     writeReg(APDS9960_REG_PILT, threshold);
 }
 
-uint8_t SteamiAPDS9960::proximityInterruptHighThreshold() {
+uint8_t SteamiAPDS9960Core::proximityInterruptHighThreshold() {
     uint8_t value = 0;
     readReg(APDS9960_REG_PIHT, value);
     return value;
 }
 
-void SteamiAPDS9960::setProximityInterruptHighThreshold(uint8_t threshold) {
+void SteamiAPDS9960Core::setProximityInterruptHighThreshold(uint8_t threshold) {
     writeReg(APDS9960_REG_PIHT, threshold);
 }
 
-bool SteamiAPDS9960::ambientLightInterruptEnabled() {
+bool SteamiAPDS9960Core::ambientLightInterruptEnabled() {
     return (mode() & APDS9960_ENABLE_AIEN) != 0;
 }
 
-void SteamiAPDS9960::setAmbientLightInterrupt(bool enable) {
+void SteamiAPDS9960Core::setAmbientLightInterrupt(bool enable) {
     setMode(Mode::AMBIENT_LIGHT_INTERRUPT, enable);
 }
 
-bool SteamiAPDS9960::proximityInterruptEnabled() {
+bool SteamiAPDS9960Core::proximityInterruptEnabled() {
     return (mode() & APDS9960_ENABLE_PIEN) != 0;
 }
 
-void SteamiAPDS9960::setProximityInterrupt(bool enable) {
+void SteamiAPDS9960Core::setProximityInterrupt(bool enable) {
     setMode(Mode::PROXIMITY_INTERRUPT, enable);
 }
 
-bool SteamiAPDS9960::gestureInterruptEnabled() {
+bool SteamiAPDS9960Core::gestureInterruptEnabled() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GCONF4, value);
     return (value & APDS9960_GCONF4_GIEN) != 0;
 }
 
-void SteamiAPDS9960::setGestureInterrupt(bool enable) {
+void SteamiAPDS9960Core::setGestureInterrupt(bool enable) {
     updateRegister(APDS9960_REG_GCONF4, APDS9960_GCONF4_GIEN, enable ? APDS9960_GCONF4_GIEN : 0);
 }
 
-void SteamiAPDS9960::clearAmbientLightInterrupt() {
+void SteamiAPDS9960Core::clearAmbientLightInterrupt() {
     uint8_t ignored = 0;
     readReg(APDS9960_REG_AICLEAR, ignored);
 }
 
-void SteamiAPDS9960::clearProximityInterrupt() {
+void SteamiAPDS9960Core::clearProximityInterrupt() {
     uint8_t ignored = 0;
     readReg(APDS9960_REG_PICLEAR, ignored);
 }
 
-bool SteamiAPDS9960::gestureModeEnabled() {
+bool SteamiAPDS9960Core::gestureModeEnabled() {
     uint8_t value = 0;
     readReg(APDS9960_REG_GCONF4, value);
     return (value & APDS9960_GCONF4_GMODE) != 0;
 }
 
-void SteamiAPDS9960::setGestureMode(bool enable) {
+void SteamiAPDS9960Core::setGestureMode(bool enable) {
     updateRegister(APDS9960_REG_GCONF4, APDS9960_GCONF4_GMODE, enable ? APDS9960_GCONF4_GMODE : 0);
 }
 
-bool SteamiAPDS9960::validDeviceId(uint8_t id) const {
+bool SteamiAPDS9960Core::validDeviceId(uint8_t id) const {
     return id == APDS9960_DEVICE_ID_1 || id == APDS9960_DEVICE_ID_2 || id == APDS9960_DEVICE_ID_3;
 }
 
-bool SteamiAPDS9960::waitForLight(uint32_t timeoutMs) {
-    uint32_t started = millis();
-    while (millis() - started < timeoutMs) {
+bool SteamiAPDS9960Core::waitForLight(uint32_t timeoutMs) {
+    uint32_t started = steamiMillis();
+    while (steamiMillis() - started < timeoutMs) {
         if (lightReady()) {
             return true;
         }
-        delay(10);
+        steamiSleepMs(10);
     }
     return false;
 }
 
-bool SteamiAPDS9960::waitForProximity(uint32_t timeoutMs) {
-    uint32_t started = millis();
-    while (millis() - started < timeoutMs) {
+bool SteamiAPDS9960Core::waitForProximity(uint32_t timeoutMs) {
+    uint32_t started = steamiMillis();
+    while (steamiMillis() - started < timeoutMs) {
         if (proximityReady()) {
             return true;
         }
-        delay(10);
+        steamiSleepMs(10);
     }
     return false;
 }
 
-bool SteamiAPDS9960::waitForNewLight(uint32_t timeoutMs) {
+bool SteamiAPDS9960Core::waitForNewLight(uint32_t timeoutMs) {
     // Reading the light clears AVALID: it may tell of a measurement made long ago.
     uint8_t ignored = 0;
     readReg(APDS9960_REG_CDATAL, ignored);
     return waitForLight(timeoutMs);
 }
 
-bool SteamiAPDS9960::ensureLightEnabled() {
+bool SteamiAPDS9960Core::ensureLightEnabled() {
     const uint8_t enabled = mode();
     const uint8_t gesturesAndLight =
         APDS9960_ENABLE_PON | APDS9960_ENABLE_AEN | APDS9960_ENABLE_GEN;
@@ -511,21 +511,21 @@ bool SteamiAPDS9960::ensureLightEnabled() {
     return (enabled & APDS9960_ENABLE_GEN) != 0 && refreshLightDuringGesture();
 }
 
-bool SteamiAPDS9960::lightMeasured() {
-    _lightMs = millis();
+bool SteamiAPDS9960Core::lightMeasured() {
+    _lightMs = steamiMillis();
     _lightKnown = true;
     return true;
 }
 
-bool SteamiAPDS9960::lightIsRecent() const {
-    return _lightKnown && millis() - _lightMs < APDS9960_DEFAULT_READY_TIMEOUT_MS;
+bool SteamiAPDS9960Core::lightIsRecent() const {
+    return _lightKnown && steamiMillis() - _lightMs < APDS9960_DEFAULT_READY_TIMEOUT_MS;
 }
 
-bool SteamiAPDS9960::refreshLightDuringGesture() {
+bool SteamiAPDS9960Core::refreshLightDuringGesture() {
     // The chip measures no light while its gesture engine runs, and the engine keeps running as
     // long as something, even a reflection, stays above the exit threshold. The registers keep the
     // last measurement: enough for the next channels, and for the length of a real gesture.
-    const uint32_t now = millis();
+    const uint32_t now = steamiMillis();
     // A measurement ended since the last reading: the engine had stopped, it is a new gesture.
     if (!_lightBlocked || lightReady()) {
         _blockedMs = now;
@@ -558,12 +558,12 @@ bool SteamiAPDS9960::refreshLightDuringGesture() {
     setMode(Mode::AMBIENT_LIGHT, false);
     setGestureMode(true);
     setMode(Mode::GESTURE, true);
-    delay(APDS9960_GESTURE_START_MS);
+    steamiSleepMs(APDS9960_GESTURE_START_MS);
     setMode(Mode::AMBIENT_LIGHT, true);
     return ready && lightMeasured();
 }
 
-bool SteamiAPDS9960::ensureProximityEnabled() {
+bool SteamiAPDS9960Core::ensureProximityEnabled() {
     uint8_t enabled = mode();
 
     if ((enabled & APDS9960_ENABLE_PON) == 0) {
@@ -577,7 +577,7 @@ bool SteamiAPDS9960::ensureProximityEnabled() {
     return proximityReady() || waitForProximity();
 }
 
-bool SteamiAPDS9960::readColorChannel(uint8_t lowRegister, uint16_t& value) {
+bool SteamiAPDS9960Core::readColorChannel(uint8_t lowRegister, uint16_t& value) {
     value = 0;
     if (!ensureLightEnabled()) {
         return false;
@@ -592,7 +592,7 @@ bool SteamiAPDS9960::readColorChannel(uint8_t lowRegister, uint16_t& value) {
     return true;
 }
 
-bool SteamiAPDS9960::processGestureData() {
+bool SteamiAPDS9960Core::processGestureData() {
     if (_gestureData.total <= 4 || _gestureData.total > APDS9960_GESTURE_DATASETS_MAX) {
         return false;
     }
@@ -694,7 +694,7 @@ bool SteamiAPDS9960::processGestureData() {
     return false;
 }
 
-bool SteamiAPDS9960::decodeGesture() {
+bool SteamiAPDS9960Core::decodeGesture() {
     if (_gestureState == Gesture::NEAR || _gestureState == Gesture::FAR) {
         _gestureMotion = _gestureState;
         return true;
@@ -725,51 +725,21 @@ bool SteamiAPDS9960::decodeGesture() {
     return true;
 }
 
-bool SteamiAPDS9960::readReg(uint8_t reg, uint8_t& value) {
-    value = 0;
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    if (_wire->endTransmission(false) != 0) {
-        return false;
-    }
-
-    if (_wire->requestFrom(_address, static_cast<uint8_t>(1)) != 1 || !_wire->available()) {
-        return false;
-    }
-
-    value = static_cast<uint8_t>(_wire->read());
-    return true;
+bool SteamiAPDS9960Core::readReg(uint8_t reg, uint8_t& value) {
+    return i2cRead(reg, &value, 1);
 }
 
-bool SteamiAPDS9960::writeReg(uint8_t reg, uint8_t value) {
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    _wire->write(value);
-    return _wire->endTransmission() == 0;
+bool SteamiAPDS9960Core::writeReg(uint8_t reg, uint8_t value) {
+    return i2cWrite(reg, &value, 1);
 }
 
-size_t SteamiAPDS9960::readRegs(uint8_t reg, uint8_t* buffer, size_t length) {
-    for (size_t i = 0; i < length; ++i) {
-        buffer[i] = 0;
-    }
-
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    if (_wire->endTransmission(false) != 0) {
-        return 0;
-    }
-
-    size_t requested = length > 255 ? 255 : length;
-    _wire->requestFrom(_address, static_cast<uint8_t>(requested));
-
-    size_t count = 0;
-    while (count < requested && _wire->available()) {
-        buffer[count++] = static_cast<uint8_t>(_wire->read());
-    }
-    return count;
+size_t SteamiAPDS9960Core::readRegs(uint8_t reg, uint8_t* buffer, size_t length) {
+    // Not i2cRead(): the complete datasets of a gesture count, even when the bus cut the reading.
+    memset(buffer, 0, length);
+    return i2cSend(&reg, 1, false) ? i2cReceive(buffer, length) : 0;
 }
 
-void SteamiAPDS9960::updateRegister(uint8_t reg, uint8_t mask, uint8_t value) {
+void SteamiAPDS9960Core::updateRegister(uint8_t reg, uint8_t mask, uint8_t value) {
     uint8_t current = 0;
     if (!readReg(reg, current)) {
         return;

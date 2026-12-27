@@ -5,6 +5,7 @@
 
 #include <MessageBus.h>
 #include <STeaMi.h>
+#include <SteamiAPDS9960.h>
 #include <SteamiBME280.h>
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
@@ -18,6 +19,7 @@ codal::STeaMi steami;
 SteamiBME280 bme280(steami.i2cInt);
 SteamiWsenHids hids(steami.i2cInt);
 SteamiWsenPads pads(steami.i2cInt);
+SteamiAPDS9960 light(steami.i2cInt);
 SteamiISM330DL imu(steami.i2cInt);
 SteamiLIS2MDL magnetometer(steami.i2cInt);
 
@@ -55,6 +57,11 @@ static void onMeasure(codal::Event) {
     printf("  %u turns  %u lost\r\n", turns, lost);
     turns = 0;
     sleepWith(0x40200000, 150);
+}
+
+static void onLight(codal::Event) {
+    const auto& m = light.last();
+    printf("LIGHT %u  r %u  g %u  b %u\r\n", m.ambient, m.red, m.green, m.blue);
 }
 
 // 50 measures a second, and one line for 50.
@@ -99,6 +106,14 @@ int main() {
         const int first = hids.startEvents(1000);
         const int second = pads.startEvents(1000);
         printf("startEvents: %d %d\r\n", first, second);
+
+        if (light.begin()) {
+            codal::EventModel::defaultEventBus->listen(DEVICE_ID_LIGHT_SENSOR,
+                                                       STEAMI_EVT_DATA_UPDATE, onLight);
+            printf("LIGHT startEvents: %d\r\n", light.startEvents(1000));
+        } else {
+            printf("No APDS-9960\r\n");
+        }
     }
 
     if (imu.begin()) {
