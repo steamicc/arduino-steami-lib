@@ -199,10 +199,95 @@ inline void fiber_sleep(unsigned long ms) {
 class STM32Pin {
    public:
     int setDigitalValue(int value) {
+        if (levels.empty() || disconnected) {
+            taken = false;  // the real one configures the pin only then
+            disconnected = false;
+        }
         levels.push_back(value);
         return DEVICE_OK;
     }
+    void disconnect() { disconnected = true; }
+    int level() const { return levels.empty() ? -1 : levels.back(); }
+
     std::vector<int> levels;  // written so far
+    bool disconnected = false;
+    bool taken = false;  // given to a peripheral: the level written is not on the wire
+};
+
+// ---------------------------------------------------------------- SPI
+
+// Keeps the bytes sent, with the levels of the D/C and CS pins of a display. As the real one, it
+// keeps the bytes of a transaction in memory, sends them at the end, and takes its MISO pin at the
+// start unless disableMISO() was called.
+class STM32SPI {
+   public:
+    struct Byte {
+        uint8_t value;
+        bool isData;
+        bool selected;
+        bool dcDriven;
+    };
+
+    STM32SPI() = default;
+    STM32SPI(STM32Pin& miso, STM32Pin& cs) : _miso(&miso), _cs(&cs) {}
+
+    int setFrequency(uint32_t value) {
+        frequency = value;
+        return DEVICE_OK;
+    }
+    int setMode(int value, int = 8) {
+        mode = value;
+        return DEVICE_OK;
+    }
+    void disableMISO() { _withMiso = false; }
+
+    void beginTransaction() {
+        if (_open) {
+            return;
+        }
+        _open = true;
+        _queue.clear();
+        transactions++;
+        if (_withMiso) {
+            _miso->taken = true;
+        }
+    }
+    void writeTransaction(uint8_t value) {
+        if (_open) {
+            _queue.push_back(value);
+        }
+    }
+    std::vector<uint8_t> endTransaction(uint32_t = 1000, bool = false) {
+        std::vector<uint8_t> answers;
+        if (_open) {
+            longest = _queue.size() > longest ? _queue.size() : longest;
+            for (uint8_t value : _queue) {
+                record(value);
+            }
+            answers.resize(_queue.size());
+        }
+        _open = false;
+        return answers;
+    }
+    bool open() const { return _open; }
+
+    std::vector<Byte> sent;
+    uint32_t frequency = 14000000;
+    int mode = -1;
+    int transactions = 0;
+    size_t longest = 0;  // bytes kept in memory by a transaction
+
+   protected:
+    void record(uint8_t value) {
+        sent.push_back({value, _miso->level() == 1, _cs->level() == 0, !_miso->taken});
+    }
+
+   private:
+    STM32Pin* _miso = nullptr;
+    STM32Pin* _cs = nullptr;
+    bool _open = false;
+    bool _withMiso = true;
+    std::vector<uint8_t> _queue;
 };
 
 // ---------------------------------------------------------------- I2C

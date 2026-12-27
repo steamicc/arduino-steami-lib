@@ -9,7 +9,7 @@ include("${CODAL_UTILS_LOCATION}")
 
 # The drivers that have a core (lib/<name>/src/Steami<Chip>Core.cpp) and a CODAL class.
 set(STEAMI_DRIVERS bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960 vl53l1x bq27441 mcp23009e
-    daplink_bridge daplink_flash steami_config im34dt05)
+    daplink_bridge daplink_flash steami_config im34dt05 gc9a01 ssd1327)
 
 # codal/inc comes first: its headers have the names of the Arduino ones of lib/<name>/src.
 set(STEAMI_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
