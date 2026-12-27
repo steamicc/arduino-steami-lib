@@ -2,7 +2,8 @@
 
 #include "SteamiScreen.h"
 
-#include <Arduino.h>
+#include <SteamiTarget.h>
+#include <SteamiTime.h>
 #include <math.h>
 #include <string.h>
 
@@ -542,7 +543,7 @@ void SteamiScreen::scroll(const char* s, uint16_t delayMs, SteamiRgb c) {
         }
         b->showRows(static_cast<int16_t>(y), static_cast<int16_t>(th));
         if (i < frames) {
-            delay(delayMs);
+            steamiSleepMs(delayMs);
         }
     }
 }
@@ -551,6 +552,7 @@ void SteamiScreen::scroll(const char* s, SteamiRgb c) {
     scroll(s, 80, c);
 }
 
+#ifndef STEAMI_TARGET_CODAL
 void SteamiScreen::scroll(const String& s, uint16_t delayMs, SteamiRgb c) {
     scroll(s.c_str(), delayMs, c);
 }
@@ -558,6 +560,7 @@ void SteamiScreen::scroll(const String& s, uint16_t delayMs, SteamiRgb c) {
 void SteamiScreen::scroll(const String& s, SteamiRgb c) {
     scroll(s.c_str(), 80, c);
 }
+#endif
 
 void SteamiScreen::title(const char* s, SteamiRgb c) {
     text(s, SteamiAt::N, c, 1);

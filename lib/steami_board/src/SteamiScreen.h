@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <WString.h>
+#include <SteamiTarget.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -10,6 +10,10 @@
 #include "SteamiHistory.h"
 #include "SteamiScreenConst.h"
 #include "SteamiValue.h"
+
+#ifndef STEAMI_TARGET_CODAL
+#include <WString.h>
+#endif
 
 /// Where a widget sits on the round screen: the eight compass points and the centre.
 enum class SteamiAt : uint8_t { N, NE, E, SE, S, SW, W, NW, CENTER };
@@ -86,8 +90,10 @@ class SteamiScreen : public SteamiDisplay {
     /// nothing and return at once. The twin of MicroPython's `screen.scroll()`.
     void scroll(const char* s, uint16_t delayMs = 80, SteamiRgb c = STEAMI_WHITE);
     void scroll(const char* s, SteamiRgb c);
+#ifndef STEAMI_TARGET_CODAL
     void scroll(const String& s, uint16_t delayMs = 80, SteamiRgb c = STEAMI_WHITE);
     void scroll(const String& s, SteamiRgb c);
+#endif
 
     /// v at `at`, formatted with setDecimals() ("--" for NAN), in c; its unit below in LIGHT and
     /// its label above in small GRAY letters. The glyphs shrink from `scale` until the value

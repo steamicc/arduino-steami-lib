@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The second program of `make codal-build`: the same code on every STeaMi. The board finds its
-// release (V1a, V1b, V1c), and each quantity comes from the chip that this release has. The display
-// shows the measures, the serial port prints them.
+// release (V1a, V1b, V1c), and each quantity comes from the chip that this release has. The screen
+// shows one widget after the other, the serial port prints the measures.
 
 #include <AbstractButton.h>
 #include <CodalComponent.h>
@@ -13,13 +13,14 @@
 #include <SteamiBattery.h>
 #include <SteamiBoard.h>
 #include <SteamiButtonEvents.h>
-#include <SteamiDisplay.h>
+#include <SteamiCompass.h>
 #include <SteamiDistance.h>
 #include <SteamiEvents.h>
 #include <SteamiHumidity.h>
 #include <SteamiLed.h>
 #include <SteamiLight.h>
 #include <SteamiPressure.h>
+#include <SteamiScreen.h>
 #include <SteamiTemperature.h>
 #include <Timer.h>
 
@@ -34,7 +35,9 @@ SteamiLight light;
 SteamiDistance distance;
 SteamiAccelerometer accelerometer;
 SteamiBattery battery;
-SteamiDisplay display;
+SteamiCompass compass;
+SteamiScreen screen;
+SteamiHistory<30> history;
 SteamiLed led;
 SteamiButtonEvents buttons;
 
@@ -93,23 +96,42 @@ static void showLed() {
     }
 }
 
-static void centered(const char* text, int16_t y, SteamiRgb color, uint8_t scale) {
-    display.text(text, display.centerX() - display.textWidth(text, scale) / 2, y, color, scale);
-}
-
-static void draw(float celsius, float percent, float hpa) {
-    char line[24];
-    const int16_t step = display.height() / 6;
-    const uint8_t scale = display.height() / 120;
-    display.clear(STEAMI_BLACK);
-    centered(Steami.releaseName(), step, STEAMI_WHITE, scale);
-    snprintf(line, sizeof(line), "%.1f C", celsius);
-    centered(line, 2 * step, STEAMI_WHITE, scale);
-    snprintf(line, sizeof(line), "%.0f %%", percent);
-    centered(line, 3 * step, STEAMI_WHITE, scale);
-    snprintf(line, sizeof(line), "%.0f hPa", hpa);
-    centered(line, 4 * step, STEAMI_WHITE, scale);
-    display.show();
+// One widget after the other, 3 s each.
+static void draw(unsigned page, float celsius, float percent, float hpa) {
+    static const char* const items[] = {"Temperature", "Distance", "Compass", "Battery"};
+    screen.clear();
+    switch (page) {
+        case 0:
+            screen.title(Steami.releaseName());
+            screen.value(celsius, "C");
+            screen.subtitle(temperature.chip());
+            break;
+        case 1:
+            screen.title("Comfort");
+            screen.value(celsius, "C", SteamiAt::W, "TEMP");
+            screen.value(percent, "%", SteamiAt::E, "HUM");
+            screen.subtitle(pressure.chip());
+            break;
+        case 2:
+            screen.gauge(lastDistance, 0, 500);
+            screen.title("Distance");
+            screen.value(lastDistance, "mm");
+            break;
+        case 3:
+            screen.title("Pressure");
+            screen.graph(history, hpa - 1, hpa + 1);
+            break;
+        case 4:
+            screen.compass(compass.heading());
+            break;
+        case 5:
+            screen.menu(items, 1);
+            break;
+        default:
+            screen.face(SteamiFace::HAPPY);
+            break;
+    }
+    screen.show();
 }
 
 int main() {
@@ -128,9 +150,11 @@ int main() {
     if (!light.begin()) {
         printf("LIGHT %s\r\n", light.error());
     }
-    printf("DISPLAY %s  %d x %d\r\n", display.begin() ? "ready" : display.error(), display.width(),
-           display.height());
+    printf("DISPLAY %s  %d x %d\r\n", screen.begin() ? "ready" : screen.error(), screen.width(),
+           screen.height());
 
+    screen.clear();
+    screen.scroll("STeaMi CODAL", 20);
     showLed();
     startButtons();
 
@@ -145,7 +169,8 @@ int main() {
         if (light.isAvailable()) {
             printf("LIGHT %.0f\r\n", static_cast<double>(light.read()));
         }
-        draw(celsius, percent, hpa);
+        history.add(hpa);
+        draw(turn / 3 % 7, celsius, percent, hpa);
         if (turn == 2) {
             Steami.printInfo();
         }
