@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.87.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.1...v0.87.2) (2026-12-27)
+
+### Bug Fixes
+
+* **jacdac:** Let the objects share, keep and find their modules. ([#674](https://github.com/steamicc/arduino-steami-lib/issues/674)) ([a19526b](https://github.com/steamicc/arduino-steami-lib/commit/a19526b136e224e5a0f8c570380a12d71e98f4d9))
+
 ## [0.87.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.0...v0.87.1) (2026-12-27)
 
 ### Bug Fixes
