@@ -9,7 +9,7 @@ include("${CODAL_UTILS_LOCATION}")
 
 # The drivers that have a core (lib/<name>/src/Steami<Chip>Core.cpp) and a CODAL class.
 set(STEAMI_DRIVERS bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960 vl53l1x bq27441 mcp23009e
-    daplink_bridge daplink_flash steami_config)
+    daplink_bridge daplink_flash steami_config im34dt05)
 
 # codal/inc comes first: its headers have the names of the Arduino ones of lib/<name>/src.
 set(STEAMI_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
@@ -22,6 +22,11 @@ foreach(DRIVER ${STEAMI_DRIVERS})
     list(APPEND STEAMI_SOURCES ${CORE})
     list(APPEND STEAMI_INCLUDES ${STEAMI_ROOT}/lib/${DRIVER}/src)
 endforeach()
+
+# The filter and the capture of the microphone.
+list(APPEND STEAMI_SOURCES
+    ${STEAMI_ROOT}/lib/im34dt05/src/SteamiPdmFilter.cpp
+    ${STEAMI_ROOT}/lib/im34dt05/src/SteamiPdmSai.cpp)
 
 add_library(arduino-steami-lib ${STEAMI_SOURCES})
 target_compile_definitions(arduino-steami-lib PUBLIC STEAMI_CODAL=1)

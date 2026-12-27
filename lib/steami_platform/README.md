@@ -18,6 +18,7 @@ The portable part of a driver (`Steami<Chip>Core`) includes these headers and no
 |--------|---------|
 | `SteamiI2cDevice.h` | one chip on an I2C bus: `i2cSend()`, `i2cReceive()`, `i2cWrite()`, `i2cRead()` |
 | `SteamiTime.h` | `steamiMillis()`, `steamiSleepMs()` |
+| `SteamiInterrupt.h` | `SteamiInterruptGuard` and the cycle counter, for a driver that works in an interrupt |
 | `SteamiPin.h` | `SteamiPin`, an output pin, and `steamiPinWrite()` |
 
 ## Targets
@@ -32,6 +33,9 @@ The portable part of a driver (`Steami<Chip>Core`) includes these headers and no
 | `STEAMI_TARGET_HOST` | the native tests (`UNIT_TEST`) |
 
 The Arduino IDE compiles every file of `src/`, so each implementation starts with its own guard.
+It also defines `STEAMI_ON_BOARD` for the code that runs on the chip, under Arduino or CODAL: the
+tests of `codal/` on the computer are the CODAL target without it.
+
 A guard tests one of these names, never `UNIT_TEST` or `ARDUINO_ARCH_STM32`:
 `scripts/tests/test_target_guard_rules.py` checks it.
 

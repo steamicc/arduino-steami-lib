@@ -63,7 +63,7 @@
 
 #include "SteamiPdmFilter.h"
 
-#include <SteamiPlatform.h>
+#include <SteamiTarget.h>
 #include <string.h>
 
 // The DSP extension of the Cortex-M4 (STM32WB55): SMLALD and SSAT.
@@ -204,7 +204,7 @@ constexpr OldestTable makeOldestTable() noexcept {
 // On the STM32WB55 these tables (1.5 KB) live in RAM: at 32 MHz a flash
 // read takes a wait state, and the 256-byte data cache of the flash
 // cannot hold them for random byte values. Elsewhere, in flash.
-#ifdef STEAMI_TARGET_STM32
+#ifdef STEAMI_ON_BOARD
 #define STEAMI_PDM_FILTER_RAM(name) __attribute__((section(".data.steami_pdm_" name)))
 #else
 #define STEAMI_PDM_FILTER_RAM(name)
@@ -212,6 +212,15 @@ constexpr OldestTable makeOldestTable() noexcept {
 
 STEAMI_PDM_FILTER_RAM("packed") const PackedTable PACKED = makePackedTable();
 STEAMI_PDM_FILTER_RAM("oldest") const OldestTable OLDEST = makeOldestTable();
+
+// The 400 bytes of process() come from the stack of whoever the DMA interrupt stops. CODAL gives
+// 2 KB to its fibers: a printf(), this filter and the timer above it overflowed them. There, the
+// buffer is static: one process() at a time, the one of the interrupt.
+#ifdef STEAMI_TARGET_CODAL
+#define STEAMI_PDM_FILTER_BUFFER static
+#else
+#define STEAMI_PDM_FILTER_BUFFER
+#endif
 
 constexpr int32_t HP_FEEDBACK = 32113;  // round(0.98 * 2^15): pole of the high-pass filter
 
@@ -388,7 +397,7 @@ int16_t SteamiPdmFilter::highPass(int16_t sample) {
 size_t SteamiPdmFilter::process(const uint8_t* pdm, size_t count, size_t stride, int16_t* pcm) {
     // sinc3 outputs: the kept history, then up to CHUNK new ones. The FIR
     // windows start at 0, 10, 20... (even: whole 32-bit pairs).
-    alignas(4) int16_t cic[FIR_HISTORY_MAX + CHUNK];
+    alignas(4) STEAMI_PDM_FILTER_BUFFER int16_t cic[FIR_HISTORY_MAX + CHUNK];
     size_t kept = FIR_KEEP + _firPhase;
     memcpy(cic, _firHistory, kept * sizeof(int16_t));
 

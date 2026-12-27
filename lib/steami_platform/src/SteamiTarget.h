@@ -20,3 +20,9 @@
 #else
 #error "STeaMi: unknown target. Select a STeaMi board, or define STEAMI_SIM for a simulator."
 #endif
+
+// Defined as well when the code runs on the board, under Arduino or CODAL. The tests of codal/ on
+// the computer are the CODAL target without it.
+#if (defined(STEAMI_TARGET_STM32) || defined(STEAMI_TARGET_CODAL)) && defined(__arm__)
+#define STEAMI_ON_BOARD 1
+#endif

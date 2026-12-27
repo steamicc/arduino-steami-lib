@@ -215,7 +215,7 @@ window sizes and the datasheet sensitivity.
 * The driver owns SAI1, PLLSAI1 (stopped again by `end()`), DMA1 channel 1
   and its interrupt handler: a sketch or another library using them cannot
   run at the same time as the microphone.
-* The library defines `DMA1_Channel1_IRQHandler()`, and arduino-cli links
+* On Arduino, the library defines `DMA1_Channel1_IRQHandler()`, and arduino-cli links
   every object of a library into the sketch, so that handler is in every
   sketch that includes the STeaMi library, microphone used or not. A sketch
   or library that defines its own gets a "multiple definition" link error:
@@ -238,6 +238,8 @@ window sizes and the datasheet sensitivity.
 * The filter's lookup tables take 1.5 KB of RAM (they are faster there than
   in flash at 32 MHz).
 * `levelDbSpl()` is an estimate, not a calibrated sound level meter.
+* A [CODAL](../../codal/README.md) program must not use `STM32SAI` nor
+  `MP34DT01` of codal-stm32 with this driver: they configure the same SAI1.
 * STM32WB55 only: on another board `begin()` returns `false` (the sources
   still compile, for host tests, simulators and the Library Manager package).
 
@@ -257,6 +259,7 @@ STM32WB5MM-DK board support package.
 ```bash
 make test-native/im34dt05   # filter, level, buffer, slot detection, FFT
 make test-examples/im34dt05
+make test-codal             # the CODAL class, on the computer
 make build
 make lint
 ```
@@ -273,10 +276,11 @@ It also replays the golden vectors shared with the MicroPython driver
 frequencies, 54 level lines through `processBlock()` and `dbfsToDbSpl()`),
 so a change on either side fails its own CI, and drives `begin()` and
 `isAlive()` through a fake PDM source
-(`tests/native/helpers/FakePdmSource.h`).
+(`tests/shared/FakePdmSource.h`).
 
 The driver reads the microphone through a `SteamiPdmSource`:
-`steamiPdmDefaultSource()` gives the SAI1 of the board. Elsewhere it is a weak
+`steamiPdmDefaultSource()` gives the SAI1 of the board, under Arduino as under
+CODAL. Elsewhere it is a weak
 function that gives none, and a test or a simulator defines its own.
 
 The hardware suite in
