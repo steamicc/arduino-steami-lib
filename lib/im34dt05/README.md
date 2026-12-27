@@ -100,9 +100,9 @@ close to the Arduino `PDM` library (`begin`, `onReceive`, `available`,
 | Method | Description |
 |--------|-------------|
 | `SteamiIMP34DT05()` | Construct. One instance per sketch: the board has one microphone. |
-| `bool begin(uint32_t sampleRate = IMP34DT05_SAMPLE_RATE_16K)` | Configure SAI1, start the clock, find the microphone slot and wait for the first samples (about 50 ms). Returns `false` for another sample rate, on another board, or when the data line stays flat (no microphone). |
+| `bool begin(uint32_t sampleRate = IMP34DT05_SAMPLE_RATE_16K)` | Configure SAI1, start the clock, find the microphone slot and wait for its output to settle (about 150 ms). Returns `false` for another sample rate, on another board, or when the data line stays flat (no microphone). |
 | `void end()` | Stop and release SAI1, the DMA channel and the pins. |
-| `void powerOn()` / `void powerOff()` | Restart / stop the PDM clock. Without clock the microphone sleeps. `powerOn()` waits for it to wake up. |
+| `void powerOn()` / `void powerOff()` | Restart / stop the PDM clock. Without clock the microphone sleeps. `powerOn()` waits for its output to settle (about 130 ms). |
 | `bool isRunning()` | `true` while the clock runs. |
 | `bool isAlive()` | `true` while running and a block of samples arrived in the last 50 ms. `false` when the DMA interrupt stopped delivering: restart with `end()` and `begin()`. |
 | `uint32_t sampleRate()` | Always 16000. |

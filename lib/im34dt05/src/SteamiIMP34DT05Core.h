@@ -53,7 +53,8 @@ class SteamiIMP34DT05Core {
     void end();
 
     // Stop / restart the PDM clock. Without clock the IMP34DT05 sleeps.
-    // powerOn() returns after the microphone woke up (about 20 ms).
+    // powerOn() returns after the output of the microphone settled (about
+    // 130 ms).
     void powerOn();
     void powerOff();
 

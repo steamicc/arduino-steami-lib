@@ -92,8 +92,12 @@ bool feeding = false;
 size_t position = 0;
 
 // A board with a microphone: blocks from the start of the input, one per millisecond.
+// The golden line expects its input after a start of LEVEL_START_BLOCKS: the blocks before it
+// are the end of the same input, which wraps around.
 void feedFromStart() {
-    position = 0;
+    constexpr size_t EARLIER =
+        IMP34DT05_WARMUP_BLOCKS + IMP34DT05_SETTLE_BLOCKS - golden::LEVEL_START_BLOCKS;
+    position = frames().size() - EARLIER * IMP34DT05_SAI_BYTES_PER_BLOCK;
     feeding = true;
 }
 
@@ -508,7 +512,7 @@ void test_level_ready_starts_the_microphone(void) {
 void test_settings_do_not_start_the_microphone(void) {
     feedFromStart();
     SteamiMicrophone mic(board);
-    // A start takes 46 ms: the settings take none.
+    // A start takes about 150 ms: the settings take none.
     TEST_ASSERT_EQUAL_UINT32(0, elapsed([&] {
                                  mic.setWindow(150);
                                  TEST_ASSERT_TRUE(mic.setVolume(3));
@@ -571,7 +575,7 @@ void test_window_survives_steami_end(void) {
 }
 
 void test_failure_kept_until_end_or_begin(void) {
-    // A microphone that did not answer is not probed again (up to 200 ms each time) by the other
+    // A microphone that did not answer is not probed again (up to 300 ms each time) by the other
     // objects nor by the accessor, as MicroPython.
     SteamiMicrophone mic(board);  // the source runs, but no block arrives
     TEST_ASSERT_FALSE(mic.begin());
@@ -699,7 +703,7 @@ void test_relaunch_when_not_alive(void) {
     TEST_ASSERT_TRUE(driver->isRunning());
     TEST_ASSERT_FALSE(driver->isAlive());
 
-    // The next read restarts the stream (46 blocks) and waits for its first window.
+    // The next read restarts the stream (146 blocks) and waits for its first window.
     feedFromStart();
     float spl = NAN;
     const uint32_t waited = elapsed([&] { spl = mic.read(); });
