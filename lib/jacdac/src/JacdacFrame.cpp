@@ -79,7 +79,9 @@ int jacdacFrameEnd(const uint8_t* buf, size_t start, size_t n) {
 
 bool jacdacNextPacket(const uint8_t* buf, size_t start, size_t end, size_t& pos,
                       JacdacPacket& out) {
-    if (pos + 4 > end) {
+    // A packet that claims more bytes than the frame holds is not read, nor what follows it
+    // (jacdac-ts, frameToPackets): cut to the frame, it would pass for a real one.
+    if (pos + 4 > end || pos + 4 + buf[pos] > end) {
         return false;
     }
     const uint8_t n = buf[pos];
@@ -88,8 +90,7 @@ bool jacdacNextPacket(const uint8_t* buf, size_t start, size_t end, size_t& pos,
     out.serviceIndex = buf[pos + 1];
     out.command = static_cast<uint16_t>(buf[pos + 2] | buf[pos + 3] << 8);
     out.payload = buf + pos + 4;
-    // A packet that claims more bytes than the frame holds is cut to the frame.
-    out.len = static_cast<uint8_t>(pos + 4 + n <= end ? n : end - pos - 4);
+    out.len = n;
     pos += (4 + n + 3u) & ~3u;
     return true;
 }

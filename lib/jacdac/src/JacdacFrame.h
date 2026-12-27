@@ -28,5 +28,6 @@ struct JacdacPacket {
 };
 
 /// Reads the packet at `pos` of the frame buf[start, end) and moves `pos` to the next one.
-/// `pos` starts at start + 12. Returns false when no packet is left.
+/// `pos` starts at start + 12. Returns false when no packet is left, or when the packet at `pos`
+/// claims more bytes than the frame holds: it and what follows it are dropped.
 bool jacdacNextPacket(const uint8_t* buf, size_t start, size_t end, size_t& pos, JacdacPacket& out);

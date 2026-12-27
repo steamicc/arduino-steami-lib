@@ -95,6 +95,62 @@ static void test_next_packet_decodes_announce() {
     TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
 }
 
+// A frame of the device 943a… whose data bytes are `body`, with the right CRC: the packets are
+// written by hand, a size byte may lie.
+static std::vector<uint8_t> frameOf(const std::vector<uint8_t>& body) {
+    std::vector<uint8_t> frame = {0, 0, static_cast<uint8_t>(body.size()), 0};
+    const std::vector<uint8_t> id = jacdacHex("943aa9036cc36b98");
+    frame.insert(frame.end(), id.begin(), id.end());
+    frame.insert(frame.end(), body.begin(), body.end());
+    const uint16_t crc = jacdacCrc16(frame.data(), 2, frame.size());
+    frame[0] = static_cast<uint8_t>(crc & 0xFF);
+    frame[1] = static_cast<uint8_t>(crc >> 8);
+    return frame;
+}
+
+// A packet that says more bytes than its frame holds is not a packet (jacdac-ts,
+// frameToPackets): nothing is read past the frame, nothing is cut to it.
+static void test_next_packet_drops_a_packet_longer_than_its_frame() {
+    // 8 bytes said, 4 bytes there.
+    std::vector<uint8_t> frame = frameOf({0x08, 0x01, 0x01, 0x11, 0xA1, 0xA2, 0xA3, 0xA4});
+    TEST_ASSERT_EQUAL_INT(frame.size(), jacdacFrameEnd(frame.data(), 0, frame.size()));
+    size_t pos = 12;
+    JacdacPacket p;
+    TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+}
+
+// The packets before it in the same frame are read; it and what follows are not.
+static void test_next_packet_stops_at_a_packet_longer_than_its_frame() {
+    std::vector<uint8_t> body = {0x02, 0x01, 0x01, 0x11, 0x10, 0x20, 0x00, 0x00};  // a reading
+    const std::vector<uint8_t> tooLong = {0xC8, 0x02, 0x01, 0x11, 0xB1, 0xB2, 0xB3, 0xB4};
+    body.insert(body.end(), tooLong.begin(), tooLong.end());  // 200 bytes said, 4 there
+    std::vector<uint8_t> frame = frameOf(body);
+    TEST_ASSERT_EQUAL_INT(frame.size(), jacdacFrameEnd(frame.data(), 0, frame.size()));
+    size_t pos = 12;
+    JacdacPacket p;
+    TEST_ASSERT_TRUE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+    TEST_ASSERT_EQUAL_UINT8(1, p.serviceIndex);
+    TEST_ASSERT_EQUAL_UINT8(2, p.len);
+    TEST_ASSERT_EQUAL_HEX8(0x10, p.payload[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x20, p.payload[1]);
+    TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+    TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));  // and stays there
+}
+
+// One byte too many is too many; the last packet may do without its padding.
+static void test_next_packet_reads_a_packet_that_ends_with_its_frame() {
+    std::vector<uint8_t> frame = frameOf({0x03, 0x01, 0x01, 0x11, 0xC1, 0xC2, 0xC3});
+    size_t pos = 12;
+    JacdacPacket p;
+    TEST_ASSERT_TRUE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+    TEST_ASSERT_EQUAL_UINT8(3, p.len);
+    TEST_ASSERT_EQUAL_HEX8(0xC3, p.payload[2]);
+    TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+    frame = frameOf({0x04, 0x01, 0x01, 0x11, 0xC1, 0xC2, 0xC3});
+    pos = 12;
+    TEST_ASSERT_FALSE(jacdacNextPacket(frame.data(), 0, frame.size(), pos, p));
+}
+
 static void test_pack_frame_round_trip() {
     std::vector<uint8_t> ring = jacdacHex("943aa9036cc36b98");
     uint8_t payload[24] = {};
@@ -145,6 +201,9 @@ int main() {
     RUN_TEST(test_frame_end_rejects_a_flipped_byte);
     RUN_TEST(test_frame_end_rejects_a_frame_longer_than_the_norm);
     RUN_TEST(test_next_packet_decodes_announce);
+    RUN_TEST(test_next_packet_drops_a_packet_longer_than_its_frame);
+    RUN_TEST(test_next_packet_stops_at_a_packet_longer_than_its_frame);
+    RUN_TEST(test_next_packet_reads_a_packet_that_ends_with_its_frame);
     RUN_TEST(test_pack_frame_round_trip);
     RUN_TEST(test_pack_frame_pads_the_payload_to_4_bytes);
     RUN_TEST(test_pack_frame_refuses_a_small_buffer);
