@@ -18,16 +18,17 @@
 // Wire.attachDevice(MCP23009_I2C_ADDR, &chip).
 //
 // readUs: bus time of one register read (about 500 us at 100 kHz: the
-// pointer write, then the byte), added to millis() through delay(). 0,
+// pointer write, then the byte), added to the clock through steamiSleepMs(). 0,
 // the default, keeps the reads instantaneous.
 
-#include <Wire.h>
+#include <SteamiTime.h>
 
 #include <cstdint>
 #include <functional>
 #include <utility>
 #include <vector>
 
+#include "I2CDevice.h"
 #include "SteamiMCP23009E_const.h"
 
 class FakeMCP23009 : public I2CDevice {
@@ -119,7 +120,7 @@ class FakeMCP23009 : public I2CDevice {
         if (busUs_ >= 1000) {
             const uint32_t ms = busUs_ / 1000;
             busUs_ %= 1000;
-            delay(ms);  // the buttons may move meanwhile (clockHook())
+            steamiSleepMs(ms);  // the buttons may move meanwhile (clockHook())
         }
         uint8_t reg = pointer_;
         log.push_back({'r', reg});

@@ -88,7 +88,20 @@ class SteamiButtons {
     static constexpr uint8_t COUNT = 7;
     static constexpr uint8_t MCU_COUNT = 3;  // A, B, MENU: bits 0 to 2; the D-PAD: bits 3 to 6
 
+    // Finds the changes of every button for its events (CODAL).
+    friend class SteamiButtonEvents;
+
+    bool start();
     void sample();
+    bool takeChanges(uint8_t level, uint8_t down, uint8_t up, uint32_t& t, uint8_t& tapped);
+    // The debounced state, and what changed since the last call (or wasPressed(), wasReleased()):
+    // bit i for button i.
+    uint8_t takeAll(uint8_t& pressed, uint8_t& released);
+    // Given by each platform (SteamiButtonsArduino.cpp for Arduino): sets A, B and MENU as inputs
+    // with a pull-up and an interrupt on both edges, then reads the level of one, from an interrupt
+    // too.
+    void attachPins();
+    bool isDown(uint8_t i) const;
     static int index(SteamiButton button);
     bool take(uint8_t& latch, SteamiButton button);
     // Lock-out debounce of button i with its level `down` at time t; true when the change is
@@ -106,7 +119,7 @@ class SteamiButtons {
     static void edgeMenu();
 
     SteamiHandle _handle;
-    uint32_t _mcuPins[MCU_COUNT] = {};
+    SteamiBoardPin _mcuPins[MCU_COUNT] = {};
     // Shared with the interrupts of A, B and MENU: read and written with the interrupts masked.
     uint32_t _changedAt[COUNT] = {};  // time of the last accepted change
     uint8_t _state = 0;               // debounced, bit i set: button i pressed

@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-/// The RGB LED of the board: three MCU pins of the variant (LED_RED, LED_GREEN, LED_BLUE), one
+/// The RGB LED of the board: three MCU pins (LED_RED, LED_GREEN and LED_BLUE of the variant), one
 /// per colour, each on or off (no brightness).
 /// Works on every release (V1a, V1b and V1c) and needs no begin(): the first call sets the three
 /// pins as outputs (off after a reset). Every SteamiLed object drives the same LED.
@@ -25,16 +25,20 @@ class SteamiLed {
     /// Turns one colour off.
     void off(Color c);
 
-    /// Turns one colour on when it is off, off when it is on. Reads the level of the pin, so it
-    /// follows the changes made by another SteamiLed object or by digitalWrite().
+    /// Turns one colour on when it is off, off when it is on. It follows the changes made by
+    /// another SteamiLed object. On Arduino it reads the level of the pin, so it follows
+    /// digitalWrite() too.
     void toggle(Color c);
 
    private:
     static constexpr uint8_t COUNT = 3;
 
-    /// The pin of colour c (RED, GREEN or BLUE), after setting the three pins up on the first call.
-    uint32_t pin(Color c);
     void write(Color c, bool lit);
+
+    // Given by each platform (SteamiLedArduino.cpp for Arduino), for a valid colour.
+    static void beginPins();
+    static void writePin(Color c, bool lit);
+    static bool isLit(Color c);
 
     bool _ready = false;
 };

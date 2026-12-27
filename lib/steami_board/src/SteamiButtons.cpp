@@ -2,7 +2,9 @@
 
 #include "SteamiButtons.h"
 
-#include <Arduino.h>
+#include <SteamiInterrupt.h>
+#include <SteamiLock.h>
+#include <SteamiTime.h>
 
 namespace {
 
@@ -33,19 +35,26 @@ uint8_t gDpadLevel = 0;
 // any object.
 uint8_t gDpadUnregistered = 0;
 
+// One sample at a time: it sleeps between two reads of the D-PAD, and shares it with every object.
+SteamiLock gSampling;
+
 }  // namespace
 
 SteamiButtons::SteamiButtons(SteamiBoard& board) : _handle(board, kInfo) {}
 
 SteamiButtons::~SteamiButtons() {
-    noInterrupts();
+    SteamiInterruptGuard guard;
     if (gActive == this) {
         gActive = nullptr;
     }
-    interrupts();
 }
 
 bool SteamiButtons::begin() {
+    SteamiLock::Guard lock(gSampling);
+    return start();
+}
+
+bool SteamiButtons::start() {
     const bool wasStarted = _handle.status() != SteamiStatus::NOT_STARTED;
     const bool ok = _handle.begin();
     if (!_pinsReady) {
@@ -54,15 +63,11 @@ bool SteamiButtons::begin() {
         _mcuPins[0] = pins.buttonA;
         _mcuPins[1] = pins.buttonB;
         _mcuPins[2] = pins.buttonMenu;
-        void (*const handlers[MCU_COUNT])() = {edgeA, edgeB, edgeMenu};
-        noInterrupts();
-        gActive = this;
-        interrupts();
-        for (uint8_t i = 0; i < MCU_COUNT; i++) {
-            pinMode(_mcuPins[i], INPUT_PULLUP);
-            // CHANGE: the debounce runs on both edges. attachInterrupt() keeps the pull-up.
-            attachInterrupt(digitalPinToInterrupt(_mcuPins[i]), handlers[i], CHANGE);
+        {
+            SteamiInterruptGuard guard;
+            gActive = this;
         }
+        attachPins();
     }
     if (ok && !wasStarted) {
         SteamiMCP23009E* expander = _handle.board().mcp23009e();
@@ -138,7 +143,7 @@ bool SteamiButtons::debounce(uint8_t i, bool down, uint32_t t) {
 // Interrupt of A, B or MENU: the debounce at the time of the edge, with the level read now.
 void SteamiButtons::edge(uint8_t i) {
     if (_primed) {
-        debounce(i, digitalRead(_mcuPins[i]) == LOW, millis());
+        debounce(i, isDown(i), steamiMillis());
     }
 }
 
@@ -208,9 +213,9 @@ bool SteamiButtons::readDpad(uint8_t& level, uint8_t& down, uint8_t& up) {
 }
 
 void SteamiButtons::waitSince(uint32_t since, uint32_t ms) {
-    const uint32_t waited = millis() - since;
+    const uint32_t waited = steamiMillis() - since;
     if (waited < ms) {
-        delay(ms - waited);
+        steamiSleepMs(ms - waited);
     }
 }
 
@@ -239,28 +244,31 @@ void SteamiButtons::settleDpad(uint32_t since, uint8_t tapped) {
         uint8_t down = 0;
         uint8_t up = 0;
         readDpad(level, down, up);
-        noInterrupts();
-        const uint32_t t = millis();
+        uint32_t t = 0;
         bool changed = false;
-        for (uint8_t d = 0; d < 4; d++) {
-            const uint8_t i = MCU_COUNT + d;
-            const uint8_t bit = 1U << i;
-            const bool held = (level & (1U << d)) != 0;
-            if (held && (lifted & (1U << d)) != 0 && (_state & bit) != 0) {
-                // The release of the first tap, then the press of a second one: the button stays
-                // pressed. Both changes are 20 ms or more after the release found at the read.
-                _released |= bit;
-                _pressed |= bit;
-                if (_presses[i] != UINT8_MAX) {
-                    _presses[i]++;
+        {
+            SteamiInterruptGuard guard;
+            t = steamiMillis();
+            for (uint8_t d = 0; d < 4; d++) {
+                const uint8_t i = MCU_COUNT + d;
+                const uint8_t bit = 1U << i;
+                const bool held = (level & (1U << d)) != 0;
+                if (held && (lifted & (1U << d)) != 0 && (_state & bit) != 0) {
+                    // The release of the first tap, then the press of a second one: the button
+                    // stays pressed. Both changes are 20 ms or more after the release found at the
+                    // read.
+                    _released |= bit;
+                    _pressed |= bit;
+                    if (_presses[i] != UINT8_MAX) {
+                        _presses[i]++;
+                    }
+                    _changedAt[i] = t;
+                    changed = true;
+                } else if (held != ((_state & bit) != 0) && debounce(i, held, t)) {
+                    changed = true;
                 }
-                _changedAt[i] = t;
-                changed = true;
-            } else if (held != ((_state & bit) != 0) && debounce(i, held, t)) {
-                changed = true;
             }
         }
-        interrupts();
         lifted = 0;
         if (!changed) {
             return;
@@ -270,12 +278,14 @@ void SteamiButtons::settleDpad(uint32_t since, uint8_t tapped) {
 }
 
 void SteamiButtons::sample() {
+    SteamiLock::Guard lock(gSampling);
     if (_handle.status() == SteamiStatus::NOT_STARTED) {
-        begin();
+        start();
     }
-    noInterrupts();
-    gActive = this;  // the object called last gets the interrupts and the D-PAD events
-    interrupts();
+    {
+        SteamiInterruptGuard guard;
+        gActive = this;  // the object called last gets the interrupts and the D-PAD events
+    }
     // The D-PAD first, interrupts enabled: the read uses the I2C bus.
     if (_handle.isAvailable()) {
         SteamiMCP23009E* expander = _handle.board().mcp23009e();
@@ -299,11 +309,21 @@ void SteamiButtons::sample() {
     uint8_t up = 0;
     const bool read = readDpad(level, down, up);
 
-    noInterrupts();
-    const uint32_t t = millis();
+    uint32_t t = 0;
+    uint8_t tapped = 0;  // bit d: pressed then released, both found by this read
+    if (takeChanges(level, down, up, t, tapped) && read) {
+        settleDpad(t, tapped);
+    }
+}
+
+// Takes what this sample found, with the interrupts masked. True when the D-PAD must settle.
+bool SteamiButtons::takeChanges(uint8_t level, uint8_t down, uint8_t up, uint32_t& t,
+                                uint8_t& tapped) {
+    SteamiInterruptGuard guard;
+    t = steamiMillis();
     uint8_t mcu = 0;  // bit i: pressed
     for (uint8_t i = 0; i < MCU_COUNT; i++) {
-        if (digitalRead(_mcuPins[i]) == LOW) {
+        if (isDown(i)) {
             mcu |= 1U << i;
         }
     }
@@ -313,8 +333,7 @@ void SteamiButtons::sample() {
         for (uint8_t i = 0; i < COUNT; i++) {
             _changedAt[i] = t - kDebounceMs;  // the next change is taken at once
         }
-        interrupts();
-        return;
+        return false;
     }
     // A, B and MENU: the interrupt took the edges; the level read here catches what it could not
     // (a change at the end of a lock-out, a handler replaced by the sketch).
@@ -326,7 +345,6 @@ void SteamiButtons::sample() {
     // rebound unless it is still there 20 ms later, so it waits for settleDpad() too.
     bool settle = false;
     bool released = false;
-    uint8_t tapped = 0;  // bit d: pressed then released, both found by this read
     for (uint8_t d = 0; d < 4; d++) {
         const uint8_t i = MCU_COUNT + d;
         const uint8_t bit = 1U << d;
@@ -353,19 +371,14 @@ void SteamiButtons::sample() {
             }
         }
     }
-    interrupts();
-    if (read && settle) {
-        settleDpad(t, tapped);
-    }
+    return settle;
 }
 
 bool SteamiButtons::isPressed(SteamiButton button) {
     sample();
     const int i = index(button);
-    noInterrupts();
-    const uint8_t state = _state;
-    interrupts();
-    return i >= 0 && (state & (1U << i)) != 0;
+    SteamiInterruptGuard guard;
+    return i >= 0 && (_state & (1U << i)) != 0;
 }
 
 // Returns and clears the bit of `button` in `latch`, a latch the interrupts also set.
@@ -376,11 +389,20 @@ bool SteamiButtons::take(uint8_t& latch, SteamiButton button) {
         return false;
     }
     const uint8_t bit = 1U << i;
-    noInterrupts();
+    SteamiInterruptGuard guard;
     const bool set = (latch & bit) != 0;
     latch = static_cast<uint8_t>(latch & ~bit);
-    interrupts();
     return set;
+}
+
+uint8_t SteamiButtons::takeAll(uint8_t& pressed, uint8_t& released) {
+    sample();
+    SteamiInterruptGuard guard;
+    pressed = _pressed;
+    released = _released;
+    _pressed = 0;
+    _released = 0;
+    return _state;
 }
 
 bool SteamiButtons::wasPressed(SteamiButton button) {
@@ -397,37 +419,33 @@ uint8_t SteamiButtons::getPresses(SteamiButton button) {
     if (i < 0) {
         return 0;
     }
-    noInterrupts();
+    SteamiInterruptGuard guard;
     const uint8_t presses = _presses[i];
     _presses[i] = 0;
-    interrupts();
     return presses;
 }
 
 SteamiButton SteamiButtons::waitForPress(uint32_t timeoutMs) {
     sample();  // takes what happened before the call, still in the expander latch included
-    noInterrupts();
-    _pressed = 0;
-    interrupts();
-    const uint32_t start = millis();
+    {
+        SteamiInterruptGuard guard;
+        _pressed = 0;
+    }
+    const uint32_t start = steamiMillis();
     for (;;) {
         sample();
-        int found = -1;
-        noInterrupts();
-        for (uint8_t i = 0; i < COUNT; i++) {
-            if ((_pressed & (1U << i)) != 0) {
-                _pressed = static_cast<uint8_t>(_pressed & ~(1U << i));
-                found = i;
-                break;
+        {
+            SteamiInterruptGuard guard;
+            for (uint8_t i = 0; i < COUNT; i++) {
+                if ((_pressed & (1U << i)) != 0) {
+                    _pressed = static_cast<uint8_t>(_pressed & ~(1U << i));
+                    return static_cast<SteamiButton>(i + 1);
+                }
             }
         }
-        interrupts();
-        if (found >= 0) {
-            return static_cast<SteamiButton>(found + 1);
-        }
-        if (timeoutMs != 0 && millis() - start >= timeoutMs) {
+        if (timeoutMs != 0 && steamiMillis() - start >= timeoutMs) {
             return SteamiButton::NONE;
         }
-        delay(5);
+        steamiSleepMs(5);
     }
 }

@@ -17,3 +17,7 @@ constexpr uint16_t STEAMI_ID_SAMPLER = 50;
 /// gestures of an accelerometer.
 constexpr uint16_t STEAMI_ID_HAND_GESTURE = 51;
 constexpr uint16_t STEAMI_ID_PROXIMITY = 52;
+
+/// Source of the events of MENU. The other buttons have their identifier in CODAL
+/// (DEVICE_ID_BUTTON_A...).
+constexpr uint16_t STEAMI_ID_BUTTON_MENU = 53;

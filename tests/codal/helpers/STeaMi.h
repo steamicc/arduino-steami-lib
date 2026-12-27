@@ -11,6 +11,7 @@ namespace codal {
 struct STeaMiIO {
     STM32Pin intSda, intScl, resetExpander, irqExpander;
     STM32Pin buttonA, buttonB, buttonMenu;
+    STM32Pin ledRed, ledGreen, ledBlue;
     STM32Pin misoDisplay, resetDisplay, csDisplay;
 };
 

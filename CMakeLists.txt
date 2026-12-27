@@ -31,8 +31,8 @@ list(APPEND STEAMI_SOURCES
 # The board: the release (V1a, V1b, V1c), and one class for each quantity. The other files of
 # steami_board need Arduino.
 foreach(PART
-    Accelerometer Battery Board Color Compass Display Distance Font FontSpleen Gesture
-    Gyroscope Handle Humidity Light Magnetometer Pad Pressure Proximity Temperature Trig
+    Accelerometer Battery Board Buttons Color Compass Display Distance Font FontSpleen Gesture
+    Gyroscope Handle Humidity Led Light Magnetometer Pad Pressure Proximity Temperature Trig
     UsbFile)
     list(APPEND STEAMI_SOURCES ${STEAMI_ROOT}/lib/steami_board/src/Steami${PART}.cpp)
 endforeach()
