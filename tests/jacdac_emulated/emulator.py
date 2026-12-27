@@ -184,8 +184,9 @@ class JacdacEmulator:
     def unplug(self, device_id):
         self.command(f"unplug {device_id}")
 
-    def replug(self, device_id):
-        self.command(f"replug {device_id}")
+    def replug(self, device_id, cold=False):
+        """Plug a module back; `cold`: its supply was cut too, so it starts again."""
+        self.command(f"replug {device_id}{' cold' if cold else ''}")
 
     def restart(self, device_id):
         self.command(f"restart {device_id}")
@@ -210,6 +211,20 @@ class JacdacEmulator:
 
     def ph(self, device_id, value):
         self.command(f"ph {device_id} {value}")
+
+    def climate(self, device_id, celsius, percent):
+        self.command(f"climate {device_id} {celsius} {percent}")
+
+    def force(self, device_id, x, y, z):
+        """Forces in g, in the axes of the library; sends no gesture."""
+        self.command(f"force {device_id} {x} {y} {z}")
+
+    def gesture(self, device_id, name):
+        """Send the event of a gesture; False if the module sleeps and tells nothing."""
+        return self.command(f"gesture {device_id} {name}")["told"]
+
+    def power(self, device_id, status):
+        self.command(f"power {device_id} {status}")
 
     def line(self, device_id, one, two, three):
         self.command(f"line {device_id} {one} {two} {three}")

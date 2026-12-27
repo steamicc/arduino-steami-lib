@@ -60,6 +60,8 @@ void scenarioMuteAck(const char* arg, Json& out);
 void scenarioIdentify(const char* arg, Json& out);
 void scenarioClimateActionKit(const char* arg, Json& out);
 void scenarioPhSensor(const char* arg, Json& out);
+void scenarioKitB(const char* arg, Json& out);
+void scenarioUltrasonic(const char* arg, Json& out);
 void scenarioServo(const char* arg, Json& out);
 void scenarioClimateActionKitOthers(const char* arg, Json& out);
 void scenarioTraffic(const char* arg, Json& out);

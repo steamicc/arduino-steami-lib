@@ -17,6 +17,9 @@
 #include "Json.h"
 #include "ModuleModel.h"
 
+// The numbers of the MicroPython emulator. 1: the kit A, 2: the kit B, 3: three sensors of the
+// Climate Action Kit, 4: its other modules, 5: the pH Sensor.
+static const int PROTOCOL = 5;
 static const size_t MAX_LINE = 256;  // a longer command line is dropped without an answer
 static const size_t MAX_LOG = 32;
 static const size_t OUTPUT_PIECE = 32;    // characters written in one turn of the loop
@@ -72,6 +75,7 @@ struct Slot {
     bool held = false;  // the button is down since pressedAt
     uint32_t pressedAt = 0, nextHold = 0;
     std::map<uint8_t, uint32_t> streams;  // service index -> when its next reading is due
+    std::map<uint8_t, uint32_t> waking;   // service index -> when a sensor that wakes is ready
 };
 
 struct DuePacket {
@@ -138,6 +142,10 @@ class Emulator {
     bool cmdDistance(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdPh(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdLine(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdClimate(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdForce(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdGesture(const Words& args, uint32_t nowMs, Json& out, std::string& err);
+    bool cmdPower(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdMute(const Words& args, uint32_t nowMs, Json& out, std::string& err);
     bool cmdPhysical(const Words& args, uint32_t nowMs, Json& out, std::string& err);
@@ -147,7 +155,16 @@ class Emulator {
     static bool argumentCount(const Words& args, size_t low, size_t high, std::string& err);
     static bool parseId(const std::string& text, std::array<uint8_t, 8>& id, std::string& err);
     Slot* findSlot(const std::string& text, std::string& err);
+    Slot* findSlotOfKind(const std::string& text, const char* kind, std::string& err);
     static void trim(Slot& slot);
+    // The module starts again, with its registers and counters as new.
+    void powerUp(Slot& slot, uint32_t nowMs);
+    // Ends the waking of the services whose time has come.
+    static void settle(Slot& slot, uint32_t nowMs);
+    // What a packet does to a sensor that sleeps: called once it has been answered.
+    void sleepOrWake(Slot& slot, uint8_t index, uint16_t command, const Bytes& payload,
+                     uint32_t nowMs);
+    static void setReadings(Slot& slot, const std::map<uint8_t, Bytes>& readings, uint32_t nowMs);
     void resetStats();
     void runDelayed(uint32_t nowMs);
     void sendHolds(uint32_t nowMs);
@@ -157,7 +174,8 @@ class Emulator {
     void planStreams();
     void wake(uint32_t when);
     // `ms`: the time a hold or up event carries, -1 for none.
-    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs, int64_t ms = -1);
+    void sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs, int64_t ms = -1,
+                   const Bytes& payload = Bytes());
     // Drops the copies of a module still to send: all of them, or only the last of an event.
     void dropCopies(const std::array<uint8_t, 8>& id, bool all, uint32_t nowMs);
     static bool buttonIndex(const Slot& slot, uint8_t& index, std::string& err);
@@ -165,6 +183,8 @@ class Emulator {
     void later(uint32_t when, const std::string& line, uint32_t nowMs);
     static bool parseInt(const std::string& text, int64_t& value, std::string& err);
     static bool parseDecimal(const std::string& text, double& value, std::string& err);
+    static bool parseBetween(const std::string& text, double low, double high, double& value,
+                             std::string& err);
     static bool parsePercent(const std::string& text, double low, double& value, std::string& err);
 
     struct Event {

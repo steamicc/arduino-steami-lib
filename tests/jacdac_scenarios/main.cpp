@@ -29,6 +29,8 @@ const Scenario SCENARIOS[] = {
     {"identify_reaches_the_module", scenarioIdentify},
     {"climate_action_kit_sensors", scenarioClimateActionKit},
     {"ph_sensor", scenarioPhSensor},
+    {"kit_b_modules", scenarioKitB},
+    {"ultrasonic_sensor", scenarioUltrasonic},
     {"servo_angles", scenarioServo},
     {"climate_action_kit_other_modules", scenarioClimateActionKitOthers},
     {"traffic_of_a_reading_loop_is_printed", scenarioTraffic},

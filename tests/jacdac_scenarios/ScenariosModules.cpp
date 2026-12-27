@@ -262,6 +262,51 @@ void scenarioPhSensor(const char*, Json& out) {
     jsonPercent(out, JacdacPhSensor().ph());
 }
 
+void scenarioKitB(const char*, Json& out) {
+    JacdacEnvSensor env;
+    JacdacAccelerometer accelerometer;
+    JacdacRelay relay;
+    JacdacPowerModule power;
+    const float celsius = env.temperature();
+    const float percent = env.humidity();
+    const JacdacForces forces = accelerometer.read();
+    accelerometer.wasGesture(JacdacGesture::SHAKE);
+    power.wasOverloaded();
+    relay.on();
+    const bool closed = relay.isOn();
+    JacdacHaptic().vibrate(400);
+    JacdacServo(0, 1).setAngle(45);
+    JacdacServo(0, 2).setAngle(-30);
+    JacdacRgbStrip strip(0, 30);
+    strip.fill(1, 2, 3);
+    sync("act");
+    delay(1500);
+    out.beginObject().key("climate").beginArray();
+    jsonPercent(out, celsius);
+    jsonPercent(out, percent);
+    out.endArray().key("forces").beginArray();
+    jsonPercent(out, forces.x);
+    jsonPercent(out, forces.y);
+    jsonPercent(out, forces.z);
+    out.endArray().key("closed").boolean(closed);
+    out.key("shake").boolean(accelerometer.wasGesture(JacdacGesture::SHAKE));
+    out.key("status").str(power.status().c_str());
+    out.key("overloaded").boolean(power.wasOverloaded()).endObject();
+}
+
+void scenarioUltrasonic(const char*, Json& out) {
+    JacdacUltrasonicSensor sensor;
+    out.beginArray();
+    jsonPercent(out, sensor.distance());  // centimetres
+    sync("unplug");
+    delay(3000);
+    out.boolean(isnan(sensor.distance()));
+    sync("replug");
+    delay(1500);
+    jsonPercent(out, sensor.distance());
+    out.endArray();
+}
+
 void scenarioServo(const char*, Json& out) {
     JacdacServo one(0, 1);
     JacdacServo two(0, 2);

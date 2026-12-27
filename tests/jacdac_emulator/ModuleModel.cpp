@@ -3,6 +3,7 @@
 
 #include "ModuleModel.h"
 
+#include <math.h>
 #include <string.h>
 
 namespace {
@@ -10,6 +11,8 @@ namespace {
 const uint32_t LED = 0x1609D4F0;
 const uint32_t REFLECTED = 0x126C4CB2;
 const uint32_t SERVO = 0x12FC9103;
+const uint32_t STRIP = 0x126F00E0;
+const uint16_t NUM_PIXELS = 0x081, RUN = 0x0081;                     // a register and a command
 const uint16_t ANGLE = 0x002, MIN_ANGLE = 0x110, MAX_ANGLE = 0x111;  // i16.16 degrees
 // Read on the kit: status light 0x10, acks 0x100 and broadcast 0x200 supported.
 const uint16_t ANNOUNCE_FLAGS = 0x0310;
@@ -23,6 +26,30 @@ std::map<RegKey, Bytes> sensor(uint8_t index, const Bytes& reading,
     for (const auto& e : extra)
         out[{index, e.first}] = e.second;
     return out;
+}
+
+// The registers of a sensor that sleeps after a power-up. `asleep`: its reading then, empty if it
+// does not answer.
+std::map<RegKey, Bytes> sleeper(uint8_t index, const Bytes& asleep) {
+    std::map<RegKey, Bytes> out = sensor(index, asleep, {{INTENSITY, {0x00}}, {STATUS, SLEEPING}});
+    if (asleep.empty())
+        out.erase({index, READING});
+    return out;
+}
+
+std::map<RegKey, Bytes> env() {
+    std::map<RegKey, Bytes> out = sleeper(1, Bytes());
+    for (const auto& r : sleeper(2, Bytes()))
+        out.insert(r);
+    return out;
+}
+
+// Only the product id was read: these are the defaults of the specification.
+std::map<RegKey, Bytes> strip() {
+    return {{{1, 0x001}, {15}},          // brightness, u0.8
+            {{1, 0x007}, {200, 0}},      // max_power, mA
+            {{1, NUM_PIXELS}, {15, 0}},  //
+            {{1, 0x180}, {15}}};         // actual brightness
 }
 
 std::map<RegKey, Bytes> rotary(uint8_t encoder, uint8_t button) {
@@ -70,8 +97,9 @@ int32_t getLe32(const Bytes& in) {
 // The values read on the kit A. The variant of the Light Sensor was not read: it has none here.
 // moisture, solar and sonar (Climate Action Kit): the services and product ids of the catalogue of
 // microsoft/jacdac, and the registers the specification requires. No module was read. 7 to 13 are
-// the kit B of the MicroPython emulator, 17 its ultrasonic: only the servo is played here, with the
-// product id and the limits read on the module. dial, touch, lights and line are of the
+// the kit B, with the values, the sleep and the ms to wake read on the modules; one Power module is
+// two devices, one per channel. 17 is its ultrasonic: product id of the catalogue, and a
+// sleep assumed from the other sensors of the kit. dial, touch, lights and line are of the
 // Climate Action Kit too; the first three have the registers of the kit A, and lights the eight
 // LEDs its MakeCode extension names. ph is the pH Sensor of Forward Education, from the catalogue.
 const std::vector<KindInfo>& kinds() {
@@ -82,10 +110,36 @@ const std::vector<KindInfo>& kinds() {
         {"light", 4, {0x17DC9A1C}, 1017391393, sensor(1, {0, 0})},
         {"magnet", 5, {0x12FE180F}, 1018441315, sensor(1, {0, 0}, {{0x107, {0x01}}})},
         {"ring", 6, {LED}, 924243657, ring()},
+        {"env",
+         7,
+         {0x1421BAC7, 0x16C810B8},
+         0x3B86B4D2,
+         env(),
+         climateReadings(22, 45),
+         {{1, 175}, {2, 109}},
+         true},
+        {"accelerometer",
+         8,
+         {0x1F140409},
+         0x3D771E1C,
+         sleeper(1, Bytes(12, 0)),
+         forceReadings(0, 0, -1),
+         {{1, 77}}},
+        {"relay", 9, {0x183FE656}, 0x317F1A95, {{{1, 0x001}, {0x00}}}},
+        {"haptic", 10, {0x183FC4A2}, 0x31F09E86, {}},
         {"servo", 11, {SERVO, SERVO}, 0x36BE6512, servo()},
+        {"strip", 12, {STRIP}, 0x3D9D8AE4, strip()},
+        {"power", 13, {0x1FA4C95A}, 0x3C8BAEF1, {{{1, POWER_STATUS}, {0x01}}}},
         {"moisture", 14, {0x1D4AA3B3}, 870361737, sensor(1, {0, 0})},
         {"solar", 15, {0x17DC9A1C}, 1005257879, sensor(1, {0, 0})},
         {"sonar", 16, {0x141A6B8A}, 926591985, sensor(1, {0, 0, 0, 0})},
+        {"ultrasonic",
+         17,
+         {0x141A6B8A},
+         983895657,
+         sleeper(1, Bytes(4, 0)),
+         distanceReading(50),
+         {{1, 100}}},
         {"dial", 18, {BUTTON, ENCODER}, 932148851, rotary(2, 1)},
         {"touch", 19, {BUTTON}, 1064434129, sensor(1, {0, 0}, {{0x180, {0x00}}})},
         {"lights", 20, {LED}, 1054009247, ring()},
@@ -101,6 +155,31 @@ void putLe32(Bytes& out, uint32_t v) {
 }
 
 }  // namespace
+
+Bytes le32(uint32_t v) {
+    Bytes out;
+    putLe32(out, v);
+    return out;
+}
+
+std::map<uint8_t, Bytes> climateReadings(double celsius, double percent) {
+    const int32_t temperature = static_cast<int32_t>(nearbyint(celsius * 1024));  // i22.10
+    return {{1, le32(static_cast<uint32_t>(temperature))},
+            {2, le32(static_cast<uint32_t>(nearbyint(percent * 1024)))}};  // u22.10
+}
+
+std::map<uint8_t, Bytes> distanceReading(double cm) {
+    return {{1, le32(static_cast<uint32_t>(nearbyint(cm * 65536 / 100)))}};  // u16.16 metres
+}
+
+// The chip is turned on the module. Read on the kit: flat, components up: raw z = 1; left edge
+// down: raw y = 1; bottom edge down: raw x = 1 (z = -1, x = -1 and y = 1 in the library).
+std::map<uint8_t, Bytes> forceReadings(double x, double y, double z) {
+    Bytes raw;
+    for (double g : {y, -x, -z})
+        putLe32(raw, static_cast<uint32_t>(static_cast<int32_t>(nearbyint(g * 1048576))));
+    return {{1, raw}};
+}
 
 const KindInfo* findKind(const std::string& name) {
     for (const KindInfo& k : kinds()) {
@@ -119,7 +198,7 @@ uint8_t serviceIndex(const KindInfo& kind, uint32_t serviceClass) {
 }
 
 ModuleModel::ModuleModel(const std::array<uint8_t, 8>& id, const KindInfo& kind)
-    : id(id), kind(&kind) {
+    : id(id), kind(&kind), trueReadings(kind.readings) {
     resetRegisters();
 }
 
@@ -130,6 +209,22 @@ void ModuleModel::resetRegisters() {
     Bytes product;
     putLe32(product, kind->product);
     registers[{0, 0x181}] = product;
+    pixels.clear();
+}
+
+void ModuleModel::sleep(uint8_t index) {
+    registers[{index, STATUS}] = SLEEPING;
+    const auto asleep = kind->registers.find({index, READING});
+    if (asleep == kind->registers.end())
+        registers.erase({index, READING});
+    else
+        registers[{index, READING}] = asleep->second;
+}
+
+void ModuleModel::wake(uint8_t index) {
+    if (!kind->readyOnceAsked)
+        registers[{index, STATUS}] = READY;
+    registers[{index, READING}] = trueReadings.at(index);
 }
 
 Bytes ModuleModel::announcePayload() const {
@@ -167,17 +262,36 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
             if (kind->services[0] == SERVO && reg == ANGLE && data.size() == 4)
                 data = withinLimits(index, data);
             it->second = data;
-            if (reg == 0x001 && kind->services[0] == LED)
+            if (reg == 0x001 && (kind->services[0] == LED || kind->services[0] == STRIP))
                 registers[{1, 0x180}] = data;  // the power cap is not modelled
         }
         if ((flags & 0x02) && acks)
             out.push_back({0x3F, crc, Bytes()});
     } else {
-        commands.push_back({index, command, data});
+        if (kind->services[0] != STRIP || command != RUN || !draw(data))
+            commands.push_back({index, command, data});
         if (type == 0 && (flags & 0x02) && acks)  // any frame can ask for it
             out.push_back({0x3F, crc, Bytes()});
     }
     return out;
+}
+
+// Runs a light program made of one setall and one show; false for any other.
+bool ModuleModel::draw(const Bytes& program) {
+    const size_t size = program.size() > 2 ? 3 * program[2] : 0;
+    // setall, then show and its duration: nothing else
+    if (size == 0 || program.size() != size + 5 || program[0] != 0xD0 || program[1] != 0xC0 ||
+        program[3 + size] != 0xD5)
+        return false;
+    size_t count = 0;
+    const Bytes& length = registers.at({1, NUM_PIXELS});  // a SET can give it any size
+    for (size_t i = length.size() < 2 ? length.size() : 2; i > 0; i--)
+        count = count << 8 | length[i - 1];
+    pixels.resize(3 * (count < MAX_STRIP_PIXELS ? count : MAX_STRIP_PIXELS));
+    for (size_t i = 0; i < pixels.size(); i++)
+        pixels[i] = program[3 + i % size];
+    shows++;
+    return true;
 }
 
 // The angle a servo keeps: the one asked, or its nearest limit.

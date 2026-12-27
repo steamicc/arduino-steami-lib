@@ -381,6 +381,42 @@ def test_ph_sensor_hardware(emu, board):
     assert result == pytest.approx(6.5, abs=0.01)
 
 
+def test_kit_b_modules_hardware(emu, board):
+    kinds = ("power", "env", "accelerometer", "relay", "haptic", "servo", "strip")
+    ids = {kind: emu.plug(kind) for kind in kinds}
+    emu.climate(ids["env"], 26.5, 85)
+    emu.force(ids["accelerometer"], -1, 0.5, 0.25)
+
+    def act():
+        assert emu.gesture(ids["accelerometer"], "shake")
+        emu.power(ids["power"], "overload")
+
+    result, lines = run(board, "kit_b_modules", {"act": act})
+    assert result["climate"] == pytest.approx([26.5, 85], abs=0.01)
+    assert result["forces"] == pytest.approx([-1, 0.5, 0.25], abs=0.01)
+    assert result["closed"] and result["shake"] and result["overloaded"]
+    assert result["status"] == "OVERLOAD"
+    assert not [line for line in lines if "J05" in line]
+    assert register(emu.state(ids["relay"]), 1, 0x001) == "01"
+    assert emu.state(ids["haptic"])["commands"] == [[1, 0x80, "32ff"]]
+    servo = emu.state(ids["servo"])
+    assert [register(servo, i, 0x002) for i in (1, 2)] == ["00002d00", "00000000"]
+    assert [register(servo, i, 0x001) for i in (1, 2)] == ["01", "01"]
+    assert emu.state(ids["strip"])["pixels"] == "010203" * 30
+
+
+def test_ultrasonic_sensor_hardware(emu, board):
+    ident = emu.plug("ultrasonic")
+    emu.distance(ident, 87.5)
+    actions = {
+        "unplug": lambda: emu.unplug(ident),
+        "replug": lambda: emu.replug(ident, cold=True),
+    }
+    result, _ = run(board, "ultrasonic_sensor", actions)
+    assert result[1] is True
+    assert [result[0], result[2]] == pytest.approx([87.5, 87.5], abs=0.01)
+
+
 def test_servo_angles_hardware(emu, board):
     servo = emu.plug("servo")
     low = {}

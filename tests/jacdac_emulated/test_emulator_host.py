@@ -129,6 +129,7 @@ EXACT = {
     "plug keycap 0102030405060708": {"id": "0102030405060708"},
     "unplug aa": {},
     "replug aa": {},
+    "replug aa cold": {},
     "restart aa": {},
     "press aa": {},
     "release aa": {},
@@ -137,6 +138,10 @@ EXACT = {
     "turn aa -2": {"position": -2},
     "level aa 42.5": {},
     "distance aa 50": {},
+    "climate aa 26.5 85": {},
+    "force aa -1 0.5 0.25": {},
+    "gesture aa shake": {"told": True},
+    "power aa overload": {},
     "line aa 90 5 80": {},
     "magnet aa in": {},
     "magnet aa out": {},
@@ -169,6 +174,7 @@ def test_helpers_send_the_exact_command_text():
     assert client.plug("keycap", "0102030405060708") == "0102030405060708"
     client.unplug("aa")
     client.replug("aa")
+    client.replug("aa", cold=True)
     client.restart("aa")
     client.press("aa")
     client.release("aa")
@@ -177,6 +183,10 @@ def test_helpers_send_the_exact_command_text():
     assert client.turn("aa", -2) == -2
     client.level("aa", 42.5)
     client.distance("aa", 50)
+    client.climate("aa", 26.5, 85)
+    client.force("aa", -1, 0.5, 0.25)
+    assert client.gesture("aa", "shake") is True
+    client.power("aa", "overload")
     client.line("aa", 90, 5, 80)
     client.magnet("aa", True)
     client.magnet("aa", False)
