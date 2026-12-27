@@ -114,14 +114,16 @@ static_assert(FFT_VECTOR_COUNT == 6, "Annex A.1 has 6 FFT pairs");
 // of the bits of rms then the 2 bytes of peak. rms0 to spl0 describe the first window: blocks,
 // windows, lvFnv, rms0Bits and peak0 are exact, dbfs0 and spl0 within 0.01 dB.
 //
-// The lines were computed with a driver that dropped LEVEL_WARMUP_BLOCKS blocks while the
-// microphone woke up. A driver that drops more gets the difference first, before the input: it
-// throws these blocks away without reading them.
+// The lines were computed with a driver that dropped LEVEL_START_BLOCKS blocks at the start, the
+// detection of the slot apart. A driver that drops more gets the difference first, before the
+// input: its samples are then the same.
+// Computed again when IMP34DT05_SETTLE_BLOCKS went from 10 to 30: the first windows held what was
+// left of the start of the filter, 0.02 dB at most. The C port gave them, this driver confirms.
 
 enum class LevelInput : uint8_t { SINE_1K_A025, SINE_1K_A010, RANDOM_11 };
 
 constexpr size_t LEVEL_BYTES_PER_SLOT = 67200;
-constexpr uint16_t LEVEL_WARMUP_BLOCKS = 20;
+constexpr uint16_t LEVEL_START_BLOCKS = 30;
 
 // FNV-1a of the LEVEL_BYTES_PER_SLOT microphone bytes of each LevelInput.
 constexpr uint32_t LEVEL_INPUT_FNV[] = {0xa73703e3U, 0xa55e5e3fU, 0xf64932cbU};
@@ -143,50 +145,50 @@ struct LevelVector {
 
 // clang-format off: one row per line of Annex A.
 constexpr LevelVector LEVEL_VECTORS[] = {
-    {LevelInput::SINE_1K_A025, 1, 1, 0, 66, 20, 0xdb8afdf9U, 0x4631f7f4U, 11389.9883f, 16116, -6.168f, 107.811f},
-    {LevelInput::SINE_1K_A010, 1, 1, 0, 66, 20, 0x8131258fU, 0x458e5ca3U, 4555.5796f, 6456, -14.128f, 99.852f},
-    {LevelInput::RANDOM_11, 1, 1, 0, 66, 20, 0x459cf18aU, 0x458e6c68U, 4557.5508f, 8847, -14.124f, 99.855f},
-    {LevelInput::SINE_1K_A025, 1, 10, 0, 146, 10, 0x29f5817eU, 0x4631fac9U, 11390.6963f, 16116, -6.168f, 107.812f},
-    {LevelInput::SINE_1K_A010, 1, 10, 0, 146, 10, 0x85e4cea4U, 0x458e64c2U, 4556.5947f, 6456, -14.126f, 99.854f},
-    {LevelInput::RANDOM_11, 1, 10, 0, 146, 10, 0x21ff22f5U, 0x45910a9cU, 4641.3262f, 13558, -13.966f, 100.014f},
-    {LevelInput::SINE_1K_A025, 1, 100, 0, 346, 3, 0x8bf33ff4U, 0x4631fd08U, 11391.2578f, 16116, -6.167f, 107.812f},
-    {LevelInput::SINE_1K_A010, 1, 100, 0, 346, 3, 0x28649248U, 0x458e65faU, 4556.7471f, 6456, -14.126f, 99.854f},
-    {LevelInput::RANDOM_11, 1, 100, 0, 346, 3, 0x66914606U, 0x45a1123fU, 5154.2808f, 16413, -13.055f, 100.924f},
-    {LevelInput::SINE_1K_A025, 2, 1, 0, 66, 20, 0xa6af0f76U, 0x46b1f998U, 22780.7969f, 32179, -0.147f, 107.811f},
-    {LevelInput::SINE_1K_A010, 2, 1, 0, 66, 20, 0x365fdbbaU, 0x460e6078U, 9112.1172f, 12893, -8.106f, 99.852f},
-    {LevelInput::RANDOM_11, 2, 1, 0, 66, 20, 0xfc8b1d34U, 0x460e95f8U, 9125.4922f, 17711, -8.094f, 99.865f},
-    {LevelInput::SINE_1K_A025, 2, 10, 0, 146, 10, 0x97d48976U, 0x46b1faf2U, 22781.4727f, 32179, -0.147f, 107.812f},
-    {LevelInput::SINE_1K_A010, 2, 10, 0, 146, 10, 0x4870448aU, 0x460e60afU, 9112.1709f, 12893, -8.106f, 99.853f},
-    {LevelInput::RANDOM_11, 2, 10, 0, 146, 10, 0x419eee3fU, 0x46110b67U, 9282.8506f, 27094, -7.945f, 100.014f},
-    {LevelInput::SINE_1K_A025, 2, 100, 0, 346, 3, 0x880edbacU, 0x46b1fc19U, 22782.0488f, 32179, -0.147f, 107.812f},
-    {LevelInput::SINE_1K_A010, 2, 100, 0, 346, 3, 0xe59d8546U, 0x460e6133U, 9112.2998f, 12893, -8.106f, 99.853f},
-    {LevelInput::RANDOM_11, 2, 100, 0, 346, 3, 0xe075884cU, 0x4621119aU, 10308.4004f, 32768, -7.035f, 100.924f},
+    {LevelInput::SINE_1K_A025, 1, 1, 0, 66, 20, 0x6aeedf99U, 0x4631fdb1U, 11391.4229f, 16091, -6.167f, 107.812f},
+    {LevelInput::SINE_1K_A010, 1, 1, 0, 66, 20, 0x7ad45d78U, 0x458e68b4U, 4557.0879f, 6453, -14.125f, 99.854f},
+    {LevelInput::RANDOM_11, 1, 1, 0, 66, 20, 0x7335881aU, 0x458e4a31U, 4553.2739f, 8840, -14.132f, 99.847f},
+    {LevelInput::SINE_1K_A025, 1, 10, 0, 146, 10, 0xbfa9c2c3U, 0x4631fd6fU, 11391.3584f, 16094, -6.167f, 107.812f},
+    {LevelInput::SINE_1K_A010, 1, 10, 0, 146, 10, 0x424215f8U, 0x458e6651U, 4556.7896f, 6453, -14.126f, 99.854f},
+    {LevelInput::RANDOM_11, 1, 10, 0, 146, 10, 0xf00b9cd0U, 0x459108b4U, 4641.0879f, 13561, -13.966f, 100.013f},
+    {LevelInput::SINE_1K_A025, 1, 100, 0, 346, 3, 0x9e9b1d4dU, 0x4631fd4bU, 11391.3232f, 16094, -6.167f, 107.812f},
+    {LevelInput::SINE_1K_A010, 1, 100, 0, 346, 3, 0x60055199U, 0x458e6621U, 4556.7661f, 6455, -14.126f, 99.854f},
+    {LevelInput::RANDOM_11, 1, 100, 0, 346, 3, 0x6782cbbaU, 0x45a11213U, 5154.2593f, 16413, -13.055f, 100.924f},
+    {LevelInput::SINE_1K_A025, 2, 1, 0, 66, 20, 0x5993ae3fU, 0x46b1fc71U, 22782.2207f, 32157, -0.147f, 107.812f},
+    {LevelInput::SINE_1K_A010, 2, 1, 0, 66, 20, 0x47ef1e4bU, 0x460e6128U, 9112.2891f, 12880, -8.106f, 99.853f},
+    {LevelInput::RANDOM_11, 2, 1, 0, 66, 20, 0xf156ebf8U, 0x460e7ab2U, 9118.6738f, 17700, -8.100f, 99.859f},
+    {LevelInput::SINE_1K_A025, 2, 10, 0, 146, 10, 0x24e8cdb5U, 0x46b1fc02U, 22782.0039f, 32162, -0.147f, 107.812f},
+    {LevelInput::SINE_1K_A010, 2, 10, 0, 146, 10, 0x5dc87343U, 0x460e6124U, 9112.2852f, 12880, -8.106f, 99.853f},
+    {LevelInput::RANDOM_11, 2, 10, 0, 146, 10, 0x532e465cU, 0x46110ad1U, 9282.7041f, 27102, -7.945f, 100.014f},
+    {LevelInput::SINE_1K_A025, 2, 100, 0, 346, 3, 0x6ef680dcU, 0x46b1fc34U, 22782.1016f, 32162, -0.147f, 107.812f},
+    {LevelInput::SINE_1K_A010, 2, 100, 0, 346, 3, 0xef24d223U, 0x460e6141U, 9112.3135f, 12882, -8.106f, 99.853f},
+    {LevelInput::RANDOM_11, 2, 100, 0, 346, 3, 0x580662d5U, 0x4621118bU, 10308.3857f, 32768, -7.035f, 100.924f},
     {LevelInput::SINE_1K_A025, 3, 1, 0, 66, 20, 0x8ac5e692U, 0x46d07122U, 26680.5664f, 32768, 1.225f, 105.662f},
-    {LevelInput::SINE_1K_A010, 3, 1, 0, 66, 20, 0x47761ec3U, 0x46558e43U, 13667.5654f, 19329, -4.585f, 99.852f},
-    {LevelInput::RANDOM_11, 3, 1, 0, 66, 20, 0xacfb61c8U, 0x4651a9d3U, 13418.4561f, 26125, -4.745f, 99.692f},
+    {LevelInput::SINE_1K_A010, 3, 1, 0, 66, 20, 0x74b4c82bU, 0x46559720U, 13669.7812f, 19309, -4.583f, 99.854f},
+    {LevelInput::RANDOM_11, 3, 1, 0, 66, 20, 0xd7ef80a1U, 0x465229b4U, 13450.4258f, 26178, -4.724f, 99.713f},
     {LevelInput::SINE_1K_A025, 3, 10, 0, 146, 10, 0x0159ea10U, 0x46d07132U, 26680.5977f, 32768, 1.225f, 105.662f},
-    {LevelInput::SINE_1K_A010, 3, 10, 0, 146, 10, 0xe08d3271U, 0x465593baU, 13668.9316f, 19329, -4.584f, 99.853f},
-    {LevelInput::RANDOM_11, 3, 10, 0, 146, 10, 0x5036724dU, 0x4655478eU, 13649.8887f, 31657, -4.596f, 99.841f},
+    {LevelInput::SINE_1K_A010, 3, 10, 0, 146, 10, 0xc7fab905U, 0x465596b0U, 13669.6719f, 19309, -4.584f, 99.853f},
+    {LevelInput::RANDOM_11, 3, 10, 0, 146, 10, 0xad677698U, 0x46554e04U, 13651.5039f, 31676, -4.595f, 99.842f},
     {LevelInput::SINE_1K_A025, 3, 100, 0, 346, 3, 0x60a96c44U, 0x46d07164U, 26680.6953f, 32768, 1.225f, 105.662f},
-    {LevelInput::SINE_1K_A010, 3, 100, 0, 346, 3, 0x55c75ba5U, 0x46559611U, 13669.5166f, 19329, -4.584f, 99.853f},
-    {LevelInput::RANDOM_11, 3, 100, 0, 346, 3, 0x89a049f9U, 0x4669e8fcU, 14970.2461f, 32768, -3.794f, 100.643f},
+    {LevelInput::SINE_1K_A010, 3, 100, 0, 346, 3, 0xdc6c1066U, 0x4655965cU, 13669.5898f, 19315, -4.584f, 99.853f},
+    {LevelInput::RANDOM_11, 3, 100, 0, 346, 3, 0x41d9c926U, 0x4669e994U, 14970.3945f, 32768, -3.794f, 100.643f},
     {LevelInput::SINE_1K_A025, 4, 1, 0, 66, 20, 0x0e73ef54U, 0x46da1f6bU, 27919.7090f, 32768, 1.620f, 103.558f},
-    {LevelInput::SINE_1K_A010, 4, 1, 0, 66, 20, 0x1ae54b4dU, 0x468e5f11U, 18223.5332f, 25761, -2.086f, 99.852f},
+    {LevelInput::SINE_1K_A010, 4, 1, 0, 66, 20, 0x9bc61c5fU, 0x468e6376U, 18225.7305f, 25733, -2.085f, 99.853f},
     {LevelInput::RANDOM_11, 4, 1, 0, 66, 20, 0xf89ab671U, 0x4683520eU, 16809.0273f, 32767, -2.788f, 99.150f},
     {LevelInput::SINE_1K_A025, 4, 10, 0, 146, 10, 0xf8ad889bU, 0x46da1f62U, 27919.6914f, 32768, 1.620f, 103.558f},
-    {LevelInput::SINE_1K_A010, 4, 10, 0, 146, 10, 0xb7fadd6cU, 0x468e6286U, 18225.2617f, 25761, -2.085f, 99.853f},
+    {LevelInput::SINE_1K_A010, 4, 10, 0, 146, 10, 0x258b2e70U, 0x468e63b7U, 18225.8574f, 25734, -2.085f, 99.853f},
     {LevelInput::RANDOM_11, 4, 10, 0, 146, 10, 0x8e69c7baU, 0x4688f9d2U, 17532.9102f, 32768, -2.422f, 99.517f},
     {LevelInput::SINE_1K_A025, 4, 100, 0, 346, 3, 0xa5fc275dU, 0x46da1fb1U, 27919.8457f, 32768, 1.620f, 103.558f},
-    {LevelInput::SINE_1K_A010, 4, 100, 0, 346, 3, 0xb1b8c03aU, 0x468e63c1U, 18225.8770f, 25761, -2.085f, 99.853f},
+    {LevelInput::SINE_1K_A010, 4, 100, 0, 346, 3, 0xac5dd879U, 0x468e63e0U, 18225.9375f, 25743, -2.085f, 99.853f},
     {LevelInput::RANDOM_11, 4, 100, 0, 346, 3, 0xf2bb6e0aU, 0x468fd2c8U, 18409.3906f, 32768, -1.998f, 99.940f},
     {LevelInput::SINE_1K_A025, 5, 1, 0, 66, 20, 0xef0400c6U, 0x46e23217U, 28953.0449f, 32768, 1.935f, 101.935f},
-    {LevelInput::SINE_1K_A010, 5, 1, 0, 66, 20, 0x134d5744U, 0x46b1fa62U, 22781.1914f, 32188, -0.147f, 99.853f},
+    {LevelInput::SINE_1K_A010, 5, 1, 0, 66, 20, 0x445eb323U, 0x46b1fdc7U, 22782.8887f, 32164, -0.147f, 99.853f},
     {LevelInput::RANDOM_11, 5, 1, 0, 66, 20, 0xb546297bU, 0x468fd352U, 18409.6602f, 32767, -1.998f, 98.002f},
     {LevelInput::SINE_1K_A025, 5, 10, 0, 146, 10, 0x42fcbf74U, 0x46e23140U, 28952.6250f, 32768, 1.935f, 101.935f},
-    {LevelInput::SINE_1K_A010, 5, 10, 0, 146, 10, 0x90934844U, 0x46b1fc05U, 22782.0098f, 32188, -0.147f, 99.853f},
+    {LevelInput::SINE_1K_A010, 5, 10, 0, 146, 10, 0xfaa90da5U, 0x46b1fd77U, 22782.7324f, 32164, -0.147f, 99.853f},
     {LevelInput::RANDOM_11, 5, 10, 0, 146, 10, 0xc7def602U, 0x469eddf8U, 20334.9844f, 32768, -1.134f, 98.866f},
     {LevelInput::SINE_1K_A025, 5, 100, 0, 346, 3, 0xcf0aab1bU, 0x46e22fb5U, 28951.8535f, 32768, 1.935f, 101.935f},
-    {LevelInput::SINE_1K_A010, 5, 100, 0, 346, 3, 0x4a3aadf2U, 0x46b1fd3aU, 22782.6133f, 32188, -0.147f, 99.853f},
+    {LevelInput::SINE_1K_A010, 5, 100, 0, 346, 3, 0x36917a08U, 0x46b1fd5eU, 22782.6836f, 32174, -0.147f, 99.853f},
     {LevelInput::RANDOM_11, 5, 100, 0, 346, 3, 0x210203aeU, 0x46a1d1d8U, 20712.9219f, 32768, -0.974f, 99.026f},
     {LevelInput::SINE_1K_A025, 6, 1, 0, 66, 20, 0x9e015ed4U, 0x46e27435U, 28986.1035f, 32768, 1.945f, 100.361f},
     {LevelInput::SINE_1K_A010, 6, 1, 0, 66, 20, 0x42579d6eU, 0x46c485c2U, 25154.8789f, 32768, 0.714f, 99.130f},

@@ -823,8 +823,10 @@ struct LevelRun {
 
 // The blocks that the driver drops since the lines were computed (see golden_vectors.h).
 void feedLaterWarmup(SteamiIMP34DT05& mic, const std::vector<uint8_t>& frames) {
+    constexpr size_t LATER_BLOCKS =
+        IMP34DT05_WARMUP_BLOCKS + IMP34DT05_SETTLE_BLOCKS - golden::LEVEL_START_BLOCKS;
     size_t position = 0;
-    feedBlocks(mic, frames, IMP34DT05_WARMUP_BLOCKS - golden::LEVEL_WARMUP_BLOCKS, position);
+    feedBlocks(mic, frames, LATER_BLOCKS, position);
 }
 
 // One level line on a new driver, blocks fed to processBlock() one by one.
@@ -1043,8 +1045,8 @@ void test_is_alive_follows_blocks(void) {
 }
 
 // The start measured on four boards and three programs: the output of the microphone begins far
-// from zero, then comes back to it with a time constant of about 25 ms, over the noise of a quiet
-// room.
+// from zero, then comes back with a time constant of about 25 ms to a constant offset, over the
+// noise of a quiet room.
 static std::vector<uint8_t> pdmOfAStart(size_t pcmSamples) {
     std::vector<uint8_t> out(pcmSamples * IMP34DT05_PDM_BYTES_PER_SAMPLE);
     double integrator1 = 0.0;
@@ -1052,7 +1054,8 @@ static std::vector<uint8_t> pdmOfAStart(size_t pcmSamples) {
     double feedback = 0.0;
     for (size_t n = 0; n < out.size() * 8; n++) {
         const double seconds = static_cast<double>(n) / static_cast<double>(PDM_RATE);
-        const double x = -0.16 * exp(-seconds / 0.025) + 0.0005 * sin(2.0 * PI_D * 500.0 * seconds);
+        const double x =
+            -0.07 - 0.16 * exp(-seconds / 0.025) + 0.0005 * sin(2.0 * PI_D * 500.0 * seconds);
         integrator1 += x - feedback;
         integrator2 += integrator1 - feedback;
         const bool bit = integrator2 >= 0.0;

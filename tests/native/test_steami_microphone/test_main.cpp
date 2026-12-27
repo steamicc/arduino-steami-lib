@@ -92,10 +92,11 @@ bool feeding = false;
 size_t position = 0;
 
 // A board with a microphone: blocks from the start of the input, one per millisecond.
-// The golden line expects its input after a wake-up of LEVEL_WARMUP_BLOCKS: the blocks before it
+// The golden line expects its input after a start of LEVEL_START_BLOCKS: the blocks before it
 // are the end of the same input, which wraps around.
 void feedFromStart() {
-    constexpr size_t EARLIER = IMP34DT05_WARMUP_BLOCKS - golden::LEVEL_WARMUP_BLOCKS;
+    constexpr size_t EARLIER =
+        IMP34DT05_WARMUP_BLOCKS + IMP34DT05_SETTLE_BLOCKS - golden::LEVEL_START_BLOCKS;
     position = frames().size() - EARLIER * IMP34DT05_SAI_BYTES_PER_BLOCK;
     feeding = true;
 }

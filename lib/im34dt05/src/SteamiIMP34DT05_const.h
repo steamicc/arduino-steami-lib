@@ -82,12 +82,12 @@ constexpr uint8_t IMP34DT05_SLOT_AUTO = 0xFF;
 // --- Driver timing --------------------------------------------------------
 
 // Blocks dropped after the clock starts. The IMP34DT05 answers after
-// 10 ms, but its output begins far from zero and takes about 130 ms to
-// come back to it, whatever the board: before that, the level reads up to
-// 12 dB too high. Measured on a V1b and a V1c, after 20 ms to 2 s without
-// clock. With a known slot, the first sample comes after these blocks and
-// IMP34DT05_SETTLE_BLOCKS: 130 ms.
-constexpr uint16_t IMP34DT05_WARMUP_BLOCKS = 120;
+// 10 ms, but its output begins far from its rest value and takes about
+// 130 ms to come back to it, whatever the board: before that, the level
+// reads up to 12 dB too high. Measured on a V1b and a V1c, after 20 ms to
+// 2 s without clock. With a known slot, the first sample comes after these
+// blocks and IMP34DT05_SETTLE_BLOCKS: 130 ms.
+constexpr uint16_t IMP34DT05_WARMUP_BLOCKS = 100;
 
 // Blocks used to find the slot that carries the microphone: both slots
 // are filtered, the first IMP34DT05_DETECT_SETTLE_BLOCKS let the filters
@@ -100,8 +100,10 @@ constexpr uint16_t IMP34DT05_DETECT_SETTLE_BLOCKS = 8;
 constexpr uint8_t IMP34DT05_DETECT_VOLUME = 1;
 
 // Blocks filtered but not delivered after a (re)start or a slot change,
-// while the high-pass filter forgets the DC offset.
-constexpr uint16_t IMP34DT05_SETTLE_BLOCKS = 10;
+// while the high-pass filter forgets the DC offset of the microphone. Its
+// time constant is 3 ms and the offset is some hundred times the noise of
+// a quiet room: after 10 ms, what is left is still heard.
+constexpr uint16_t IMP34DT05_SETTLE_BLOCKS = 30;
 
 // How long begin() and powerOn() wait for the first samples.
 constexpr uint32_t IMP34DT05_START_TIMEOUT_MS = 300;
