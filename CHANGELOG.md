@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.98.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.97.0...v0.98.0) (2026-12-27)
+
+### Features
+
+* **steami_config:** Share the settings with CODAL. ([#689](https://github.com/steamicc/arduino-steami-lib/issues/689)) ([b0f21c5](https://github.com/steamicc/arduino-steami-lib/commit/b0f21c5e88cba66aa5fd742b0f3ab48a5e9f22b6))
+
 # [0.97.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.96.0...v0.97.0) (2026-12-27)
 
 ### Features
