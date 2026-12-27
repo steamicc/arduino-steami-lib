@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.91.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.90.0...v0.91.0) (2026-12-27)
+
+### Features
+
+* **jacdac:** Add the driver of the pH Sensor. ([#682](https://github.com/steamicc/arduino-steami-lib/issues/682)) ([fe2f4d5](https://github.com/steamicc/arduino-steami-lib/commit/fe2f4d56cdc89ca3e38749f3094ab061e4492a1a))
+
 # [0.90.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.89.0...v0.90.0) (2026-12-27)
 
 ### Features
