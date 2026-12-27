@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.101.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.100.1...v0.101.0) (2026-12-27)
+
+### Features
+
+* **board:** Share the board layer with CODAL. ([#699](https://github.com/steamicc/arduino-steami-lib/issues/699)) ([7e0da1b](https://github.com/steamicc/arduino-steami-lib/commit/7e0da1b3123b9402b723dbf35bc7f3a882ccbb4a))
+
 ## [0.100.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.100.0...v0.100.1) (2026-12-27)
 
 ### Bug Fixes
