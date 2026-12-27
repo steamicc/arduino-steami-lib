@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.86.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.0...v0.86.1) (2026-12-27)
+
+### Bug Fixes
+
+* **jacdac:** End a frame with the break of the USART, armed by the DMA. ([#657](https://github.com/steamicc/arduino-steami-lib/issues/657)) ([2c9c274](https://github.com/steamicc/arduino-steami-lib/commit/2c9c274881060f89fa5fb58cfbb344bf15a60689)), closes [#655](https://github.com/steamicc/arduino-steami-lib/issues/655)
+
 # [0.86.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.85.13...v0.86.0) (2026-12-26)
 
 ### Features
