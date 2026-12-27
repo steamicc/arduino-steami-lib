@@ -10,7 +10,8 @@
 // to a test build only when the test file includes it), so a driver suite compiles its own chip
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
 //
-// The BME280 goes on any bus that has setRegister(): tests/codal uses it too.
+// The BME280, the WSEN-HIDS and the WSEN-PADS go on any bus that has setRegister(): tests/codal
+// uses them too.
 
 #include <stdint.h>
 
@@ -121,7 +122,8 @@ constexpr uint8_t STEAMI_FAKE_HIDS_HUM_BASE =
     WSEN_HIDS_REG_HUMIDITY_OUT_L | WSEN_HIDS_AUTO_INCREMENT;
 constexpr uint8_t STEAMI_FAKE_HIDS_TEMP_BASE = WSEN_HIDS_REG_TEMP_OUT_L | WSEN_HIDS_AUTO_INCREMENT;
 
-inline void steamiFakeWsenHidsWhoAmI(TwoWire& wire, bool valid = true) {
+template <class Bus>
+inline void steamiFakeWsenHidsWhoAmI(Bus& wire, bool valid = true) {
     wire.setRegister(WSEN_HIDS_DEFAULT_ADDRESS, WSEN_HIDS_REG_WHO_AM_I,
                      valid ? WSEN_HIDS_WHO_AM_I_VALUE : 0x42);
 }
@@ -129,7 +131,8 @@ inline void steamiFakeWsenHidsWhoAmI(TwoWire& wire, bool valid = true) {
 // Factory calibration chosen so the math is trivial to verify:
 //   temperature = 0.001 * raw       (T0=0 degC at raw 0, T1=25 degC at raw 25000)
 //   humidity    = (100/30000) * raw (H0=0 %RH at raw 0, H1=100 %RH at raw 30000)
-inline void steamiFakeWsenHidsCalibration(TwoWire& wire) {
+template <class Bus>
+inline void steamiFakeWsenHidsCalibration(Bus& wire) {
     const uint8_t addr = WSEN_HIDS_DEFAULT_ADDRESS;
     const uint8_t base = STEAMI_FAKE_HIDS_CAL_BASE;
     wire.setRegister(addr, base + 0x00, 0);     // H0_rH_x2: H0 = 0 %RH
@@ -152,7 +155,8 @@ inline void steamiFakeWsenHidsCalibration(TwoWire& wire) {
 
 /// OUT registers that map, through the calibration above, to the requested values, and STATUS
 /// with H_DA | T_DA.
-inline void steamiFakeWsenHidsMeasurement(TwoWire& wire, float tempC, float humidity) {
+template <class Bus>
+inline void steamiFakeWsenHidsMeasurement(Bus& wire, float tempC, float humidity) {
     const uint8_t addr = WSEN_HIDS_DEFAULT_ADDRESS;
     const int16_t tempRaw = static_cast<int16_t>(tempC / 0.001f);    // 1 degC = 1000 LSB
     const int16_t humRaw = static_cast<int16_t>(humidity * 300.0f);  // 100 %RH = 30000 LSB
@@ -164,7 +168,8 @@ inline void steamiFakeWsenHidsMeasurement(TwoWire& wire, float tempC, float humi
 }
 
 /// ID, factory calibration, measurement and STATUS H_DA | T_DA.
-inline void steamiFakeWsenHids(TwoWire& wire, float tempC, float humidity) {
+template <class Bus>
+inline void steamiFakeWsenHids(Bus& wire, float tempC, float humidity) {
     steamiFakeWsenHidsWhoAmI(wire, true);
     steamiFakeWsenHidsCalibration(wire);
     steamiFakeWsenHidsMeasurement(wire, tempC, humidity);
@@ -178,12 +183,14 @@ inline void steamiFakeWsenHids(TwoWire& wire, float tempC, float humidity) {
 
 // -------------------------------------------------------------- WSEN-PADS
 
-inline void steamiFakeWsenPadsId(TwoWire& wire, bool valid = true) {
+template <class Bus>
+inline void steamiFakeWsenPadsId(Bus& wire, bool valid = true) {
     wire.setRegister(WSEN_PADS_I2C_DEFAULT_ADDR, REG_DEVICE_ID, valid ? WSEN_PADS_DEVICE_ID : 0x42);
 }
 
 /// Measurement registers and STATUS P_DA | T_DA.
-inline void steamiFakeWsenPadsMeasurement(TwoWire& wire, float tempC, float hPa) {
+template <class Bus>
+inline void steamiFakeWsenPadsMeasurement(Bus& wire, float tempC, float hPa) {
     const uint8_t addr = WSEN_PADS_I2C_DEFAULT_ADDR;
     const int16_t tempRaw = static_cast<int16_t>(tempC / 0.01f);
     const int32_t pressureRaw = static_cast<int32_t>(hPa * 4096);
@@ -196,7 +203,8 @@ inline void steamiFakeWsenPadsMeasurement(TwoWire& wire, float tempC, float hPa)
 }
 
 /// ID, measurement and STATUS P_DA | T_DA.
-inline void steamiFakeWsenPads(TwoWire& wire, float tempC, float hPa) {
+template <class Bus>
+inline void steamiFakeWsenPads(Bus& wire, float tempC, float hPa) {
     steamiFakeWsenPadsId(wire, true);
     steamiFakeWsenPadsMeasurement(wire, tempC, hPa);
 }

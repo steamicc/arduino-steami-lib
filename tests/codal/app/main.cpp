@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The program of `make codal-build`: the BME280 of a STeaMi V1c, by events, on the serial port.
+// The program of `make codal-build`: the climate sensors of the board, by events, on the serial
+// port. The BME280 on a V1c, the WSEN-HIDS and the WSEN-PADS on a V1a/V1b.
 
 #include <MessageBus.h>
 #include <STeaMi.h>
 #include <SteamiBME280.h>
 #include <SteamiEvents.h>
+#include <SteamiWsenHids.h>
+#include <SteamiWsenPads.h>
 
 #include <cstdio>
 
 codal::STeaMi steami;
-SteamiBME280 sensor(steami.i2cInt);
+SteamiBME280 bme280(steami.i2cInt);
+SteamiWsenHids hids(steami.i2cInt);
+SteamiWsenPads pads(steami.i2cInt);
+
+static bool isV1c = false;
 
 // Turns of the main fiber: about 10 between two measures when the measures let it run.
 static unsigned turns = 0;
@@ -32,9 +39,16 @@ static void sleepWith(uint32_t bits, uint32_t ms) {
 }
 
 static void onMeasure(codal::Event) {
-    const auto& r = sensor.last();
-    printf("%.2f C  %.1f %%  %.2f hPa  %u turns  %u lost\r\n", r.temperature, r.humidity,
-           r.pressure, turns, lost);
+    if (isV1c) {
+        const auto& r = bme280.last();
+        printf("BME280 %.2f C  %.1f %%  %.2f hPa", r.temperature, r.humidity, r.pressure);
+    } else {
+        const auto& h = hids.last();
+        const auto& p = pads.last();
+        printf("WSEN %.2f C  %.1f %%  %.2f hPa (%.2f C)", h.temperature, h.humidity, p.pressure,
+               p.temperature);
+    }
+    printf("  %u turns  %u lost\r\n", turns, lost);
     turns = 0;
     sleepWith(0x40200000, 150);
 }
@@ -43,16 +57,22 @@ int main() {
     steami.init();
     steami.serial.init(115200);
 
-    while (!sensor.begin()) {
-        printf("No BME280: is this a STeaMi V1c?\r\n");
+    while (!(isV1c = bme280.begin()) && !(hids.begin() && pads.begin())) {
+        printf("No BME280 and no WSEN pair\r\n");
         steami.sleep(2000);
     }
 
-    // The pressure is the last event of a measure.
+    // On a V1c, the pressure is the last event of a measure. On a V1a/V1b, it comes from the
+    // WSEN-PADS alone, and the line shows the last values of the two chips.
     codal::EventModel::defaultEventBus->listen(DEVICE_ID_PRESSURE, STEAMI_EVT_DATA_UPDATE,
                                                onMeasure);
-    const int result = sensor.startEvents(1000);
-    printf("startEvents: %d\r\n", result);
+    if (isV1c) {
+        printf("startEvents: %d\r\n", bme280.startEvents(1000));
+    } else {
+        const int first = hids.startEvents(1000);
+        const int second = pads.startEvents(1000);
+        printf("startEvents: %d %d\r\n", first, second);
+    }
 
     while (true) {
         turns++;
