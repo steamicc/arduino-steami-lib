@@ -374,6 +374,29 @@ static void test_get_returns_the_report() {
     TEST_ASSERT_EQUAL_HEX8(0x80, out[1]);
 }
 
+// A reply longer than the norm allows (frame of 252 bytes, right CRC) would not fit the buffer
+// of the reply: the frame is dropped, the get fails, and the bus still works after it.
+static void test_get_drops_a_reply_longer_than_the_norm() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, Bytes(248, 0xEE));
+    fake.reg(0x102, {0x12});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    uint8_t out[8];
+    uint8_t len = sizeof(out);
+    TEST_ASSERT_FALSE(bus.get(light, 1, 0x101, out, len));
+    const JacdacDevice* again = bus.find(fake.id.data());
+    TEST_ASSERT_NOT_NULL(again);
+    delay(600);  // its next announce: no longer mute
+    bus.poll();
+    len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(*bus.find(fake.id.data()), 1, 0x102, out, len));
+    TEST_ASSERT_EQUAL_UINT8(1, len);
+    TEST_ASSERT_EQUAL_HEX8(0x12, out[0]);
+}
+
 static void test_get_ignores_own_echo() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1349,6 +1372,7 @@ int main() {
     RUN_TEST(test_millis_wrap_keeps_devices);
     RUN_TEST(test_start_broadcasts_services_and_waits);
     RUN_TEST(test_get_returns_the_report);
+    RUN_TEST(test_get_drops_a_reply_longer_than_the_norm);
     RUN_TEST(test_get_ignores_own_echo);
     RUN_TEST(test_get_times_out_within_budget);
     RUN_TEST(test_get_reuses_a_reply_younger_than_50_ms);

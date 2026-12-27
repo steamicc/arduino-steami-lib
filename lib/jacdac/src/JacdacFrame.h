@@ -13,7 +13,8 @@ uint16_t jacdacCrc16(const uint8_t* buf, size_t start, size_t end);
 size_t jacdacPackFrame(uint8_t* out, size_t cap, const uint8_t deviceId[8], uint8_t flags,
                        uint8_t serviceIndex, uint16_t command, const uint8_t* payload, uint8_t len);
 
-/// End of a valid frame starting at buf[start], or -1 (too short, past n, or bad CRC).
+/// End of a valid frame starting at buf[start], or -1 (too short, longer than the norm, past n,
+/// or bad CRC).
 int jacdacFrameEnd(const uint8_t* buf, size_t start, size_t n);
 
 /// One packet of a frame. The pointers point into the frame.

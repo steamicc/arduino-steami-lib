@@ -67,7 +67,8 @@ int jacdacFrameEnd(const uint8_t* buf, size_t start, size_t n) {
     }
     const uint8_t size = buf[start + 2];
     const size_t end = start + JACDAC_HEADER_SIZE + size;
-    if (size < JACDAC_MIN_SIZE || end > n) {
+    // The size byte goes up to 255, the norm stops at 240: the buffers count on it.
+    if (size < JACDAC_MIN_SIZE || size > JACDAC_MAX_SIZE || end > n) {
         return -1;
     }
     if ((buf[start] | buf[start + 1] << 8) != jacdacCrc16(buf, start + 2, end)) {
