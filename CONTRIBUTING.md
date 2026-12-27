@@ -152,7 +152,7 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   `steamiPdmDefaultSource()` and `jacdacDefaultPort()`, weak outside the
   board so that a test or a simulator defines its own.
 - A driver is being split in two, one driver at a time (issue #665; done: BME280, WSEN-HIDS,
-  WSEN-PADS, ISM330DL, LIS2MDL, APDS9960, VL53L1X, BQ27441, MCP23009E), so that
+  WSEN-PADS, ISM330DL, LIS2MDL, APDS9960, VL53L1X, BQ27441, MCP23009E, DAPLink bridge and flash), so that
   CODAL can use the same code:
   - `Steami<Chip>Core.{h,cpp}`: registers, computation and state. It takes the bus from
     `SteamiI2cDevice.h`, by private inheritance, the time from `SteamiTime.h` and an
@@ -517,7 +517,7 @@ in [`steamicc/DAPLink`](https://github.com/steamicc/DAPLink), branch
 `getFilename()` and `readSector()` in
 [`lib/daplink_flash/src/SteamiDaplinkFlash.cpp`](lib/daplink_flash/src/SteamiDaplinkFlash.cpp).
 The firmware model is
-[`tests/native/helpers/FakeDaplinkBridge.h`](tests/native/helpers/FakeDaplinkBridge.h).
+[`tests/shared/FakeDaplinkBridge.h`](tests/shared/FakeDaplinkBridge.h).
 The rules are locked by `test_read_sector_returns_256_bytes` (one 256-byte
 read) in
 [`tests/native/test_daplink_flash/test_main.cpp`](tests/native/test_daplink_flash/test_main.cpp),

@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "Arduino.h"
-#include "Wire.h"
+#include "I2CDevice.h"
+#include "SteamiTime.h"
 
 // Model of the STeaMi DAPLink F103 I2C bridge, written after the firmware
 // (steamicc/DAPLink, source/board/steami/steami_i2c.c and steami32.c):
@@ -289,11 +289,11 @@ class FakeDaplinkBridge : public I2CDevice {
         taskPending = true;
         taskCmd = cmd;
         taskArgs = args;
-        taskDue = nextTick(millis());
+        taskDue = nextTick(steamiMillis());
     }
 
     void runDueTasks() {
-        const uint32_t now = millis();
+        const uint32_t now = steamiMillis();
         if (taskPending && now >= taskDue) {
             taskPending = false;
             runTask();

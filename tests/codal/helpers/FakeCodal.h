@@ -5,16 +5,20 @@
 // ones.
 //
 // Time only moves in fiber_sleep(): the ticks due meanwhile run there, as another fiber would.
+// FakeFibers.h adds real fibers, which take turns.
 
 #pragma once
 
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
 #include <vector>
+
+#include "I2CDevice.h"
 
 #define DEVICE_ID_ACCELEROMETER 5
 #define DEVICE_ID_COMPASS 6
@@ -165,7 +169,7 @@ inline int system_timer_cancel_event(uint16_t id, uint16_t value) {
     return DEVICE_OK;
 }
 
-inline void fiber_sleep(unsigned long ms) {
+inline void advanceTime(unsigned long ms) {
     const uint64_t end = fakeTimer.now + ms;
     while (fakeTimer.now < end) {
         fakeTimer.now++;
@@ -176,6 +180,16 @@ inline void fiber_sleep(unsigned long ms) {
                 Event(t.id, t.value);  // may change the list of ticks
             }
         }
+    }
+}
+
+inline std::function<void(unsigned long)> onFiberSleep;  // set by FakeFibers.h
+
+inline void fiber_sleep(unsigned long ms) {
+    if (onFiberSleep) {
+        onFiberSleep(ms);
+    } else {
+        advanceTime(ms);
     }
 }
 
@@ -204,6 +218,10 @@ class STM32I2C {
 
     int write(uint16_t address, uint8_t* data, int length, bool repeated) {
         frames.push_back({address, {data, data + length}, repeated});
+        if (devices.count(address) != 0) {
+            return devices[address]->onWrite(frames.back().bytes) == 0 ? DEVICE_OK
+                                                                       : DEVICE_I2C_ERROR;
+        }
         if (chips.count(address) == 0) {
             return DEVICE_I2C_ERROR;
         }
@@ -221,6 +239,14 @@ class STM32I2C {
     }
 
     int read(uint16_t address, uint8_t* data, int length, bool) {
+        if (devices.count(address) != 0) {
+            const auto bytes = devices[address]->onRead(static_cast<size_t>(length));
+            if (bytes.size() != static_cast<size_t>(length)) {
+                return DEVICE_I2C_ERROR;
+            }
+            std::copy(bytes.begin(), bytes.end(), data);
+            return DEVICE_OK;
+        }
         if (chips.count(address) == 0 || failReads) {
             return DEVICE_I2C_ERROR;
         }
@@ -235,6 +261,10 @@ class STM32I2C {
     // On 7 bits, as the Wire mock of tests/native.
     void setRegister(uint8_t address, uint16_t reg, uint8_t value) {
         chips[static_cast<uint16_t>(address << 1)].registers[reg] = value;
+    }
+    // A chip that is not made of registers.
+    void attachDevice(uint8_t address, I2CDevice* device) {
+        devices[static_cast<uint16_t>(address << 1)] = device;
     }
     void remove(uint8_t address) { chips.erase(static_cast<uint16_t>(address << 1)); }
 
@@ -253,6 +283,7 @@ class STM32I2C {
         return wide(address) ? static_cast<uint16_t>(reg + 1) : static_cast<uint8_t>(reg + 1);
     }
     std::map<uint16_t, Chip> chips;
+    std::map<uint16_t, I2CDevice*> devices;
 };
 
 }  // namespace codal

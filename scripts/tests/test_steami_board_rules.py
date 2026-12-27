@@ -43,7 +43,8 @@ class SteamiBoardRulesTest(unittest.TestCase):
         compiler = shutil.which("c++")
         if compiler is None:
             self.skipTest("no c++ compiler on PATH")
-        includes = ["-I", str(ROOT / "tests" / "native" / "helpers")]
+        tests = ROOT / "tests"
+        includes = ["-I", str(tests / "native" / "helpers"), "-I", str(tests / "shared")]
         for src in sorted((ROOT / "lib").glob("*/src")):
             includes += ["-I", str(src)]
         with tempfile.TemporaryDirectory() as tmp:

@@ -521,7 +521,7 @@ Features:
   each write transaction (`onWrite(frame)`) and each read (`onRead(quantity)`):
 
   ```cpp
-  FakeDaplinkBridge firmware;          // tests/native/helpers/FakeDaplinkBridge.h
+  FakeDaplinkBridge firmware;          // tests/shared/FakeDaplinkBridge.h
   Wire.attachDevice(DAPLINK_BRIDGE_DEFAULT_ADDR, &firmware);
   ```
 

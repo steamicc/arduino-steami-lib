@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "SteamiDaplinkBridge.h"
+#include "SteamiDaplinkBridgeCore.h"
 
+#include <SteamiTime.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -15,21 +16,29 @@ uint32_t readU32Le(const uint8_t* p) {
 
 }  // namespace
 
-SteamiDaplinkBridge::SteamiDaplinkBridge(TwoWire& wire, uint8_t address)
-    : _wire(&wire), _address(address) {}
+SteamiDaplinkBridgeCore::Exchange::Exchange(SteamiDaplinkBridgeCore& bridge) : _bridge(bridge) {
+    // Fibers only switch while one sleeps: nobody comes between the test and the write.
+    while (bridge._held) {
+        steamiSleepMs(1);
+    }
+    bridge._held = true;
+}
 
 // ---------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------
 
-bool SteamiDaplinkBridge::begin() {
-    if (!isPresent()) {
-        return false;
-    }
-    return deviceId() == DAPLINK_BRIDGE_WHO_AM_I;
+bool SteamiDaplinkBridgeCore::begin() {
+    Exchange exchange(*this);
+    return i2cSend(nullptr, 0) && readId() == DAPLINK_BRIDGE_WHO_AM_I;
 }
 
-uint8_t SteamiDaplinkBridge::deviceId() {
+uint8_t SteamiDaplinkBridgeCore::deviceId() {
+    Exchange exchange(*this);
+    return readId();
+}
+
+uint8_t SteamiDaplinkBridgeCore::readId() {
     uint8_t id = 0;
     return readReg(DAPLINK_BRIDGE_CMD_WHO_AM_I, id) ? id : 0;
 }
@@ -38,7 +47,12 @@ uint8_t SteamiDaplinkBridge::deviceId() {
 // Status
 // ---------------------------------------------------------------------
 
-bool SteamiDaplinkBridge::busy() {
+bool SteamiDaplinkBridgeCore::busy() {
+    Exchange exchange(*this);
+    return isBusy();
+}
+
+bool SteamiDaplinkBridgeCore::isBusy() {
     // A bridge that does not answer is not idle: treating a failed read as
     // "not busy" would let the next command race the current one.
     uint8_t status = 0;
@@ -50,7 +64,8 @@ bool SteamiDaplinkBridge::busy() {
 // Firmware version
 // ---------------------------------------------------------------------
 
-bool SteamiDaplinkBridge::firmwareVersion(SteamiDaplinkVersion& out) {
+bool SteamiDaplinkBridgeCore::firmwareVersion(SteamiDaplinkVersion& out) {
+    Exchange exchange(*this);
     if (_versionSupport == VersionSupport::Unknown) {
         _versionSupport = probeVersion();
     }
@@ -65,7 +80,7 @@ bool SteamiDaplinkBridge::firmwareVersion(SteamiDaplinkVersion& out) {
     return true;
 }
 
-bool SteamiDaplinkBridge::firmwareReleaseName(char* buf, size_t len) {
+bool SteamiDaplinkBridgeCore::firmwareReleaseName(char* buf, size_t len) {
     if (buf == nullptr || len == 0) {
         return false;
     }
@@ -91,14 +106,14 @@ bool SteamiDaplinkBridge::firmwareReleaseName(char* buf, size_t len) {
     return true;
 }
 
-SteamiDaplinkBridge::VersionSupport SteamiDaplinkBridge::probeVersion() {
+SteamiDaplinkBridgeCore::VersionSupport SteamiDaplinkBridgeCore::probeVersion() {
     // Older firmwares ignore GET_VERSION, then hold SCL low for up to
     // 500 ms on the read that follows: ask only a firmware that sets the
     // version bit of STATUS. A bridge that does not answer reads 0xFF,
     // BUSY included, so the bit only counts on an idle bridge. Wait for
     // a busy bridge to settle, as the config zone probe does; a bus error
     // or a bridge still busy after the timeout leaves the answer unknown.
-    const uint32_t start = millis();
+    const uint32_t start = steamiMillis();
     uint8_t status = 0;
     while (true) {
         if (!readReg(DAPLINK_BRIDGE_REG_STATUS, status)) {
@@ -107,16 +122,16 @@ SteamiDaplinkBridge::VersionSupport SteamiDaplinkBridge::probeVersion() {
         if ((status & DAPLINK_BRIDGE_STATUS_BUSY) == 0) {
             break;
         }
-        if ((millis() - start) > DAPLINK_BRIDGE_PROBE_TIMEOUT_MS) {
+        if ((steamiMillis() - start) > DAPLINK_BRIDGE_PROBE_TIMEOUT_MS) {
             return VersionSupport::Unknown;
         }
-        delay(2);
+        steamiSleepMs(2);
     }
     return (status & DAPLINK_BRIDGE_STATUS_VERSION) != 0 ? VersionSupport::Present
                                                          : VersionSupport::Absent;
 }
 
-bool SteamiDaplinkBridge::readVersion(SteamiDaplinkVersion& out) {
+bool SteamiDaplinkBridgeCore::readVersion(SteamiDaplinkVersion& out) {
     // The firmware prepares the answer as soon as it gets the command,
     // busy or not.
     uint8_t reply[DAPLINK_BRIDGE_VERSION_LEN];
@@ -133,7 +148,12 @@ bool SteamiDaplinkBridge::readVersion(SteamiDaplinkVersion& out) {
 // Config zone
 // ---------------------------------------------------------------------
 
-bool SteamiDaplinkBridge::hasConfigZone() {
+bool SteamiDaplinkBridgeCore::hasConfigZone() {
+    Exchange exchange(*this);
+    return supportsConfigZone();
+}
+
+bool SteamiDaplinkBridgeCore::supportsConfigZone() {
     if (_configZone == ConfigZoneSupport::Unknown) {
         // Every firmware that announces GET_VERSION has the config zone:
         // the probe is only needed for the older ones.
@@ -146,7 +166,7 @@ bool SteamiDaplinkBridge::hasConfigZone() {
     return _configZone == ConfigZoneSupport::Present;
 }
 
-SteamiDaplinkBridge::ConfigZoneSupport SteamiDaplinkBridge::probeConfigZone() {
+SteamiDaplinkBridgeCore::ConfigZoneSupport SteamiDaplinkBridgeCore::probeConfigZone() {
     // Ask for flash sector 0, a harmless read that every firmware accepts
     // with its 2-byte sector number. Firmwares without the config zone
     // only handle a 1-byte sector number and flag the request as failed;
@@ -175,8 +195,9 @@ SteamiDaplinkBridge::ConfigZoneSupport SteamiDaplinkBridge::probeConfigZone() {
     }
 }
 
-bool SteamiDaplinkBridge::clearConfig() {
-    if (!hasConfigZone()) {
+bool SteamiDaplinkBridgeCore::clearConfig() {
+    Exchange exchange(*this);
+    if (!supportsConfigZone()) {
         return false;
     }
     if (!waitNotBusy(DAPLINK_BRIDGE_WRITE_TIMEOUT_MS)) {
@@ -191,14 +212,16 @@ bool SteamiDaplinkBridge::clearConfig() {
            CommandResult::Ok;
 }
 
-bool SteamiDaplinkBridge::writeConfig(const uint8_t* data, size_t length, uint16_t offset) {
+bool SteamiDaplinkBridgeCore::writeConfig(const uint8_t* data, size_t length, uint16_t offset) {
     if (length == 0) {
         return true;
     }
-    if (offset >= DAPLINK_BRIDGE_CONFIG_SIZE || length > DAPLINK_BRIDGE_CONFIG_SIZE - offset) {
+    constexpr size_t kSize = DAPLINK_BRIDGE_CONFIG_SIZE;
+    if (offset >= kSize || length > kSize - offset) {
         return false;
     }
-    if (!hasConfigZone()) {
+    Exchange exchange(*this);
+    if (!supportsConfigZone()) {
         return false;
     }
     if (!waitNotBusy(DAPLINK_BRIDGE_WRITE_TIMEOUT_MS)) {
@@ -243,15 +266,19 @@ bool SteamiDaplinkBridge::writeConfig(const uint8_t* data, size_t length, uint16
     return true;
 }
 
-bool SteamiDaplinkBridge::writeConfig(const char* str, uint16_t offset) {
+bool SteamiDaplinkBridgeCore::writeConfig(const char* str, uint16_t offset) {
     if (str == nullptr) {
         return false;
     }
     return writeConfig(reinterpret_cast<const uint8_t*>(str), strlen(str), offset);
 }
 
-size_t SteamiDaplinkBridge::readConfig(uint8_t* result, size_t maxLen) {
-    if (result == nullptr || maxLen == 0 || !hasConfigZone()) {
+size_t SteamiDaplinkBridgeCore::readConfig(uint8_t* result, size_t maxLen) {
+    if (result == nullptr || maxLen == 0) {
+        return 0;
+    }
+    Exchange exchange(*this);
+    if (!supportsConfigZone()) {
         return 0;
     }
 
@@ -282,18 +309,13 @@ size_t SteamiDaplinkBridge::readConfig(uint8_t* result, size_t maxLen) {
         const uint8_t frame[3] = {DAPLINK_BRIDGE_CMD_READ_CONFIG,
                                   static_cast<uint8_t>((offset >> 8) & 0xFF),
                                   static_cast<uint8_t>(offset & 0xFF)};
-        _wire->beginTransmission(_address);
-        _wire->write(frame, sizeof(frame));
-        if (_wire->endTransmission() != 0) {
+        if (!writeFrame(frame, sizeof(frame))) {
             break;
         }
-        delay(DAPLINK_BRIDGE_READ_CONFIG_DELAY_MS);
+        steamiSleepMs(DAPLINK_BRIDGE_READ_CONFIG_DELAY_MS);
 
-        if (_wire->requestFrom(_address, length) != length) {
+        if (i2cReceive(chunk, length) != length) {
             break;
-        }
-        for (uint8_t i = 0; i < length; ++i) {
-            chunk[i] = static_cast<uint8_t>(_wire->read());
         }
 
         for (size_t i = skip; i < length; ++i) {
@@ -311,11 +333,11 @@ size_t SteamiDaplinkBridge::readConfig(uint8_t* result, size_t maxLen) {
 // Raw protocol
 // ---------------------------------------------------------------------
 
-bool SteamiDaplinkBridge::waitReady(uint32_t timeoutMs) {
+bool SteamiDaplinkBridgeCore::waitReady(uint32_t timeoutMs) {
     return waitNotBusy(timeoutMs);
 }
 
-bool SteamiDaplinkBridge::sendCommand(uint8_t cmd, const uint8_t* args, size_t argLen) {
+bool SteamiDaplinkBridgeCore::sendCommand(uint8_t cmd, const uint8_t* args, size_t argLen) {
     if (argLen > DAPLINK_BRIDGE_MAX_ARGS || (argLen > 0 && args == nullptr)) {
         return false;
     }
@@ -327,88 +349,63 @@ bool SteamiDaplinkBridge::sendCommand(uint8_t cmd, const uint8_t* args, size_t a
     return writeFrame(frame, 1 + argLen);
 }
 
-bool SteamiDaplinkBridge::commandSucceeded(uint32_t settleMs, uint32_t timeoutMs) {
+bool SteamiDaplinkBridgeCore::commandSucceeded(uint32_t settleMs, uint32_t timeoutMs) {
     return commandResult(settleMs, timeoutMs) == CommandResult::Ok;
 }
 
-bool SteamiDaplinkBridge::readError(uint8_t& error) {
+bool SteamiDaplinkBridgeCore::readError(uint8_t& error) {
     return readReg(DAPLINK_BRIDGE_REG_ERROR, error);
 }
 
-size_t SteamiDaplinkBridge::readResponse(uint8_t* buf, size_t length) {
+size_t SteamiDaplinkBridgeCore::readResponse(uint8_t* buf, size_t length) {
     if (buf == nullptr || length == 0) {
         return 0;
     }
-#if defined(STM32_CORE_VERSION_MAJOR) && (STM32_CORE_VERSION_MAJOR < 3)
-    // STM32duino 2.x reads at most 255 bytes at once.
-    if (length > DAPLINK_BRIDGE_MAX_READ_LEN) {
-        return 0;
-    }
-    const size_t got = _wire->requestFrom(_address, static_cast<uint8_t>(length));
-#else
-    const size_t got = _wire->requestFrom(_address, length);
-#endif
-    size_t n = 0;
-    while (n < got && _wire->available()) {
-        buf[n++] = static_cast<uint8_t>(_wire->read());
-    }
-    return n;
+    return i2cReceive(buf, length);
 }
 
 // ---------------------------------------------------------------------
 // I2C helpers
 // ---------------------------------------------------------------------
 
-bool SteamiDaplinkBridge::isPresent() {
-    _wire->beginTransmission(_address);
-    return _wire->endTransmission() == 0;
-}
-
-bool SteamiDaplinkBridge::readReg(uint8_t reg, uint8_t& value) {
+bool SteamiDaplinkBridgeCore::readReg(uint8_t reg, uint8_t& value) {
     return readRegs(reg, &value, 1);
 }
 
-bool SteamiDaplinkBridge::readRegs(uint8_t reg, uint8_t* buf, uint8_t len) {
+bool SteamiDaplinkBridgeCore::readRegs(uint8_t reg, uint8_t* buf, uint8_t len) {
     memset(buf, 0, len);
     // Retry while the bridge refuses the request: the F103 answers reads
     // from its main loop and NACKs for a while after sending a block.
     // Once the bridge took the request, reading the error register has
     // cleared it: a retry would only read the cleared value.
     const bool retryRead = reg != DAPLINK_BRIDGE_REG_ERROR;
-    const uint32_t start = millis();
+    const uint32_t start = steamiMillis();
     while (true) {
-        _wire->beginTransmission(_address);
-        _wire->write(reg);
-        if (_wire->endTransmission(false) == 0) {
-            if (_wire->requestFrom(_address, len) == len && _wire->available() >= len) {
-                for (uint8_t i = 0; i < len; ++i) {
-                    buf[i] = static_cast<uint8_t>(_wire->read());
-                }
+        if (i2cSend(&reg, 1, false)) {
+            if (i2cReceive(buf, len) == len) {
                 return true;
             }
             if (!retryRead) {
                 return false;
             }
         }
-        if ((millis() - start) > DAPLINK_BRIDGE_REG_TIMEOUT_MS) {
+        if ((steamiMillis() - start) > DAPLINK_BRIDGE_REG_TIMEOUT_MS) {
             return false;
         }
-        delay(2);
+        steamiSleepMs(2);
     }
 }
 
-bool SteamiDaplinkBridge::writeFrame(const uint8_t* data, size_t len) {
-    _wire->beginTransmission(_address);
-    _wire->write(data, len);
-    return _wire->endTransmission() == 0;
+bool SteamiDaplinkBridgeCore::writeFrame(const uint8_t* data, size_t len) {
+    return i2cSend(data, len);
 }
 
 // ---------------------------------------------------------------------
 // Status / error
 // ---------------------------------------------------------------------
 
-SteamiDaplinkBridge::CommandResult SteamiDaplinkBridge::commandResult(uint32_t settleMs,
-                                                                      uint32_t timeoutMs) {
+SteamiDaplinkBridgeCore::CommandResult SteamiDaplinkBridgeCore::commandResult(uint32_t settleMs,
+                                                                              uint32_t timeoutMs) {
     // The firmware reports some failures only through the "last command
     // failed" bit of the error register, and clears that bit when it
     // receives the next command, a STATUS poll included. So send nothing
@@ -416,7 +413,7 @@ SteamiDaplinkBridge::CommandResult SteamiDaplinkBridge::commandResult(uint32_t s
     // only then check that the bridge is idle. Every command reports busy
     // until it has run, so an idle bridge proves the error register was
     // read after the command finished.
-    delay(settleMs);
+    steamiSleepMs(settleMs);
     uint8_t err = 0;
     uint8_t status = 0;
     if (!readReg(DAPLINK_BRIDGE_REG_ERROR, err) || !readReg(DAPLINK_BRIDGE_REG_STATUS, status)) {
@@ -430,13 +427,13 @@ SteamiDaplinkBridge::CommandResult SteamiDaplinkBridge::commandResult(uint32_t s
     return err == 0 ? CommandResult::Ok : CommandResult::Failed;
 }
 
-bool SteamiDaplinkBridge::waitNotBusy(uint32_t timeoutMs) {
-    const uint32_t start = millis();
-    while (busy()) {
-        if ((millis() - start) > timeoutMs) {
+bool SteamiDaplinkBridgeCore::waitNotBusy(uint32_t timeoutMs) {
+    const uint32_t start = steamiMillis();
+    while (isBusy()) {
+        if ((steamiMillis() - start) > timeoutMs) {
             return false;
         }
-        delay(2);
+        steamiSleepMs(2);
     }
     return true;
 }
