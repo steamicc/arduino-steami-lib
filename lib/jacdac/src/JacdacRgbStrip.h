@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // RGB Strip of the KittenBot Jacdac kit B. The methods of the RGB Ring, on a strip driven by small
-// light programs. The LED current cap is shared with the rings.
+// light programs. The LED current cap is shared with the rings. A strip that restarted gets its
+// image again as the ring does, by the same light program.
 #pragma once
 
 #include "JacdacPixels.h"
@@ -11,7 +12,7 @@ constexpr uint8_t JACDAC_STRIP_MAX_PIXELS = 75;  // a whole strip in one frame: 
 class JacdacLedStripService : public JacdacPixelService {
    public:
     JacdacLedStripService() : JacdacPixelService(0x126F00E0) {}
-    void setPixels(const uint8_t* data, uint8_t len) override;
+    bool setPixels(const uint8_t* data, uint8_t len) override;
     int numPixels() override;
     bool setNumPixels(uint16_t count);
 };
@@ -31,6 +32,6 @@ class JacdacRgbStrip : public JacdacPixels {
    private:
     JacdacLedStripService _strip;
     JacdacService* _list[1] = {&_strip};
-    uint8_t _colours[3 * JACDAC_STRIP_MAX_PIXELS] = {};
+    uint8_t _colours[2 * 3 * JACDAC_STRIP_MAX_PIXELS] = {};  // drawn, then shown
     int _length;
 };

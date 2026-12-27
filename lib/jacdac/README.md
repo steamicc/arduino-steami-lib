@@ -115,10 +115,18 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   readable: flat with the components up gives z = -1 g and `FACE_UP`, the left edge down gives
   x = -1 g and `TILT_LEFT`, the bottom edge down gives y = 1 g and `TILT_UP`. The KittenBot module
   itself uses other axes and names, which the library corrects.
-- `JacdacRelay::isOn()` reads the module. A relay that restarts opens its contact: the sketch
-  closes it again if it needs to. KittenBot gives 5 V and 1 A at most for the contact: never the
-  mains.
-- `JacdacHaptic::vibrate()` does not wait for the end of the vibration.
+- A module that restarts forgets what the board wrote to it. At the next call of a method of its
+  object, the library writes it again: the brightness and the current cap, then the image last
+  shown by `fill()`, `clear()` or `show()` for the ring and the strip (also on the module that
+  replaces an unplugged one); the angle, then the switching on, for the servo, on the same module
+  only: the arm of a replacement module is not moved. An object that is never called again
+  writes nothing again. A new image or a new angle is sent alone, without the old one first.
+- `JacdacRelay::isOn()` reads the module. A relay that restarts opens its contact, and the
+  library never closes it again by itself (it would switch a circuit on that nobody asked for at
+  that moment): the sketch closes it again if it needs to. KittenBot gives 5 V and 1 A at most
+  for the contact: never the mains.
+- `JacdacHaptic::vibrate()` does not wait for the end of the vibration. A vibration cut by a
+  restart is never played again.
 - The Servo module drives two servos: `JacdacServo(0, 1)` and `JacdacServo(0, 2)`, one object each.
 - `JacdacRgbStrip` waits for the module to acknowledge each image, as `JacdacRgbRing` does, and
   sends a lost one again.

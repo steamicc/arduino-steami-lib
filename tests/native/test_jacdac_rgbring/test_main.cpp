@@ -387,6 +387,148 @@ static void test_float_index_and_infinite_values() {
     TEST_ASSERT_EQUAL_UINT(1, pixels(fake).size());
 }
 
+// -- what was shown comes back after a restart
+
+/// A ring that restarts: it forgets what it was told, and its announce counter starts again.
+static void restart(FakeJacdacLine& line, FakeJacdacDevice& fake) {
+    fake.restarts = 1;
+    fake.writes.clear();
+    line.announceAll();
+}
+
+static FakeJacdacDevice oldRing(const char* id = "943aa9036cc36b98") {
+    FakeJacdacDevice d = ring(id);
+    d.restarts = 5;
+    return d;
+}
+
+static void test_a_restart_shows_the_image_again_after_the_cap() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    JacdacRgbRing r;
+    r.fill(0, 0, 255);
+    restart(line, fake);
+    r.numPixels();
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Write>{write(0x01, {26}), write(0x07, {60, 0}),
+                                                        write(0x02, repeat({0, 0, 255}, 8))}));
+    r.numPixels();  // once
+    TEST_ASSERT_EQUAL_UINT(1, pixels(fake).size());
+}
+
+static void test_a_restart_shows_what_was_shown_not_the_buffer() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    JacdacRgbRing r;
+    r.fill(1, 2, 3);
+    r.setPixel(0, 255, 0, 0);  // not shown yet
+    restart(line, fake);
+    r.setPixel(1, 0, 255, 0);
+    TEST_ASSERT_EQUAL_UINT(1, pixels(fake).size());
+    TEST_ASSERT_TRUE(pixels(fake)[0] == repeat({1, 2, 3}, 8));
+    r.show();  // the buffer kept both pixels
+    Bytes expected = repeat({1, 2, 3}, 8);
+    expected[0] = 255;
+    expected[1] = 0;
+    expected[2] = 0;
+    expected[3] = 0;
+    expected[4] = 255;
+    expected[5] = 0;
+    TEST_ASSERT_TRUE(pixels(fake).back() == expected);
+}
+
+static void test_a_restart_shows_nothing_before_a_first_image() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    JacdacRgbRing r;
+    r.setPixel(0, 255, 0, 0);
+    restart(line, fake);
+    r.numPixels();
+    TEST_ASSERT_TRUE(wrote(fake, 0x07, {60, 0}));
+    TEST_ASSERT_EQUAL_UINT(0, pixels(fake).size());
+}
+
+static void test_a_new_object_shows_nothing_again() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    JacdacRgbRing().fill(0, 0, 255);
+    restart(line, fake);
+    JacdacRgbRing r;
+    r.numPixels();
+    TEST_ASSERT_TRUE(wrote(fake, 0x07, {60, 0}));
+    TEST_ASSERT_EQUAL_UINT(0, pixels(fake).size());
+}
+
+static void test_a_new_image_after_a_restart_is_sent_alone() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    JacdacRgbRing r;
+    r.fill(0, 0, 255);
+    restart(line, fake);
+    r.fill(255, 0, 0);
+    TEST_ASSERT_EQUAL_UINT(1, pixels(fake).size());  // not the old image first
+    TEST_ASSERT_TRUE(pixels(fake)[0] == repeat({255, 0, 0}, 8));
+    restart(line, fake);
+    r.show();
+    TEST_ASSERT_EQUAL_UINT(1, pixels(fake).size());
+}
+
+/// A ring that can stop acknowledging its pixels.
+struct DeafRing : FakeJacdacDevice {
+    using FakeJacdacDevice::FakeJacdacDevice;
+    bool deaf = false;
+    std::vector<Bytes> handle(const Bytes& data) override {
+        const bool image = Bytes(data.begin() + 4, data.begin() + 12) == id && data[13] == 1 &&
+                           data[14] == 0x02 && data[15] == 0x20;
+        return deaf && image ? std::vector<Bytes>{} : FakeJacdacDevice::handle(data);
+    }
+};
+
+static void test_an_image_not_acknowledged_is_shown_again_at_the_next_call() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    DeafRing fake("943aa9036cc36b98", {LED});
+    fake.reg(0x182, {0x08, 0x00});
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacRgbRing r;
+    r.fill(0, 0, 255);
+    restart(line, fake);
+    fake.deaf = true;
+    r.numPixels();
+    TEST_ASSERT_EQUAL_UINT(0, pixels(fake).size());
+    fake.deaf = false;
+    r.numPixels();
+    TEST_ASSERT_EQUAL_UINT(1, pixels(fake).size());
+    TEST_ASSERT_TRUE(pixels(fake)[0] == repeat({0, 0, 255}, 8));
+}
+
+// The image belongs to the object: the ring that replaces the first one shows it.
+static void test_a_replacement_ring_shows_the_image() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice a = ring("ee00000000000005");
+    FakeJacdacDevice b = ring("ff00000000000006");
+    line.plug(a);
+    JacdacRgbRing r;
+    r.fill(0, 0, 255);
+    line.unplug(a);
+    delay(2001);
+    line.plug(b);
+    r.numPixels();
+    TEST_ASSERT_EQUAL_UINT(1, pixels(b).size());
+    TEST_ASSERT_TRUE(pixels(b)[0] == repeat({0, 0, 255}, 8));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_binding_writes_safe_defaults);
@@ -407,5 +549,12 @@ int main() {
     RUN_TEST(test_unanswered_pixel_count_is_asked_again);
     RUN_TEST(test_unacked_settings_are_written_again);
     RUN_TEST(test_float_index_and_infinite_values);
+    RUN_TEST(test_a_restart_shows_the_image_again_after_the_cap);
+    RUN_TEST(test_a_restart_shows_what_was_shown_not_the_buffer);
+    RUN_TEST(test_a_restart_shows_nothing_before_a_first_image);
+    RUN_TEST(test_a_new_object_shows_nothing_again);
+    RUN_TEST(test_a_new_image_after_a_restart_is_sent_alone);
+    RUN_TEST(test_an_image_not_acknowledged_is_shown_again_at_the_next_call);
+    RUN_TEST(test_a_replacement_ring_shows_the_image);
     return UNITY_END();
 }

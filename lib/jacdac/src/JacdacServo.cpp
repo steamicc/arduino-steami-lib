@@ -3,6 +3,7 @@
 #include "JacdacServo.h"
 
 #include <stdio.h>
+#include <string.h>
 
 namespace {
 constexpr uint16_t REG_ENABLED = 0x01;
@@ -39,14 +40,35 @@ bool JacdacServo::configure() {
         char detail[40];
         snprintf(detail, sizeof(detail), "no output %d on this module", _output);
         Jacdac.say(name(), detail, "J06");
+        return true;
     }
-    return true;
+    if (_hasAngle && memcmp(_angleId, boundId(), JACDAC_ID_SIZE) != 0) {
+        _hasAngle = false;  // another module: its arm was never told an angle
+    }
+    if (!_hasAngle || _setting) {
+        return true;
+    }
+    // The same module restarted: back to its angle, then switched on. False: tried again.
+    if (!_servo.setAngle(_angle)) {
+        return false;
+    }
+    _enabled = _servo.setEnabled(true);
+    return _enabled;
 }
 
 void JacdacServo::setAngle(float degrees) {
-    if (!jacdacAllFinite({degrees}) || !bind() || !_found) {
+    if (!jacdacAllFinite({degrees})) {
         return;
     }
+    _setting = true;  // a module that restarted goes to this angle, not to the one before first
+    const bool ok = bind();
+    _setting = false;
+    if (!ok || !_found) {
+        return;
+    }
+    _angle = degrees;
+    _hasAngle = true;
+    memcpy(_angleId, boundId(), JACDAC_ID_SIZE);
     _servo.setAngle(degrees);
     if (!_enabled) {  // after the angle: the arm goes straight to it
         _enabled = _servo.setEnabled(true);

@@ -124,7 +124,25 @@ bool JacdacPixels::configure() {
     enlist(boundId(), _leds.serviceClass());
     share();
     const Light* light = lightOf(boundId());
-    return ok && light != nullptr && light->cap >= 0;
+    if (!ok || light == nullptr || light->cap < 0) {
+        return false;
+    }
+    if (!_shown || _sending) {
+        return true;
+    }
+    // A module that restarted is dark: the image shown, once its current is capped.
+    return _leds.setPixels(_buffer + 3 * static_cast<size_t>(_maxPixels),
+                           static_cast<uint8_t>(3 * _count));
+}
+
+// Shows the buffer and keeps a copy of it, the image a restarted module gets again.
+void JacdacPixels::send() {
+    uint8_t* shown = _buffer + 3 * static_cast<size_t>(_maxPixels);
+    const size_t len = 3 * static_cast<size_t>(_count);
+    memcpy(shown, _buffer, len);
+    memset(shown + len, 0, 3 * static_cast<size_t>(_maxPixels) - len);
+    _shown = true;
+    _leds.setPixels(_buffer, static_cast<uint8_t>(len));
 }
 
 bool JacdacPixels::ready() {
@@ -140,14 +158,20 @@ int JacdacPixels::numPixels() {
 }
 
 void JacdacPixels::fill(float red, float green, float blue) {
-    if (!jacdacAllFinite({red, green, blue}) || !ready()) {
+    if (!jacdacAllFinite({red, green, blue})) {
+        return;
+    }
+    _sending = true;  // a module that restarted gets this image, not the one before first
+    const bool ok = ready();
+    _sending = false;
+    if (!ok) {
         return;
     }
     const uint8_t rgb[3] = {toByte(red), toByte(green), toByte(blue)};
     for (uint8_t i = 0; i < _count; i++) {
         memcpy(_buffer + 3 * static_cast<size_t>(i), rgb, 3);
     }
-    _leds.setPixels(_buffer, static_cast<uint8_t>(3 * _count));
+    send();
 }
 
 void JacdacPixels::clear() {
@@ -169,8 +193,11 @@ void JacdacPixels::setPixel(float i, float red, float green, float blue) {
 }
 
 void JacdacPixels::show() {
-    if (ready()) {
-        _leds.setPixels(_buffer, static_cast<uint8_t>(3 * _count));
+    _sending = true;
+    const bool ok = ready();
+    _sending = false;
+    if (ok) {
+        send();
     }
 }
 

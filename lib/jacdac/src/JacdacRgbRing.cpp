@@ -2,8 +2,8 @@
 
 #include "JacdacRgbRing.h"
 
-void JacdacLedService::setPixels(const uint8_t* data, uint8_t len) {
-    set(0x02, data, len);
+bool JacdacLedService::setPixels(const uint8_t* data, uint8_t len) {
+    return set(0x02, data, len);
 }
 
 int JacdacLedService::numPixels() {
