@@ -53,6 +53,7 @@ class BuildPackageTest(unittest.TestCase):
         self.out = Path(self._tmp.name) / "out"
         self.lib = self.root / "lib"
         write(self.root / "LICENSE", "GPL fixture\n")
+        write(self.root / "LICENSE-EXCEPTION.md", "Exception fixture\n")
         write(self.root / "scripts" / "arduino-package" / "README.md", "Version v{version}\n")
         write(self.lib / "aaa" / "src" / "AAA.h")
         write(self.lib / "aaa" / "src" / "AAA.cpp")
@@ -308,6 +309,9 @@ class BuildPackageTest(unittest.TestCase):
     def test_license_and_readme(self) -> None:
         self.build()
         self.assertEqual((self.out / "LICENSE").read_text(), "GPL fixture\n")
+        self.assertEqual(
+            (self.out / "LICENSE-EXCEPTION.md").read_text(), "Exception fixture\n"
+        )
         self.assertIn("1.2.3", (self.out / "README.md").read_text())
 
     def test_package_readme_carries_the_font_notices(self) -> None:

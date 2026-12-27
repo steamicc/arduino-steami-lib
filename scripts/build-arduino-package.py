@@ -236,7 +236,8 @@ def build_package(
     (out_dir / "library.properties").write_text(
         LIBRARY_PROPERTIES.format(version=version), encoding="utf-8"
     )
-    shutil.copy2(repo_root / "LICENSE", out_dir / "LICENSE")
+    for name in ("LICENSE", "LICENSE-EXCEPTION.md"):
+        shutil.copy2(repo_root / name, out_dir / name)
     readme = (repo_root / "scripts" / "arduino-package" / "README.md").read_text(encoding="utf-8")
     (out_dir / "README.md").write_text(readme.format(version=version), encoding="utf-8")
 

@@ -249,7 +249,7 @@ _Operation supported by the French State under the AMI Compétences et Métiers 
 
 ## License
 
-This project is licensed under the [GPL v3](LICENSE) License, except the PDM to PCM filter and the SAI capture of the microphone driver (`lib/im34dt05/src/SteamiPdmFilter.*` and `SteamiPdmSai.*`), adapted from STMicroelectronics' [X-NUCLEO-IKS02A1-Audio](https://github.com/stm32duino/X-NUCLEO-IKS02A1-Audio) library and kept under its BSD-3-Clause licence (notice in each file).
+This project is licensed under the [GPL v3 or later](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md) to link with the software of STMicroelectronics under SLA0044 (Bluetooth and USB), except the PDM to PCM filter and the SAI capture of the microphone driver (`lib/im34dt05/src/SteamiPdmFilter.*` and `SteamiPdmSai.*`), adapted from STMicroelectronics' [X-NUCLEO-IKS02A1-Audio](https://github.com/stm32duino/X-NUCLEO-IKS02A1-Audio) library and kept under its BSD-3-Clause licence (notice in each file).
 
 ## Additional Resources
 
