@@ -77,9 +77,10 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   most 255). A press made during a `delay()` counts; call `isConnected()` in `setup()` in a
   sketch that waits before it reads the button.
 - A read reuses the answer of the module for 50 ms: a value is at most 50 ms old, and a sketch
-  that reads at each turn of `loop()` asks a module 20 times a second at most. `isPressed()` in a
-  tight loop can so miss a press shorter than 50 ms; `wasPressed()`, `getPresses()` and the
-  other events are heard in the background and miss nothing.
+  that reads at each turn of `loop()` asks for each value 20 times a second at most (20 GET a
+  second per register of each service). `isPressed()` in a tight loop can so miss a press shorter
+  than 50 ms; `wasPressed()`, `getPresses()` and the other events are heard in the background and
+  miss nothing.
 - Declare the module objects globally (or `static`). An object created inside `loop()` misses
   presses, since it listens from its first call. It also prints its `J01` line at each turn when
   the module is missing, or its `J02` line when several modules fit.

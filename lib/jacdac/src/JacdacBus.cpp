@@ -244,12 +244,15 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
     const uint16_t generation = d.generation;
     const uint8_t tries = d.mute ? 1 : JACDAC_RETRIES + 1;  // mute: probably unplugged
     const uint8_t device = rank(id);
-    const Kept* fresh = kept(device, generation, index, reg);
-    if (fresh != nullptr && millis() - fresh->at < JACDAC_KEEP_MS) {
-        const uint8_t copied = fresh->len < len ? fresh->len : len;
-        memcpy(out, fresh->data, copied);
-        len = copied;
-        return true;  // nothing on the line
+    Kept* old = kept(device, generation, index, reg);
+    if (old != nullptr) {
+        if (millis() - old->at < JACDAC_KEEP_MS) {
+            const uint8_t copied = old->len < len ? old->len : len;
+            memcpy(out, old->data, copied);
+            len = copied;
+            return true;  // nothing on the line
+        }
+        old->generation = 0;  // freed: one turn of millis() later it would look young again
     }
     const uint16_t command = JACDAC_GET | reg;
     uint8_t frame[JACDAC_HEADER_SIZE + 4];

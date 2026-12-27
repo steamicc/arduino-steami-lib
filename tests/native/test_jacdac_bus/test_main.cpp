@@ -690,6 +690,30 @@ static void test_kept_replies_stay_apart_when_generations_collide() {
     TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
 }
 
+// The age of a reply wraps with millis(): once found too old, it must not look young again one
+// turn of the clock later, even when the get that found it got no answer.
+static void test_a_stale_reply_is_dropped_when_seen() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    const uint32_t at = millis();
+    delay(JACDAC_KEEP_MS);
+    fake.silent = true;
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+    fake.silent = false;
+    fake.reg(0x101, {0x22});
+    millisClock() = at + 1;  // 2^32 ms later, the reply would be 1 ms old
+    line.announceAll();
+    bus.poll();
+    const size_t sent = line.sent.size();
+    TEST_ASSERT_EQUAL_INT(0x22, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
+}
+
 static void test_get_without_reply_is_not_kept() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1283,6 +1307,7 @@ int main() {
     RUN_TEST(test_attach_forgets_the_kept_replies);
     RUN_TEST(test_generations_skip_zero_at_the_wrap);
     RUN_TEST(test_kept_replies_stay_apart_when_generations_collide);
+    RUN_TEST(test_a_stale_reply_is_dropped_when_seen);
     RUN_TEST(test_get_without_reply_is_not_kept);
     RUN_TEST(test_a_kept_reply_survives_a_plain_announce);
     RUN_TEST(test_a_kept_reply_is_served_while_the_device_is_mute);
