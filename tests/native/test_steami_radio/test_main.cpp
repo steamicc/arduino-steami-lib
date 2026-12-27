@@ -2269,6 +2269,126 @@ void test_reply_right_after_receive(void) {
 }
 
 // --------------------------------------------------
+// Advertising while the others send messages
+// --------------------------------------------------
+
+/// Another board sends `frames` from `start`: 200 ms each, one advertisement every 40 ms. Returns
+/// the end.
+uint32_t onAir(const std::vector<Bytes>& frames, uint32_t start, uint32_t rounds = 3) {
+    const uint32_t end = start + rounds * static_cast<uint32_t>(frames.size()) * 200;
+    clockHook() = [frames, start, end]() {
+        const uint32_t now = millis();
+        if (now >= start && now < end && (now - start) % 40 == 0) {
+            BLE.hear(OTHER, -50, frames[(now - start) / 200 % frames.size()]);
+        }
+    };
+    return end;
+}
+
+/// Advertising and listening in turn, at the start of a listening turn.
+void alternating(SteamiRadio& radio) {
+    radio.advertise("STeaMi-S", 7);
+    radio.listen();
+    while (!BLE.scanning) {
+        advance(radio, 1);
+    }
+}
+
+const std::string LONG_TEXT(60, '0');
+
+void test_listens_to_the_end_of_a_message(void) {
+    // The turns of 300 ms would miss a part of the frames: the board stops advertising from the
+    // first frame heard, until the air is quiet.
+    SteamiRadio radio(board);
+    alternating(radio);
+    const uint32_t end = onAir(framesOf(0, SENDER, 1, 0, text(LONG_TEXT.c_str())), millis() + 250);
+    advance(radio, 260);
+    while (millis() < end) {
+        TEST_ASSERT_FALSE(BLE.advertising);
+        advance(radio, 1);
+    }
+    advance(radio, 700);
+    TEST_ASSERT_EQUAL(0, BLE.refused);
+    bool advertised = false;
+    bool listened = false;
+    for (int i = 0; i < 20; i++) {
+        advance(radio, 50);
+        advertised = advertised || BLE.advertising;
+        listened = listened || BLE.scanning;
+    }
+    TEST_ASSERT_TRUE(advertised);  // both turns are back
+    TEST_ASSERT_TRUE(listened);
+}
+
+void test_reply_of_an_advertising_board_waits_for_the_end(void) {
+    SteamiRadio radio(board);
+    alternating(radio);
+    const uint32_t end = onAir(framesOf(0, SENDER, 1, 0, text(LONG_TEXT.c_str())), millis() + 10);
+    while (!receive(radio).some) {
+        advance(radio, 10);
+        TEST_ASSERT_TRUE(millis() < end);
+    }
+    TEST_ASSERT_TRUE(millis() < end - 1000);  // the other board still repeats its frames
+    advance(radio, 100);
+    TEST_ASSERT_TRUE(radio.send("back"));
+    const Bytes back = framesOf(0, OWN, 0, 0, text("back"))[0];
+    uint32_t first = 0;
+    for (const FakeBleCall& c : advertised()) {
+        if (c.frame == back) {
+            first = c.at;
+            break;
+        }
+    }
+    TEST_ASSERT_TRUE(first >= end - 40 + 300);
+    TEST_ASSERT_TRUE(first <= end + 350);
+}
+
+void test_advertises_even_when_the_others_never_stop(void) {
+    SteamiRadio radio(board);
+    alternating(radio);
+    onAir(framesOf(0, SENDER, 1, 0, text("x")), millis(), 100);
+    int longest = 0;
+    int silent = 0;
+    for (int i = 0; i < 12000; i++) {
+        advance(radio, 1);
+        silent = BLE.advertising ? 0 : silent + 1;
+        longest = silent > longest ? silent : longest;
+    }
+    TEST_ASSERT_TRUE(longest >= 3000);
+    TEST_ASSERT_TRUE(longest <= 4000);
+}
+
+void test_a_message_keeps_its_board_in_the_list(void) {
+    SteamiRadio radio(board);
+    listening(radio);
+    const Bytes seven = int8(7);
+    BLE.hear(OTHER, -60, frame("KA", &seven));
+    TEST_ASSERT_TRUE(radio.received("KA"));
+    advance(radio, 2500);
+    hearMessage(SENDER, 1, 0, text("hi"));
+    advance(radio, 2500);
+    TEST_ASSERT_TRUE(radio.heard("KA"));
+    TEST_ASSERT_EQUAL(7, radio.value("KA"));
+    TEST_ASSERT_EQUAL(-50, radio.rssi("KA"));
+    TEST_ASSERT_FALSE(radio.received("KA"));  // no new value came
+    advance(radio, 600);
+    TEST_ASSERT_FALSE(radio.heard("KA"));
+}
+
+void test_sending_does_not_age_the_others(void) {
+    // The board hears nothing while it sends: this time does not count.
+    SteamiRadio radio(board);
+    listening(radio);
+    const Bytes seven = int8(7);
+    BLE.hear(OTHER, -60, frame("KA", &seven));
+    radio.update();
+    TEST_ASSERT_TRUE(radio.send(std::string(120, '0').c_str()));  // 6 frames, 3 rounds: 3.6 s
+    TEST_ASSERT_TRUE(radio.heard("KA"));
+    advance(radio, 3100);
+    TEST_ASSERT_FALSE(radio.heard("KA"));
+}
+
+// --------------------------------------------------
 // Sniff mode (raw kit frames)
 // --------------------------------------------------
 
@@ -2579,6 +2699,11 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_state_frames_do_not_block_a_send);
     RUN_TEST(test_own_frames_do_not_block_a_send);
     RUN_TEST(test_reply_right_after_receive);
+    RUN_TEST(test_listens_to_the_end_of_a_message);
+    RUN_TEST(test_reply_of_an_advertising_board_waits_for_the_end);
+    RUN_TEST(test_advertises_even_when_the_others_never_stop);
+    RUN_TEST(test_a_message_keeps_its_board_in_the_list);
+    RUN_TEST(test_sending_does_not_age_the_others);
     RUN_TEST(test_sniff_hears_all_groups_without_dedup);
     RUN_TEST(test_sniff_ignores_non_kit_and_own_frames);
     RUN_TEST(test_sniff_stops_advertising_and_blocks_emission);

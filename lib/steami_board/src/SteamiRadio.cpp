@@ -42,11 +42,12 @@ constexpr uint32_t RETRY_MS = 50;  // a start the stack refused is tried again a
 // numbered frames, each held MSG_HOLD_MS (less and nothing gets through), MSG_ROUNDS times over.
 constexpr uint32_t MSG_HOLD_MS = 200;
 constexpr uint8_t MSG_ROUNDS = 3;
-constexpr uint16_t MSG_INTERVAL_UNITS = 48;  // 30 ms in steps of 0.625 ms
-constexpr uint32_t MSG_QUIET_MS = 300;       // silence of the other boards required before a send
-constexpr uint32_t MSG_WAIT_MAX_MS = 3000;   // the wait for it ends there: the send goes anyway
-constexpr uint32_t MSG_WAIT_STEP_MS = 5;     // the wait polls the radio this often
-constexpr uint32_t RX_SHOW_MS = 500;         // the icon of a received message stays this long
+constexpr uint16_t MSG_INTERVAL_UNITS = 48;   // 30 ms in steps of 0.625 ms
+constexpr uint32_t MSG_QUIET_MS = 300;        // silence of the other boards required before a send
+constexpr uint32_t MSG_WAIT_MAX_MS = 3000;    // the wait for it ends there: the send goes anyway
+constexpr uint32_t MSG_WAIT_STEP_MS = 5;      // the wait polls the radio this often
+constexpr uint32_t MSG_LISTEN_MAX_MS = 3600;  // listening without a break: the longest message
+constexpr uint32_t RX_SHOW_MS = 500;          // the icon of a received message stays this long
 
 constexpr int KIND_NONE = 0;
 constexpr int KIND_INTEGER = 1;
@@ -432,6 +433,7 @@ bool SteamiRadio::transmit(uint8_t count, uint8_t frames[][steami_radio_msg::FRA
     }
     halt();
     BLE.poll();
+    const uint32_t deafSince = steamiMillis();
     BLE.setConnectable(false);
     BLE.setAdvertisingInterval(MSG_INTERVAL_UNITS);
     uint8_t taken = 0;  // bit i: the stack took the frame i at least once
@@ -453,6 +455,13 @@ bool SteamiRadio::transmit(uint8_t count, uint8_t frames[][steami_radio_msg::FRA
         }
     }
     BLE.stopAdvertise();
+    // Nothing was heard meanwhile: this time does not make the others older.
+    const uint32_t deaf = steamiMillis() - deafSince;
+    for (Device& d : _table) {
+        if (static_cast<int32_t>(deafSince - d.ticks) >= 0) {  // not a late frame of the scan
+            d.ticks += deaf;
+        }
+    }
     _hold = false;
     start();
     if (_clear != nullptr) {
@@ -827,6 +836,7 @@ void SteamiRadio::update() {
         case Phase::ADVERTISING:
             if (_listening) {
                 quiet();
+                _turnSince = steamiMillis();
                 listenPhase();
             }
             break;
@@ -865,7 +875,7 @@ void SteamiRadio::start() {
         listenPhase();
         return;
     }
-    if (_frameLength > 0) {
+    if (_frameLength > 0 && !hearing()) {
         if (!advertiseNow()) {
             // A stopScan() the stack refused leaves the scan running, and every advertisement
             // refused: stop it again before the next try.
@@ -884,6 +894,15 @@ void SteamiRadio::start() {
     } else {
         _armed = false;
     }
+}
+
+bool SteamiRadio::hearing() const {
+    // True while another board sends a message: advertising now would make this board deaf to the
+    // next frames, and to the end of the message, which waitQuiet() needs. Bounded, or a talkative
+    // room would silence it.
+    const uint32_t now = steamiMillis();
+    return _listening && _haveLastMessage && now - _lastMessage < MSG_QUIET_MS &&
+           now - _turnSince < MSG_LISTEN_MAX_MS;
 }
 
 void SteamiRadio::listenPhase() {
@@ -984,6 +1003,12 @@ void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, 
         data[0] == steami_radio_msg::MARKER) {
         _lastMessage = now;
         _haveLastMessage = true;
+        for (Device& d : _table) {
+            if (d.used && strcmp(d.address, key) == 0) {  // it sends a message: it is still there
+                d.rssi = static_cast<int8_t>(rssi);
+                d.ticks = now;
+            }
+        }
         heardMessage(data, dataLength, now);
         return;
     }
