@@ -65,13 +65,14 @@ int main() {
 ```
 
 - `steami` is the object of CODAL: the pins, the buses, the buttons. `Steami` is the board of this library. The program must create `codal::STeaMi` before it uses `Steami`: the library takes the buses and the pins from it.
-- Ready: `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiLight`, `SteamiColor`, `SteamiProximity`, `SteamiGesture`, `SteamiDistance`, `SteamiAccelerometer`, `SteamiGyroscope`, `SteamiMagnetometer`, `SteamiCompass`, `SteamiBattery`, `SteamiPad`, `SteamiLed`, `SteamiButtons`, `SteamiDisplay`, `SteamiScreen`, `SteamiUsbFile`. Not yet: `SteamiMicrophone`, `SteamiRadio`. On Arduino, `<STeaMi.h>` brings them all; here, include each class.
+- Ready: `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiLight`, `SteamiColor`, `SteamiProximity`, `SteamiGesture`, `SteamiDistance`, `SteamiAccelerometer`, `SteamiGyroscope`, `SteamiMagnetometer`, `SteamiCompass`, `SteamiMicrophone`, `SteamiBattery`, `SteamiPad`, `SteamiLed`, `SteamiButtons`, `SteamiDisplay`, `SteamiScreen`, `SteamiUsbFile`. Not yet: `SteamiRadio`. On Arduino, `<STeaMi.h>` brings them all; here, include each class.
 - The release comes from `Steami.begin(SteamiRelease::V1B)`, else from the config zone, else from the sensors that answer. Without a config zone, a V1a and a V1b are the same: `releaseName()` gives `V1a/V1b`.
 - A quantity that the board does not have gives `NAN` or 0, with one message on the serial port. `status()` and `error()` say why.
 - Several fibers may use `Steami`: the board starts a chip once, and the others wait. Each quantity still belongs to one fiber. The function given to `setLogger()` must not call `Steami`.
 - `SteamiButtons` reads the seven buttons, D-PAD included. It takes the interrupts of `steami.io.buttonA`, `buttonB` and `buttonMenu`: do not make a `codal::Button` on them. `steami.io.buttonUp` and the like are not connected. A callback registered on the expander must not call `SteamiButtons`.
 - Make `SteamiButtons`, and every object that calls `startEvents()`, a global or a `static`: an interrupt or another fiber reads it. CODAL copies the stack of a fiber away while it sleeps, so a local object would not be there any more, and the program would crash.
 - `SteamiScreen` has the widgets of Arduino: `title()`, `value()`, `gauge()`, `graph()`, `menu()`... `scroll()` returns when the text has left the screen: the other fibers run meanwhile, and must not draw. For a `ManagedString`, give `text.toCharArray()`.
+- `SteamiMicrophone` starts the driver that every object shares, with the calibration of the board. `steamiImp34dt05()` gives this driver: do not make a second `SteamiIMP34DT05`. Only one fiber may call `frequency()` or `readInto()`: they would share the samples.
 - `toggle()` of `SteamiLed` follows the other `SteamiLed` objects, not `steami.io.ledRed.setDigitalValue()`.
 - Do not make a second driver for a chip that `Steami` drives: take it from `Steami.bme280()` and the like.
 

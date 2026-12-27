@@ -23,4 +23,9 @@ class SteamiIMP34DT05 : public SteamiIMP34DT05Core {
     // IMP34DT05_FFT_MAX_SIZE. NAN on a bad size or on silence. Takes 4 KB
     // of stack.
     static float computeDominantFrequency(const int16_t* samples, size_t count, float sampleRateHz);
+
+   private:
+    // For frequency() of SteamiMicrophone: NAN too when the record is below minDbSpl.
+    friend class SteamiMicrophone;
+    float dominantFrequencyAbove(float minDbSpl);
 };

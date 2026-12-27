@@ -12,8 +12,11 @@ class FakePdmSource final : public SteamiPdmSource {
     /// What begin() and start() answer.
     bool beginResult = true;
     bool startResult = true;
+    /// How many times begin() was called.
+    int begins = 0;
 
     bool begin(SteamiPdmBlockHandler handler) override {
+        begins++;
         if (!beginResult) {
             return false;
         }

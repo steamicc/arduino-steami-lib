@@ -32,8 +32,8 @@ list(APPEND STEAMI_SOURCES
 # steami_board need Arduino.
 foreach(PART
     Accelerometer Battery Board Buttons Color Compass Display Distance Font FontSpleen Gesture
-    Gyroscope Handle Humidity Led Light Magnetometer Pad Pressure Proximity Screen Temperature Trig
-    UsbFile Value)
+    Gyroscope Handle Humidity Led Light Magnetometer Microphone Pad Pressure Proximity Screen
+    Temperature Trig UsbFile Value)
     list(APPEND STEAMI_SOURCES ${STEAMI_ROOT}/lib/steami_board/src/Steami${PART}.cpp)
 endforeach()
 list(APPEND STEAMI_INCLUDES ${STEAMI_ROOT}/lib/steami_board/src)
