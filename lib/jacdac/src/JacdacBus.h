@@ -169,6 +169,16 @@ class JacdacBus {
         uint32_t heardAt;
     };
 
+    // A reply kept by get(). Generation 0: a free slot.
+    struct Kept {
+        uint32_t at;          // millis() of the reply
+        uint16_t generation;  // of the device: a restarted one never finds its old replies
+        uint16_t reg;
+        uint8_t index;
+        uint8_t len;
+        uint8_t data[JACDAC_KEPT_SIZE];
+    };
+
     void write(const uint8_t* frame, size_t n);
     void transmit(const uint8_t* frame, size_t n);
     void announceIfDue();
@@ -182,6 +192,8 @@ class JacdacBus {
     bool wait(uint32_t timeoutMs, const volatile bool& done);
     JacdacDevice* findMutable(const uint8_t id[JACDAC_ID_SIZE]);
     Subscription* findSubscription(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+    Kept* kept(uint16_t generation, uint8_t index, uint16_t reg);
+    void keep(uint16_t generation, uint8_t index, uint16_t reg);
     Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
     const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
 
@@ -208,6 +220,9 @@ class JacdacBus {
     // log()).
     void (*_log)(const char* line) = nullptr;
     bool _silent = false;
+
+    // The replies get() reuses for JACDAC_KEEP_MS.
+    Kept _kept[JACDAC_MAX_KEPT] = {};
 
     // The pending get.
     bool _wanted = false;

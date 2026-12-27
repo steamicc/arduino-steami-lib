@@ -404,6 +404,358 @@ static void test_get_times_out_within_budget() {
     TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
 }
 
+// -- replies kept for 50 ms: a sketch that reads in a tight loop asks 20 times a second at most
+
+static void test_get_reuses_a_reply_younger_than_50_ms() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    uint8_t out[8];
+    uint8_t len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    fake.reg(0x101, {0x00, 0x40});
+    delay(49);
+    len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    TEST_ASSERT_EQUAL_UINT8(2, len);
+    TEST_ASSERT_EQUAL_HEX8(0x00, out[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x80, out[1]);
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+}
+
+static void test_get_asks_again_after_50_ms() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    uint8_t out[8];
+    uint8_t len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    fake.reg(0x101, {0x00, 0x40});
+    delay(JACDAC_KEEP_MS);
+    len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    TEST_ASSERT_EQUAL_HEX8(0x40, out[1]);
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT32(50, JACDAC_KEEP_MS);
+}
+
+// One byte of `reg`, read with a get: the first byte of the reply, or -1 without a reply.
+static int got(JacdacBus& bus, const JacdacDevice& d, uint8_t index, uint16_t reg) {
+    uint8_t out[8] = {};
+    uint8_t len = sizeof(out);
+    return bus.get(d, index, reg, out, len) && len > 0 ? out[0] : -1;
+}
+
+static void test_get_keeps_registers_apart() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11}).reg(0x102, {0x22});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_INT(0x22, got(bus, light, 1, 0x102));
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));  // both are kept
+    TEST_ASSERT_EQUAL_INT(0x22, got(bus, light, 1, 0x102));
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+}
+
+static void test_get_keeps_services_and_devices_apart() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice two("e031165675cb77ef", {LIGHT_LEVEL, LIGHT_LEVEL});
+    two.reg(0x101, {0x11}, 1).reg(0x101, {0x22}, 2);
+    FakeJacdacDevice other("943aa9036cc36b98", {LIGHT_LEVEL});
+    other.reg(0x101, {0x33});
+    line.plug(two);
+    line.plug(other);
+    bus.poll();
+    const JacdacDevice& a = *bus.find(two.id.data());
+    const JacdacDevice& b = *bus.find(other.id.data());
+    for (int turn = 0; turn < 2; turn++) {
+        TEST_ASSERT_EQUAL_INT(0x11, got(bus, a, 1, 0x101));
+        TEST_ASSERT_EQUAL_INT(0x22, got(bus, a, 2, 0x101));
+        TEST_ASSERT_EQUAL_INT(0x33, got(bus, b, 1, 0x101));
+        TEST_ASSERT_EQUAL_UINT(3, line.sent.size());  // the second turn sends nothing
+    }
+}
+
+// A module that restarted lost its settings: nothing read before the restart is served.
+static void test_restart_forgets_the_kept_replies() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    fake.restarts = 5;
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    fake.reg(0x101, {0x22});
+    fake.restarts = 1;
+    line.announceAll();
+    bus.poll();
+    TEST_ASSERT_EQUAL_INT(0x22, got(bus, light, 1, 0x101));  // in the same millisecond
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+}
+
+// The whole reply is kept, whatever the caller had room for.
+static void test_a_kept_reply_respects_the_capacity_of_the_caller() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11, 0x22, 0x33, 0x44});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    uint8_t small[3] = {0, 0, 0xEE};
+    uint8_t len = 2;
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, small, len));
+    TEST_ASSERT_EQUAL_UINT8(2, len);
+    uint8_t out[8] = {};
+    len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    TEST_ASSERT_EQUAL_UINT8(4, len);
+    TEST_ASSERT_EQUAL_HEX8(0x44, out[3]);
+    len = 2;
+    small[0] = 0;
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, small, len));
+    TEST_ASSERT_EQUAL_UINT8(2, len);
+    TEST_ASSERT_EQUAL_HEX8(0x11, small[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xEE, small[2]);  // nothing written past the capacity
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+}
+
+// No driver reads more than JACDAC_KEPT_SIZE bytes today. One that would is asked at each get.
+static void test_a_reply_longer_than_the_slot_is_not_kept() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, Bytes(JACDAC_KEPT_SIZE, 0x11)).reg(0x102, Bytes(JACDAC_KEPT_SIZE + 1, 0x22));
+    fake.reg(0x103, {0x33});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    uint8_t out[32] = {};
+    for (int turn = 0; turn < 2; turn++) {
+        uint8_t len = sizeof(out);
+        TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+        TEST_ASSERT_EQUAL_UINT8(JACDAC_KEPT_SIZE, len);
+        len = sizeof(out);
+        TEST_ASSERT_TRUE(bus.get(light, 1, 0x102, out, len));
+        TEST_ASSERT_EQUAL_UINT8(JACDAC_KEPT_SIZE + 1, len);
+        TEST_ASSERT_EQUAL_HEX8(0x22, out[JACDAC_KEPT_SIZE]);
+        TEST_ASSERT_EQUAL_INT(0x33, got(bus, light, 1, 0x103));  // its neighbour is intact
+    }
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());  // 0x101 and 0x103 once, 0x102 twice
+}
+
+static void test_set_forgets_the_kept_reply() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    fake.reg(0x01, {0x10}).reg(0x02, {0x77});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x10, got(bus, ring, 1, 0x01));
+    TEST_ASSERT_EQUAL_INT(0x77, got(bus, ring, 1, 0x02));
+    uint8_t value = 0x1A;
+    TEST_ASSERT_TRUE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(3, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(0x1A, got(bus, ring, 1, 0x01));  // asked again, in the same millisecond
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(0x77, got(bus, ring, 1, 0x02));  // the other register is still kept
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
+}
+
+// The module may have taken the value and its acknowledgement be lost. The module is mute
+// first, so that the set gives up after 30 ms: after three tries the reply would be too old
+// anyway.
+static void test_a_set_without_ack_forgets_the_kept_reply() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    fake.reg(0x01, {0x10});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, ring, 1, 0x1FF));  // a register it lacks: mute from now
+    TEST_ASSERT_TRUE(ring.mute);
+    TEST_ASSERT_EQUAL_INT(0x10, got(bus, ring, 1, 0x01));
+    fake.acks = false;
+    const uint32_t t0 = millis();
+    uint8_t value = 0x1A;
+    TEST_ASSERT_FALSE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT32(JACDAC_TIMEOUT_MS, millis() - t0);
+    const size_t sent = line.sent.size();
+    TEST_ASSERT_EQUAL_INT(0x1A, got(bus, ring, 1, 0x01));
+    TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
+}
+
+// The gets are 1 ms apart, so that one reply is the oldest.
+static void test_a_full_table_drops_the_oldest_reply() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    for (uint16_t r = 0; r <= JACDAC_MAX_KEPT; r++) {
+        fake.reg(0x100 + r, {static_cast<uint8_t>(r)});
+    }
+    const JacdacDevice& light = plugged(bus, line, fake);
+    for (uint16_t r = 0; r <= JACDAC_MAX_KEPT; r++) {
+        TEST_ASSERT_EQUAL_INT(r, got(bus, light, 1, 0x100 + r));
+        delay(1);
+    }
+    TEST_ASSERT_EQUAL_UINT(JACDAC_MAX_KEPT + 1, line.sent.size());
+    for (uint16_t r = 1; r <= JACDAC_MAX_KEPT; r++) {
+        TEST_ASSERT_EQUAL_INT(r, got(bus, light, 1, 0x100 + r));  // the last 16 are kept
+    }
+    TEST_ASSERT_EQUAL_UINT(JACDAC_MAX_KEPT + 1, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(0, got(bus, light, 1, 0x100));  // the first one gave its slot
+    TEST_ASSERT_EQUAL_UINT(JACDAC_MAX_KEPT + 2, line.sent.size());
+}
+
+// A device seen after attach() has a generation no kept reply holds: only a reference taken
+// before can show that the table was emptied.
+static void test_attach_forgets_the_kept_replies() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    bus.attach(line);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+}
+
+// Generation 0 marks a free slot of the kept replies: no device ever gets it.
+static void test_generations_skip_zero_at_the_wrap() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    fake.restarts = 5;
+    const JacdacDevice& light = plugged(bus, line, fake);
+    bool wrapped = false;
+    for (uint32_t k = 0; k < 0x10000u && !wrapped; k++) {
+        const uint16_t before = light.generation;
+        fake.restarts = 1;  // a restart
+        line.announceAll();
+        fake.restarts = 5;
+        line.announceAll();
+        bus.poll();
+        TEST_ASSERT_NOT_EQUAL(0, light.generation);
+        TEST_ASSERT_NOT_EQUAL(before, light.generation);
+        wrapped = light.generation < before;
+    }
+    TEST_ASSERT_TRUE(wrapped);
+    TEST_ASSERT_EQUAL_UINT16(1, light.generation);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+}
+
+static void test_get_without_reply_is_not_kept() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    fake.silent = true;
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+    fake.silent = false;
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
+    // Nor does a get without reply fall back on a reply that is too old.
+    delay(JACDAC_KEEP_MS);
+    fake.silent = true;
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+}
+
+// Only a restart empties the table: a module announces twice a second.
+static void test_a_kept_reply_survives_a_plain_announce() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    fake.reg(0x101, {0x22});
+    line.announceAll();
+    bus.poll();
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+}
+
+// A get without reply makes the module mute, not its kept replies. The second get of the
+// missing register gives up after 30 ms, which leaves the kept one young enough.
+static void test_a_kept_reply_is_served_while_the_device_is_mute() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x1FF));
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x1FF));
+    TEST_ASSERT_TRUE(light.mute);
+    TEST_ASSERT_EQUAL_UINT(5, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(5, line.sent.size());
+}
+
+static void test_kept_replies_survive_the_wrap_of_millis() {
+    millisClock() = 0xFFFFFFE0u;  // before the module is seen, or it would be forgotten
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x11});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    fake.reg(0x101, {0x22});
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));  // before the wrap
+    delay(JACDAC_KEEP_MS - 1);
+    TEST_ASSERT_TRUE(millis() < JACDAC_KEEP_MS);  // past the wrap
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    delay(1);
+    TEST_ASSERT_EQUAL_INT(0x22, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+}
+
+static void test_get_from_the_cache_sends_nothing_and_takes_no_time() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    uint8_t out[8];
+    uint8_t len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    const size_t sent = line.sent.size();
+    const int reads = line.reads;
+    const uint32_t ms = millis();
+    const uint32_t us = micros();
+    len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(light, 1, 0x101, out, len));
+    TEST_ASSERT_EQUAL_UINT(sent, line.sent.size());
+    TEST_ASSERT_EQUAL_INT(reads, line.reads);  // not even a look at the line
+    TEST_ASSERT_EQUAL_UINT32(ms, millis());
+    TEST_ASSERT_EQUAL_UINT32(us, micros());
+}
+
 static void test_set_waits_for_ack_and_retries() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -828,7 +1180,7 @@ static void test_a_brain_is_not_a_device() {
 static JacdacBus untouched;  // no test uses it
 
 // Every sketch that includes STeaMi.h holds the bus: a value other than zero in it would keep a
-// copy of the whole object, 2.7 KB, in the flash.
+// copy of the whole object, 3.1 KB, in the flash.
 static void test_a_new_bus_is_all_zeros() {
     static const uint8_t zeros[sizeof(JacdacBus)] = {};
     TEST_ASSERT_EQUAL_MEMORY(zeros, &untouched, sizeof(untouched));
@@ -890,6 +1242,23 @@ int main() {
     RUN_TEST(test_get_returns_the_report);
     RUN_TEST(test_get_ignores_own_echo);
     RUN_TEST(test_get_times_out_within_budget);
+    RUN_TEST(test_get_reuses_a_reply_younger_than_50_ms);
+    RUN_TEST(test_get_asks_again_after_50_ms);
+    RUN_TEST(test_get_keeps_registers_apart);
+    RUN_TEST(test_get_keeps_services_and_devices_apart);
+    RUN_TEST(test_restart_forgets_the_kept_replies);
+    RUN_TEST(test_a_kept_reply_respects_the_capacity_of_the_caller);
+    RUN_TEST(test_a_reply_longer_than_the_slot_is_not_kept);
+    RUN_TEST(test_set_forgets_the_kept_reply);
+    RUN_TEST(test_a_set_without_ack_forgets_the_kept_reply);
+    RUN_TEST(test_a_full_table_drops_the_oldest_reply);
+    RUN_TEST(test_attach_forgets_the_kept_replies);
+    RUN_TEST(test_generations_skip_zero_at_the_wrap);
+    RUN_TEST(test_get_without_reply_is_not_kept);
+    RUN_TEST(test_a_kept_reply_survives_a_plain_announce);
+    RUN_TEST(test_a_kept_reply_is_served_while_the_device_is_mute);
+    RUN_TEST(test_kept_replies_survive_the_wrap_of_millis);
+    RUN_TEST(test_get_from_the_cache_sends_nothing_and_takes_no_time);
     RUN_TEST(test_set_waits_for_ack_and_retries);
     RUN_TEST(test_set_gives_up_after_three_frames);
     RUN_TEST(test_command_is_sent_without_ack);

@@ -40,6 +40,12 @@ constexpr uint32_t JACDAC_CHECK_MS = 200;
 constexpr uint32_t JACDAC_ANNOUNCE_MS = 500;
 constexpr uint32_t JACDAC_TIMEOUT_MS = 30;
 constexpr uint8_t JACDAC_RETRIES = 2;
+// get() reuses a reply younger than this: 20 GET/s per register at most, as in MicroPython.
+constexpr uint32_t JACDAC_KEEP_MS = 50;
+// Replies kept at once, and the longest one kept (the longest reading, three forces of the
+// accelerometer, is 12 bytes): a longer reply is asked again at each get().
+constexpr uint8_t JACDAC_MAX_KEPT = 16;
+constexpr uint8_t JACDAC_KEPT_SIZE = 12;
 
 // Physical layer (µs), measured on the bench.
 constexpr uint32_t JACDAC_BREAK_US = 11;
