@@ -168,7 +168,13 @@ class BuildPackageTest(unittest.TestCase):
         umbrella = (self.out / "src" / "STeaMi.h").read_text()
         self.assertNotIn("SteamiRadio.h", umbrella)
         # These are internal to the library.
-        for internal in ("SteamiPlatform.h", "SteamiTarget.h", "SteamiI2cDevice.h", "SteamiTime.h"):
+        for internal in (
+            "SteamiPlatform.h",
+            "SteamiTarget.h",
+            "SteamiI2cDevice.h",
+            "SteamiPin.h",
+            "SteamiTime.h",
+        ):
             self.assertNotIn(internal, umbrella)
         self.assertNotIn("Core.h", umbrella)
         self.assertNotIn("SteamiInternalSpi.h", umbrella)

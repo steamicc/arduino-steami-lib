@@ -11,6 +11,7 @@
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
+#include <SteamiMCP23009E.h>
 #include <SteamiVL53L1X.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
@@ -26,6 +27,7 @@ SteamiVL53L1X distance(steami.i2cInt);
 SteamiISM330DL imu(steami.i2cInt);
 SteamiLIS2MDL magnetometer(steami.i2cInt);
 SteamiBQ27441 battery(steami.i2cInt);
+SteamiMCP23009E expander(steami.i2cInt, steami.io.resetExpander);
 
 static bool isV1c = false;
 
@@ -96,6 +98,28 @@ static void onField(codal::Event) {
            magnetometer.headingFromVectorsTilt(m.raw.x, m.raw.y, m.raw.z, g.x, g.y, g.z));
 }
 
+// The buttons of the D-PAD pull their pin low.
+static bool beginDpad() {
+    static const struct {
+        uint8_t pin;
+        const char* name;
+    } buttons[] = {{MCP23009_BTN_UP, "UP"},
+                   {MCP23009_BTN_DOWN, "DOWN"},
+                   {MCP23009_BTN_LEFT, "LEFT"},
+                   {MCP23009_BTN_RIGHT, "RIGHT"}};
+    if (!expander.begin()) {
+        return false;
+    }
+    bool ok = true;
+    for (const auto& button : buttons) {
+        expander.setup(button.pin, MCP23009_DIR_INPUT, MCP23009_PULLUP);
+        ok = expander.interruptOnChange(button.pin, [&button](uint8_t level) {
+            printf("DPAD %s %s\r\n", button.name, level == 0 ? "pressed" : "released");
+        }) && ok;
+    }
+    return ok;
+}
+
 int main() {
     steami.init();
     steami.serial.init(115200);
@@ -156,7 +180,10 @@ int main() {
         printf("No BQ27441\r\n");
     }
 
+    printf("DPAD %s\r\n", beginDpad() ? "ready" : "error");
+
     for (unsigned turn = 0;; turn++) {
+        expander.poll();
         if (hasBattery && turn % 50 == 0) {
             printf("BATTERY %u mV  %d mA  %u %%  %u/%u mAh  %.1f C\r\n", battery.voltageMv(),
                    battery.currentAverage(), battery.stateOfCharge(), battery.capacityRemaining(),

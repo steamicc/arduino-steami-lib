@@ -152,10 +152,11 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   `steamiPdmDefaultSource()` and `jacdacDefaultPort()`, weak outside the
   board so that a test or a simulator defines its own.
 - A driver is being split in two, one driver at a time (issue #665; done: BME280, WSEN-HIDS,
-  WSEN-PADS, ISM330DL, LIS2MDL, APDS9960, VL53L1X, BQ27441), so that CODAL can use the same code:
+  WSEN-PADS, ISM330DL, LIS2MDL, APDS9960, VL53L1X, BQ27441, MCP23009E), so that
+  CODAL can use the same code:
   - `Steami<Chip>Core.{h,cpp}`: registers, computation and state. It takes the bus from
-    `SteamiI2cDevice.h`, by private inheritance, and the time from `SteamiTime.h`, and never includes
-    `Arduino.h`, `Wire.h` or `SPI.h` (`scripts/tests/test_target_guard_rules.py` checks it);
+    `SteamiI2cDevice.h`, by private inheritance, the time from `SteamiTime.h` and an
+    output pin from `SteamiPin.h`, and never includes `Arduino.h`, `Wire.h` or `SPI.h` (`scripts/tests/test_target_guard_rules.py` checks it);
   - `Steami<Chip>.h`: the class of the sketches, on top of the core. No register and no computation;
   - `codal/inc/Steami<Chip>.h`: the class of the CODAL programs, with the same name and methods, plus
     events. See [`codal/README.md`](codal/README.md).

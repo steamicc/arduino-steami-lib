@@ -179,6 +179,17 @@ inline void fiber_sleep(unsigned long ms) {
     }
 }
 
+// ---------------------------------------------------------------- Pins
+
+class STM32Pin {
+   public:
+    int setDigitalValue(int value) {
+        levels.push_back(value);
+        return DEVICE_OK;
+    }
+    std::vector<int> levels;  // written so far
+};
+
 // ---------------------------------------------------------------- I2C
 
 // Chips made of 256 registers, or 65536 for the VL53L1X (0x29), as in the Wire mock. As the real

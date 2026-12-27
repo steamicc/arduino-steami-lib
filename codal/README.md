@@ -9,7 +9,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
 Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`, `SteamiLIS2MDL`, `SteamiAPDS9960`,
-`SteamiVL53L1X`, `SteamiBQ27441`.
+`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`.
 
 ## Use it in a program
 
@@ -57,7 +57,7 @@ int main() {
 
 So each quantity has one source, whatever the board. The WSEN-PADS measures a temperature too: `last()` gives it, without an event.
 
-`SteamiBQ27441` has no event: a program reads the battery when it needs it.
+`SteamiBQ27441` has no event: a program reads the battery when it needs it. `SteamiMCP23009E` has none either: it runs the callbacks of `interruptOnChange()` and the like from `poll()`, as on Arduino.
 
 [`tests/codal/app/main.cpp`](../tests/codal/app/main.cpp) is a complete program.
 

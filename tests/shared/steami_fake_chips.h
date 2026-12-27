@@ -10,8 +10,9 @@
 // to a test build only when the test file includes it), so a driver suite compiles its own chip
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
 //
-// The BME280, the WSEN-HIDS, the WSEN-PADS, the LIS2MDL, the APDS-9960 and the VL53L1X go on any
-// bus that has setRegister(): tests/codal uses them too, and the measures of the BQ27441.
+// The BME280, the WSEN-HIDS, the WSEN-PADS, the LIS2MDL, the APDS-9960, the VL53L1X and the
+// MCP23009E go on any bus that has setRegister(): tests/codal uses them too, and the measures of
+// the BQ27441.
 
 #include <stdint.h>
 
@@ -370,7 +371,8 @@ inline void steamiFakeApds9960(Bus& wire, uint16_t clear, uint16_t red, uint16_t
 // ------------------------------------------------------------- MCP23009E
 
 /// IODIR 0xF0 (the D-pad pins 4 to 7 as inputs) and the GPIO port value.
-inline void steamiFakeMcp23009e(TwoWire& wire, uint8_t gpio) {
+template <class Bus>
+inline void steamiFakeMcp23009e(Bus& wire, uint8_t gpio) {
     wire.setRegister(MCP23009_I2C_ADDR, MCP23009_IODIR, 0xF0);
     wire.setRegister(MCP23009_I2C_ADDR, MCP23009_GPIO, gpio);
 }
