@@ -41,8 +41,8 @@ static int configured = 0;
 
 class DemoModule : public JacdacModule {
    public:
-    explicit DemoModule(int number = 0)
-        : JacdacModule("Demo", "DemoModule", _list, 1, nullptr, 0, number) {}
+    explicit DemoModule(int number = 0, const char* kind = "DemoModule")
+        : JacdacModule("Demo", kind, _list, 1, nullptr, 0, number) {}
 
     bool level() {
         if (!bind()) {
@@ -183,6 +183,35 @@ static void test_lost_object_takes_a_free_one() {
     delay(10);
     TEST_ASSERT_EQUAL_STRING("cc00000000000003", zero.deviceId().c_str());
     TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+}
+
+static void test_number_past_the_modules_takes_nothing() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice aa = device("aa00000000000001");
+    FakeJacdacDevice bb = device("bb00000000000002");
+    line.plug(aa);
+    line.plug(bb);
+    DemoModule two(2);
+    TEST_ASSERT_FALSE(two.isConnected());  // two modules: there is no third one
+    TEST_ASSERT_EQUAL_STRING("", two.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("[STeaMi] Demo: not on the Jacdac bus (J01)\n", logged.c_str());
+    FakeJacdacDevice cc = device("cc00000000000003");
+    line.plug(cc);
+    TEST_ASSERT_EQUAL_STRING("cc00000000000003", two.deviceId().c_str());
+}
+
+static void test_number_of_a_held_module_takes_the_first_free_one() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice aa = device("aa00000000000001");
+    FakeJacdacDevice bb = device("bb00000000000002");
+    line.plug(aa);
+    line.plug(bb);
+    DemoModule other(0, "OtherModule");  // another kind of object, as one bound by choose()
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", other.deviceId().c_str());
+    DemoModule zero(0);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", zero.deviceId().c_str());
 }
 
 static void test_same_number_same_device() {
@@ -386,6 +415,8 @@ int main() {
     RUN_TEST(test_numbers_pick_devices_sorted_by_id);
     RUN_TEST(test_binding_is_durable);
     RUN_TEST(test_lost_object_takes_a_free_one);
+    RUN_TEST(test_number_past_the_modules_takes_nothing);
+    RUN_TEST(test_number_of_a_held_module_takes_the_first_free_one);
     RUN_TEST(test_same_number_same_device);
     RUN_TEST(test_j02_when_a_module_of_the_kind_is_ignored);
     RUN_TEST(test_no_j02_when_every_module_is_used);

@@ -638,7 +638,9 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
         }
         candidate++;
     }
-    if (pick == nullptr) {
+    // A lost object takes any free one; a new one too when its own is held, but nothing when
+    // its number is past the modules of the kind.
+    if (pick == nullptr && (module._boundOnce || module._number < candidate)) {
         pick = firstFree;
     }
     if (pick != nullptr) {
