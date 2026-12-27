@@ -120,8 +120,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 - The Servo module drives two servos: `JacdacServo(0, 1)` and `JacdacServo(0, 2)`, one object each.
 - `JacdacRgbStrip` waits for the module to acknowledge each image, as `JacdacRgbRing` does, and
   sends a lost one again.
-- `JacdacRgbStrip(0, 10)` tells the module that the strip has 10 LEDs, 75 at most; without a
-  length, the module keeps its own setting. The LED current cap is shared with the rings.
+- `JacdacRgbStrip(0, 10)` tells the module that the strip has 10 LEDs; without a length, the module
+  keeps its own setting. The module drives 32 LEDs at most: a longer length becomes 32, without a
+  message, and `numPixels()` tells it. The LED current cap is shared with the rings.
 - `JacdacPowerModule::status()` is `"POWERING"`, `"OVERLOAD"`, `"OVERPROVISION"` (another source
   already feeds the bus), `"DISALLOWED"`, or empty without a module. `wasOverloaded()` is true once
   if an overload happened since the last call. There is no way to switch the module off: when it
