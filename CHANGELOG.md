@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.100.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.99.0...v0.100.0) (2026-12-27)
+
+### Features
+
+* Share the GC9A01 and the SSD1327 with CODAL. ([#694](https://github.com/steamicc/arduino-steami-lib/issues/694)) ([1bf5fea](https://github.com/steamicc/arduino-steami-lib/commit/1bf5fea0ead628364388dea98a577c96014d3a6f))
+
 # [0.99.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.98.0...v0.99.0) (2026-12-27)
 
 ### Features
