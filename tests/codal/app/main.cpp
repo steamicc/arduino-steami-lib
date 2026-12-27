@@ -12,9 +12,13 @@
 codal::STeaMi steami;
 SteamiBME280 sensor(steami.i2cInt);
 
+// Turns of the main fiber: about 10 between two measures when the measures let it run.
+static unsigned turns = 0;
+
 static void onMeasure(codal::Event) {
     const auto& r = sensor.last();
-    printf("%.2f C  %.1f %%  %.2f hPa\r\n", r.temperature, r.humidity, r.pressure);
+    printf("%.2f C  %.1f %%  %.2f hPa  %u turns\r\n", r.temperature, r.humidity, r.pressure, turns);
+    turns = 0;
 }
 
 int main() {
@@ -32,11 +36,8 @@ int main() {
     const int result = sensor.startEvents(1000);
     printf("startEvents: %d\r\n", result);
 
-    // The green LED blinks as long as the other fibers run.
-    bool on = false;
     while (true) {
-        on = !on;
-        steami.io.ledGreen.setDigitalValue(on ? 1 : 0);
-        steami.sleep(500);
+        turns++;
+        steami.sleep(100);
     }
 }
