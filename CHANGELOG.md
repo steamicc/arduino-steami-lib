@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.96.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.95.1...v0.96.0) (2026-12-27)
+
+### Features
+
+* **mcp23009e:** Share the driver with CODAL. ([#685](https://github.com/steamicc/arduino-steami-lib/issues/685)) ([db09354](https://github.com/steamicc/arduino-steami-lib/commit/db09354aede01c3f299f212e865668dc7ef8ba27))
+
 ## [0.95.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.95.0...v0.95.1) (2026-12-27)
 
 ### Bug Fixes
