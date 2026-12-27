@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "SteamiVL53L1X.h"
+#include "SteamiVL53L1XCore.h"
 
-#include <math.h>
+#include <SteamiTime.h>
+#include <string.h>
 
-const uint8_t SteamiVL53L1X::DEFAULT_CONFIG[] = {
+const uint8_t SteamiVL53L1XCore::DEFAULT_CONFIG[] = {
     0x00,  // 0x2d : fast plus mode disabled
     0x00,  // 0x2e : bit 0 if I2C pulled up at 1.8V
     0x00,  // 0x2f : bit 0 if GPIO pulled up at 1.8V
@@ -142,11 +143,9 @@ constexpr uint32_t FAST_TIMEOUT_MS = 2000;
 
 }  // namespace
 
-SteamiVL53L1X::SteamiVL53L1X(TwoWire& wire, uint8_t address) : _wire(&wire), _address(address) {}
-
-bool SteamiVL53L1X::begin() {
+bool SteamiVL53L1XCore::begin() {
     reset();
-    delay(100);
+    steamiSleepMs(100);
 
     if (deviceId() != VL53L1X_DEVICE_ID) {
         return false;
@@ -154,121 +153,91 @@ bool SteamiVL53L1X::begin() {
 
     writeRegBytes(REG_DEFAULT_CONFIG_START, DEFAULT_CONFIG, sizeof(DEFAULT_CONFIG));
     writeReg16(REG_RANGE_CONFIG_VCSEL_PERIOD_A, readReg16(REG_RESULT_OSC_CALIBRATE_VAL) * 4);
-    delay(200);
+    steamiSleepMs(200);
     return true;
 }
 
-bool SteamiVL53L1X::writeReg(uint16_t reg, uint8_t value) {
-    _wire->beginTransmission(_address);
-    _wire->write((reg >> 8) & 0xFF);
-    _wire->write(reg & 0xFF);
-    _wire->write(static_cast<uint8_t>(value));
-    return _wire->endTransmission() == 0;
+bool SteamiVL53L1XCore::writeReg(uint16_t reg, uint8_t value) {
+    return writeRegBytes(reg, &value, 1);
 }
 
-void SteamiVL53L1X::writeReg16(uint16_t reg, uint16_t value) {
-    _wire->beginTransmission(_address);
-    _wire->write((reg >> 8) & 0xFF);
-    _wire->write(reg & 0xFF);
-    _wire->write(static_cast<uint8_t>((value >> 8) & 0xFF));
-    _wire->write(static_cast<uint8_t>(value & 0xFF));
-    _wire->endTransmission();
+void SteamiVL53L1XCore::writeReg16(uint16_t reg, uint16_t value) {
+    const uint8_t bytes[] = {static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)};
+    writeRegBytes(reg, bytes, sizeof(bytes));
 }
 
-uint8_t SteamiVL53L1X::readReg(uint16_t reg) {
-    _wire->beginTransmission(_address);
-    _wire->write((reg >> 8) & 0xFF);
-    _wire->write(reg & 0xFF);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, static_cast<uint8_t>(1));
-    if (_wire->available()) {
-        return static_cast<uint8_t>(_wire->read());
-    }
-    return 0;
+uint8_t SteamiVL53L1XCore::readReg(uint16_t reg) {
+    uint8_t value;
+    readRegs(reg, &value, 1);
+    return value;
 }
 
-uint16_t SteamiVL53L1X::readReg16(uint16_t reg) {
-    _wire->beginTransmission(_address);
-    _wire->write((reg >> 8) & 0xFF);
-    _wire->write(reg & 0xFF);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, static_cast<uint8_t>(2));
-    if (_wire->available() >= 2) {
-        uint8_t msb = static_cast<uint8_t>(_wire->read());
-        uint8_t lsb = static_cast<uint8_t>(_wire->read());
-        return (msb << 8) | lsb;
-    }
-    return 0;
+uint16_t SteamiVL53L1XCore::readReg16(uint16_t reg) {
+    uint8_t bytes[2];
+    readRegs(reg, bytes, sizeof(bytes));
+    return static_cast<uint16_t>((bytes[0] << 8) | bytes[1]);
 }
 
-bool SteamiVL53L1X::readRegs(uint16_t reg, uint8_t* buf, size_t len) {
-    for (size_t i = 0; i < len; i++) {
-        buf[i] = 0;
+bool SteamiVL53L1XCore::readRegs(uint16_t reg, uint8_t* buf, size_t len) {
+    const uint8_t address[] = {static_cast<uint8_t>(reg >> 8), static_cast<uint8_t>(reg)};
+    if (i2cSend(address, sizeof(address), false) && i2cReceive(buf, len) == len) {
+        return true;
     }
-    _wire->beginTransmission(_address);
-    _wire->write((reg >> 8) & 0xFF);
-    _wire->write(reg & 0xFF);
-    if (_wire->endTransmission(false) != 0 ||
-        _wire->requestFrom(_address, static_cast<uint8_t>(len)) != len) {
-        return false;
-    }
-    for (size_t i = 0; i < len; i++) {
-        buf[i] = static_cast<uint8_t>(_wire->read());
-    }
-    return true;
+    memset(buf, 0, len);
+    return false;
 }
 
-bool SteamiVL53L1X::writeRegBytes(uint16_t reg, const uint8_t* data, size_t len) {
+bool SteamiVL53L1XCore::writeRegBytes(uint16_t reg, const uint8_t* data, size_t len) {
     bool ok = true;
+    // The Wire library of some Arduino boards holds 32 bytes, register included.
     constexpr size_t MAX_DATA_PER_FRAME = 30;
+    uint8_t frame[2 + MAX_DATA_PER_FRAME];
     size_t offset = 0;
     while (offset < len) {
         const size_t chunk =
             (len - offset > MAX_DATA_PER_FRAME) ? MAX_DATA_PER_FRAME : (len - offset);
-        _wire->beginTransmission(_address);
-        _wire->write(((reg + offset) >> 8) & 0xFF);
-        _wire->write((reg + offset) & 0xFF);
-        for (size_t i = 0; i < chunk; ++i) {
-            _wire->write(data[offset + i]);
-        }
-        ok = _wire->endTransmission() == 0 && ok;
+        const uint16_t start = static_cast<uint16_t>(reg + offset);
+        frame[0] = static_cast<uint8_t>(start >> 8);
+        frame[1] = static_cast<uint8_t>(start);
+        memcpy(frame + 2, data + offset, chunk);
+        ok = i2cSend(frame, 2 + chunk) && ok;
         offset += chunk;
     }
     return ok;
 }
 
-uint16_t SteamiVL53L1X::deviceId() {
+uint16_t SteamiVL53L1XCore::deviceId() {
     return readReg16(REG_MODEL_ID);
 }
 
-void SteamiVL53L1X::reset() {
+void SteamiVL53L1XCore::reset() {
     _fast = _running = false;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
-    delay(100);
+    steamiSleepMs(100);
     writeReg(REG_SOFT_RESET, SOFT_RESET_RELEASE);
 }
 
-void SteamiVL53L1X::powerOff() {
+void SteamiVL53L1XCore::powerOff() {
     _fast = _running = false;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
 }
 
-void SteamiVL53L1X::powerOn() {
+void SteamiVL53L1XCore::powerOn() {
     writeReg(REG_SOFT_RESET, SOFT_RESET_RELEASE);
-    delay(100);
+    steamiSleepMs(100);
 }
 
-void SteamiVL53L1X::startRanging() {
+void SteamiVL53L1XCore::startRanging() {
     writeReg(REG_SYSTEM_START, RANGING_START);
     _running = _fast;
 }
 
-void SteamiVL53L1X::stopRanging() {
+void SteamiVL53L1XCore::stopRanging() {
     writeReg(REG_SYSTEM_START, RANGING_STOP);
     _running = false;
 }
 
-bool SteamiVL53L1X::setFast() {
+bool SteamiVL53L1XCore::setFast() {
     _fast = _running = false;
     uint8_t clock[2];
     // The end of VL53L1X_SensorInit() (a shorter voltage calibration, from the previous one), then
@@ -295,37 +264,37 @@ bool SteamiVL53L1X::setFast() {
     return true;
 }
 
-bool SteamiVL53L1X::dataReady() {
+bool SteamiVL53L1XCore::dataReady() {
     bool polarity = (readReg(REG_GPIO_HV_MUX_CTRL) & GPIO_HV_MUX_CTRL_POLARITY) != 0;
     uint8_t readyVal = polarity ? 0 : 1;
     return (readReg(REG_GPIO_TIO_HV_STATUS) & GPIO_TIO_HV_STATUS_DATA_READY) == readyVal;
 }
 
-bool SteamiVL53L1X::clearInterrupt() {
+bool SteamiVL53L1XCore::clearInterrupt() {
     return writeReg(REG_SYSTEM_INTERRUPT_CLEAR, INTERRUPT_CLEAR);
 }
 
-bool SteamiVL53L1X::waitForNextMeasure() {
+bool SteamiVL53L1XCore::waitForNextMeasure() {
     uint8_t mux;
     if (!readRegs(REG_GPIO_HV_MUX_CTRL, &mux, 1)) {
         return false;
     }
     const uint8_t readyVal = (mux & GPIO_HV_MUX_CTRL_POLARITY) != 0 ? 0 : 1;
-    const uint32_t start = millis();
+    const uint32_t start = steamiMillis();
     uint8_t status;
     while (readRegs(REG_GPIO_TIO_HV_STATUS, &status, 1)) {
         if ((status & GPIO_TIO_HV_STATUS_DATA_READY) == readyVal) {
             return true;
         }
-        if (millis() - start >= FAST_TIMEOUT_MS) {
+        if (steamiMillis() - start >= FAST_TIMEOUT_MS) {
             return false;
         }
-        delay(1);
+        steamiSleepMs(1);
     }
     return false;  // no answer
 }
 
-bool SteamiVL53L1X::ensureData() {
+bool SteamiVL53L1XCore::ensureData() {
     if (_running) {
         // Another start would lose the measure in progress.
         return waitForNextMeasure();
@@ -336,27 +305,20 @@ bool SteamiVL53L1X::ensureData() {
             if (dataReady()) {
                 return true;
             }
-            delay(10);
+            steamiSleepMs(10);
         }
         return false;
     }
     return true;
 }
 
-uint16_t SteamiVL53L1X::distanceMm() {
+uint16_t SteamiVL53L1XCore::distanceMm() {
     _rangeStatus = RANGE_STATUS_UNKNOWN;
     if (!ensureData()) {
         return 0;
     }
-    uint8_t data[RESULT_BLOCK_SIZE] = {};
-    _wire->beginTransmission(_address);
-    _wire->write((REG_RESULT_RANGE_STATUS >> 8) & 0xFF);
-    _wire->write(REG_RESULT_RANGE_STATUS & 0xFF);
-    _wire->endTransmission(false);
-    _wire->requestFrom(_address, static_cast<uint8_t>(RESULT_BLOCK_SIZE));
-    for (uint8_t i = 0; i < RESULT_BLOCK_SIZE && _wire->available(); i++) {
-        data[i] = static_cast<uint8_t>(_wire->read());
-    }
+    uint8_t data[RESULT_BLOCK_SIZE];
+    readRegs(REG_RESULT_RANGE_STATUS, data, sizeof(data));  // zeros give an unknown status
     const uint8_t raw = data[0] & RANGE_STATUS_MASK;
     if (raw < sizeof(RANGE_STATUS_FROM_RAW)) {
         _rangeStatus = RANGE_STATUS_FROM_RAW[raw];
@@ -370,10 +332,10 @@ uint16_t SteamiVL53L1X::distanceMm() {
     return distance;
 }
 
-uint8_t SteamiVL53L1X::rangeStatus() const {
+uint8_t SteamiVL53L1XCore::rangeStatus() const {
     return _rangeStatus;
 }
 
-uint16_t SteamiVL53L1X::read() {
+uint16_t SteamiVL53L1XCore::read() {
     return distanceMm();
 }
