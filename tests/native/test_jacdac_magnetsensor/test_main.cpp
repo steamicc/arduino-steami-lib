@@ -111,6 +111,30 @@ static void test_late_copy_after_a_restart_counts_once() {
     TEST_ASSERT_FALSE(sensor.wasDetected());
 }
 
+// A service is heard by 4 objects at most: a fifth one gets the place of the first one destroyed.
+static void test_a_fifth_object_hears_once_a_place_is_free() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet();
+    line.plug(fake);
+    JacdacMagnetSensor others[3];
+    JacdacMagnetSensor fifth;
+    {
+        JacdacMagnetSensor first;
+        TEST_ASSERT_TRUE(first.isConnected());
+        for (JacdacMagnetSensor& other : others) {
+            TEST_ASSERT_TRUE(other.isConnected());
+        }
+        TEST_ASSERT_TRUE(fifth.isConnected());
+        line.emit(fake, 1, ACTIVE);
+        TEST_ASSERT_TRUE(first.wasDetected());
+        TEST_ASSERT_FALSE(fifth.wasDetected());
+    }
+    TEST_ASSERT_FALSE(fifth.wasDetected());  // takes the place left
+    line.emit(fake, 1, ACTIVE);
+    TEST_ASSERT_TRUE(fifth.wasDetected());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_strength_percent);
@@ -119,5 +143,6 @@ int main() {
     RUN_TEST(test_detected_from_the_module_threshold);
     RUN_TEST(test_missing_magnet);
     RUN_TEST(test_late_copy_after_a_restart_counts_once);
+    RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
     return UNITY_END();
 }

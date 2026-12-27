@@ -62,6 +62,9 @@ class JacdacModule {
     void reconfigure() { _configured = false; }
     /// Writes the settings of the module. False: tried again at the next call.
     virtual bool configure() { return true; }
+    /// Run at each bind(), after configure(). For the modules that hear events: a service takes
+    /// JACDAC_MAX_LISTENERS objects, so one more takes the first place left free.
+    virtual void keepListening() {}
     /// The module is gone and no other one of the kind is free.
     virtual void unbound() {}
     /// True for a module that needs more current than the connector gives (J05).

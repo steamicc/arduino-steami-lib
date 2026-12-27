@@ -46,6 +46,7 @@ class JacdacPresses : public JacdacModule {
           _button(button) {}
 
     bool configure() override;
+    void keepListening() override;
     void unbound() override;
 
    private:

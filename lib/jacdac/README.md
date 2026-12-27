@@ -94,6 +94,8 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 - Several modules of the same kind: `JacdacRgbRing ring0(0)` and `JacdacRgbRing ring1(1)` are two
   rings, taken in the order of their device identifiers. An object keeps its module as long as it
   answers.
+- Events (presses, gestures, a magnet coming) reach 4 objects per module service at most. A fifth
+  one hears nothing until one of the four is destroyed.
 - The Magnet Sensor tells when a magnet comes and goes: `wasDetected()` is true once per arrival
   since the last call, even during a `delay()`.
 - The Env Sensor and the Accelerometer sleep after a power-up. The library wakes them at the first

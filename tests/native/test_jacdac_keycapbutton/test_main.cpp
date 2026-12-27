@@ -281,6 +281,36 @@ static void test_a_shared_module_stays_held_until_its_last_object_goes() {
     TEST_ASSERT_EQUAL_UINT(0, Jacdac.subscriptionCount());
 }
 
+// A service is heard by 4 objects at most: a fifth one gets the place of the first one destroyed.
+static void test_a_fifth_object_hears_once_a_place_is_free() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = keycap();
+    line.plug(fake);
+    JacdacKeycapButton second;
+    JacdacKeycapButton third;
+    JacdacKeycapButton fourth;
+    JacdacKeycapButton fifth;
+    {
+        JacdacKeycapButton first;
+        TEST_ASSERT_TRUE(first.isConnected());
+        TEST_ASSERT_TRUE(second.isConnected());
+        TEST_ASSERT_TRUE(third.isConnected());
+        TEST_ASSERT_TRUE(fourth.isConnected());
+        TEST_ASSERT_TRUE(fifth.isConnected());
+        press(line, fake);
+        TEST_ASSERT_TRUE(first.wasPressed());
+        TEST_ASSERT_TRUE(second.wasPressed());
+        TEST_ASSERT_TRUE(third.wasPressed());
+        TEST_ASSERT_TRUE(fourth.wasPressed());
+        TEST_ASSERT_FALSE(fifth.wasPressed());
+    }
+    TEST_ASSERT_FALSE(fifth.wasPressed());  // a call of its own takes the place left
+    press(line, fake);
+    TEST_ASSERT_TRUE(fifth.wasPressed());
+    TEST_ASSERT_TRUE(second.wasPressed());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_is_pressed_reads_the_pressure);
@@ -298,5 +328,6 @@ int main() {
     RUN_TEST(test_two_objects_of_the_same_number_both_hear);
     RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
     RUN_TEST(test_a_shared_module_stays_held_until_its_last_object_goes);
+    RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
     return UNITY_END();
 }

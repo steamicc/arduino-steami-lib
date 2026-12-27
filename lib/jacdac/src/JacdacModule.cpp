@@ -102,6 +102,7 @@ bool JacdacModule::bind() {
     if (!_configured) {  // until a whole configuration got its answers
         _configured = configure();
     }
+    keepListening();
     return true;
 }
 

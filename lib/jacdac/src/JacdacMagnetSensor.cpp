@@ -36,8 +36,14 @@ bool JacdacMagnetSensor::configure() {
     memcpy(_heardId, _field.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _field.index();
     _state = -1;
-    _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacMagnetSensor::onEvent, this);
+    keepListening();
     return true;
+}
+
+void JacdacMagnetSensor::keepListening() {
+    if (!_listening) {
+        _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacMagnetSensor::onEvent, this);
+    }
 }
 
 void JacdacMagnetSensor::unbound() {

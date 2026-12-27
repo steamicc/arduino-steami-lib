@@ -338,6 +338,30 @@ static void test_missing_accelerometer() {
                              jacdacLogged().c_str());
 }
 
+// A service is heard by 4 objects at most: a fifth one gets the place of the first one destroyed.
+static void test_a_fifth_object_hears_once_a_place_is_free() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    line.plug(fake);
+    JacdacAccelerometer others[3];
+    JacdacAccelerometer fifth;
+    {
+        JacdacAccelerometer first;
+        TEST_ASSERT_TRUE(first.isConnected());
+        for (JacdacAccelerometer& other : others) {
+            TEST_ASSERT_TRUE(other.isConnected());
+        }
+        TEST_ASSERT_TRUE(fifth.isConnected());
+        line.emit(fake, 1, 0x8B);  // shake
+        TEST_ASSERT_TRUE(first.wasGesture(JacdacGesture::SHAKE));
+        TEST_ASSERT_FALSE(fifth.wasGesture(JacdacGesture::SHAKE));
+    }
+    TEST_ASSERT_FALSE(fifth.wasGesture(JacdacGesture::SHAKE));  // takes the place left
+    line.emit(fake, 1, 0x8B);
+    TEST_ASSERT_TRUE(fifth.wasGesture(JacdacGesture::SHAKE));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_forces_and_gesture_agree);
@@ -357,5 +381,6 @@ int main() {
     RUN_TEST(test_a_free_fall_does_not_wake_the_module_again);
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_accelerometer);
+    RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
     return UNITY_END();
 }

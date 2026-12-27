@@ -46,8 +46,14 @@ bool JacdacPresses::configure() {
     }
     memcpy(_heardId, _button.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _button.index();
-    _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacPresses::onEvent, this);
+    keepListening();
     return true;
+}
+
+void JacdacPresses::keepListening() {
+    if (!_listening) {
+        _listening = Jacdac.subscribe(_heardId, _heardIndex, &JacdacPresses::onEvent, this);
+    }
 }
 
 void JacdacPresses::unbound() {
