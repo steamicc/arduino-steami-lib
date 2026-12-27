@@ -40,7 +40,8 @@ class JacdacModule {
     /// with one of the `excludes` classes is not one of this kind. Touches no hardware.
     JacdacModule(const char* name, const char* className, JacdacService* const* services,
                  uint8_t count, const uint32_t* excludes, uint8_t excludeCount, int number);
-    /// Frees its module for the other objects (a local object, a new choose()).
+    /// Frees its module for the other objects (a local object, a new choose()), unless another
+    /// object of the same number still uses it.
     virtual ~JacdacModule();
     JacdacModule(const JacdacModule&) = delete;
     JacdacModule& operator=(const JacdacModule&) = delete;
