@@ -122,7 +122,10 @@ static void test_the_bus_remembers_the_end_of_its_own_frame() {
     TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.endedAt[0]);
 }
 
-static void test_a_frame_starts_1_ms_after_a_frame_read() {
+// After a frame of a module the board sends at once, as it always did: on the real kit B, a
+// wait there (0.3, 1 or 2 ms after the frames read) makes the Haptic restart three times more
+// (bench of 2026-12-27, issue #656). Only the frames of the board itself are kept apart.
+static void test_a_frame_goes_out_at_once_after_a_frame_of_a_module() {
     FakeJacdacLine line;
     JacdacBus bus;
     bus.attach(line);
@@ -133,7 +136,7 @@ static void test_a_frame_starts_1_ms_after_a_frame_read() {
     const uint32_t heard = micros();
     bus.command(d, 0, 0x81);
     TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
-    TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[0] - heard);
+    TEST_ASSERT_EQUAL_UINT32(heard, line.sentAt[0]);
 }
 
 static void test_a_frame_goes_out_at_once_on_a_line_at_rest() {
@@ -164,29 +167,6 @@ static void test_frames_stay_1_ms_apart_across_the_wrap_of_the_clock() {
     TEST_ASSERT_TRUE(line.sentAt[2] < line.sentAt[0]);  // the clock did wrap
     TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.endedAt[0]);
     TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[2] - line.endedAt[1]);
-}
-
-// A line where a module speaks at every look never leaves 1 ms of rest: the frame leaves
-// after its 10 looks all the same.
-static void test_a_line_that_never_rests_does_not_hold_the_frame() {
-    FakeJacdacLine line;
-    JacdacBus bus;
-    bus.attach(line);
-    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
-    const JacdacDevice& d = plugged(bus, line, ring);
-    delay(5);
-    int seen = -1;  // one frame of the module per look of the bus, not per read
-    line.onRead = [&line, &ring, &seen] {
-        if (line.receivingCalls != seen) {
-            seen = line.receivingCalls;
-            line.inject(ring.announce());
-        }
-    };
-    const uint32_t before = micros();
-    bus.command(d, 0, 0x81);
-    line.onRead = nullptr;
-    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
-    TEST_ASSERT_EQUAL_UINT32(JACDAC_BUSY_TRIES * JACDAC_APART_US, line.sentAt[0] - before);
 }
 
 static void test_poll_fills_the_table_from_bench_announces() {
@@ -718,7 +698,36 @@ static void test_client_announce_waits_for_a_public_method_and_a_frame() {
     TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
 }
 
-static void test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame() {
+// The announce sent from the interrupt stays 1 ms after a frame of the sketch.
+static void test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame_of_the_board() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice ring("943aa9036cc36b98", {LED});
+    const JacdacDevice& d = plugged(bus, line, ring);
+    bus.start();
+    delay(600);
+    bus.announceFromIsr();  // from here on, the next one is due in 500 ms
+    delay(499);
+    line.sent.clear();
+    line.sentAt.clear();
+    line.endedAt.clear();
+    bus.command(d, 0, 0x81);  // not due yet: the command goes alone
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    millisClock() += 1;  // the tick that makes the announce due, 400 us after the command
+    delayMicroseconds(400);
+    TEST_ASSERT_TRUE(bus.announceDue());
+    bus.announceFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    TEST_ASSERT_TRUE(bus.announceDue());  // still due: the next tick will do
+    delayMicroseconds(JACDAC_APART_US - 400);
+    bus.announceFromIsr();
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.endedAt[0]);
+}
+
+// After a frame of a module it goes out at once, as a frame of the sketch does.
+static void test_client_announce_from_the_interrupt_goes_out_after_a_frame_of_a_module() {
     FakeJacdacLine line;
     JacdacBus bus;
     bus.attach(line);
@@ -726,20 +735,12 @@ static void test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame() {
     FakeJacdacDevice ring("943aa9036cc36b98", {LED});
     delay(600);
     line.sent.clear();
-    line.sentAt.clear();
     TEST_ASSERT_TRUE(bus.announceDue());
-    // A module has just spoken and nothing has read its frame yet: on the board, the tick
-    // raises the interrupt of the announce, which is not the one that reads the line.
     line.inject(ring.announce());
-    const uint32_t heard = micros();
-    bus.announceFromIsr();
-    TEST_ASSERT_EQUAL_UINT(0, line.sent.size());
-    TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());  // it read the line first
-    TEST_ASSERT_TRUE(bus.announceDue());           // still due: the next tick will do
-    delay(1);
     bus.announceFromIsr();
     TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
-    TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[0] - heard);
+    bus.poll();  // the frame of the module is read by who reads the line
+    TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
 }
 
 static void test_a_frame_stays_1_ms_after_the_announce_from_the_interrupt() {
@@ -754,8 +755,6 @@ static void test_a_frame_stays_1_ms_after_the_announce_from_the_interrupt() {
     line.sentAt.clear();
     line.endedAt.clear();
     line.echo = false;  // only what the bus noted at the end of the announce counts
-    bus.poll();         // the announces of the module during the wait
-    delay(1);
     bus.announceFromIsr();
     TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
     delayMicroseconds(200);
@@ -855,8 +854,7 @@ int main() {
     RUN_TEST(test_send_waits_for_a_frame_being_received);
     RUN_TEST(test_a_frame_starts_1_ms_after_the_frame_sent_before);
     RUN_TEST(test_the_bus_remembers_the_end_of_its_own_frame);
-    RUN_TEST(test_a_line_that_never_rests_does_not_hold_the_frame);
-    RUN_TEST(test_a_frame_starts_1_ms_after_a_frame_read);
+    RUN_TEST(test_a_frame_goes_out_at_once_after_a_frame_of_a_module);
     RUN_TEST(test_a_frame_goes_out_at_once_on_a_line_at_rest);
     RUN_TEST(test_frames_stay_1_ms_apart_across_the_wrap_of_the_clock);
     RUN_TEST(test_poll_fills_the_table_from_bench_announces);
@@ -891,7 +889,8 @@ int main() {
     RUN_TEST(test_start_announces_the_board_as_a_client);
     RUN_TEST(test_client_announce_goes_on_while_the_sketch_waits);
     RUN_TEST(test_client_announce_waits_for_a_public_method_and_a_frame);
-    RUN_TEST(test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame);
+    RUN_TEST(test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame_of_the_board);
+    RUN_TEST(test_client_announce_from_the_interrupt_goes_out_after_a_frame_of_a_module);
     RUN_TEST(test_a_frame_stays_1_ms_after_the_announce_from_the_interrupt);
     RUN_TEST(test_busy_sketch_announces_before_its_own_frame);
     RUN_TEST(test_no_client_announce_before_the_bus_is_used);

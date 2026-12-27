@@ -51,9 +51,11 @@ constexpr uint32_t JACDAC_LAST_BYTE_US = 12;
 // The break is over at most 30 us after it was armed: the byte being sent, the last one, the
 // break. send() does not wait for it any longer.
 constexpr uint32_t JACDAC_END_WAIT_US = 40;
-// Real modules restart when a frame starts less than 1 ms after the end of another one.
+// Real modules restart when a frame of the board starts less than 1 ms after the end of its
+// previous one.
 constexpr uint32_t JACDAC_APART_US = 1000;
-constexpr uint8_t JACDAC_BUSY_TRIES = 10;  // looks at the line before a frame, up to 1 ms apart
+// Looks at the line before a frame: one after the wait of 1 ms, the others 100 us apart.
+constexpr uint8_t JACDAC_BUSY_TRIES = 10;
 constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
 
 // Receive buffers.

@@ -71,9 +71,9 @@ class JacdacBus {
     /// that hear none for 2 s act as if no brain were connected: slow status LED, restarts.
     bool announceDue() const { return _started && millis() - _announced >= JACDAC_ANNOUNCE_MS; }
 
-    /// Sends the client announce if it is due, from the lowest priority interrupt. It reads the
-    /// line first. Does nothing while a public method holds the bus, while a frame is arriving
-    /// or less than 1 ms after the end of one: the next call will do.
+    /// Sends the client announce if it is due, from the lowest priority interrupt. Does nothing
+    /// while a public method holds the bus, while a frame is arriving or less than 1 ms after
+    /// the end of a frame of the board: the next call will do.
     void announceFromIsr();
 
     /// Held by every public method of the modules: keeps pollFromIsr() out.
@@ -199,7 +199,7 @@ class JacdacBus {
     uint16_t _generation = 0;
     uint32_t _checked = 0;
     volatile uint32_t _announced = 0;  // millis() of the last client announce
-    volatile uint32_t _ended = 0;      // micros() at the end of the last frame, sent or read
+    volatile uint32_t _ended = 0;      // micros() at the end of the last frame sent
     uint8_t _restarts = 0;
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
