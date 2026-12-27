@@ -176,6 +176,7 @@ class JacdacBus {
         uint16_t reg;
         uint8_t index;
         uint8_t len;
+        uint8_t device;  // rank in _devices: after the wrap, two devices may share a generation
         uint8_t data[JACDAC_KEPT_SIZE];
     };
 
@@ -192,8 +193,9 @@ class JacdacBus {
     bool wait(uint32_t timeoutMs, const volatile bool& done);
     JacdacDevice* findMutable(const uint8_t id[JACDAC_ID_SIZE]);
     Subscription* findSubscription(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
-    Kept* kept(uint16_t generation, uint8_t index, uint16_t reg);
-    void keep(uint16_t generation, uint8_t index, uint16_t reg);
+    uint8_t rank(const uint8_t id[JACDAC_ID_SIZE]) const;
+    Kept* kept(uint8_t device, uint16_t generation, uint8_t index, uint16_t reg);
+    void keep(uint8_t device, uint16_t generation, uint8_t index, uint16_t reg);
     Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
     const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
 

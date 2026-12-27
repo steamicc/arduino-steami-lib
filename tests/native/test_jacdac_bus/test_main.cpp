@@ -662,6 +662,34 @@ static void test_generations_skip_zero_at_the_wrap() {
     TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
 }
 
+// After the wrap of the counter, a module that restarted can get the generation of another one
+// still plugged: their replies must not be shared.
+static void test_kept_replies_stay_apart_when_generations_collide() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice stable("e031165675cb77ef", {LIGHT_LEVEL});
+    FakeJacdacDevice other("943aa9036cc36b98", {LIGHT_LEVEL});
+    stable.reg(0x101, {0x11});
+    other.reg(0x101, {0x33});
+    const JacdacDevice& a = plugged(bus, line, stable);
+    other.restarts = 5;
+    line.plug(other);
+    bus.poll();
+    const JacdacDevice& b = *bus.find(other.id.data());
+    for (uint32_t k = 0; k < 0x10000u && b.generation != a.generation; k++) {
+        other.restarts = 1;  // a restart
+        line.announceAll();
+        other.restarts = 5;
+        line.announceAll();
+        bus.poll();
+    }
+    TEST_ASSERT_EQUAL_UINT16(a.generation, b.generation);
+    TEST_ASSERT_EQUAL_INT(0x11, got(bus, a, 1, 0x101));
+    TEST_ASSERT_EQUAL_INT(0x33, got(bus, b, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+}
+
 static void test_get_without_reply_is_not_kept() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1254,6 +1282,7 @@ int main() {
     RUN_TEST(test_a_full_table_drops_the_oldest_reply);
     RUN_TEST(test_attach_forgets_the_kept_replies);
     RUN_TEST(test_generations_skip_zero_at_the_wrap);
+    RUN_TEST(test_kept_replies_stay_apart_when_generations_collide);
     RUN_TEST(test_get_without_reply_is_not_kept);
     RUN_TEST(test_a_kept_reply_survives_a_plain_announce);
     RUN_TEST(test_a_kept_reply_is_served_while_the_device_is_mute);
