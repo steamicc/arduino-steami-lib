@@ -158,6 +158,22 @@ static void test_budget_is_shared() {
     TEST_ASSERT_TRUE(a.writes[n - 1] == full || a.writes[n - 2] == full);
 }
 
+// Two objects of the same ring are one module: it keeps the whole budget.
+static void test_two_objects_of_one_ring_keep_the_whole_budget() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = ring();
+    line.plug(fake);
+    JacdacRgbRing first;
+    JacdacRgbRing second;
+    TEST_ASSERT_EQUAL_INT(8, first.numPixels());
+    TEST_ASSERT_EQUAL_INT(8, second.numPixels());
+    first.clear();
+    second.clear();
+    TEST_ASSERT_FALSE(wrote(fake, 0x07, {30, 0}));
+    TEST_ASSERT_TRUE(fake.registers[std::make_pair(uint8_t(1), uint16_t(0x07))] == (Bytes{60, 0}));
+}
+
 static void test_missing_ring_does_nothing() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -259,6 +275,7 @@ int main() {
     RUN_TEST(test_nan_arguments_are_ignored);
     RUN_TEST(test_values_are_clamped);
     RUN_TEST(test_budget_is_shared);
+    RUN_TEST(test_two_objects_of_one_ring_keep_the_whole_budget);
     RUN_TEST(test_missing_ring_does_nothing);
     RUN_TEST(test_restart_rewrites_settings);
     RUN_TEST(test_restart_seen_while_idle_rewrites_settings);
