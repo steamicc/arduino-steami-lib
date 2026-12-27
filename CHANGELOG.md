@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.94.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.93.0...v0.94.0) (2026-12-27)
+
+### Features
+
+* **vl53l1x:** Share the driver with CODAL. ([#683](https://github.com/steamicc/arduino-steami-lib/issues/683)) ([2dffc71](https://github.com/steamicc/arduino-steami-lib/commit/2dffc712f6aa84551146c19550e23a93802e3fb1))
+
 # [0.93.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.92.0...v0.93.0) (2026-12-27)
 
 ### Features
