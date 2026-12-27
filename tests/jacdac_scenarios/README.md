@@ -1,6 +1,6 @@
 # Emulated Jacdac scenarios (Arduino library)
 
-The 18 scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_hardware.py` of
+The scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_hardware.py` of
 micropython-steami-lib), run against `lib/jacdac` of this repository: a STeaMi under test faces
 the Jacdac module emulator of [tests/jacdac_emulator](../jacdac_emulator/README.md), with nobody
 at the bench. Both libraries are held to the same behaviour, and the frames of the Arduino
@@ -12,8 +12,7 @@ MicroPython twin:
   end pulse (https://github.com/steamicc/arduino-steami-lib/issues/655);
 - `frames_in_a_row_stay_apart`, 100 times two commands in a row; the second frame may not start
   less than 1 ms after the first (https://github.com/steamicc/arduino-steami-lib/issues/656);
-- `servo_angles`, the Servo of the kit B alone: the MicroPython suite tries the whole kit in one
-  scenario, and the emulator of this repository plays no other module of it.
+- `servo_angles`, the two limits of the Servo of the kit B.
 
 Design: [docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md](../../docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md)
 (issue [arduino-steami-lib#575](https://github.com/steamicc/arduino-steami-lib/issues/575)).

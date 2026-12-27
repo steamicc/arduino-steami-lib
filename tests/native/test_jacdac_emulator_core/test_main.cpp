@@ -165,7 +165,7 @@ static void test_json_writer() {
 
 static void test_hello() {
     Emulator emu;
-    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 1, \"impl\": \"arduino\"}",
+    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 5, \"impl\": \"arduino\"}",
                              emu.execute("hello", 0).c_str());
     Emulator other("micropython");
     TEST_ASSERT_TRUE(contains(other.execute("hello", 0), "\"impl\": \"micropython\""));
@@ -1294,8 +1294,10 @@ static void test_events_of_a_silent_module_are_dropped() {
 
 static void test_every_kind_plugs() {
     Emulator emu;
-    for (const char* kind : {"keycap", "rotary", "slider", "light", "magnet", "ring", "moisture",
-                             "solar", "sonar", "dial", "touch", "lights", "line", "ph", "servo"})
+    for (const char* kind :
+         {"keycap",        "rotary", "slider", "light",  "magnet", "ring",      "moisture", "solar",
+          "sonar",         "dial",   "touch",  "lights", "line",   "ph",        "servo",    "env",
+          "accelerometer", "relay",  "haptic", "strip",  "power",  "ultrasonic"})
         TEST_ASSERT_EQUAL_UINT(16, plug(emu, kind).size());
 }
 

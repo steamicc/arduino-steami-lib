@@ -1,7 +1,7 @@
 # Jacdac module emulator (Arduino)
 
 A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A, the
-Servo of the kit B and the modules of the Climate Action Kit (Forward Education), on its Jacdac
+modules of the kit B and those of the Climate Action Kit (Forward Education), on its Jacdac
 connector, driven by text commands on the serial port (115200 baud). The STeaMi under test runs the
 `lib/jacdac` library against it, with no real module plugged. It is the Arduino twin of the
 MicroPython emulator of micropython-steami-lib, and answers the same commands (`hello` answers
@@ -10,8 +10,17 @@ MicroPython emulator of micropython-steami-lib, and answers the same commands (`
 The kinds of the Climate Action Kit are `moisture` and `solar` (`level <id> <percent>`), `sonar`
 (`distance <id> <cm>`, 0 to 1000), `line` (`line <id> <1> <2> <3>`: the light sent back to each spot,
 0 to 100), `dial` (the commands of `rotary`), `touch` (those of `keycap`) and `lights` (as `ring`).
-The kind `servo` is the Servo of the kit B: `state` gives the angle of its two outputs (`1:002` and
-`2:002`). The kind `ph` is the pH Sensor of Forward Education (`ph <id> <value>`, 0 to 14).
+The kind `ph` is the pH Sensor of Forward Education (`ph <id> <value>`, 0 to 14).
+
+The kinds of the kit B are `env` (`climate <id> <celsius> <percent>`), `accelerometer`
+(`force <id> <x> <y> <z>` in g, in the axes of the library, and `gesture <id> <name>`), `relay`,
+`haptic`, `servo`, `strip`, `power` (`power <id> <status>`: `disallowed`, `powering`, `overload` or
+`overprovision`) and `ultrasonic` (as `sonar`). A real Power module is two devices, one per channel:
+plug `power` twice for a whole one. `state` gives what a module received: `1:001` of the relay, the
+angles `1:002` and `2:002` of the servo, the commands of the haptic, and the `pixels` of the strip
+with the number of times it was drawn (`shows`).
+
+`replug <id> cold` plugs a module back after a cut of its supply: it starts again.
 
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).
@@ -104,9 +113,21 @@ readings sent after a write of `streaming_samples`), not the firmware of the Kit
 (their quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on
 real modules stays required before each release.
 
-Of the kit B, only the Servo is played. Its product id and its limits, 0 and 180 degrees, were read
-on the module, without a servo plugged in: its angle register gives 0 after -30, and 180 after 181,
-200 or 360. The emulator does the same, and shows no movement.
+The kit B follows the MicroPython emulator, where its modules were read:
+
+- The Env Sensor and the Accelerometer sleep after a power-up or a restart. They wake when the board
+  sets their intensity, asks for a reading or for samples, in 175 ms (temperature), 109 ms
+  (humidity) and 77 ms (accelerometer). Meanwhile the first gives no reading and the second zeros. A
+  sleeping Accelerometer tells no gesture: `gesture` then answers `{"told": false}`.
+- The limits of the Servo, 0 and 180 degrees, were read without a servo plugged in: its angle
+  register gives 0 after -30, and 180 after 181, 200 or 360.
+- The strip only runs the light program `RgbStrip` sends; its registers are the defaults of the
+  specification, not read on the module. It draws 255 LEDs at most.
+- The Ultrasonic Sensor sleeps too, and wakes in 100 ms: an assumption. The real one goes silent on a
+  STeaMi, for a reason still unknown
+  (https://github.com/steamicc/micropython-steami-lib/issues/866), and the emulator does not show
+  that.
+- The shutdown broadcasts of the Power module are not sent.
 
 No module of the Climate Action Kit was read. Its three kinds take their service and product id from
 the catalogue of microsoft/jacdac, and only answer the registers the specification requires. That

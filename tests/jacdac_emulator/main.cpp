@@ -114,7 +114,7 @@ void setup() {
     Serial.begin(115200);
     emulator.attachPhysical(&physical);
     port.begin();  // the library bus is never started: its DMA handler returns at once
-    Serial.println("READY {\"protocol\": 1}");
+    Serial.printf("READY {\"protocol\": %d}\r\n", PROTOCOL);
     lastRx = millis();
 }
 

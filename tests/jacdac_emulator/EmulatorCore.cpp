@@ -54,6 +54,8 @@ const Emulator::Command Emulator::COMMANDS[] = {
     {"mute", &Emulator::cmdMute},         {"after", &Emulator::cmdAfter},
     {"physical", &Emulator::cmdPhysical}, {"distance", &Emulator::cmdDistance},
     {"line", &Emulator::cmdLine},         {"ph", &Emulator::cmdPh},
+    {"climate", &Emulator::cmdClimate},   {"force", &Emulator::cmdForce},
+    {"gesture", &Emulator::cmdGesture},   {"power", &Emulator::cmdPower},
 };
 
 Emulator::Emulator(const char* impl) : impl_(impl) {}
@@ -117,6 +119,8 @@ void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
             Slot& slot = entry.second;
             bool addressed = (flags & 0x01) && memcmp(entry.first.data(), deviceId, 8) == 0 &&
                              !slot.model.silent;
+            if (addressed)
+                settle(slot, nowMs);
             if (addressed && (packet.command & 0xF000) == 0x1000)
                 slot.gets++;
             for (OutPacket& answer :
@@ -125,6 +129,9 @@ void Emulator::receive(uint8_t flags, const uint8_t* deviceId,
                 answers_.push_back({entry.first, answer.index, answer.command, answer.payload});
             if (addressed && packet.command == (0x2000 | STREAMING_SAMPLES))
                 stream(slot, packet.serviceIndex, nowMs);
+            if (addressed && slot.model.trueReadings.count(packet.serviceIndex))
+                sleepOrWake(slot, packet.serviceIndex, packet.command,
+                            Bytes(packet.payload, packet.payload + packet.len), nowMs);
         }
     }
     for (auto& entry : slots)
@@ -207,11 +214,6 @@ void Emulator::runDelayed(uint32_t nowMs) {
     }
 }
 
-static Bytes le32(uint32_t v) {
-    return {static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16),
-            static_cast<uint8_t>(v >> 24)};
-}
-
 void Emulator::sendHolds(uint32_t nowMs) {
     for (auto& entry : slots) {
         Slot& slot = entry.second;
@@ -249,18 +251,66 @@ void Emulator::stream(Slot& slot, uint8_t index, uint32_t nowMs) {
     planStreams();
 }
 
+void Emulator::settle(Slot& slot, uint32_t nowMs) {
+    for (auto it = slot.waking.begin(); it != slot.waking.end();) {
+        if (reached(nowMs, it->second)) {
+            slot.model.wake(it->first);
+            it = slot.waking.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void Emulator::sleepOrWake(Slot& slot, uint8_t index, uint16_t command, const Bytes& payload,
+                           uint32_t nowMs) {
+    const bool any = std::any_of(payload.begin(), payload.end(), [](uint8_t b) { return b != 0; });
+    const bool setsIntensity = command == (0x2000 | INTENSITY);
+    const bool asksReading = command == (0x1000 | READING);
+    Bytes& status = slot.model.registers[{index, STATUS}];
+    if (setsIntensity && !any) {
+        slot.waking.erase(index);
+        slot.model.sleep(index);
+        slot.model.registers[{index, STREAMING_SAMPLES}] = {0x00};
+        stream(slot, index, nowMs);
+    } else if (status == SLEEPING &&
+               (setsIntensity || asksReading || (command == (0x2000 | STREAMING_SAMPLES) && any))) {
+        status = INITIALIZING;
+        slot.waking[index] = nowMs + slot.model.kind->wakeMs.at(index);
+    } else if (asksReading && slot.waking.count(index) == 0) {
+        status = READY;
+    }
+}
+
+void Emulator::setReadings(Slot& slot, const std::map<uint8_t, Bytes>& readings, uint32_t nowMs) {
+    settle(slot, nowMs);
+    ModuleModel& model = slot.model;
+    model.trueReadings = readings;
+    for (const auto& entry : readings) {
+        if (model.registers[{entry.first, STATUS}] != SLEEPING &&
+            slot.waking.count(entry.first) == 0)
+            model.registers[{entry.first, READING}] = entry.second;
+    }
+}
+
 void Emulator::sendReadings(uint32_t nowMs) {
     for (auto& entry : slots) {
         Slot& slot = entry.second;
+        settle(slot, nowMs);
         for (auto it = slot.streams.begin(); it != slot.streams.end();) {
             if (!reached(nowMs, it->second)) {
                 ++it;
                 continue;
             }
             const uint8_t index = it->first;
-            if (!slot.model.silent)
-                out_.push_back({entry.first, index, static_cast<uint16_t>(0x1000 | READING),
-                                slot.model.registers[{index, READING}]});
+            const auto reading = slot.model.registers.find({index, READING});
+            // An Env Sensor has no reading before it is awake.
+            if (reading != slot.model.registers.end() && !slot.model.silent) {
+                out_.push_back(
+                    {entry.first, index, static_cast<uint16_t>(0x1000 | READING), reading->second});
+                if (slot.model.trueReadings.count(index) && slot.waking.count(index) == 0)
+                    slot.model.registers[{index, STATUS}] = READY;
+            }
             Bytes& samples = slot.model.registers[{index, STREAMING_SAMPLES}];
             const uint8_t left = samples[0] - 1;
             samples = {left};
@@ -295,15 +345,16 @@ void Emulator::wake(uint32_t when) {
     }
 }
 
-void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs, int64_t ms) {
+void Emulator::sendEvent(Slot& slot, uint8_t index, uint8_t code, uint32_t nowMs, int64_t ms,
+                         const Bytes& payload) {
     // A new event replaces the last copy of the module's previous one, as on the kit.
     dropCopies(slot.model.id, false, nowMs);
-    OutPacket packet = slot.model.event(index, code);
+    OutPacket packet = slot.model.event(index, code, payload);
     for (uint32_t delay : COPY_MS) {
-        Bytes payload;
+        Bytes carried = packet.payload;
         if (ms >= 0)  // each copy of a hold gives the time at which it leaves
-            payload = le32(static_cast<uint32_t>(ms) + (code == HOLD ? delay : 0));
-        events_.push_back({nowMs + delay, slot.model.id, packet.index, packet.command, payload,
+            carried = le32(static_cast<uint32_t>(ms) + (code == HOLD ? delay : 0));
+        events_.push_back({nowMs + delay, slot.model.id, packet.index, packet.command, carried,
                            delay == COPY_MS[2]});
     }
 }
@@ -387,6 +438,23 @@ bool Emulator::parseDecimal(const std::string& text, double& value, std::string&
     return true;
 }
 
+// The range is refused with the text of the MicroPython emulator.
+bool Emulator::parseBetween(const std::string& text, double low, double high, double& value,
+                            std::string& err) {
+    double parsed;
+    if (!parseDecimal(text, parsed, err))
+        return false;
+    if (parsed < low || parsed > high) {
+        char range[48];
+        snprintf(range, sizeof(range), " is not between %d and %d", static_cast<int>(low),
+                 static_cast<int>(high));
+        err = text + range;
+        return false;
+    }
+    value = parsed;
+    return true;
+}
+
 bool Emulator::parsePercent(const std::string& text, double low, double& value, std::string& err) {
     double parsed;
     if (!parseDecimal(text, parsed, err))
@@ -437,6 +505,15 @@ Slot* Emulator::findSlot(const std::string& text, std::string& err) {
     return &it->second;
 }
 
+Slot* Emulator::findSlotOfKind(const std::string& text, const char* kind, std::string& err) {
+    Slot* slot = findSlot(text, err);
+    if (slot != nullptr && strcmp(slot->model.kind->name, kind) != 0) {
+        err = std::string("this command needs a module of kind ") + kind;
+        return nullptr;
+    }
+    return slot;
+}
+
 void Emulator::trim(Slot& slot) {
     std::vector<Logged>* logs[] = {&slot.model.writes, &slot.model.commands};
     for (std::vector<Logged>* log : logs) {
@@ -451,7 +528,7 @@ void Emulator::trim(Slot& slot) {
 // Commands
 
 bool Emulator::cmdHello(const Words&, uint32_t, Json& out, std::string&) {
-    out.beginObject().key("protocol").integer(1).key("impl").str(impl_);
+    out.beginObject().key("protocol").integer(PROTOCOL).key("impl").str(impl_);
     if (physical_ != nullptr)
         out.key("physical").boolean(true);
     out.endObject();
@@ -525,26 +602,33 @@ bool Emulator::cmdUnplug(const Words& args, uint32_t, Json& out, std::string& er
 }
 
 bool Emulator::cmdReplug(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
-    if (!argumentCount(args, 1, 1, err))
+    if (!argumentCount(args, 1, 2, err))
         return false;
     Slot* slot = findSlot(args[0], err);
     if (slot == nullptr)
         return false;
+    if (args.size() == 2 && args[1] != "cold") {
+        err = "replug takes cold or nothing";
+        return false;
+    }
     slot->announcing = true;
     slot->nextAnnounce = nowMs;
     slot->model.silent = false;
+    if (args.size() == 2)  // the cable also cut its supply
+        powerUp(*slot, nowMs);
     wake(nowMs);
     out.beginObject().endObject();
     return true;
 }
 
-bool Emulator::cmdState(const Words& args, uint32_t, Json& out, std::string& err) {
+bool Emulator::cmdState(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
     if (!argumentCount(args, 1, 1, err))
         return false;
     Slot* slot = findSlot(args[0], err);
     if (slot == nullptr)
         return false;
     ModuleModel& model = slot->model;
+    settle(*slot, nowMs);
     trim(*slot);
     out.beginObject();
     out.key("kind").str(model.kind->name);
@@ -567,6 +651,10 @@ bool Emulator::cmdState(const Words& args, uint32_t, Json& out, std::string& err
     }
     out.key("dropped").integer(slot->dropped);
     out.key("gets").integer(slot->gets);
+    if (strcmp(model.kind->name, "strip") == 0) {
+        out.key("pixels").hex(model.pixels);
+        out.key("shows").integer(model.shows);
+    }
     out.endObject();
     model.writes.clear();
     model.commands.clear();
@@ -605,20 +693,25 @@ bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::str
         err = "module is unplugged";
         return false;
     }
-    slot->model.restarts = 1;
-    slot->model.counter = 0;
-    slot->model.resetRegisters();
-    slot->held = false;
-    planHolds();
-    // After the restart announce, the library would take an older copy for a new event.
-    dropCopies(slot->model.id, true, nowMs);
-    slot->streams.clear();
-    planStreams();
-    slot->announced = 0;
-    slot->nextAnnounce = nowMs;
-    wake(nowMs);
+    powerUp(*slot, nowMs);
     out.beginObject().endObject();
     return true;
+}
+
+void Emulator::powerUp(Slot& slot, uint32_t nowMs) {
+    slot.model.restarts = 1;
+    slot.model.counter = 0;
+    slot.model.resetRegisters();
+    slot.waking.clear();
+    slot.held = false;
+    planHolds();
+    // After the restart announce, the library would take an older copy for a new event.
+    dropCopies(slot.model.id, true, nowMs);
+    slot.streams.clear();
+    planStreams();
+    slot.announced = 0;
+    slot.nextAnnounce = nowMs;
+    wake(nowMs);
 }
 
 bool Emulator::cmdPress(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
@@ -735,14 +828,14 @@ bool Emulator::cmdLevel(const Words& args, uint32_t, Json& out, std::string& err
     return true;
 }
 
-bool Emulator::cmdDistance(const Words& args, uint32_t, Json& out, std::string& err) {
+bool Emulator::cmdDistance(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
     if (!argumentCount(args, 2, 2, err))
         return false;
     Slot* slot = findSlot(args[0], err);
     if (slot == nullptr)
         return false;
     std::string kind = slot->model.kind->name;
-    if (kind != "sonar") {
+    if (kind != "sonar" && kind != "ultrasonic") {
         err = kind + " has no distance";
         return false;
     }
@@ -753,11 +846,11 @@ bool Emulator::cmdDistance(const Words& args, uint32_t, Json& out, std::string& 
         err = "distance out of range";
         return false;
     }
-    const uint32_t raw = static_cast<uint32_t>(std::nearbyint(cm * 65536 / 100));  // u16.16 metres
-    Bytes& reading = slot->model.registers[{1, READING}];
-    reading.clear();
-    for (int i = 0; i < 4; i++)
-        reading.push_back((raw >> (8 * i)) & 0xFF);
+    const std::map<uint8_t, Bytes> reading = distanceReading(cm);
+    if (slot->model.kind->readings.empty())
+        slot->model.registers[{1, READING}] = reading.at(1);  // the sonar measures at once here
+    else
+        setReadings(*slot, reading, nowMs);
     out.beginObject().endObject();
     return true;
 }
@@ -810,6 +903,84 @@ bool Emulator::cmdLine(const Words& args, uint32_t, Json& out, std::string& err)
     }
     out.beginObject().endObject();
     return true;
+}
+
+bool Emulator::cmdClimate(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    double celsius, percent;
+    if (!argumentCount(args, 3, 3, err))
+        return false;
+    Slot* slot = findSlotOfKind(args[0], "env", err);
+    if (slot == nullptr || !parseBetween(args[1], -40, 125, celsius, err) ||
+        !parseBetween(args[2], 0, 100, percent, err))
+        return false;
+    setReadings(*slot, climateReadings(celsius, percent), nowMs);
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdForce(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    if (!argumentCount(args, 4, 4, err))
+        return false;
+    Slot* slot = findSlotOfKind(args[0], "accelerometer", err);
+    if (slot == nullptr)
+        return false;
+    double g[3];
+    for (int i = 0; i < 3; i++) {
+        if (!parseBetween(args[i + 1], -16, 16, g[i], err))
+            return false;
+    }
+    setReadings(*slot, forceReadings(g[0], g[1], g[2]), nowMs);
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdGesture(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    // In the order of their event codes, from 0x81, named as the library does.
+    static const char* const GESTURES[] = {"tilt_left", "tilt_right", "tilt_down", "tilt_up",
+                                           "face_down", "face_up",    "freefall",  "3g",
+                                           "6g",        "8g",         "shake",     "2g"};
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlotOfKind(args[0], "accelerometer", err);
+    if (slot == nullptr)
+        return false;
+    uint8_t code = 0x81;
+    for (const char* name : GESTURES) {
+        if (args[1] == name) {
+            settle(*slot, nowMs);
+            // Asleep, the module tells nothing.
+            const bool told = slot->model.registers[{1, STATUS}] == READY;
+            if (told)
+                sendEvent(*slot, 1, code, nowMs);
+            out.beginObject().key("told").boolean(told).endObject();
+            return true;
+        }
+        code++;
+    }
+    err = "unknown gesture " + args[1];
+    return false;
+}
+
+bool Emulator::cmdPower(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
+    static const char* const NAMES[] = {"disallowed", "powering", "overload", "overprovision"};
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlotOfKind(args[0], "power", err);
+    if (slot == nullptr)
+        return false;
+    for (uint8_t i = 0; i < 4; i++) {
+        if (args[1] != NAMES[i])
+            continue;
+        const Bytes status = {i};
+        if (slot->model.registers[{1, POWER_STATUS}] != status) {
+            slot->model.registers[{1, POWER_STATUS}] = status;
+            sendEvent(*slot, 1, 0x03, nowMs, -1, status);  // power_status_changed
+        }
+        out.beginObject().endObject();
+        return true;
+    }
+    err = "power takes disallowed, powering, overload, overprovision";
+    return false;
 }
 
 bool Emulator::cmdMagnet(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
