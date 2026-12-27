@@ -103,6 +103,21 @@ void test_board_name_set_get_and_clear(void) {
     TEST_ASSERT_FALSE(config.boardName(name));
 }
 
+// The portable part has no String: a sketch may use its types too.
+void test_board_name_as_c_string_and_std_string(void) {
+    std::string name = "unchanged";
+    TEST_ASSERT_FALSE(config.boardName(name));
+    TEST_ASSERT_EQUAL_STRING("unchanged", name.c_str());
+
+    config.setBoardName(String("STeaMi-01"));
+    TEST_ASSERT_TRUE(config.boardName(name));
+    TEST_ASSERT_EQUAL_STRING("STeaMi-01", name.c_str());
+
+    config.setBoardName(static_cast<const char*>(nullptr));
+    TEST_ASSERT_TRUE(config.boardName(name));
+    TEST_ASSERT_EQUAL_STRING("", name.c_str());
+}
+
 void test_temperature_calibration_supported_sensors(void) {
     const char* sensors[] = {
         "hts221", "lis2mdl", "ism330dl", "wsen_hids", "wsen_pads", "bme280",
@@ -888,6 +903,7 @@ int main(void) {
     RUN_TEST(test_initial_config_is_empty);
     RUN_TEST(test_board_revision_set_get_and_clear);
     RUN_TEST(test_board_name_set_get_and_clear);
+    RUN_TEST(test_board_name_as_c_string_and_std_string);
     RUN_TEST(test_temperature_calibration_supported_sensors);
     RUN_TEST(test_temperature_calibration_rejects_unknown_sensor);
     RUN_TEST(test_temperature_calibration_clear);

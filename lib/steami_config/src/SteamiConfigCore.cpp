@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "SteamiConfig.h"
+#include "SteamiConfigCore.h"
 
-#include <ctype.h>
+#include <SteamiDaplinkBridgeCore.h>
+#include <inttypes.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <cctype>
 
 namespace {
 
@@ -16,29 +20,49 @@ constexpr const char* kSensorShortKeys[STEAMI_CONFIG_SENSOR_COUNT] = {
     "hts", "mag", "ism", "hid", "pad", "bme",
 };
 
-void appendFloat(String& out, float value) {
-    String formatted(value, 6);
+// The double to integer conversions of the Cortex-M, on every target: they saturate, NaN gives 0.
+uint32_t toUint32(double value) {
+    if (!(value > 0.0)) {
+        return 0;
+    }
+    return value >= 4294967295.0 ? UINT32_MAX : static_cast<uint32_t>(value);
+}
 
-    while (formatted.endsWith("0")) {
-        formatted.remove(formatted.length() - 1);
+// Six decimals, without the last zeros, and without printf("%f"), which the C library of the board
+// may lack. The text is, byte for byte, the one of String(value, 6) of the STM32 Arduino core, that
+// the boards already have in their zone: half of the last decimal is added, then the rest is cut.
+// From 2^31 the text is wrong, as it always was: no calibration has such a value.
+void appendFloat(std::string& out, float value) {
+    constexpr double kHalf = 0.5 / 10.0 / 10.0 / 10.0 / 10.0 / 10.0 / 10.0;
+    const bool negative = value < 0.0f;
+    const double magnitude = static_cast<double>(negative ? -value : value) + kHalf;
+    const uint32_t whole = toUint32(magnitude);
+    uint32_t fraction = toUint32((magnitude - whole) * 1000000.0);
+    if (fraction > INT32_MAX) {
+        fraction = INT32_MAX;
     }
 
-    if (formatted.endsWith(".")) {
-        formatted.remove(formatted.length() - 1);
+    char text[32];
+    int length = snprintf(text, sizeof(text), "%s%" PRId32 ".%06" PRIu32, negative ? "-" : "",
+                          static_cast<int32_t>(whole), fraction);
+    while (text[length - 1] == '0') {
+        --length;
     }
-
-    out += formatted;
+    if (text[length - 1] == '.') {
+        --length;
+    }
+    out.append(text, static_cast<size_t>(length));
 }
 
 }  // namespace
 
-SteamiConfig::SteamiConfig(SteamiDaplinkBridge& bridge) : _bridge(&bridge) {}
+SteamiConfigCore::SteamiConfigCore(SteamiDaplinkBridgeCore& bridge) : _bridge(&bridge) {}
 
 // ---------------------------------------------------------------------
 // Lifecycle / persistence
 // ---------------------------------------------------------------------
 
-bool SteamiConfig::begin() {
+bool SteamiConfigCore::begin() {
     if (_bridge == nullptr) {
         return false;
     }
@@ -47,7 +71,7 @@ bool SteamiConfig::begin() {
     return _bridge->begin() && _bridge->hasConfigZone();
 }
 
-bool SteamiConfig::load() {
+bool SteamiConfigCore::load() {
     clear();
 
     if (_bridge == nullptr || !_bridge->hasConfigZone()) {
@@ -72,7 +96,7 @@ bool SteamiConfig::load() {
     return true;
 }
 
-bool SteamiConfig::save() {
+bool SteamiConfigCore::save() {
     // The zone is flash: it cannot be rewritten without an erase, so save() cannot know the
     // write succeeds before erasing. Everything that can fail without touching the zone is
     // checked first.
@@ -81,7 +105,7 @@ bool SteamiConfig::save() {
         return false;
     }
 
-    String json;
+    std::string json;
     if (!serializeJson(json) || json.length() >= STEAMI_CONFIG_MAX_SIZE) {
         _lastSaveError = SaveError::TOO_LARGE;
         return false;
@@ -106,11 +130,11 @@ bool SteamiConfig::save() {
     return true;
 }
 
-SteamiConfig::SaveError SteamiConfig::lastSaveError() const {
+SteamiConfigCore::SaveError SteamiConfigCore::lastSaveError() const {
     return _lastSaveError;
 }
 
-const char* SteamiConfig::saveErrorText(SaveError error) {
+const char* SteamiConfigCore::saveErrorText(SaveError error) {
     switch (error) {
         case SaveError::NONE:
             return "saved";
@@ -126,11 +150,11 @@ const char* SteamiConfig::saveErrorText(SaveError error) {
     return "unknown error";
 }
 
-bool SteamiConfig::saveErrorMayHaveEmptiedZone(SaveError error) {
+bool SteamiConfigCore::saveErrorMayHaveEmptiedZone(SaveError error) {
     return error == SaveError::ERASE_FAILED || error == SaveError::WRITE_FAILED;
 }
 
-void SteamiConfig::clear() {
+void SteamiConfigCore::clear() {
     _hasBoardRevision = false;
     _boardRevision = 0;
 
@@ -154,7 +178,7 @@ void SteamiConfig::clear() {
     _bootCount = 0;
 }
 
-bool SteamiConfig::isEmpty() const {
+bool SteamiConfigCore::isEmpty() const {
     if (_hasBoardRevision || _hasBoardName || _hasMagnetometerCalibration ||
         _hasAccelerometerCalibration || _hasMicrophoneCalibration || _hasBootCount) {
         return false;
@@ -171,12 +195,12 @@ bool SteamiConfig::isEmpty() const {
 // Board info
 // ---------------------------------------------------------------------
 
-void SteamiConfig::setBoardRevision(int32_t revision) {
+void SteamiConfigCore::setBoardRevision(int32_t revision) {
     _boardRevision = revision;
     _hasBoardRevision = true;
 }
 
-bool SteamiConfig::boardRevision(int32_t& revision) const {
+bool SteamiConfigCore::boardRevision(int32_t& revision) const {
     if (!_hasBoardRevision) {
         return false;
     }
@@ -184,17 +208,17 @@ bool SteamiConfig::boardRevision(int32_t& revision) const {
     return true;
 }
 
-void SteamiConfig::clearBoardRevision() {
+void SteamiConfigCore::clearBoardRevision() {
     _hasBoardRevision = false;
     _boardRevision = 0;
 }
 
-void SteamiConfig::setBoardName(const String& name) {
-    _boardName = name;
+void SteamiConfigCore::setBoardName(const char* name) {
+    _boardName = name != nullptr ? name : "";
     _hasBoardName = true;
 }
 
-bool SteamiConfig::boardName(String& name) const {
+bool SteamiConfigCore::boardName(std::string& name) const {
     if (!_hasBoardName) {
         return false;
     }
@@ -202,7 +226,7 @@ bool SteamiConfig::boardName(String& name) const {
     return true;
 }
 
-void SteamiConfig::clearBoardName() {
+void SteamiConfigCore::clearBoardName() {
     _hasBoardName = false;
     _boardName = "";
 }
@@ -211,7 +235,7 @@ void SteamiConfig::clearBoardName() {
 // Temperature calibration
 // ---------------------------------------------------------------------
 
-bool SteamiConfig::setTemperatureCalibration(const char* sensor, float gain, float offset) {
+bool SteamiConfigCore::setTemperatureCalibration(const char* sensor, float gain, float offset) {
     const int8_t index = sensorIndex(sensor);
     if (index < 0) {
         return false;
@@ -223,8 +247,8 @@ bool SteamiConfig::setTemperatureCalibration(const char* sensor, float gain, flo
     return true;
 }
 
-bool SteamiConfig::getTemperatureCalibration(const char* sensor,
-                                             TemperatureCalibration& calibration) const {
+bool SteamiConfigCore::getTemperatureCalibration(const char* sensor,
+                                                 TemperatureCalibration& calibration) const {
     const int8_t index = sensorIndex(sensor);
     if (index < 0 || !_temperature[index].present) {
         return false;
@@ -234,7 +258,7 @@ bool SteamiConfig::getTemperatureCalibration(const char* sensor,
     return true;
 }
 
-bool SteamiConfig::clearTemperatureCalibration(const char* sensor) {
+bool SteamiConfigCore::clearTemperatureCalibration(const char* sensor) {
     const int8_t index = sensorIndex(sensor);
     if (index < 0) {
         return false;
@@ -248,8 +272,9 @@ bool SteamiConfig::clearTemperatureCalibration(const char* sensor) {
 // Magnetometer calibration
 // ---------------------------------------------------------------------
 
-void SteamiConfig::setMagnetometerCalibration(float hardIronX, float hardIronY, float hardIronZ,
-                                              float softIronX, float softIronY, float softIronZ) {
+void SteamiConfigCore::setMagnetometerCalibration(float hardIronX, float hardIronY, float hardIronZ,
+                                                  float softIronX, float softIronY,
+                                                  float softIronZ) {
     _magnetometerCalibration.hardIronX = hardIronX;
     _magnetometerCalibration.hardIronY = hardIronY;
     _magnetometerCalibration.hardIronZ = hardIronZ;
@@ -259,7 +284,7 @@ void SteamiConfig::setMagnetometerCalibration(float hardIronX, float hardIronY, 
     _hasMagnetometerCalibration = true;
 }
 
-bool SteamiConfig::getMagnetometerCalibration(MagnetometerCalibration& calibration) const {
+bool SteamiConfigCore::getMagnetometerCalibration(MagnetometerCalibration& calibration) const {
     if (!_hasMagnetometerCalibration) {
         return false;
     }
@@ -268,12 +293,12 @@ bool SteamiConfig::getMagnetometerCalibration(MagnetometerCalibration& calibrati
     return true;
 }
 
-void SteamiConfig::clearMagnetometerCalibration() {
+void SteamiConfigCore::clearMagnetometerCalibration() {
     _hasMagnetometerCalibration = false;
     _magnetometerCalibration = MagnetometerCalibration{};
 }
 
-char SteamiConfig::unturnedMagnetometerAxis(float softIronX, float softIronY, float softIronZ) {
+char SteamiConfigCore::unturnedMagnetometerAxis(float softIronX, float softIronY, float softIronZ) {
     const float scales[3] = {softIronX, softIronY, softIronZ};
     const char axes[3] = {'X', 'Y', 'Z'};
     for (uint8_t i = 0; i < 3; ++i) {
@@ -289,14 +314,14 @@ char SteamiConfig::unturnedMagnetometerAxis(float softIronX, float softIronY, fl
 // Accelerometer calibration
 // ---------------------------------------------------------------------
 
-void SteamiConfig::setAccelerometerCalibration(float offsetX, float offsetY, float offsetZ) {
+void SteamiConfigCore::setAccelerometerCalibration(float offsetX, float offsetY, float offsetZ) {
     _accelerometerCalibration.offsetX = offsetX;
     _accelerometerCalibration.offsetY = offsetY;
     _accelerometerCalibration.offsetZ = offsetZ;
     _hasAccelerometerCalibration = true;
 }
 
-bool SteamiConfig::getAccelerometerCalibration(AccelerometerCalibration& calibration) const {
+bool SteamiConfigCore::getAccelerometerCalibration(AccelerometerCalibration& calibration) const {
     if (!_hasAccelerometerCalibration) {
         return false;
     }
@@ -305,7 +330,7 @@ bool SteamiConfig::getAccelerometerCalibration(AccelerometerCalibration& calibra
     return true;
 }
 
-void SteamiConfig::clearAccelerometerCalibration() {
+void SteamiConfigCore::clearAccelerometerCalibration() {
     _hasAccelerometerCalibration = false;
     _accelerometerCalibration = AccelerometerCalibration{};
 }
@@ -314,12 +339,12 @@ void SteamiConfig::clearAccelerometerCalibration() {
 // Microphone calibration
 // ---------------------------------------------------------------------
 
-void SteamiConfig::setMicrophoneCalibration(float offset) {
+void SteamiConfigCore::setMicrophoneCalibration(float offset) {
     _microphoneCalibration.offset = offset;
     _hasMicrophoneCalibration = true;
 }
 
-bool SteamiConfig::getMicrophoneCalibration(MicrophoneCalibration& calibration) const {
+bool SteamiConfigCore::getMicrophoneCalibration(MicrophoneCalibration& calibration) const {
     if (!_hasMicrophoneCalibration) {
         return false;
     }
@@ -328,7 +353,7 @@ bool SteamiConfig::getMicrophoneCalibration(MicrophoneCalibration& calibration) 
     return true;
 }
 
-void SteamiConfig::clearMicrophoneCalibration() {
+void SteamiConfigCore::clearMicrophoneCalibration() {
     _hasMicrophoneCalibration = false;
     _microphoneCalibration = MicrophoneCalibration{};
 }
@@ -337,12 +362,12 @@ void SteamiConfig::clearMicrophoneCalibration() {
 // Boot counter
 // ---------------------------------------------------------------------
 
-void SteamiConfig::setBootCount(uint32_t count) {
+void SteamiConfigCore::setBootCount(uint32_t count) {
     _bootCount = count;
     _hasBootCount = true;
 }
 
-bool SteamiConfig::bootCount(uint32_t& count) const {
+bool SteamiConfigCore::bootCount(uint32_t& count) const {
     if (!_hasBootCount) {
         return false;
     }
@@ -351,7 +376,7 @@ bool SteamiConfig::bootCount(uint32_t& count) const {
     return true;
 }
 
-uint32_t SteamiConfig::incrementBootCount() {
+uint32_t SteamiConfigCore::incrementBootCount() {
     if (!_hasBootCount) {
         _bootCount = 0;
         _hasBootCount = true;
@@ -365,7 +390,7 @@ uint32_t SteamiConfig::incrementBootCount() {
 // Sensor mapping
 // ---------------------------------------------------------------------
 
-int8_t SteamiConfig::sensorIndex(const char* sensor) const {
+int8_t SteamiConfigCore::sensorIndex(const char* sensor) const {
     if (sensor == nullptr) {
         return -1;
     }
@@ -379,7 +404,7 @@ int8_t SteamiConfig::sensorIndex(const char* sensor) const {
     return -1;
 }
 
-const char* SteamiConfig::sensorShortKey(uint8_t index) const {
+const char* SteamiConfigCore::sensorShortKey(uint8_t index) const {
     if (index >= STEAMI_CONFIG_SENSOR_COUNT) {
         return nullptr;
     }
@@ -390,7 +415,7 @@ const char* SteamiConfig::sensorShortKey(uint8_t index) const {
 // JSON serialization
 // ---------------------------------------------------------------------
 
-bool SteamiConfig::serializeJson(String& json) const {
+bool SteamiConfigCore::serializeJson(std::string& json) const {
     json = "{";
     bool first = true;
 
@@ -406,7 +431,7 @@ bool SteamiConfig::serializeJson(String& json) const {
 
     if (_hasBoardRevision) {
         field("rev");
-        json += String(_boardRevision);
+        json += std::to_string(_boardRevision);
     }
 
     if (_hasBoardName) {
@@ -483,14 +508,14 @@ bool SteamiConfig::serializeJson(String& json) const {
 
     if (_hasBootCount) {
         field("bc");
-        json += String(_bootCount);
+        json += std::to_string(_bootCount);
     }
 
     json += "}";
     return json.length() < STEAMI_CONFIG_MAX_SIZE;
 }
 
-void SteamiConfig::appendEscapedString(String& json, const String& value) {
+void SteamiConfigCore::appendEscapedString(std::string& json, const std::string& value) {
     json += "\"";
 
     for (size_t i = 0; i < value.length(); ++i) {
@@ -533,7 +558,7 @@ void SteamiConfig::appendEscapedString(String& json, const String& value) {
 // JSON parsing
 // ---------------------------------------------------------------------
 
-const char* SteamiConfig::skipWhitespace(const char* cursor) {
+const char* SteamiConfigCore::skipWhitespace(const char* cursor) {
     if (cursor == nullptr) {
         return nullptr;
     }
@@ -544,12 +569,12 @@ const char* SteamiConfig::skipWhitespace(const char* cursor) {
     return cursor;
 }
 
-const char* SteamiConfig::findValue(const char* json, const char* key) {
+const char* SteamiConfigCore::findValue(const char* json, const char* key) {
     if (json == nullptr || key == nullptr) {
         return nullptr;
     }
 
-    String pattern = "\"";
+    std::string pattern = "\"";
     pattern += key;
     pattern += "\"";
 
@@ -565,7 +590,7 @@ const char* SteamiConfig::findValue(const char* json, const char* key) {
     return nullptr;
 }
 
-bool SteamiConfig::extractObject(const char* json, const char* key, String& object) {
+bool SteamiConfigCore::extractObject(const char* json, const char* key, std::string& object) {
     const char* start = findValue(json, key);
     if (start == nullptr || *start != '{') {
         return false;
@@ -594,7 +619,7 @@ bool SteamiConfig::extractObject(const char* json, const char* key, String& obje
         } else if (c == '}') {
             --depth;
             if (depth == 0) {
-                object = String(start).substring(0, static_cast<unsigned int>(cursor - start + 1));
+                object.assign(start, static_cast<size_t>(cursor - start + 1));
                 return true;
             }
         }
@@ -605,7 +630,7 @@ bool SteamiConfig::extractObject(const char* json, const char* key, String& obje
     return false;
 }
 
-bool SteamiConfig::parseFloatValue(const char* json, const char* key, float& value) {
+bool SteamiConfigCore::parseFloatValue(const char* json, const char* key, float& value) {
     const char* start = findValue(json, key);
     if (start == nullptr) {
         return false;
@@ -621,7 +646,7 @@ bool SteamiConfig::parseFloatValue(const char* json, const char* key, float& val
     return true;
 }
 
-bool SteamiConfig::parseIntValue(const char* json, const char* key, int32_t& value) {
+bool SteamiConfigCore::parseIntValue(const char* json, const char* key, int32_t& value) {
     const char* start = findValue(json, key);
     if (start == nullptr) {
         return false;
@@ -637,7 +662,7 @@ bool SteamiConfig::parseIntValue(const char* json, const char* key, int32_t& val
     return true;
 }
 
-bool SteamiConfig::parseUintValue(const char* json, const char* key, uint32_t& value) {
+bool SteamiConfigCore::parseUintValue(const char* json, const char* key, uint32_t& value) {
     const char* start = findValue(json, key);
     if (start == nullptr || *start == '-') {
         return false;
@@ -653,7 +678,7 @@ bool SteamiConfig::parseUintValue(const char* json, const char* key, uint32_t& v
     return true;
 }
 
-bool SteamiConfig::parseStringValue(const char* json, const char* key, String& value) {
+bool SteamiConfigCore::parseStringValue(const char* json, const char* key, std::string& value) {
     const char* cursor = findValue(json, key);
     if (cursor == nullptr || *cursor != '"') {
         return false;
@@ -712,7 +737,7 @@ bool SteamiConfig::parseStringValue(const char* json, const char* key, String& v
     return false;
 }
 
-bool SteamiConfig::parseJson(const char* json) {
+bool SteamiConfigCore::parseJson(const char* json) {
     if (json == nullptr) {
         return false;
     }
@@ -735,15 +760,15 @@ bool SteamiConfig::parseJson(const char* json) {
         setBoardRevision(revision);
     }
 
-    String name;
+    std::string name;
     if (parseStringValue(json, "name", name)) {
-        setBoardName(name);
+        setBoardName(name.c_str());
     }
 
-    String temperatureObject;
+    std::string temperatureObject;
     if (extractObject(json, "tc", temperatureObject)) {
         for (uint8_t i = 0; i < STEAMI_CONFIG_SENSOR_COUNT; ++i) {
-            String sensorObject;
+            std::string sensorObject;
             if (!extractObject(temperatureObject.c_str(), sensorShortKey(i), sensorObject)) {
                 continue;
             }
@@ -759,7 +784,7 @@ bool SteamiConfig::parseJson(const char* json) {
         }
     }
 
-    String magnetometerObject;
+    std::string magnetometerObject;
     if (extractObject(json, "cm", magnetometerObject)) {
         MagnetometerCalibration calibration;
         parseFloatValue(magnetometerObject.c_str(), "hx", calibration.hardIronX);
@@ -774,7 +799,7 @@ bool SteamiConfig::parseJson(const char* json) {
                                    calibration.softIronY, calibration.softIronZ);
     }
 
-    String accelerometerObject;
+    std::string accelerometerObject;
     if (extractObject(json, "ca", accelerometerObject)) {
         AccelerometerCalibration calibration;
         parseFloatValue(accelerometerObject.c_str(), "ox", calibration.offsetX);
@@ -786,7 +811,7 @@ bool SteamiConfig::parseJson(const char* json) {
 
     // A "mi" entry that is not an object with a numeric "o" is skipped, as MicroPython does:
     // no microphone calibration, and the other settings still load.
-    String microphoneObject;
+    std::string microphoneObject;
     float microphoneOffset = 0.0f;
     if (extractObject(json, "mi", microphoneObject) &&
         parseFloatValue(microphoneObject.c_str(), "o", microphoneOffset)) {
