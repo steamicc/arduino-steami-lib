@@ -8,7 +8,7 @@ import pytest
 from emulator import EmulatorError, JacdacEmulator
 from fakes import FakeSerial
 
-ARDUINO_HELLO = b'OK {"protocol":1,"impl":"arduino","physical":true}\r\n'
+ARDUINO_HELLO = b'OK {"protocol":5,"impl":"arduino","physical":true}\r\n'
 
 
 def arduino_responder(serial, data):
