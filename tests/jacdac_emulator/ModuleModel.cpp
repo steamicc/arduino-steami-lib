@@ -53,7 +53,7 @@ std::map<RegKey, Bytes> line() {
 // microsoft/jacdac, and the registers the specification requires. No module was read. 7 to 13 are
 // the kit B of the MicroPython emulator, 17 its ultrasonic. dial, touch, lights and line are of the
 // Climate Action Kit too; the first three have the registers of the kit A, and lights the eight
-// LEDs its MakeCode extension names.
+// LEDs its MakeCode extension names. ph is the pH Sensor of Forward Education, from the catalogue.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
         {"keycap", 1, {BUTTON}, 926152985, sensor(1, {0, 0}, {{0x180, {0x00}}})},
@@ -69,6 +69,7 @@ const std::vector<KindInfo>& kinds() {
         {"touch", 19, {BUTTON}, 1064434129, sensor(1, {0, 0}, {{0x180, {0x00}}})},
         {"lights", 20, {LED}, 1054009247, ring()},
         {"line", 21, {REFLECTED, REFLECTED, REFLECTED}, 1000568338, line()},
+        {"ph", 22, {0x1E9778C5}, 931094303, sensor(1, {0, 0})},
     };
     return table;
 }

@@ -375,6 +375,12 @@ def test_climate_action_kit_sensors_hardware(emu, board):
     assert result == pytest.approx([42, 80, 150], abs=0.01)
 
 
+def test_ph_sensor_hardware(emu, board):
+    emu.ph(emu.plug("ph"), 6.5)
+    result, _ = run(board, "ph_sensor")
+    assert result == pytest.approx(6.5, abs=0.01)
+
+
 def test_climate_action_kit_other_modules_hardware(emu, board):
     dial, touch, lights, line = (emu.plug(kind) for kind in ("dial", "touch", "lights", "line"))
     emu.line(line, 90, 5, 80)

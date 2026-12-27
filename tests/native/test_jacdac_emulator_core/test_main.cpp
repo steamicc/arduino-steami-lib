@@ -992,6 +992,24 @@ static void test_distance_rejects_bad_values_and_kinds() {
                              emu.execute("distance " + light + " 5", 0).c_str());
 }
 
+static void test_ph_sets_the_reading() {
+    Emulator emu;
+    std::string ph = plug(emu, "ph"), light = plug(emu, "light");
+    const struct {
+        const char* value;
+        const char* raw;
+    } expected[] = {{"0", "0000"}, {"6.5", "0068"}, {"7", "0070"}, {"14", "00e0"}};
+    for (const auto& e : expected) {
+        run(emu, "ph " + ph + " " + e.value);
+        TEST_ASSERT_EQUAL_STRING(e.raw, reg(emu, ph, "1:101").c_str());
+    }
+    for (const char* bad : {"abc", "nan", "-0.1", "14.1"})
+        assertErr(emu, "ph " + ph + " " + bad);
+    assertErr(emu, "ph " + ph);
+    TEST_ASSERT_EQUAL_STRING("00e0", reg(emu, ph, "1:101").c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR light has no pH", emu.execute("ph " + light + " 7", 0).c_str());
+}
+
 static void test_dial_and_touch_answer_the_gestures() {
     Emulator emu;
     std::string dial = plug(emu, "dial"), touch = plug(emu, "touch");
@@ -1277,7 +1295,7 @@ static void test_events_of_a_silent_module_are_dropped() {
 static void test_every_kind_plugs() {
     Emulator emu;
     for (const char* kind : {"keycap", "rotary", "slider", "light", "magnet", "ring", "moisture",
-                             "solar", "sonar", "dial", "touch", "lights", "line"})
+                             "solar", "sonar", "dial", "touch", "lights", "line", "ph"})
         TEST_ASSERT_EQUAL_UINT(16, plug(emu, kind).size());
 }
 
@@ -1347,6 +1365,7 @@ int main() {
     RUN_TEST(test_level_of_the_climate_action_kit);
     RUN_TEST(test_distance_in_centimetres);
     RUN_TEST(test_distance_rejects_bad_values_and_kinds);
+    RUN_TEST(test_ph_sets_the_reading);
     RUN_TEST(test_dial_and_touch_answer_the_gestures);
     RUN_TEST(test_line_sets_each_spot);
     RUN_TEST(test_line_rejects_bad_values_and_kinds);

@@ -53,7 +53,7 @@ const Emulator::Command Emulator::COMMANDS[] = {
     {"level", &Emulator::cmdLevel},       {"magnet", &Emulator::cmdMagnet},
     {"mute", &Emulator::cmdMute},         {"after", &Emulator::cmdAfter},
     {"physical", &Emulator::cmdPhysical}, {"distance", &Emulator::cmdDistance},
-    {"line", &Emulator::cmdLine},
+    {"line", &Emulator::cmdLine},         {"ph", &Emulator::cmdPh},
 };
 
 Emulator::Emulator(const char* impl) : impl_(impl) {}
@@ -758,6 +758,31 @@ bool Emulator::cmdDistance(const Words& args, uint32_t, Json& out, std::string& 
     reading.clear();
     for (int i = 0; i < 4; i++)
         reading.push_back((raw >> (8 * i)) & 0xFF);
+    out.beginObject().endObject();
+    return true;
+}
+
+bool Emulator::cmdPh(const Words& args, uint32_t, Json& out, std::string& err) {
+    if (!argumentCount(args, 2, 2, err))
+        return false;
+    Slot* slot = findSlot(args[0], err);
+    if (slot == nullptr)
+        return false;
+    std::string kind = slot->model.kind->name;
+    if (kind != "ph") {
+        err = kind + " has no pH";
+        return false;
+    }
+    double ph;
+    if (!parseDecimal(args[1], ph, err))
+        return false;
+    if (ph < 0 || ph > 14) {
+        err = "pH out of range";
+        return false;
+    }
+    const uint32_t raw = static_cast<uint32_t>(std::nearbyint(ph * 4096));  // u4.12
+    slot->model.registers[{1, READING}] = {static_cast<uint8_t>(raw & 0xFF),
+                                           static_cast<uint8_t>(raw >> 8)};
     out.beginObject().endObject();
     return true;
 }
