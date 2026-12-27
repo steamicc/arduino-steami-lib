@@ -98,6 +98,7 @@ class JacdacModule {
     uint8_t _excludeCount;
     int _number;
     bool _bound = false;
+    bool _holding = false;  // counted in the holder of its module, kept while it is unplugged
     uint8_t _id[JACDAC_ID_SIZE] = {};
     uint16_t _generation = 0;
     bool _configured = false;

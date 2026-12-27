@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unity.h>
 
+#include <deque>
 #include <string>
 #include <type_traits>
 
@@ -183,6 +184,130 @@ static void test_lost_object_takes_a_free_one() {
     delay(10);
     TEST_ASSERT_EQUAL_STRING("cc00000000000003", zero.deviceId().c_str());
     TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+}
+
+static void test_replugged_module_goes_back_to_its_object() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice aa = device("aa00000000000001");
+    FakeJacdacDevice bb = device("bb00000000000002");
+    line.plug(aa);
+    line.plug(bb);
+    DemoModule zero(0);
+    DemoModule one(1);
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", zero.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+    line.unplug(aa);
+    delay(2001);
+    TEST_ASSERT_FALSE(zero.isConnected());
+    TEST_ASSERT_TRUE(one.isConnected());
+    line.plug(aa);
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", zero.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+}
+
+static void test_unplugged_module_is_kept_for_its_object() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice aa = device("aa00000000000001");
+    FakeJacdacDevice bb = device("bb00000000000002");
+    line.plug(aa);
+    line.plug(bb);
+    DemoModule zero(0);
+    DemoModule one(1);
+    TEST_ASSERT_TRUE(zero.isConnected());
+    TEST_ASSERT_TRUE(one.isConnected());
+    line.unplug(aa);
+    line.unplug(bb);
+    delay(2001);
+    TEST_ASSERT_FALSE(zero.isConnected());
+    TEST_ASSERT_FALSE(one.isConnected());
+    line.plug(bb);  // the second one comes back first: the first object leaves it alone
+    TEST_ASSERT_FALSE(zero.isConnected());
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+    line.plug(aa);
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", zero.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+}
+
+static void test_replugged_module_wins_over_a_free_one() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice aa = device("aa00000000000001");
+    FakeJacdacDevice bb = device("bb00000000000002");
+    FakeJacdacDevice cc = device("cc00000000000003");
+    line.plug(bb);
+    line.plug(cc);
+    DemoModule zero(0);
+    DemoModule one(1);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", zero.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("cc00000000000003", one.deviceId().c_str());
+    line.unplug(bb);
+    delay(2001);
+    TEST_ASSERT_FALSE(zero.isConnected());
+    line.plug(aa);  // a free one, first by its id, arrives with the module coming back
+    line.plug(bb);
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", zero.deviceId().c_str());
+    TEST_ASSERT_EQUAL_STRING("cc00000000000003", one.deviceId().c_str());
+}
+
+static void test_object_destroyed_without_its_module_frees_it() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice aa = device("aa00000000000001");
+    FakeJacdacDevice bb = device("bb00000000000002");
+    line.plug(aa);
+    line.plug(bb);
+    DemoModule one(1);
+    {
+        DemoModule zero(0);
+        TEST_ASSERT_EQUAL_STRING("aa00000000000001", zero.deviceId().c_str());
+        TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
+        line.unplug(aa);
+        delay(2001);
+        TEST_ASSERT_FALSE(zero.isConnected());
+    }
+    line.unplug(bb);
+    line.plug(aa);
+    delay(2001);
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", one.deviceId().c_str());
+}
+
+static void test_holders_do_not_pile_up_when_modules_change() {
+    FakeJacdacLine line;
+    fresh(line);
+    std::deque<FakeJacdacDevice> devices;
+    char id[17];
+    for (int k = 0; k <= JACDAC_MAX_HOLDERS + 4; k++) {  // more modules than the table holds
+        snprintf(id, sizeof(id), "aa000000000000%02x", k);
+        devices.push_back(device(id));
+    }
+    DemoModule zero(0);
+    line.plug(devices[0]);
+    TEST_ASSERT_TRUE(zero.isConnected());
+    for (size_t k = 1; k < devices.size(); k++) {
+        line.unplug(devices[k - 1]);
+        delay(2001);
+        TEST_ASSERT_FALSE(zero.isConnected());
+        line.plug(devices[k]);
+        TEST_ASSERT_TRUE(zero.isConnected());
+        TEST_ASSERT_TRUE(Jacdac.held(devices[k].id.data()));
+        TEST_ASSERT_FALSE_MESSAGE(Jacdac.held(devices[k - 1].id.data()), "the old holder is left");
+    }
+    // The same module, unplugged and plugged back as many times.
+    FakeJacdacDevice& last = devices.back();
+    for (int k = 0; k <= JACDAC_MAX_HOLDERS + 4; k++) {
+        line.unplug(last);
+        delay(2001);
+        TEST_ASSERT_FALSE(zero.isConnected());
+        line.plug(last);
+        TEST_ASSERT_TRUE(zero.isConnected());
+    }
+    FakeJacdacDevice bb = device("bb00000000000002");
+    line.plug(bb);
+    DemoModule other(0, "OtherModule");
+    TEST_ASSERT_EQUAL_STRING("bb00000000000002", other.deviceId().c_str());
+    TEST_ASSERT_TRUE_MESSAGE(Jacdac.held(bb.id.data()), "no room left for a holder");
 }
 
 static void test_number_past_the_modules_takes_nothing() {
@@ -415,6 +540,11 @@ int main() {
     RUN_TEST(test_numbers_pick_devices_sorted_by_id);
     RUN_TEST(test_binding_is_durable);
     RUN_TEST(test_lost_object_takes_a_free_one);
+    RUN_TEST(test_replugged_module_goes_back_to_its_object);
+    RUN_TEST(test_unplugged_module_is_kept_for_its_object);
+    RUN_TEST(test_replugged_module_wins_over_a_free_one);
+    RUN_TEST(test_object_destroyed_without_its_module_frees_it);
+    RUN_TEST(test_holders_do_not_pile_up_when_modules_change);
     RUN_TEST(test_number_past_the_modules_takes_nothing);
     RUN_TEST(test_number_of_a_held_module_takes_the_first_free_one);
     RUN_TEST(test_same_number_same_device);

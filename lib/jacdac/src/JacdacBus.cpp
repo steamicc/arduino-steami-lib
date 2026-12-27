@@ -606,6 +606,15 @@ const JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) c
     return const_cast<JacdacBus*>(this)->holderOf(id);
 }
 
+JacdacBus::Holder* JacdacBus::holderFor(const JacdacModule& module) {
+    for (Holder& h : _holders) {
+        if (h.used && module.isKey(h.kind, h.number)) {
+            return &h;
+        }
+    }
+    return nullptr;
+}
+
 const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     if (module._bound) {
         const JacdacDevice* current = find(module._id);
@@ -621,12 +630,10 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
         if (!module.matches(d)) {
             continue;
         }
-        Holder* h = holderOf(d.id);
+        const Holder* h = holderOf(d.id);
         if (h != nullptr && module.isKey(h->kind, h->number)) {
-            if (h->users < UINT8_MAX) {
-                h->users++;
-            }
-            return &d;  // an object with the same number holds it
+            pick = &d;  // its own module plugged back, or an object with the same number holds it
+            break;
         }
         if (h == nullptr) {
             if (firstFree == nullptr) {
@@ -643,27 +650,39 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     if (pick == nullptr && (module._boundOnce || module._number < candidate)) {
         pick = firstFree;
     }
-    if (pick != nullptr) {
-        for (Holder& h : _holders) {
-            if (!h.used) {
-                memcpy(h.id, pick->id, JACDAC_ID_SIZE);
-                h.kind = module.kind();
-                h.number = module._number;
-                h.users = 1;
-                h.used = true;
-                break;
-            }
+    if (pick == nullptr) {
+        return nullptr;
+    }
+    // One holder for a kind and a number: the one kept for an unplugged module moves with the
+    // objects to the module taken instead, so the old module is free again.
+    Holder* h = holderFor(module);
+    for (size_t k = 0; h == nullptr && k < JACDAC_MAX_HOLDERS; k++) {
+        if (!_holders[k].used) {
+            h = &_holders[k];
+            h->kind = module.kind();
+            h->number = module._number;
+            h->users = 0;
+            h->used = true;
+        }
+    }
+    if (h != nullptr) {
+        memcpy(h->id, pick->id, JACDAC_ID_SIZE);
+        if (!module._holding && h->users < UINT8_MAX) {
+            h->users++;
+            module._holding = true;
         }
     }
     return pick;
 }
 
 void JacdacBus::release(JacdacModule& module) {
-    if (!module._bound) {
+    if (!module._holding) {
         return;
     }
-    Holder* h = holderOf(module._id);
-    if (h != nullptr && module.isKey(h->kind, h->number)) {
+    module._holding = false;
+    // By kind and number, not by device id: the module may be unplugged.
+    Holder* h = holderFor(module);
+    if (h != nullptr) {
         if (h->users > 0) {
             h->users--;
         }

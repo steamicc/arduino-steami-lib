@@ -127,8 +127,8 @@ class JacdacBus {
 
     /// The device `module` is bound to, a free one of its kind, or nullptr.
     const JacdacDevice* claim(JacdacModule& module);
-    /// Gives back the device `module` holds. It stays held while another object of the same
-    /// number is bound to it.
+    /// Gives back the device `module` holds, plugged or not. It stays held while another object
+    /// of the same number uses it.
     void release(JacdacModule& module);
     /// How many devices of the kind of `module` no object holds.
     size_t ignored(const JacdacModule& module) const;
@@ -166,7 +166,7 @@ class JacdacBus {
         uint8_t id[JACDAC_ID_SIZE];
         const char* kind;
         int number;
-        uint8_t users;  // bound objects of that kind and number: the last one frees the module
+        uint8_t users;  // objects of that kind and number: the last one frees the module
         bool used;
     };
 
@@ -218,6 +218,7 @@ class JacdacBus {
     void keep(uint8_t device, uint16_t generation, uint8_t index, uint16_t reg);
     Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
     const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
+    Holder* holderFor(const JacdacModule& module);
 
     JacdacPort* _port = nullptr;
     bool _started = false;
