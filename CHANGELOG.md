@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.86.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.1...v0.86.2) (2026-12-27)
+
+### Bug Fixes
+
+* **jacdac:** Keep two frames of the board at least 1 ms apart. ([#662](https://github.com/steamicc/arduino-steami-lib/issues/662)) ([459765d](https://github.com/steamicc/arduino-steami-lib/commit/459765d561aada5756922ccc8147d818538ea0ad)), closes [#656](https://github.com/steamicc/arduino-steami-lib/issues/656)
+
 ## [0.86.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.0...v0.86.1) (2026-12-27)
 
 ### Bug Fixes
