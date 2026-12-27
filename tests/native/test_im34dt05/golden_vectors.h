@@ -113,10 +113,15 @@ static_assert(FFT_VECTOR_COUNT == 6, "Annex A.1 has 6 FFT pairs");
 // 3 for 100 ms). lvFnv is the FNV-1a, over those windows in order, of the 4 bytes (little endian)
 // of the bits of rms then the 2 bytes of peak. rms0 to spl0 describe the first window: blocks,
 // windows, lvFnv, rms0Bits and peak0 are exact, dbfs0 and spl0 within 0.01 dB.
+//
+// The lines were computed with a driver that dropped LEVEL_WARMUP_BLOCKS blocks while the
+// microphone woke up. A driver that drops more gets the difference first, before the input: it
+// throws these blocks away without reading them.
 
 enum class LevelInput : uint8_t { SINE_1K_A025, SINE_1K_A010, RANDOM_11 };
 
 constexpr size_t LEVEL_BYTES_PER_SLOT = 67200;
+constexpr uint16_t LEVEL_WARMUP_BLOCKS = 20;
 
 // FNV-1a of the LEVEL_BYTES_PER_SLOT microphone bytes of each LevelInput.
 constexpr uint32_t LEVEL_INPUT_FNV[] = {0xa73703e3U, 0xa55e5e3fU, 0xf64932cbU};

@@ -821,6 +821,12 @@ struct LevelRun {
     uint8_t slot = 0;
 };
 
+// The blocks that the driver drops since the lines were computed (see golden_vectors.h).
+void feedLaterWarmup(SteamiIMP34DT05& mic, const std::vector<uint8_t>& frames) {
+    size_t position = 0;
+    feedBlocks(mic, frames, IMP34DT05_WARMUP_BLOCKS - golden::LEVEL_WARMUP_BLOCKS, position);
+}
+
 // One level line on a new driver, blocks fed to processBlock() one by one.
 LevelRun runLevelVector(const golden::LevelVector& vector, float offsetDb) {
     const std::vector<uint8_t>& frames = levelFrames(vector.input);
@@ -830,6 +836,7 @@ LevelRun runLevelVector(const golden::LevelVector& vector, float offsetDb) {
     mic.setLevelOffset(offsetDb);
     const unsigned wanted = levelWindowsWanted(vector.windowMs);
     LevelRun run;
+    feedLaterWarmup(mic, frames);
     size_t position = 0;
     while (run.windows < wanted && position + IMP34DT05_SAI_BYTES_PER_BLOCK <= frames.size()) {
         mic.processBlock(frames.data() + position, IMP34DT05_SAI_BYTES_PER_BLOCK);
@@ -995,6 +1002,7 @@ void test_level_db_spl_uses_level_offset(void) {
     mic.setLevelWindowMs(vector->windowMs);
     mic.setLevelOffset(3.0f);
     TEST_ASSERT_EQUAL_FLOAT(3.0f, mic.levelOffset());
+    feedLaterWarmup(mic, frames);
     size_t position = 0;
     feedBlocks(mic, frames, vector->blocks - (vector->windows - 1) * vector->windowMs, position);
     TEST_ASSERT_TRUE(mic.levelReady());
@@ -1032,6 +1040,45 @@ void test_is_alive_follows_blocks(void) {
     TEST_ASSERT_TRUE(mic.isAlive());
     mic.end();
     TEST_ASSERT_FALSE(mic.isAlive());
+}
+
+// The start measured on four boards and three programs: the output of the microphone begins far
+// from zero, then comes back to it with a time constant of about 25 ms, over the noise of a quiet
+// room.
+static std::vector<uint8_t> pdmOfAStart(size_t pcmSamples) {
+    std::vector<uint8_t> out(pcmSamples * IMP34DT05_PDM_BYTES_PER_SAMPLE);
+    double integrator1 = 0.0;
+    double integrator2 = 0.0;
+    double feedback = 0.0;
+    for (size_t n = 0; n < out.size() * 8; n++) {
+        const double seconds = static_cast<double>(n) / static_cast<double>(PDM_RATE);
+        const double x = -0.16 * exp(-seconds / 0.025) + 0.0005 * sin(2.0 * PI_D * 500.0 * seconds);
+        integrator1 += x - feedback;
+        integrator2 += integrator1 - feedback;
+        const bool bit = integrator2 >= 0.0;
+        feedback = bit ? 1.0 : -1.0;
+        if (bit) {
+            out[n / 8] |= static_cast<uint8_t>(0x80 >> (n % 8));
+        }
+    }
+    return out;
+}
+
+void test_first_level_is_the_one_of_the_next_windows(void) {
+    // With automatic detection, then with a known slot, which starts 16 ms earlier.
+    for (const uint8_t slot : {IMP34DT05_SLOT_AUTO, static_cast<uint8_t>(0)}) {
+        SteamiIMP34DT05 mic;
+        const std::vector<uint8_t> frames = saiFrames(pdmOfAStart(16000), 0);
+        startFakeSource(frames);
+        TEST_ASSERT_TRUE(mic.setSlot(slot));
+        TEST_ASSERT_TRUE(mic.begin());
+        delay(IMP34DT05_LEVEL_WINDOW_DEFAULT_MS);
+        const float first = mic.levelDbfs();
+        delay(IMP34DT05_LEVEL_WINDOW_DEFAULT_MS);
+        delay(IMP34DT05_LEVEL_WINDOW_DEFAULT_MS);
+        TEST_ASSERT_FLOAT_WITHIN(1.0f, mic.levelDbfs(), first);
+        mic.end();
+    }
 }
 
 void test_begin_uses_the_default_source(void) {
@@ -1125,6 +1172,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_level_db_spl_uses_level_offset);
     RUN_TEST(test_is_alive_follows_blocks);
     RUN_TEST(test_begin_uses_the_default_source);
+    RUN_TEST(test_first_level_is_the_one_of_the_next_windows);
     RUN_TEST(test_begin_fails_when_the_source_does_not_begin);
     RUN_TEST(test_begin_releases_a_source_that_does_not_start);
     RUN_TEST(test_sai_is_not_supported_outside_the_board);

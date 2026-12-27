@@ -26,12 +26,12 @@ SteamiIMP34DT05& driver() {
 }
 
 // Set when a start of the shared driver found no PDM stream: the accessor, the reads and the
-// objects not started give up at once instead of probing again (up to 200 ms each time), as
+// objects not started give up at once instead of probing again (up to 300 ms each time), as
 // MicroPython keeps the failure in Steami. Cleared by end() of an object, Steami.end() and an
 // explicit begin().
 bool gFailed = false;
 
-// Under CODAL, the start sleeps up to 200 ms: another fiber waits for its result. Taken before the
+// Under CODAL, the start sleeps up to 300 ms: another fiber waits for its result. Taken before the
 // lock of the board (calibrate()), so never by stopMicrophone(), which Steami.end() calls.
 SteamiLock gLock;
 
