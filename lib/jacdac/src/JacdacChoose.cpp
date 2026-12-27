@@ -110,8 +110,8 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
     if (!Jacdac.started()) {
         Jacdac.start();
     }
-    if (_bound) {  // chosen again: give the current module back
-        Jacdac.release(*this);
+    Jacdac.release(*this);  // chosen again: give the current module back, even unplugged
+    if (_bound) {
         _bound = false;
         unbound();
     }

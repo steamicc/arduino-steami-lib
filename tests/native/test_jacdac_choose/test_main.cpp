@@ -443,6 +443,25 @@ static void test_replugged_chosen_button_is_not_chosen_again() {
     TEST_ASSERT_EQUAL_INT(1, right.getPresses());
 }
 
+// The object keeps its unplugged module for itself; chosen again, it gives it back first.
+static void test_choose_again_without_the_module_frees_it() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice aa = keycap(A);
+    line.plug(aa);
+    g.at(500, press(line, aa));
+    JacdacKeycapButton button;
+    TEST_ASSERT_TRUE(button.choose("Appuie"));
+    line.unplug(aa);
+    delay(2500);
+    TEST_ASSERT_FALSE(button.isConnected());
+    line.plug(aa);
+    g.at(500, press(line, aa));
+    TEST_ASSERT_TRUE(button.choose("Appuie encore", 3000));
+    TEST_ASSERT_EQUAL_STRING(A, button.deviceId().c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_choose_prints_the_text_and_waits_for_a_press);
@@ -466,5 +485,6 @@ int main() {
     RUN_TEST(test_chosen_object_survives_a_restart);
     RUN_TEST(test_temporary_listeners_are_removed);
     RUN_TEST(test_replugged_chosen_button_is_not_chosen_again);
+    RUN_TEST(test_choose_again_without_the_module_frees_it);
     return UNITY_END();
 }
