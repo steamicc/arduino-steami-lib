@@ -4,6 +4,10 @@
 #include <string.h>
 #include <unity.h>
 
+#include <cstdint>
+#include <string>
+#include <vector>
+
 #include "FakeDaplinkBridge.h"
 #include "SteamiConfig.h"
 #include "SteamiDaplinkBridge.h"
@@ -708,6 +712,177 @@ void test_unturned_magnetometer_axis_refuses_the_neutral_and_invalid_scales(void
     TEST_ASSERT_EQUAL_CHAR('Z', SteamiConfig::unturnedMagnetometerAxis(300.0f, 300.0f, NAN));
 }
 
+// ---------------------------------------------------------------------
+// JSON text: a board keeps the zone of an older version of the library, and MicroPython reads the
+// same zone. The bytes must not change.
+// ---------------------------------------------------------------------
+
+// What save() writes in an empty zone.
+static std::string savedText() {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    TEST_ASSERT_TRUE(config.save());
+    std::string text;
+    for (uint8_t byte : firmware.zone) {
+        if (byte == 0xFF) {
+            break;
+        }
+        text += static_cast<char>(byte);
+    }
+    return text;
+}
+
+static std::string savedFloat(float value) {
+    config.clear();
+    config.setMicrophoneCalibration(value);
+    const std::string text = savedText();
+    const std::string head = "{\"mi\":{\"o\":";
+    TEST_ASSERT_EQUAL_STRING(head.c_str(), text.substr(0, head.size()).c_str());
+    TEST_ASSERT_EQUAL_STRING("}}", text.substr(text.size() - 2).c_str());
+    return text.substr(head.size(), text.size() - head.size() - 2);
+}
+
+// The text of a float: String(value, 6) of the STM32 Arduino core, without its last zeros.
+static std::string referenceFloat(float value) {
+    std::string text = String(value, 6).c_str();
+    while (text.back() == '0') {
+        text.pop_back();
+    }
+    if (text.back() == '.') {
+        text.pop_back();
+    }
+    return text;
+}
+
+void test_json_text_of_every_field(void) {
+    config.setBoardRevision(-131);
+    config.setBoardName("a\"b\\c\b\f\n\r\t\x01/\xC3\xA9");
+    const char* sensors[] = {"hts221", "lis2mdl", "ism330dl", "wsen_hids", "wsen_pads", "bme280"};
+    for (const char* sensor : sensors) {
+        TEST_ASSERT_TRUE(config.setTemperatureCalibration(sensor, 1.02f, -0.75f));
+    }
+    config.setMagnetometerCalibration(10.5f, -3.25f, 0.0f, 1.1f, 0.9f, 1.0f);
+    config.setAccelerometerCalibration(0.01f, -0.02f, 0.03f);
+    config.setMicrophoneCalibration(-3.5f);
+    config.setBootCount(UINT32_MAX);
+
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"rev\":-131,\"name\":\"a\\\"b\\\\c\\b\\f\\n\\r\\t/\xC3\xA9\",\"tc\":{"
+        "\"hts\":{\"g\":1.02,\"o\":-0.75},\"mag\":{\"g\":1.02,\"o\":-0.75},"
+        "\"ism\":{\"g\":1.02,\"o\":-0.75},\"hid\":{\"g\":1.02,\"o\":-0.75},"
+        "\"pad\":{\"g\":1.02,\"o\":-0.75},\"bme\":{\"g\":1.02,\"o\":-0.75}},"
+        "\"cm\":{\"hx\":10.5,\"hy\":-3.25,\"hz\":0,\"sx\":1.1,\"sy\":0.9,\"sz\":1},"
+        "\"ca\":{\"ox\":0.01,\"oy\":-0.02,\"oz\":0.03},\"mi\":{\"o\":-3.5},\"bc\":4294967295}",
+        savedText().c_str());
+}
+
+void test_json_text_of_an_empty_config(void) {
+    TEST_ASSERT_EQUAL_STRING("{}", savedText().c_str());
+}
+
+void test_json_text_of_the_integer_limits(void) {
+    config.setBoardRevision(INT32_MIN);
+    config.setBootCount(0);
+    TEST_ASSERT_EQUAL_STRING("{\"rev\":-2147483648,\"bc\":0}", savedText().c_str());
+}
+
+void test_json_text_of_the_floats(void) {
+    const struct {
+        float value;
+        const char* text;
+    } cases[] = {
+        {0.0f, "0"},
+        {-0.0f, "0"},
+        {1.0f, "1"},
+        {-1.0f, "-1"},
+        {10.0f, "10"},
+        {100.0f, "100"},
+        {0.1f, "0.1"},
+        {-0.05f, "-0.05"},
+        {1.000001f, "1.000001"},
+        {0.000001f, "0.000001"},
+        {0.0000004f, "0"},
+        {-0.0000004f, "-0"},
+        {0.0000006f, "0.000001"},
+        {0.9999999f, "1"},
+        {1.9999999f, "2"},
+        {0.0078125f, "0.007813"},    // a tie: rounded up
+        {-0.0234375f, "-0.023438"},  // away from 0
+        {123.456f, "123.456001"},
+        {16777216.0f, "16777216"},
+        {-2147483520.0f, "-2147483520"},
+        {1e-30f, "0"},
+        // Text of the values that no calibration has. It is wrong, but frozen as it is.
+        {NAN, "0"},
+        {2147483648.0f, "-2147483648"},
+        {INFINITY, "-1.2147483647"},
+        {-INFINITY, "--1.2147483647"},
+        {-3.4e38f, "--1.2147483647"},
+    };
+    for (const auto& c : cases) {
+        TEST_ASSERT_EQUAL_STRING(c.text, savedFloat(c.value).c_str());
+        TEST_ASSERT_EQUAL_STRING(c.text, referenceFloat(c.value).c_str());
+    }
+}
+
+// Save the values by groups of 22, the floats of a full configuration, and compare the whole text.
+static void checkFloats(const std::vector<float>& values) {
+    static const char* const kSensors[] = {"hts221",    "lis2mdl",   "ism330dl",
+                                           "wsen_hids", "wsen_pads", "bme280"};
+    static const char* const kKeys[] = {"hts", "mag", "ism", "hid", "pad", "bme"};
+    for (size_t start = 0; start + 22 <= values.size(); start += 22) {
+        const float* v = &values[start];
+        std::string t[22];
+        for (size_t i = 0; i < 22; ++i) {
+            t[i] = referenceFloat(v[i]);
+        }
+
+        config.clear();
+        std::string expected = "{\"tc\":{";
+        for (size_t i = 0; i < 6; ++i) {
+            config.setTemperatureCalibration(kSensors[i], v[2 * i], v[2 * i + 1]);
+            expected += std::string(i == 0 ? "" : ",") + "\"" + kKeys[i] + "\":{\"g\":" + t[2 * i] +
+                        ",\"o\":" + t[2 * i + 1] + "}";
+        }
+        config.setMagnetometerCalibration(v[12], v[13], v[14], v[15], v[16], v[17]);
+        expected += "},\"cm\":{\"hx\":" + t[12] + ",\"hy\":" + t[13] + ",\"hz\":" + t[14] +
+                    ",\"sx\":" + t[15] + ",\"sy\":" + t[16] + ",\"sz\":" + t[17] + "}";
+        config.setAccelerometerCalibration(v[18], v[19], v[20]);
+        expected += ",\"ca\":{\"ox\":" + t[18] + ",\"oy\":" + t[19] + ",\"oz\":" + t[20] + "}";
+        config.setMicrophoneCalibration(v[21]);
+        expected += ",\"mi\":{\"o\":" + t[21] + "}}";
+
+        TEST_ASSERT_EQUAL_STRING(expected.c_str(), savedText().c_str());
+    }
+}
+
+void test_json_text_of_many_floats(void) {
+    std::vector<float> values;
+    uint32_t state = 1;
+    auto next = [&state]() {  // xorshift32: the same values at every run
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state;
+    };
+
+    for (int i = 0; i < 11000; ++i) {
+        // Any bit pattern: tiny, huge, subnormal, NaN and infinite.
+        const uint32_t bits = next();
+        float any = 0.0f;
+        memcpy(&any, &bits, sizeof(any));
+        values.push_back(any);
+        // The range of the calibrations.
+        values.push_back((static_cast<float>(next() % 2000001) - 1000000.0f) / 1000.0f);
+        values.push_back((static_cast<float>(next() % 2000001) - 1000000.0f) / 1000000.0f);
+        // The ties of the sixth decimal, and their neighbours.
+        const float tie = static_cast<float>(next() % 4096) / 128.0f;
+        values.push_back(tie);
+        values.push_back(nextafterf(tie, 0.0f));
+        values.push_back(-nextafterf(tie, 100.0f));
+    }
+    checkFloats(values);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_initial_config_is_empty);
@@ -751,5 +926,10 @@ int main(void) {
     RUN_TEST(test_unturned_magnetometer_axis_accepts_a_turned_board);
     RUN_TEST(test_unturned_magnetometer_axis_names_the_first_short_axis);
     RUN_TEST(test_unturned_magnetometer_axis_refuses_the_neutral_and_invalid_scales);
+    RUN_TEST(test_json_text_of_every_field);
+    RUN_TEST(test_json_text_of_an_empty_config);
+    RUN_TEST(test_json_text_of_the_integer_limits);
+    RUN_TEST(test_json_text_of_the_floats);
+    RUN_TEST(test_json_text_of_many_floats);
     return UNITY_END();
 }
