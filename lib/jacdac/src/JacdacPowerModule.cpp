@@ -15,7 +15,7 @@ constexpr uint8_t PRIORITY[] = {OVERLOAD, 1, 3, 0};
 JacdacPowerModule::~JacdacPowerModule() {
     for (const Channel& c : _channels) {
         if (c.used) {
-            Jacdac.unsubscribe(c.id, c.index);
+            Jacdac.unsubscribe(c.id, c.index, this);
         }
     }
 }
@@ -46,7 +46,7 @@ bool JacdacPowerModule::listen() {
             continue;
         }
         if (place == nullptr && absent != nullptr) {
-            Jacdac.unsubscribe(absent->id, absent->index);
+            Jacdac.unsubscribe(absent->id, absent->index, this);
             absent->used = false;
             place = absent;
         }

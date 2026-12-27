@@ -17,6 +17,7 @@
 constexpr uint8_t JACDAC_MAX_DEVICES = 16;
 constexpr uint8_t JACDAC_MAX_SERVICES = 8;
 constexpr uint8_t JACDAC_MAX_SUBSCRIPTIONS = 16;
+constexpr uint8_t JACDAC_MAX_LISTENERS = 4;  // objects hearing the events of one service
 constexpr uint8_t JACDAC_MAX_HOLDERS = 16;
 
 class JacdacModule;
@@ -104,9 +105,14 @@ class JacdacBus {
     /// Sends a command to every service of a class.
     void broadcast(uint32_t serviceClass, uint16_t command);
 
+    /// Hands the events of a service to `handler`, called with `ctx`. Several subscribers may
+    /// hear the same service (JACDAC_MAX_LISTENERS at most): each one gets each event once. The
+    /// same `ctx` again replaces its handler. False when there is no room left.
     bool subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, JacdacHandler handler,
                    void* ctx);
-    void unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+    /// Takes the subscriber `ctx` away. The service stays heard by the others; with the last
+    /// one gone its event counter is forgotten.
+    void unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, const void* ctx);
 
     const JacdacDevice* find(const uint8_t id[JACDAC_ID_SIZE]) const;
 
@@ -156,11 +162,17 @@ class JacdacBus {
         bool used;
     };
 
+    // One subscriber. No handler: a free place.
+    struct Listener {
+        JacdacHandler handler;
+        void* ctx;
+    };
+
+    // One service heard: the event counter is kept once, for all its listeners.
     struct Subscription {
         uint8_t id[JACDAC_ID_SIZE];
         uint8_t index;
-        JacdacHandler handler;
-        void* ctx;
+        Listener listeners[JACDAC_MAX_LISTENERS];
         bool used;
         bool counterKnown;
         uint8_t counter;

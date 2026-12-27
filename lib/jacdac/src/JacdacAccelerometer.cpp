@@ -50,7 +50,7 @@ void JacdacAccelerometer::unbound() {
 
 void JacdacAccelerometer::stopListening() {
     if (_listening) {
-        Jacdac.unsubscribe(_heardId, _heardIndex);
+        Jacdac.unsubscribe(_heardId, _heardIndex, this);
         _listening = false;
     }
 }

@@ -46,7 +46,7 @@ void JacdacMagnetSensor::unbound() {
 
 void JacdacMagnetSensor::stopListening() {
     if (_listening) {
-        Jacdac.unsubscribe(_heardId, _heardIndex);
+        Jacdac.unsubscribe(_heardId, _heardIndex, this);
         _listening = false;
     }
 }

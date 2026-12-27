@@ -343,10 +343,9 @@ bool JacdacBus::subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, Jacda
         for (Subscription& free : _subscriptions) {
             if (!free.used) {
                 s = &free;
+                memset(s, 0, sizeof(*s));
                 memcpy(s->id, id, JACDAC_ID_SIZE);
                 s->index = index;
-                s->counterKnown = false;
-                s->heard = false;
                 break;
             }
         }
@@ -354,16 +353,39 @@ bool JacdacBus::subscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, Jacda
     if (s == nullptr) {
         return false;
     }
-    s->handler = handler;
-    s->ctx = ctx;
+    Listener* place = nullptr;
+    for (Listener& l : s->listeners) {
+        if (l.handler != nullptr && l.ctx == ctx) {
+            place = &l;  // the same subscriber again
+            break;
+        }
+        if (l.handler == nullptr && place == nullptr) {
+            place = &l;
+        }
+    }
+    if (place == nullptr) {
+        return false;  // the service is heard already, so the slot is in use
+    }
+    place->ctx = ctx;  // before the handler: an interrupt calls no half-written listener
+    place->handler = handler;
     s->used = true;
     return true;
 }
 
-void JacdacBus::unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+void JacdacBus::unsubscribe(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, const void* ctx) {
     Subscription* s = findSubscription(id, index);
-    if (s != nullptr) {
-        s->used = false;
+    if (s == nullptr) {
+        return;
+    }
+    bool heard = false;
+    for (Listener& l : s->listeners) {
+        if (l.handler != nullptr && l.ctx == ctx) {
+            l.handler = nullptr;
+        }
+        heard = heard || l.handler != nullptr;
+    }
+    if (!heard) {
+        s->used = false;  // the last one: the slot and its event counter are free
     }
 }
 
@@ -462,7 +484,11 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
             s->heard = true;
             s->code = command & 0xFF;
             s->heardAt = millis();
-            s->handler(s->ctx, command & 0xFF, payload, len);
+            for (const Listener& l : s->listeners) {
+                if (l.handler != nullptr) {
+                    l.handler(l.ctx, command & 0xFF, payload, len);
+                }
+            }
         }
     } else if (_wanted && index == _wantedIndex && command == _wantedCommand &&
                memcmp(id, _wantedId, JACDAC_ID_SIZE) == 0) {

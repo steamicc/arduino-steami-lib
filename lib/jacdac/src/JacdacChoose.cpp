@@ -206,7 +206,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
         Watch& w = watched[k];
         if (w.used && w.hasKey) {
             known[k] = Jacdac.counter(w.id, w.keyIndex, counters[k]);
-            Jacdac.unsubscribe(w.id, w.keyIndex);
+            Jacdac.unsubscribe(w.id, w.keyIndex, &w);
         }
     }
     if (!choice.picked) {
