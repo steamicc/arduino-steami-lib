@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds tests/codal/app with this library for a STeaMi, with the real CODAL: build/codal/STM32.hex.
+# Builds tests/codal/app and tests/codal/board with this library for a STeaMi, with the real CODAL:
+# build/codal/app.hex and build/codal/board.hex.
 # Always with the tools of the CODAL image, in Docker: a recent CMake refuses the CMakeLists.txt of CODAL.
 #
 # Usage: scripts/codal-build.sh
@@ -18,6 +19,7 @@ CODAL_STEAMI=da2f1a015a7e4740253e0f53514bd6b9d73e983c
 
 cd "$(dirname "$0")/.."
 OUT=build/codal
+PROGRAMS="app board"
 
 # fetch FOLDER URL COMMIT: nothing to download when the folder already has that commit.
 fetch() {
@@ -41,10 +43,9 @@ if [ -z "${CODAL_IN_DOCKER:-}" ]; then
 
     # What a CODAL program gets: this library, as it is now.
     LIB="$OUT/libraries/arduino-steami-lib"
-    rm -rf "$LIB" "$OUT/source" "$OUT/build" "$OUT/STM32.hex"
+    rm -rf "$LIB" "$OUT/source" "$OUT/build" "$OUT"/*.hex
     mkdir -p "$LIB"
     cp -R CMakeLists.txt codal lib "$LIB"
-    cp -R tests/codal/app "$OUT/source"
     cat > "$OUT/codal.json" <<'JSON'
 {
   "target": {
@@ -67,10 +68,14 @@ JSON
 fi
 
 if [ -n "${CODAL_IN_DOCKER:-}" ]; then
-    (cd "$OUT" && python3 build.py && arm-none-eabi-size build/STM32)
+    # One after the other in the same folder: CODAL itself is compiled once.
+    for program in $PROGRAMS; do
+        rm -rf "$OUT/source" "$OUT/STM32.hex"
+        cp -R "tests/codal/$program" "$OUT/source"
+        (cd "$OUT" && python3 build.py && arm-none-eabi-size build/STM32)
+        mv "$OUT/STM32.hex" "$OUT/$program.hex"  # build.py ends well even when the build failed
+    done
 else
     docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CODAL_IN_DOCKER=1 \
         -v "$PWD:/work" -w /work "$IMAGE" sh scripts/codal-build.sh
 fi
-
-test -s "$OUT/STM32.hex"  # build.py ends well even when the build failed

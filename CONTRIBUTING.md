@@ -30,7 +30,7 @@ Run `make help` for the full list of targets. The ones you'll use most:
 | `make test-native` | Run host-side unit tests (no board required). |
 | `make test-native-asan` | Run them under AddressSanitizer and UndefinedBehaviorSanitizer. |
 | `make test-codal` | Run the host-side tests of `codal/`; `make test-codal-asan` adds the sanitizers. |
-| `make codal-build` | Build `tests/codal/app` with the real CODAL, in Docker: `build/codal/STM32.hex`. |
+| `make codal-build` | Build `tests/codal/app` and `tests/codal/board` with the real CODAL, in Docker: `build/codal/app.hex` and `build/codal/board.hex`. |
 | `make sim` | Build the library for the simulator target and run its checks (no board required). |
 | `make test` | Alias of `make test-native`, the name used by `micropython-steami-lib` for its host-side tests. |
 | `make test-hardware` | Run on-board unit tests (STeaMi required). |

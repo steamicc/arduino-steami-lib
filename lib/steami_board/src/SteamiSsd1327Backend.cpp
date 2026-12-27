@@ -4,16 +4,6 @@
 
 #include <SteamiInternalSpi.h>
 
-#include "SteamiRgb.h"
-
-uint8_t SteamiSsd1327Backend::gray(uint16_t rgb565) {
-    if (rgb565 != _lastColor) {
-        _lastColor = rgb565;
-        _lastGray = SteamiRgb::fromRgb565(rgb565).gray4();
-    }
-    return _lastGray;
-}
-
 #ifdef ARDUINO
 
 SteamiSsd1327Backend::SteamiSsd1327Backend() = default;

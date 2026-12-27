@@ -28,6 +28,16 @@ list(APPEND STEAMI_SOURCES
     ${STEAMI_ROOT}/lib/im34dt05/src/SteamiPdmFilter.cpp
     ${STEAMI_ROOT}/lib/im34dt05/src/SteamiPdmSai.cpp)
 
+# The board: the release (V1a, V1b, V1c), and one class for each quantity. The other files of
+# steami_board need Arduino.
+foreach(PART
+    Accelerometer Battery Board Color Compass Display Distance Font FontSpleen Gesture
+    Gyroscope Handle Humidity Light Magnetometer Pad Pressure Proximity Temperature Trig
+    UsbFile)
+    list(APPEND STEAMI_SOURCES ${STEAMI_ROOT}/lib/steami_board/src/Steami${PART}.cpp)
+endforeach()
+list(APPEND STEAMI_INCLUDES ${STEAMI_ROOT}/lib/steami_board/src)
+
 add_library(arduino-steami-lib ${STEAMI_SOURCES})
 target_compile_definitions(arduino-steami-lib PUBLIC STEAMI_CODAL=1)
 target_include_directories(arduino-steami-lib PUBLIC ${STEAMI_INCLUDES})

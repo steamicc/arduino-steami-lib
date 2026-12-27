@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The program of `make codal-build`: the sensors of the board, by events, on the serial port. The
-// climate comes from the BME280 on a V1c, from the WSEN-HIDS and the WSEN-PADS on a V1a/V1b. The
-// display of the board shows a test card.
+// The first program of `make codal-build`: the sensors of the board, by events, on the serial port.
+// The climate comes from the BME280 on a V1c, from the WSEN-HIDS and the WSEN-PADS on a V1a/V1b.
+// The display of the board shows a test card.
 
 #include <CodalHeapAllocator.h>
 #include <MessageBus.h>

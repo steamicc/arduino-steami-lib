@@ -2,20 +2,21 @@
 
 #pragma once
 
-#include <Print.h>
-#include <SPI.h>
 #include <SteamiAPDS9960.h>
 #include <SteamiBME280.h>
 #include <SteamiBQ27441.h>
 #include <SteamiConfig.h>
 #include <SteamiDaplinkBridge.h>
+#include <SteamiI2cDevice.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
+#include <SteamiLock.h>
 #include <SteamiMCP23009E.h>
+#include <SteamiPin.h>
+#include <SteamiTarget.h>
 #include <SteamiVL53L1X.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
-#include <Wire.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,23 +26,42 @@
 #include "SteamiSsd1327Backend.h"
 #include "SteamiTypes.h"
 
-#ifdef ARDUINO
-/// Default logger on a real board: prints on Serial once a host has opened it.
+#ifndef STEAMI_TARGET_CODAL
+#include <Print.h>
+#include <SPI.h>
+#include <Wire.h>
+#endif
+
+// The board layer is the same on Arduino and CODAL. SteamiBoardArduino.cpp and
+// codal/source/SteamiBoardCodal.cpp hold what depends on the platform.
+
+#if defined(ARDUINO) || defined(STEAMI_TARGET_CODAL)
+/// Default logger on a real board: prints on the serial port, once a host has opened it (Arduino)
+/// or once the program has called steami.serial.init() (CODAL).
 void steamiSerialLog(const char* line);
+/// False while steamiSerialLog() would lose the line.
+bool steamiSerialLogOpen();
 #define STEAMI_DEFAULT_LOGGER (&steamiSerialLog)
 #else
 #define STEAMI_DEFAULT_LOGGER (nullptr)
 #endif
 
+/// A pin of the board: its number on Arduino, the object of steami.io on CODAL.
+#ifdef STEAMI_TARGET_CODAL
+using SteamiBoardPin = codal::STM32Pin*;
+#else
+using SteamiBoardPin = uint32_t;
+#endif
+
 /// Pins used by the board layer.
 struct SteamiBoardPins {
-    uint32_t sda;
-    uint32_t scl;
-    uint32_t expanderReset;
-    uint32_t expanderIrq;  // not attached: it shares EXTI line 0 with buttonMenu
-    uint32_t buttonA;
-    uint32_t buttonB;
-    uint32_t buttonMenu;
+    SteamiBoardPin sda;
+    SteamiBoardPin scl;
+    SteamiBoardPin expanderReset;
+    SteamiBoardPin expanderIrq;  // not attached: it shares EXTI line 0 with buttonMenu
+    SteamiBoardPin buttonA;
+    SteamiBoardPin buttonB;
+    SteamiBoardPin buttonMenu;
 
     /// The pins of the STeaMi board.
     static SteamiBoardPins steami();
@@ -49,13 +69,16 @@ struct SteamiBoardPins {
 
 /// Board layer: release detection, shared drivers and coded messages.
 /// Not copyable and not movable: the lazy slots copy raw bytes.
+///
+/// On CODAL, call it from fibers, after steami.init(). Several fibers may ask for a driver: one
+/// begins it, the others wait. The logger must not call the board: the board waits for its return.
 class SteamiBoard {
    public:
     /// The internal bus is resolved on first use, so a global stays constant-initialised.
     constexpr SteamiBoard() noexcept : _log(STEAMI_DEFAULT_LOGGER) {}
 
     /// Stores references and values only; touches no hardware.
-    SteamiBoard(TwoWire& wire, const SteamiBoardPins& pins)
+    SteamiBoard(SteamiI2cBus& wire, const SteamiBoardPins& pins)
         : _wire(&wire), _pins(pins), _pinsReady(true), _log(STEAMI_DEFAULT_LOGGER) {}
 
     SteamiBoard(const SteamiBoard&) = delete;
@@ -145,11 +168,13 @@ class SteamiBoard {
     SteamiBQ27441* bq27441() { return claimed(SteamiChip::BQ27441, _bq27441); }
     SteamiMCP23009E* mcp23009e() { return claimed(SteamiChip::MCP23009E, _mcp23009e); }
 
+#ifndef STEAMI_TARGET_CODAL
     /// Prints the banner, the I2C chips of the release, the screen line "<chip> screen <state>"
     /// and the last message to `out`. The banner is always printed; the screen line unless the
     /// release is UNKNOWN and no backend was injected; the last message only when the logger did
     /// not deliver it. The screen line reads the cached display status and builds no slot.
     void printInfo(Print& out);
+#endif
 
     /// Same list through the logger, without repeating the banner or the last message when the
     /// logger already delivered them.
@@ -171,12 +196,14 @@ class SteamiBoard {
     const SteamiBoardPins& pins();
 
     /// The I2C bus; begins it the first time.
-    TwoWire& wire();
+    SteamiI2cBus& wire();
 
+#ifndef STEAMI_TARGET_CODAL
     /// The internal SPI bus, the one of the display. Not begun: the driver of the display does it,
     /// and beginning it again would take back the D/C pin of the display. The bus of the edge
     /// connector is SPI.
     SPIClass& spi();
+#endif
 
     /// The injected display backend, without detecting the release; otherwise the panel slot of
     /// the release (GC9A01 on V1c, SSD1327 on V1a/V1b), built but not begun; nullptr on an
@@ -215,7 +242,12 @@ class SteamiBoard {
         uint8_t code;
     };
 
+    // These run inside the lock: they never call a public method that takes it.
+    void ensureDetected();
     void detect();
+    SteamiStatus claimChip(SteamiChip c);
+    bool beginExpander();
+    SteamiDisplayBackend* displayBackend();
     bool detectFromConfig();
     bool ensureConfig();
     bool calibrateMicrophone();
@@ -223,6 +255,7 @@ class SteamiBoard {
     bool readId(uint8_t address, uint8_t reg, uint8_t& id);
     void formatBanner(char* line, size_t size) const;
     void logBanner();
+
     bool deliver(const char* line);
     void printInfoTo(bool (*emit)(void* ctx, const char* line), void* ctx, bool toLogger);
 
@@ -237,10 +270,11 @@ class SteamiBoard {
         return claim(c) == SteamiStatus::OK ? slot.get() : nullptr;
     }
 
-    TwoWire* _wire = nullptr;
+    SteamiI2cBus* _wire = nullptr;
     SteamiBoardPins _pins = {};
     bool _pinsReady = false;
     bool _begun = false;
+    SteamiLock _lock;
     void (*_log)(const char* line);
     char _lastError[ERROR_SIZE] = {};
     bool _bannerDelivered = false;  // the logger delivered the current banner
@@ -306,7 +340,7 @@ const SteamiForcedReleaseRegistrar steamiForcedReleaseRegistrar_;
 }  // namespace
 #endif
 
-#ifdef STEAMI_NO_BOOT_EYES
+#if defined(STEAMI_NO_BOOT_EYES) && !defined(STEAMI_TARGET_CODAL)
 #ifndef STEAMI_NO_BOOT_EYES_REGISTERED_
 #define STEAMI_NO_BOOT_EYES_REGISTERED_
 void steamiDisableBootEyes();

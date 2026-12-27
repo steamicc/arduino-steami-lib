@@ -36,7 +36,7 @@ RAW_MACRO = re.compile(
 )
 TARGET = re.compile(r"\bSTEAMI_TARGET_(?:STM32|CODAL|HOST|SIM)\b")
 PLATFORM_INCLUDE = re.compile(
-    r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice|Interrupt|Pin)\.h[>\"]"
+    r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice|Interrupt|Lock|Pin)\.h[>\"]"
 )
 INTERNAL_SPI = re.compile(r"\bSPI_INT_(?:MOSI|SCK)\b")  # SPI_INT_MISO is the D/C pin of the display
 

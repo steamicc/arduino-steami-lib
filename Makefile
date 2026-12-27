@@ -264,7 +264,7 @@ test-codal-asan: ## Run them under AddressSanitizer and UndefinedBehaviorSanitiz
 	$(MAKE) --no-print-directory -C tests/codal asan
 
 .PHONY: codal-build
-codal-build: ## Build tests/codal/app with the real CODAL (in Docker): build/codal/STM32.hex
+codal-build: ## Build the programs of tests/codal with the real CODAL (in Docker): build/codal/{app,board}.hex
 	scripts/codal-build.sh
 
 .PHONY: sim

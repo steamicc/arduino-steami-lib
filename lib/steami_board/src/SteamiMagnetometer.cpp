@@ -2,7 +2,7 @@
 
 #include "SteamiMagnetometer.h"
 
-#include <Arduino.h>
+#include <SteamiTime.h>
 #include <math.h>
 
 namespace {
@@ -88,7 +88,7 @@ bool steamiSaveMagnetometerCalibration(SteamiBoard& board) {
     SteamiConfig stored(*bridge);
     for (uint8_t attempt = 0; attempt < kAttempts; attempt++) {
         if (attempt > 0) {
-            delay(kRetryMs);
+            steamiSleepMs(kRetryMs);
         }
         if (!stored.load()) {
             return false;  // not valid JSON, or no answer: the zone is left as it is
@@ -104,7 +104,7 @@ bool steamiSaveMagnetometerCalibration(SteamiBoard& board) {
                                       mag->zScale);
     for (uint8_t attempt = 0; attempt < kAttempts; attempt++) {
         if (attempt > 0) {
-            delay(kRetryMs);
+            steamiSleepMs(kRetryMs);
         }
         if (stored.save()) {
             boardConfig->setMagnetometerCalibration(mag->xOff, mag->yOff, mag->zOff, mag->xScale,
