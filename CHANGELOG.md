@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.87.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.3...v0.87.0) (2026-12-27)
+
+### Features
+
+* **jacdac:** Reuse a reply younger than 50 ms in get(). ([#667](https://github.com/steamicc/arduino-steami-lib/issues/667)) ([e030a73](https://github.com/steamicc/arduino-steami-lib/commit/e030a733bb3a4da3bc724d1bd12d1f87e0376526))
+
 ## [0.86.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.2...v0.86.3) (2026-12-27)
 
 ## [0.86.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.1...v0.86.2) (2026-12-27)
