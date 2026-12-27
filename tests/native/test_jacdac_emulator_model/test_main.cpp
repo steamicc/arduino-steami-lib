@@ -92,6 +92,37 @@ static void test_other_forward_education_kinds_match_the_catalogue() {
     }
 }
 
+// Read on the Servo module of the kit B, without a servo plugged in.
+static void test_servo_matches_the_module() {
+    const KindInfo* k = findKind("servo");
+    TEST_ASSERT_NOT_NULL(k);
+    TEST_ASSERT_EQUAL_INT(11, k->number);  // as in MicroPython
+    TEST_ASSERT_EQUAL_HEX32(0x36BE6512, k->product);
+    TEST_ASSERT_TRUE((std::vector<uint32_t>{0x12FC9103, 0x12FC9103}) == k->services);
+}
+
+static Bytes angle(double degrees) {  // i16.16
+    const uint32_t raw = static_cast<uint32_t>(static_cast<int32_t>(degrees * 65536));
+    return {static_cast<uint8_t>(raw), static_cast<uint8_t>(raw >> 8),
+            static_cast<uint8_t>(raw >> 16), static_cast<uint8_t>(raw >> 24)};
+}
+
+static void test_servo_keeps_each_angle_within_its_limits() {
+    const struct {
+        double asked, kept;
+    } expected[] = {{-30, 0}, {0, 0}, {90.5, 90.5}, {180, 180}, {181, 180}, {360, 180}};
+    for (uint8_t output : {1, 2}) {
+        ModuleModel m = make("servo");
+        const uint8_t other = 3 - output;
+        for (const auto& e : expected) {
+            send(m, 0x01, output, 0x2002, angle(e.asked));
+            TEST_ASSERT_TRUE(angle(e.kept) == send(m, 0x01, output, 0x1002)[0].payload);
+            TEST_ASSERT_TRUE(angle(e.asked) == m.writes.back().payload);  // logged as it came
+        }
+        TEST_ASSERT_TRUE(angle(0) == m.registers.at({other, 0x002}));
+    }
+}
+
 static void test_announce_payload_carries_the_restart_counter_and_services() {
     ModuleModel m = make("rotary");
     m.restarts = 3;
@@ -212,6 +243,15 @@ static void test_registers_are_those_the_kit_modules_answer() {
                        {0x182, {0x08, 0x00}}});
 }
 
+static void test_servo_registers() {
+    for (uint8_t output : {1, 2})
+        assertAnswers("servo", output,
+                      {{0x001, {0x00}},
+                       {0x002, Bytes(4, 0)},
+                       {0x110, Bytes(4, 0)},
+                       {0x111, {0x00, 0x00, 0xB4, 0x00}}});  // 180 degrees
+}
+
 static void test_ring_actual_brightness_follows_the_brightness() {
     for (const char* kind : {"ring", "lights"}) {
         ModuleModel m = make(kind);
@@ -284,6 +324,9 @@ int main() {
     RUN_TEST(test_kinds_match_the_micropython_table);
     RUN_TEST(test_climate_action_kit_kinds_match_the_catalogue);
     RUN_TEST(test_other_forward_education_kinds_match_the_catalogue);
+    RUN_TEST(test_servo_matches_the_module);
+    RUN_TEST(test_servo_registers);
+    RUN_TEST(test_servo_keeps_each_angle_within_its_limits);
     RUN_TEST(test_announce_payload_carries_the_restart_counter_and_services);
     RUN_TEST(test_announce_payload_is_the_one_of_the_kit_light_sensor);
     RUN_TEST(test_climb_stops_at_15);

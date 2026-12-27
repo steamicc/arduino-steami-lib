@@ -65,4 +65,7 @@ class ModuleModel {
                                   uint16_t command, const uint8_t* payload, uint8_t len,
                                   uint16_t crc);
     OutPacket event(uint8_t index, uint8_t code, const Bytes& payload = Bytes());
+
+   private:
+    Bytes withinLimits(uint8_t index, const Bytes& angle) const;
 };
