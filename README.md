@@ -68,6 +68,10 @@ SteamiLIS2MDL magnetometer(Steami.wire());  // the board's internal I2C bus
 
 With the Library Manager package, `#include <STeaMi.h>` pulls in every driver at once.
 
+## CODAL
+
+The drivers are being opened to [CODAL](https://github.com/letssteam/codal) programs, the BME280 first: see [`codal/README.md`](codal/README.md).
+
 ## Examples
 
 ### List available examples

@@ -6,7 +6,7 @@
 # sweep) and by lint-staged (pre-commit, staged files only).
 #
 # Usage:
-#   scripts/check-spdx.sh                 # scan lib/ src/ tests/
+#   scripts/check-spdx.sh                 # scan lib/ src/ tests/ codal/
 #   scripts/check-spdx.sh path/to/file    # check only the given files
 
 set -eu
@@ -51,7 +51,7 @@ if [ $# -eq 0 ]; then
     OLD_IFS=$IFS
     IFS='
 '
-    for file in $(find lib src tests -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.ino' \)); do
+    for file in $(find lib src tests codal -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.ino' \)); do
         check_file "$file"
     done
     IFS=$OLD_IFS

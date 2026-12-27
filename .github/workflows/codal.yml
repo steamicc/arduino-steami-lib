@@ -1,0 +1,35 @@
+name: CODAL
+
+# Reusable workflow, called by ci.yml on every PR, in the merge queue and on
+# main.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test codal/ on the computer
+        run: make test-codal
+
+      - name: Test it with the sanitizers
+        run: make test-codal-asan
+
+  # The tests use fakes: this proves that the same sources build with the real CODAL.
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build for the STeaMi
+        run: make codal-build

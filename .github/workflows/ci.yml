@@ -89,6 +89,10 @@ jobs:
     needs: changements
     uses: ./.github/workflows/tests.yml
 
+  codal:
+    needs: changements
+    uses: ./.github/workflows/codal.yml
+
   arduino-package:
     needs: changements
     if: needs.changements.outputs.compiler == 'true'
@@ -185,7 +189,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changements, lint, tests, arduino-package, build]
+    needs: [changements, lint, tests, codal, arduino-package, build]
     runs-on: ubuntu-latest
 
     steps:

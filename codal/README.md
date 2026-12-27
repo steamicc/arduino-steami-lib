@@ -1,0 +1,60 @@
+# STeaMi drivers for CODAL
+
+The same drivers as on Arduino, for the programs written with [CODAL](https://github.com/letssteam/codal). A driver has three parts:
+
+| Part | Where | Content |
+|------|-------|---------|
+| Core | `lib/<driver>/src/Steami<Chip>Core.{h,cpp}` | registers, computation, state |
+| Arduino class | `lib/<driver>/src/Steami<Chip>.h` | what a sketch uses |
+| CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
+
+Drivers ready for CODAL: `SteamiBME280`.
+
+## Use it in a program
+
+Add the library to `codal.json`, with the tag of a release:
+
+```json
+"libraries": [
+  {
+    "name": "arduino-steami-lib",
+    "url": "https://github.com/steamicc/arduino-steami-lib",
+    "branch": "vX.Y.Z",
+    "type": "git"
+  }
+]
+```
+
+```cpp
+#include <STeaMi.h>
+#include <SteamiBME280.h>
+
+codal::STeaMi steami;
+SteamiBME280 sensor(steami.i2cInt);
+
+int main() {
+    steami.init();
+    if (sensor.begin()) {
+        float celsius = sensor.temperature();
+    }
+}
+```
+
+## Events
+
+`startEvents(periodMs)` measures by itself, then sends the event `STEAMI_EVT_DATA_UPDATE` from `DEVICE_ID_THERMOMETER`, `DEVICE_ID_HUMIDITY` and `DEVICE_ID_PRESSURE`. A listener reads the values with `last()`. [`tests/codal/app/main.cpp`](../tests/codal/app/main.cpp) is a complete program.
+
+## Rules
+
+- Addresses are on 7 bits, as on Arduino. `SteamiI2cDeviceCodal.cpp` alone converts them.
+- A CODAL class has no register and no computation: they belong to the core.
+- Use a driver from one fiber, never from an interrupt or an idle callback.
+- The build compiles only the drivers listed in `STEAMI_DRIVERS`, in [`CMakeLists.txt`](../CMakeLists.txt).
+
+## Testing
+
+```bash
+make test-codal        # on the computer, with fakes for CODAL
+make test-codal-asan   # the same with the sanitizers
+make codal-build       # with the real CODAL, in Docker: build/codal/STM32.hex
+```

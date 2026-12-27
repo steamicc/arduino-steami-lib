@@ -68,11 +68,11 @@ install: node_modules/.package-lock.json ## Install dev tools (npm)
 
 .PHONY: format-check
 format-check: .venv/bin/clang-format ## Check formatting with clang-format
-	find lib/ src/ tests/ -name '*.h' -o -name '*.cpp' -o -name '*.ino' | xargs clang-format --dry-run --Werror
+	find lib/ src/ tests/ codal/ -name '*.h' -o -name '*.cpp' -o -name '*.ino' | xargs clang-format --dry-run --Werror
 
 .PHONY: format-fix
 format-fix: .venv/bin/clang-format ## Auto-fix formatting in place
-	find lib/ src/ tests/ -name '*.h' -o -name '*.cpp' -o -name '*.ino' | xargs clang-format -i
+	find lib/ src/ tests/ codal/ -name '*.h' -o -name '*.cpp' -o -name '*.ino' | xargs clang-format -i
 
 # --- Linting ---
 # lint is a meta-target — it aggregates every static check we run on the
@@ -255,6 +255,18 @@ test-native: .venv/bin/pio ## Run all host-side native tests (no board required)
 test-native-asan: .venv/bin/pio ## Run the native tests under AddressSanitizer and UndefinedBehaviorSanitizer
 	$(PIO) test -e native_asan
 
+.PHONY: test-codal
+test-codal: ## Run the host-side tests of codal/ (no board required)
+	$(MAKE) --no-print-directory -C tests/codal plain
+
+.PHONY: test-codal-asan
+test-codal-asan: ## Run them under AddressSanitizer and UndefinedBehaviorSanitizer
+	$(MAKE) --no-print-directory -C tests/codal asan
+
+.PHONY: codal-build
+codal-build: ## Build tests/codal/app with the real CODAL (in Docker): build/codal/STM32.hex
+	scripts/codal-build.sh
+
 .PHONY: sim
 sim: .venv/bin/pio ## Build the library for the simulator target and run its checks (no board required)
 	PLATFORMIO_SRC_DIR=tests/sim $(PIO) run -e sim
@@ -399,7 +411,7 @@ $(foreach drv,$(QUALIFY_DRIVERS),$(eval $(call QUALIFY_template,$(drv))))
 # --- CI ---
 
 .PHONY: ci
-ci: lint build test-native test-examples test-tooling test-jacdac-host ## Run all CI checks (lint + build + native tests + examples + tooling tests + Jacdac scenario host tests, no board required)
+ci: lint build test-native test-codal test-examples test-tooling test-jacdac-host ## Run all CI checks (lint + build + native and CODAL tests + examples + tooling tests + Jacdac scenario host tests, no board required)
 
 # --- Utilities ---
 
