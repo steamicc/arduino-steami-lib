@@ -3,8 +3,8 @@
 // once; setPixel() changes a buffer that show() sends. Colours are three numbers from 0 to 255; a
 // call with a NAN or infinite value is ignored. The LED current cap is shared between all the
 // rings and strips on the bus that got an object, even once that object is destroyed.
-// The object keeps a copy of the image shown: a module that restarted, or the one that replaced
-// it, gets it again at the next call, after its brightness and its current cap.
+// The object keeps a copy of the image shown: a module that restarted, or one with as many LEDs
+// that replaced it, gets it again at the next call, after its brightness and its current cap.
 #pragma once
 
 #include "JacdacModule.h"
@@ -53,6 +53,5 @@ class JacdacPixels : public JacdacModule {
     uint8_t _maxPixels;
     uint8_t _brightness = JACDAC_RING_BRIGHTNESS;
     uint8_t _count = 0;
-    bool _shown = false;    // an image was shown: sent again to a module that restarted
-    bool _sending = false;  // fill() or show() is running: its image replaces the one shown
+    uint8_t _shown = 0;  // pixels of the image shown, sent again after a restart; 0: none
 };

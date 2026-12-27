@@ -266,6 +266,8 @@ struct OrderedBench {
         line.plug(fake);
     }
     void restart() {
+        fake.restarts = 5;  // a real restart each time: the counter climbs, then falls
+        line.announceAll();
         fake.restarts = 1;
         fake.reg(0x81, {3, 0});
         fake.order.clear();
@@ -346,6 +348,38 @@ static void test_an_image_lost_after_a_restart_is_run_again_at_the_next_call() {
                      program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
 }
 
+/// A strip that can lose the writes of its length.
+struct DeafToLength : FakeJacdacDevice {
+    using FakeJacdacDevice::FakeJacdacDevice;
+    bool deaf = false;
+    std::vector<Bytes> handle(const Bytes& data) override {
+        const bool length = Bytes(data.begin() + 4, data.begin() + 12) == id && data[13] == 1 &&
+                            data[14] == 0x81 && data[15] == 0x20;
+        return deaf && length ? std::vector<Bytes>{} : FakeJacdacDevice::handle(data);
+    }
+};
+
+static void test_unacked_length_after_a_restart_is_written_again() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    DeafToLength fake("28a27704d2c2c5e9", {STRIP});
+    fake.reg(0x81, {3, 0});
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacRgbStrip strip(0, 3);
+    strip.fill(1, 2, 3);
+    fake.restarts = 1;
+    fake.reg(0x81, {15, 0});  // back from its restart with its own length
+    fake.deaf = true;
+    line.announceAll();
+    strip.numPixels();
+    fake.deaf = false;
+    fake.commands.clear();
+    TEST_ASSERT_EQUAL_INT(3, strip.numPixels());  // not left configured at 15 without its image
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    TEST_ASSERT_TRUE(fake.commands[0] == program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_binding_writes_safe_defaults);
@@ -368,5 +402,6 @@ int main() {
     RUN_TEST(test_a_restart_runs_nothing_before_a_first_image);
     RUN_TEST(test_a_new_image_after_a_restart_is_run_alone);
     RUN_TEST(test_an_image_lost_after_a_restart_is_run_again_at_the_next_call);
+    RUN_TEST(test_unacked_length_after_a_restart_is_written_again);
     return UNITY_END();
 }

@@ -115,12 +115,30 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   readable: flat with the components up gives z = -1 g and `FACE_UP`, the left edge down gives
   x = -1 g and `TILT_LEFT`, the bottom edge down gives y = 1 g and `TILT_UP`. The KittenBot module
   itself uses other axes and names, which the library corrects.
-- A module that restarts forgets what the board wrote to it. At the next call of a method of its
-  object, the library writes it again: the brightness and the current cap, then the image last
-  shown by `fill()`, `clear()` or `show()` for the ring and the strip (also on the module that
-  replaces an unplugged one); the angle, then the switching on, for the servo, on the same module
-  only: the arm of a replacement module is not moved. An object that is never called again
-  writes nothing again. A new image or a new angle is sent alone, without the old one first.
+- A module that restarts forgets what the board wrote to it: a ring or a strip goes dark, a servo
+  lets its arm go. At the next call of a method of its object (any of them, `isConnected()` too),
+  the library writes it again:
+  - `JacdacRgbRing` and `JacdacRgbStrip`: the brightness and the LED current cap, then the image
+    last shown by `fill()`, `clear()` or `show()`, not the pixels changed by `setPixel()` since.
+    The pixels wait for the cap to be acknowledged. The image follows the object to another
+    module only if it has the same number of LEDs.
+  - `JacdacServo`: the last angle, then the switching on of the output. Only on the module that
+    got that angle, also when it was unplugged and plugged back: the arm of a module plugged in
+    its place does not move before the next `setAngle()`.
+  - `fill()`, `clear()`, `show()` and `setAngle()` send the new image or angle alone, without
+    the old one first. Any other method called first after the restart, `setPixel()` too, writes
+    the old one: a sketch that calls `setPixel()` then `show()` sends the old image, then the new
+    one.
+  - A new image or angle asked while the module is unplugged is lost, and the old one is
+    forgotten: nothing is written when the module comes back, until the next `fill()`, `show()`
+    or `setAngle()`.
+  - An image or an angle that the module does not acknowledge is written again at the next call.
+  - Two objects on the same module each write their own image or angle again, at their own next
+    call: the module gets the one of the object called last, not the last one asked.
+
+  Nothing is written while the sketch does not call the object: a ring filled once stays dark
+  after a restart until its next call. The image goes back at each restart, as often as the
+  module restarts and the sketch calls the object.
 - `JacdacRelay::isOn()` reads the module. A relay that restarts opens its contact, and the
   library never closes it again by itself (it would switch a circuit on that nobody asked for at
   that moment): the sketch closes it again if it needs to. KittenBot gives 5 V and 1 A at most

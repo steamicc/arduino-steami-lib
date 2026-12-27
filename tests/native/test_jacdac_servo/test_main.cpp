@@ -142,6 +142,8 @@ static void test_missing_servo() {
 // -- the angle comes back after a restart
 
 static void restart(Bench& bench) {
+    bench.fake.restarts = 5;  // a real restart each time: the counter climbs, then falls
+    bench.line.announceAll();
     bench.fake.restarts = 1;
     bench.fake.writes.clear();
     bench.line.announceAll();
@@ -229,6 +231,60 @@ static void test_an_angle_not_acknowledged_is_set_again_at_the_next_call() {
     TEST_ASSERT_TRUE(bench.fake.writes == (std::vector<Packet>{angle(1, 30 * 65536), enabled(1)}));
 }
 
+static bool has(const std::vector<Packet>& writes, const Packet& packet) {
+    for (const Packet& w : writes) {
+        if (w == packet) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void test_unacked_new_angle_after_a_restart_is_set_again() {
+    Bench bench;
+    bench.fake.restarts = 5;
+    bench.line.announceAll();
+    JacdacServo servo;
+    servo.setAngle(30);
+    restart(bench);
+    bench.fake.acks = false;
+    servo.setAngle(90);  // the module just restarted does not acknowledge it
+    TEST_ASSERT_FALSE(has(bench.fake.writes, enabled(1)));
+    bench.fake.acks = true;
+    bench.fake.writes.clear();
+    servo.isConnected();
+    const std::vector<Packet> expected = {angle(1, 90 * 65536), enabled(1)};
+    TEST_ASSERT_TRUE(bench.fake.writes == expected);  // not left configured with its output off
+    servo.isConnected();
+    TEST_ASSERT_TRUE(bench.fake.writes == expected);
+}
+
+static void test_a_new_angle_asked_without_the_module_forgets_the_old_one() {
+    Bench bench;
+    JacdacServo servo;
+    servo.setAngle(30);
+    bench.line.unplug(bench.fake);
+    delay(2001);
+    servo.setAngle(90);  // lost: no module
+    bench.fake.writes.clear();
+    bench.line.plug(bench.fake);
+    TEST_ASSERT_TRUE(servo.isConnected());
+    TEST_ASSERT_EQUAL_UINT32(0, bench.fake.writes.size());  // not to an angle already replaced
+}
+
+static void test_angle_is_set_again_on_the_same_module_plugged_back() {
+    Bench bench;
+    JacdacServo servo;
+    servo.setAngle(30);
+    bench.line.unplug(bench.fake);
+    delay(2001);
+    TEST_ASSERT_FALSE(servo.isConnected());
+    bench.fake.writes.clear();
+    bench.line.plug(bench.fake);
+    TEST_ASSERT_TRUE(servo.isConnected());
+    TEST_ASSERT_TRUE(bench.fake.writes == (std::vector<Packet>{angle(1, 30 * 65536), enabled(1)}));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_the_angle_is_sent_before_the_output_is_enabled);
@@ -248,5 +304,8 @@ int main() {
     RUN_TEST(test_a_new_object_moves_nothing_again);
     RUN_TEST(test_a_replacement_module_is_not_moved);
     RUN_TEST(test_an_angle_not_acknowledged_is_set_again_at_the_next_call);
+    RUN_TEST(test_unacked_new_angle_after_a_restart_is_set_again);
+    RUN_TEST(test_a_new_angle_asked_without_the_module_forgets_the_old_one);
+    RUN_TEST(test_angle_is_set_again_on_the_same_module_plugged_back);
     return UNITY_END();
 }

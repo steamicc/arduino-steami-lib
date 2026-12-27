@@ -43,8 +43,8 @@ bool JacdacRgbStrip::configure() {
             _length < 1 ? 1
                         : (_length > JACDAC_STRIP_MAX_PIXELS ? JACDAC_STRIP_MAX_PIXELS : _length);
         const int known = _strip.numPixels();
-        if (known != 0 && known != wanted) {
-            _strip.setNumPixels(static_cast<uint16_t>(wanted));
+        if (known != 0 && known != wanted && !_strip.setNumPixels(static_cast<uint16_t>(wanted))) {
+            return false;  // not acknowledged: no image on a strip of another length
         }
     }
     return JacdacPixels::configure();

@@ -33,7 +33,6 @@ class JacdacServo : public JacdacModule {
     bool _found = false;     // the module has this output
     bool _enabled = false;   // the output is switched on
     bool _hasAngle = false;  // `_angle` was set on the module `_angleId`
-    bool _setting = false;   // setAngle() is running: its angle replaces the one set
     float _angle = 0;
     uint8_t _angleId[JACDAC_ID_SIZE] = {};
 };
