@@ -18,6 +18,7 @@ The portable part of a driver (`Steami<Chip>Core`) includes these headers and no
 |--------|---------|
 | `SteamiI2cDevice.h` | one chip on an I2C bus: `i2cSend()`, `i2cReceive()`, `i2cWrite()`, `i2cRead()` |
 | `SteamiTime.h` | `steamiMillis()`, `steamiSleepMs()` |
+| `SteamiString.h` | `SteamiString`: `String` on Arduino, `std::string` under CODAL |
 | `SteamiInterrupt.h` | `SteamiInterruptGuard` and the cycle counter, for a driver that works in an interrupt |
 | `SteamiPin.h` | `SteamiPin`, an output pin, and `steamiPinWrite()` |
 
