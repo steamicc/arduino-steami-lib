@@ -679,20 +679,17 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
 }
 
 void JacdacBus::release(JacdacModule& module) {
-    if (!module._holding) {
-        return;
-    }
-    module._holding = false;
     // By kind and number, not by device id: the module may be unplugged.
     Holder* h = holderFor(module);
     if (h != nullptr) {
-        if (h->users > 0) {
+        if (module._holding && h->users > 0) {
             h->users--;
         }
-        if (h->users == 0) {
+        if (h->users == 0) {  // also what hold() kept for an object that did not take it
             h->used = false;
         }
     }
+    module._holding = false;
 }
 
 size_t JacdacBus::ignored(const JacdacModule& module) const {

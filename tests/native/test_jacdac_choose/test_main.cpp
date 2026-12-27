@@ -462,6 +462,34 @@ static void test_choose_again_without_the_module_frees_it() {
     TEST_ASSERT_EQUAL_STRING(A, button.deviceId().c_str());
 }
 
+// Pressed, then gone before the object binds: nothing may stay held for it.
+static void test_a_module_gone_right_after_its_choice_is_not_held() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice aa = keycap(A);
+    line.plug(aa);
+    bool heard = false;
+    g.at(500, [&] {
+        press(line, aa)();
+        line.unplug(aa);
+        // 3 s go by between the read that hears the press and the next one.
+        line.onRead = [&] {
+            if (!line.rx.empty()) {
+                heard = true;
+            } else if (heard) {
+                millisClock() += 3000;
+                heard = false;
+            }
+        };
+    });
+    JacdacKeycapButton button;
+    button.choose("Appuie", 5000);
+    line.onRead = nullptr;
+    TEST_ASSERT_EQUAL_UINT(0, Jacdac.deviceCount());  // gone before the object bound
+    TEST_ASSERT_FALSE(Jacdac.held(aa.id.data()));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_choose_prints_the_text_and_waits_for_a_press);
@@ -486,5 +514,6 @@ int main() {
     RUN_TEST(test_temporary_listeners_are_removed);
     RUN_TEST(test_replugged_chosen_button_is_not_chosen_again);
     RUN_TEST(test_choose_again_without_the_module_frees_it);
+    RUN_TEST(test_a_module_gone_right_after_its_choice_is_not_held);
     return UNITY_END();
 }

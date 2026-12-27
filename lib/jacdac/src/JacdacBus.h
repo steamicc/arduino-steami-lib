@@ -128,7 +128,7 @@ class JacdacBus {
     /// The device `module` is bound to, a free one of its kind, or nullptr.
     const JacdacDevice* claim(JacdacModule& module);
     /// Gives back the device `module` holds, plugged or not. It stays held while another object
-    /// of the same number uses it.
+    /// of the same number uses it. Also frees what hold() kept for an object that took nothing.
     void release(JacdacModule& module);
     /// How many devices of the kind of `module` no object holds.
     size_t ignored(const JacdacModule& module) const;

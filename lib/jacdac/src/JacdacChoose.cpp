@@ -229,6 +229,9 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
     }
     Jacdac.hold(choice.id, _className, _number);
     bind();
+    if (!_holding) {  // gone since its choice: hold() kept it for nobody
+        Jacdac.release(*this);
+    }
     for (size_t k = 0; k < JACDAC_MAX_DEVICES; k++) {  // late repeats of the choosing press
         if (known[k]) {
             Jacdac.setCounter(watched[k].id, watched[k].keyIndex, counters[k]);
