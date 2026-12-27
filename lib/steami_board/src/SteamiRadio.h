@@ -5,9 +5,17 @@
 // SteamiRadio drives the radio through STM32duinoBLE: including this header brings that library
 // into the sketch. STeaMi.h does not include it, so the sketches without the radio do not link
 // STM32duinoBLE (about 40 KB of flash and 2 KB of RAM, even unused).
+//
+// Under CODAL, codal/inc/CodalBle.h takes the place of STM32duinoBLE.
+#include <SteamiLock.h>
+#include <SteamiPlatform.h>
+#include <SteamiString.h>
+#ifdef STEAMI_TARGET_CODAL
+#include <CodalBle.h>
+#else
 #include <Arduino.h>
 #include <STM32duinoBLE.h>  // Library Manager: STM32duinoBLE
-#include <SteamiPlatform.h>
+#endif
 #include <math.h>
 #include <stdint.h>
 
@@ -24,9 +32,9 @@
 /// body, "42", "3.5" or "ok". sender is "XXXX", the end of name() of the sender board.
 struct SteamiRadioMessage {
     uint8_t kind = 0;
-    String name;
-    String value;
-    String sender;
+    SteamiString name;
+    SteamiString value;
+    SteamiString sender;
 };
 
 /// A raw frame of a kit message, as receiveFrame() gives it in sniff mode. data[0..length-1] is
@@ -97,14 +105,14 @@ class SteamiRadio {
     /// next, and equal to steami.Radio.name() of MicroPython on the same board. The Bluetooth
     /// address on the air is not that one: STM32duinoBLE draws a random static address at each
     /// start (it only serves to ignore the board's own frames and to list unnamed devices).
-    String name();
+    SteamiString name();
 
     // --- Sending ---
 
     /// Advertises the name alone (name() when none is given), until stopAdvertising().
     bool advertise() { return advertiseFrame(nullptr, Kind::NONE, 0, 0, nullptr); }
     bool advertise(const char* name) { return advertiseFrame(name, Kind::NONE, 0, 0, nullptr); }
-    bool advertise(const String& name) { return advertise(name.c_str()); }
+    bool advertise(const SteamiString& name) { return advertise(name.c_str()); }
 
     /// Advertises name() (or `name`) and an integer: size 2 is an int16 (-32768 to 32767), size 1
     /// an int8 (-128 to 127); a float is rounded half to even, as round() of MicroPython. False,
@@ -124,7 +132,7 @@ class SteamiRadio {
         return advertiseFrame(name, Kind::INTEGER, v, size, nullptr);
     }
     template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
-    bool advertise(const String& name, T value, uint8_t size = 2) {
+    bool advertise(const SteamiString& name, T value, uint8_t size = 2) {
         return advertise(name.c_str(), value, size);
     }
 
@@ -133,7 +141,7 @@ class SteamiRadio {
     bool advertise(const char* name, const char* text) {
         return advertiseFrame(name, Kind::TEXT, 0, 0, text);
     }
-    bool advertise(const String& name, const String& text) {
+    bool advertise(const SteamiString& name, const SteamiString& text) {
         return advertise(name.c_str(), text.c_str());
     }
 
@@ -157,7 +165,7 @@ class SteamiRadio {
     /// the air is busy). Starts listening when the radio is not listening, so that it waits for a
     /// quiet air. False, and nothing is sent, when it is too long or not UTF-8, or without radio.
     bool send(const char* text) { return post(steami_radio_msg::KIND_STRING, nullptr, text); }
-    bool send(const String& text) { return send(text.c_str()); }
+    bool send(const SteamiString& text) { return send(text.c_str()); }
 
     /// Sends a name and a value (integer, float or text), blocking, as send(): the name, a NUL
     /// byte and the value as text must fit in 128 bytes. A float travels as "%g" (6 significant
@@ -178,13 +186,17 @@ class SteamiRadio {
     bool sendValue(const char* name, const char* text) {
         return post(steami_radio_msg::KIND_TEXT, name, text);
     }
-    bool sendValue(const char* name, const String& text) { return sendValue(name, text.c_str()); }
+    bool sendValue(const char* name, const SteamiString& text) {
+        return sendValue(name, text.c_str());
+    }
     template <typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
-    bool sendValue(const String& name, T value) {
+    bool sendValue(const SteamiString& name, T value) {
         return sendValue(name.c_str(), value);
     }
-    bool sendValue(const String& name, const char* text) { return sendValue(name.c_str(), text); }
-    bool sendValue(const String& name, const String& text) {
+    bool sendValue(const SteamiString& name, const char* text) {
+        return sendValue(name.c_str(), text);
+    }
+    bool sendValue(const SteamiString& name, const SteamiString& text) {
         return sendValue(name.c_str(), text.c_str());
     }
 
@@ -231,36 +243,36 @@ class SteamiRadio {
     /// strongest signal first, and returns how many it wrote. A device without a name is listed by
     /// its address ("c0:01:02:03:04:05"). The board itself is never listed. One snapshot: pass an
     /// array of MAX_DEVICES Strings to get them all.
-    int devices(String* out, int max, const char* prefix = "");
+    int devices(SteamiString* out, int max, const char* prefix = "");
 
     /// True when `name` (or an address) was heard within setMaxAge(): rssi() is then meaningful.
     bool heard(const char* name);
-    bool heard(const String& name) { return heard(name.c_str()); }
+    bool heard(const SteamiString& name) { return heard(name.c_str()); }
 
     /// Signal strength (dBm) of the last frame of `name`, 0 when silent for setMaxAge().
     int rssi(const char* name);
-    int rssi(const String& name) { return rssi(name.c_str()); }
+    int rssi(const SteamiString& name) { return rssi(name.c_str()); }
 
     /// True when the last frame of `name` carries an integer (int8 or int16): value() reads it.
     bool hasValue(const char* name);
-    bool hasValue(const String& name) { return hasValue(name.c_str()); }
+    bool hasValue(const SteamiString& name) { return hasValue(name.c_str()); }
 
     /// Integer of the last frame of `name`, 0 when it carries none (see hasValue()), when it
     /// carries a text, or when the board is silent.
     int value(const char* name);
-    int value(const String& name) { return value(name.c_str()); }
+    int value(const SteamiString& name) { return value(name.c_str()); }
 
     /// True when the last frame of `name` carries a text: text() reads it.
     bool hasText(const char* name);
-    bool hasText(const String& name) { return hasText(name.c_str()); }
+    bool hasText(const SteamiString& name) { return hasText(name.c_str()); }
 
     /// Text of the last frame of `name`, "" when it carries none.
-    String text(const char* name);
-    String text(const String& name) { return text(name.c_str()); }
+    SteamiString text(const char* name);
+    SteamiString text(const SteamiString& name) { return text(name.c_str()); }
 
     /// True when a frame of `name` came since the previous call, as SteamiButtons::wasPressed().
     bool received(const char* name);
-    bool received(const String& name) { return received(name.c_str()); }
+    bool received(const SteamiString& name) { return received(name.c_str()); }
 
     /// Age after which a silent board is forgotten by heard(), rssi(), value() and devices().
     void setMaxAge(uint32_t ms = MAX_AGE_MS) { _maxAge = ms; }
@@ -275,6 +287,10 @@ class SteamiRadio {
     void update();
 
    private:
+#ifdef STEAMI_TARGET_CODAL
+    using BLEDevice = steami_ble::BLEDevice;
+    using BLEAdvertisingData = steami_ble::BLEAdvertisingData;
+#endif
     enum class Kind : uint8_t { NONE, INTEGER, TEXT };
     enum class Phase : uint8_t { IDLE, ADVERTISING, LISTENING };
 
@@ -390,6 +406,7 @@ class SteamiRadio {
     static uint32_t _seed;  // of draw(), from the address and the clock
 
     SteamiBoard* _board;
+    SteamiLock _busy;  // send() and scan() of several fibers go one after the other
     SteamiStatus _status = SteamiStatus::NOT_STARTED;
     Phase _phase = Phase::IDLE;
     bool _listening = false;

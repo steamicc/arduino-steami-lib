@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds tests/codal/app and tests/codal/board with this library for a STeaMi, with the real CODAL:
-# build/codal/app.hex and build/codal/board.hex.
+# Builds tests/codal/app, board and radio with this library for a STeaMi, with the real CODAL:
+# build/codal/app.hex, board.hex and radio.hex.
 # Always with the tools of the CODAL image, in Docker: a recent CMake refuses the CMakeLists.txt of CODAL.
 #
 # Usage: scripts/codal-build.sh
@@ -14,12 +14,12 @@ IMAGE=letssteam/makecode-toolchain:latest@sha256:957c27d3d589234f31a24e7ecb4dd5d
 # Exact versions, never a branch: a change of CODAL comes here on purpose.
 CODAL=2732d6f1ca3c2439380005ef2aae3b7c34fd2fe9
 CODAL_CORE=9d1788c9d4bf0fed0597a6056a103febf5e4eea1
-CODAL_STM32=f47af3edbe4d78d1bea5731115efdf3b3085ac97
+CODAL_STM32=7c998cf471c0eb1db8da73d29c23b42492b4f4bb
 CODAL_STEAMI=da2f1a015a7e4740253e0f53514bd6b9d73e983c
 
 cd "$(dirname "$0")/.."
 OUT=build/codal
-PROGRAMS="app board"
+PROGRAMS="app board radio"
 
 # fetch FOLDER URL COMMIT: nothing to download when the folder already has that commit.
 fetch() {

@@ -204,16 +204,18 @@ size_t formatG(double v, char* out, size_t size) {
     char buffer[16];  // the longest is "-1.23457e+308": 13 characters
     size_t n = 0;
     if (isnan(v)) {
-        strncpy(buffer, "nan", 3);
-        n = 3;
+        for (const char* c = "nan"; *c != '\0'; c++) {
+            buffer[n++] = *c;
+        }
     } else {
         if (signbit(v)) {
             buffer[n++] = '-';
         }
         const double a = fabs(v);
         if (isinf(a)) {
-            strncpy(buffer + n, "inf", 3);
-            n += 3;
+            for (const char* c = "inf"; *c != '\0'; c++) {
+                buffer[n++] = *c;
+            }
         } else if (a == 0.0) {
             buffer[n++] = '0';
         } else {

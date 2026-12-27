@@ -4,15 +4,21 @@
 // into each sketch where one of them includes it (about 40 KB of flash and 2 KB of RAM). Behind
 // __has_include, this file includes it only when the sketch brought the library in, by including
 // SteamiRadio.h: otherwise it compiles to nothing.
-#if __has_include(<STM32duinoBLE.h>)
-
-#include "SteamiRadio.h"
+#include <SteamiTarget.h>
+#if defined(STEAMI_TARGET_CODAL) || __has_include(<STM32duinoBLE.h>)
 
 #include <SteamiPlatform.h>
+#include <SteamiTime.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "SteamiRadio.h"
+
+#ifdef STEAMI_TARGET_CODAL
+using namespace steami_ble;  // the names of STM32duinoBLE
+#endif
 
 namespace {
 
@@ -255,7 +261,7 @@ bool SteamiRadio::begin() {
         }
         _bleStarted = true;
     }
-    const String address = BLE.address();
+    const SteamiString address = BLE.address();
     snprintf(_address, sizeof(_address), "%s", address.c_str());
     for (char* c = _address; *c != '\0'; c++) {
         *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
@@ -263,7 +269,7 @@ bool SteamiRadio::begin() {
     for (const char* c = _address; *c != '\0'; c++) {
         _seed = _seed * 31 + static_cast<uint8_t>(*c);
     }
-    _seed ^= millis();
+    _seed ^= steamiMillis();
     if (_seed == 0) {
         _seed = 0x5EA7u;
     }
@@ -296,11 +302,11 @@ const char* SteamiRadio::error() const {
     }
 }
 
-String SteamiRadio::name() {
+SteamiString SteamiRadio::name() {
     if (!begin()) {
-        return String("");
+        return SteamiString("");
     }
-    return String(_name);
+    return SteamiString(_name);
 }
 
 // ----------------------------------------------------------------------------
@@ -375,6 +381,7 @@ bool SteamiRadio::post(uint8_t kind, const char* name, const steami_radio_msg::V
     if (!begin() || _sniffing) {
         return false;
     }
+    const SteamiLock::Guard guard(_busy);
     autoListen();
     const uint8_t msgid = _msgid++;
     waitQuiet();
@@ -388,13 +395,13 @@ void SteamiRadio::waitQuiet() {
     // Listen before talking: a board hears nothing while it sends, so wait until no other board
     // has sent a message frame for MSG_QUIET_MS (at most MSG_WAIT_MAX_MS). The radio keeps
     // listening meanwhile.
-    const uint32_t start = millis();
-    while (millis() - start < MSG_WAIT_MAX_MS) {
+    const uint32_t start = steamiMillis();
+    while (steamiMillis() - start < MSG_WAIT_MAX_MS) {
         update();
         if (_listenSinceSet) {
             // listening has just started: listen for the quiet time at least
-            if (millis() - _listenSince < MSG_QUIET_MS) {
-                delay(MSG_WAIT_STEP_MS);
+            if (steamiMillis() - _listenSince < MSG_QUIET_MS) {
+                steamiSleepMs(MSG_WAIT_STEP_MS);
                 continue;
             }
             _listenSinceSet = false;
@@ -402,13 +409,13 @@ void SteamiRadio::waitQuiet() {
         if (!_haveLastMessage) {
             return;
         }
-        const uint32_t since = millis() - _lastMessage;
+        const uint32_t since = steamiMillis() - _lastMessage;
         if (since >= MSG_QUIET_MS) {
             _haveLastMessage = false;  // and the stamp never comes round again
             return;
         }
         const uint32_t left = MSG_QUIET_MS - since;
-        delay(left < MSG_WAIT_STEP_MS ? left : MSG_WAIT_STEP_MS);
+        steamiSleepMs(left < MSG_WAIT_STEP_MS ? left : MSG_WAIT_STEP_MS);
     }
 }
 
@@ -438,10 +445,10 @@ bool SteamiRadio::transmit(uint8_t count, uint8_t frames[][steami_radio_msg::FRA
             if (BLE.advertise() == 1) {
                 taken = static_cast<uint8_t>(taken | (1u << i));
             }  // else the stack refused this one: the next rounds repeat it
-            const uint32_t held = millis();
-            while (millis() - held < MSG_HOLD_MS) {
+            const uint32_t held = steamiMillis();
+            while (steamiMillis() - held < MSG_HOLD_MS) {
                 BLE.poll();
-                delay(1);
+                steamiSleepMs(1);
             }
         }
     }
@@ -462,7 +469,7 @@ void SteamiRadio::autoListen() {
         if (_listening) {
             // Nothing heard yet means nothing, not a quiet air: waitQuiet() makes the first
             // message listen for the quiet time at least.
-            _listenSince = millis();
+            _listenSince = steamiMillis();
             _listenSinceSet = true;
         }
     }
@@ -540,13 +547,13 @@ void SteamiRadio::heardMessage(const uint8_t* data, int length, uint32_t now) {
     char buffer[msg::MAX_BODY + 1];
     memcpy(buffer, value, valueLength);
     buffer[valueLength] = '\0';
-    m.value = String(buffer);
+    m.value = SteamiString(buffer);
     if (done.kind != msg::KIND_STRING) {
-        m.name = String(parsed.name);
+        m.name = SteamiString(parsed.name);
     }
     char sender[5];
     snprintf(sender, sizeof(sender), "%04X", static_cast<unsigned>(done.sender));
-    m.sender = String(sender);
+    m.sender = SteamiString(sender);
     if (_queueCount == QUEUE_SIZE) {  // the oldest is lost
         _queueHead = static_cast<uint8_t>((_queueHead + 1) % QUEUE_SIZE);
         _queueCount--;
@@ -584,8 +591,8 @@ void SteamiRadio::serveActivity() {
         _draw(_screen, false);
         _rxShown = true;
         _rxClearing = true;
-        _rxClearAt = millis() + RX_SHOW_MS;
-    } else if (_rxClearing && static_cast<int32_t>(millis() - _rxClearAt) >= 0) {
+        _rxClearAt = steamiMillis() + RX_SHOW_MS;
+    } else if (_rxClearing && static_cast<int32_t>(steamiMillis() - _rxClearAt) >= 0) {
         _rxClearing = false;
         rxClearNow();
     }
@@ -629,6 +636,7 @@ int SteamiRadio::scan(uint32_t durationMs) {
     if (durationMs == 0 || !begin()) {
         return 0;
     }
+    const SteamiLock::Guard guard(_busy);
     update();
     _hold = true;
     halt();
@@ -636,15 +644,15 @@ int SteamiRadio::scan(uint32_t durationMs) {
     _phase = Phase::LISTENING;
     int count = 0;
     if (BLE.scan(true) == 1) {
-        const uint32_t started = millis();
-        while (millis() - started < durationMs) {
+        const uint32_t started = steamiMillis();
+        while (steamiMillis() - started < durationMs) {
             BLE.poll();
-            delay(1);
+            steamiSleepMs(1);
         }
         BLE.poll();
         BLE.stopScan();
         BLE.poll();
-        const uint32_t now = millis();
+        const uint32_t now = steamiMillis();
         for (Device& d : _table) {
             if (d.used) {
                 d.ticks = now;
@@ -660,12 +668,12 @@ int SteamiRadio::scan(uint32_t durationMs) {
     return count;
 }
 
-int SteamiRadio::devices(String* out, int max, const char* prefix) {
+int SteamiRadio::devices(SteamiString* out, int max, const char* prefix) {
     update();
     if (prefix == nullptr) {
         prefix = "";
     }
-    const uint32_t now = millis();
+    const uint32_t now = steamiMillis();
     const Device* found[MAX_DEVICES];
     int n = 0;
     for (const Device& d : _table) {
@@ -689,7 +697,7 @@ int SteamiRadio::devices(String* out, int max, const char* prefix) {
     for (int i = 0; i < n && written < max; i++) {
         const char* label = found[i]->named ? found[i]->name : found[i]->address;
         if (strncmp(label, prefix, prefixLength) == 0) {
-            out[written++] = String(label);
+            out[written++] = SteamiString(label);
         }
     }
     return written;
@@ -707,7 +715,7 @@ const SteamiRadio::Device* SteamiRadio::find(const char* name) {
             best = &d;
         }
     }
-    if (best == nullptr || millis() - best->ticks > _maxAge) {
+    if (best == nullptr || steamiMillis() - best->ticks > _maxAge) {
         return nullptr;
     }
     return best;
@@ -744,14 +752,14 @@ bool SteamiRadio::hasText(const char* name) {
            steami_radio::decodeText(d->data, d->dataLength, text, sizeof(text));
 }
 
-String SteamiRadio::text(const char* name) {
+SteamiString SteamiRadio::text(const char* name) {
     const Device* d = find(name);
     char text[FRAME_MAX];
     if (d == nullptr || !d->hasData ||
         !steami_radio::decodeText(d->data, d->dataLength, text, sizeof(text))) {
-        return String("");
+        return SteamiString("");
     }
-    return String(text);
+    return SteamiString(text);
 }
 
 bool SteamiRadio::received(const char* name) {
@@ -811,7 +819,7 @@ void SteamiRadio::update() {
     }
     BLE.poll();
     serveActivity();
-    if (_hold || !_armed || static_cast<int32_t>(millis() - _due) < 0) {
+    if (_hold || !_armed || static_cast<int32_t>(steamiMillis() - _due) < 0) {
         return;
     }
     _armed = false;
@@ -890,7 +898,7 @@ void SteamiRadio::listenPhase() {
 }
 
 void SteamiRadio::arm(uint32_t ms) {
-    _due = millis() + ms;
+    _due = steamiMillis() + ms;
     _armed = true;
 }
 
@@ -936,7 +944,7 @@ void SteamiRadio::onDiscovered(BLEDevice device) {
     }
     uint8_t adv[2 * FRAME_MAX];
     const int length = device.advertisementData(adv, sizeof(adv));
-    const String address = device.address();
+    const SteamiString address = device.address();
     _active->heardFrame(address.c_str(), device.rssi(), adv, length);
 }
 
@@ -954,7 +962,7 @@ void SteamiRadio::heardFrame(const char* address, int rssi, const uint8_t* adv, 
     const uint8_t* data;
     int dataLength;
     steami_radio::parseFields(adv, length, name, sizeof(name), hasName, data, dataLength);
-    const uint32_t now = millis();
+    const uint32_t now = steamiMillis();
     if (_sniffing) {
         if (data != nullptr && dataLength >= steami_radio_msg::HEADER &&
             dataLength <= steami_radio_msg::FRAME_MAX && data[0] == steami_radio_msg::MARKER) {
@@ -1049,4 +1057,4 @@ void SteamiRadio::clearTable() {
     }
 }
 
-#endif  // __has_include(<STM32duinoBLE.h>)
+#endif  // STEAMI_TARGET_CODAL || __has_include(<STM32duinoBLE.h>)
