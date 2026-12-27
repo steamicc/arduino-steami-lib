@@ -195,6 +195,10 @@ void test_moisture() {
     expectPlausible(benchMoisture());
 }
 
+void test_ph_sensor() {
+    expectPlausible(benchPh());
+}
+
 void test_solar_sensor() {  // in a lit room
     expectPlausible(benchSolar());
 }
@@ -263,6 +267,7 @@ void setup() {
     RUN_TEST(test_strip_fill_and_clear);
     RUN_TEST(test_power_module_status);
     RUN_TEST(test_moisture);
+    RUN_TEST(test_ph_sensor);
     RUN_TEST(test_solar_sensor);
     RUN_TEST(test_sonar_sensor);
     RUN_TEST(test_line_sensor);

@@ -39,6 +39,7 @@ constexpr ProductName NAMES[] = {
     {1064434129, "Touch Sensor"},
     {1054009247, "LED Lights"},
     {1000568338, "Line Sensor"},
+    {931094303, "pH Sensor"},
 };
 // End of the generated part.
 

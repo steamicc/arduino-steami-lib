@@ -3283,6 +3283,209 @@
    ]
   },
   {
+   "name": "Acidity",
+   "shortId": "acidity",
+   "classIdentifier": 513243333,
+   "status": "stable",
+   "extends": [
+    "_base",
+    "_sensor"
+   ],
+   "enums": {},
+   "packets": [
+    {
+     "kind": "report",
+     "name": "command_not_implemented",
+     "identifier": 3,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "service_command",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "packet_crc",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "instance_name",
+     "identifier": 265,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "status_code",
+     "identifier": 259,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "client_variant",
+     "identifier": 9,
+     "packFormat": "s",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "_",
+       "type": "string",
+       "storage": 0
+      }
+     ]
+    },
+    {
+     "kind": "event",
+     "name": "status_code_changed",
+     "identifier": 4,
+     "packFormat": "u16 u16",
+     "derived": "_base",
+     "fields": [
+      {
+       "name": "code",
+       "type": "u16",
+       "storage": 2
+      },
+      {
+       "name": "vendor_code",
+       "type": "u16",
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_samples",
+     "identifier": 3,
+     "packFormat": "u8",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u8",
+       "unit": "#",
+       "storage": 1
+      }
+     ]
+    },
+    {
+     "kind": "rw",
+     "name": "streaming_interval",
+     "identifier": 4,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "streaming_preferred_interval",
+     "identifier": 258,
+     "packFormat": "u32",
+     "derived": "_sensor",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u32",
+       "unit": "ms",
+       "storage": 4
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "acidity",
+     "identifier": 257,
+     "packFormat": "u4.12",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u4.12",
+       "unit": "pH",
+       "shift": 12,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "ro",
+     "name": "acidity_error",
+     "identifier": 262,
+     "packFormat": "u4.12",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u4.12",
+       "unit": "pH",
+       "shift": 12,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "min_acidity",
+     "identifier": 260,
+     "packFormat": "u4.12",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u4.12",
+       "unit": "pH",
+       "shift": 12,
+       "storage": 2
+      }
+     ]
+    },
+    {
+     "kind": "const",
+     "name": "max_acidity",
+     "identifier": 261,
+     "packFormat": "u4.12",
+     "fields": [
+      {
+       "name": "_",
+       "type": "u4.12",
+       "unit": "pH",
+       "shift": 12,
+       "storage": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
    "name": "Accelerometer",
    "shortId": "accelerometer",
    "classIdentifier": 521405449,
@@ -4051,6 +4254,17 @@
    ],
    "services": [
     491430835
+   ]
+  },
+  {
+   "id": "forward-education-phsensorv10",
+   "name": "pH Sensor",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    931094303
+   ],
+   "services": [
+    513243333
    ]
   },
   {

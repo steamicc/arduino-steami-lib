@@ -13,6 +13,7 @@
 #include "JacdacMagnetSensor.h"
 #include "JacdacModule.h"
 #include "JacdacMoistureSensor.h"
+#include "JacdacPhSensor.h"
 #include "JacdacPixels.h"
 #include "JacdacPort.h"
 #include "JacdacPowerModule.h"

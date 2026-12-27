@@ -65,6 +65,7 @@ module, an answer for example, adds no wait of its own.
 | `JacdacSolarSensor(number = 0)` | Solar Sensor (Climate Action Kit) | `lightLevel()`: percent, 0 to 100 |
 | `JacdacSonarSensor(number = 0)` | Sonar Sensor (Climate Action Kit) | `distance()`: centimetres |
 | `JacdacLineSensor(number = 0)` | Line Sensor (Climate Action Kit) | `read()`: a `JacdacLineSpots` (`spot1`, `spot2`, `spot3`), the light sent back in percent; `isBright(spot)` |
+| `JacdacPhSensor(number = 0)` | pH Sensor (Forward Education) | `ph()`: 7 is neutral, less is acidic, more is basic |
 | `JacdacRotaryButton`, `JacdacKeycapButton`, `JacdacRgbRing` | Dial Button, Touch Sensor, LED Lights (Climate Action Kit) | as for the kit A |
 
 Every module class also has `isConnected()`, `identify()` (the module blinks its status LED, if
@@ -138,6 +139,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   0.5 s gives `NAN`, and is asked again at the next call.
 - `JacdacMoistureSensor::moisture()` gives the scale of the sensor, not a share of water in the
   soil. `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres.
+- `JacdacPhSensor` follows the Jacdac specification and catalogue too, and has not been tried on the
+  real module yet. The library does not calibrate the probe: check `ph()` in a buffer solution of
+  known pH before trusting it.
 - The library only compares the services of the modules: `JacdacSolarSensor` and
   `JacdacLightSensor` accept the same modules; likewise for `JacdacSonarSensor` and
   `JacdacUltrasonicSensor`, and for the Dial Button, the Touch Sensor and the LED Lights with the
@@ -263,7 +267,7 @@ still holds the bus: about 2.9 KB of RAM and, with the CRC table, about 1 KB of 
 The module classes are built from one class per Jacdac service (`JacdacLightLevelService`,
 `JacdacLedService`, `JacdacButtonService`, `JacdacRotaryEncoderService`,
 `JacdacPotentiometerService`, `JacdacMagneticFieldLevelService`, `JacdacSoilMoistureService`,
-`JacdacDistanceService`, `JacdacReflectedLightService` and those of the kit B), bound to a device and a service index, with
+`JacdacDistanceService`, `JacdacReflectedLightService`, `JacdacAcidityService` and those of the kit B), bound to a device and a service index, with
 `get(reg, out, len)`, `set(reg, payload, len)` and `command(cmd, payload, len)`. They
 are internal, and these three methods are protected: subclass a service class, or
 `JacdacService`, and a module class, to reach a module the library does not know yet.
@@ -294,4 +298,5 @@ the same register came in between.
 | `SonarSensor` | the distance of the object in front, twice a second |
 | `UltrasonicSensor` | the same with the sensor of the kit B, which goes silent on the STeaMi for now |
 | `LineSensor` | what the three spots see, bright or dark, five times a second |
+| `PhSensor` | the pH of a liquid, every second |
 | `Devices` | the modules on the bus, by name |
