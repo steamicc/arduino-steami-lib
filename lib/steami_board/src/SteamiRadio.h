@@ -370,6 +370,7 @@ class SteamiRadio {
     void rxClearNow();
     void quiet();
     void start();
+    bool hearing() const;  // another board sends a message: keep listening
     void listenPhase();
     void autoListen();  // listen() unless it is on, or was turned off on purpose
     void arm(uint32_t ms);
@@ -436,6 +437,7 @@ class SteamiRadio {
     bool _listenSinceSet = false;  // a message call has just started listening
     uint32_t _listenSince = 0;     // millis() of that start: listen for MSG_QUIET_MS at least
     uint32_t _lastMessage = 0;     // millis() of the last message frame of another board
+    uint32_t _turnSince = 0;       // millis() when the last advertising turn ended
     // The frame on the air: AD length, 0xFF, data. BLEAdvertisingData keeps its address.
     uint8_t _messageFrame[2 + steami_radio_msg::FRAME_MAX] = {};
     steami_radio_msg::Reassembler _reassembler;

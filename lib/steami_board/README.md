@@ -703,7 +703,7 @@ NUL to 3 bytes). 31 bytes at most.
 | `bool hasValue(name)` / `int value(name)` | Whether its last frame carries an integer, and that integer (`0` otherwise). |
 | `bool hasText(name)` / `String text(name)` | Whether its last frame carries a text, and that text (`""` otherwise). |
 | `bool received(name)` | `true` once per new frame of `name`, as `SteamiButtons::wasPressed()`. |
-| `void setMaxAge(uint32_t ms = 3000)` | Age after which a silent board is forgotten. |
+| `void setMaxAge(uint32_t ms = 3000)` | Age after which a silent board is forgotten. A message counts as a sign of life, and the time this board spends sending one does not count. |
 | `void update()` | Reads the frames heard and switches between advertising and listening. `advertise()`, `listen()`, `scan()`, `devices()`, `heard()`, `rssi()`, `hasValue()`, `value()`, `hasText()`, `text()` and `received()` call it first; `begin()`, `name()`, `setInterval()`, `stopAdvertising()`, `setMaxAge()` and `end()` do not. |
 | `void end()` | Stops advertising and listening and forgets the devices. The radio stays started. |
 
@@ -713,7 +713,9 @@ NUL to 3 bytes). 31 bytes at most.
   for another random 100 to 355 ms: 0.2 to 0.7 s per cycle, so a value takes a
   few cycles at most to reach another board. Both turns are drawn at random:
   with turns of nearly the same length, two boards stay in step and miss each
-  other for several seconds. Listening alone chains scans of 300 to 427 ms.
+  other for several seconds. While another board sends a message, the radio
+  only listens (3.6 s at most), so that it misses none of its parts and answers
+  after its end. Listening alone chains scans of 300 to 427 ms.
 * **`update()`.** STM32duinoBLE hands over the frames heard and the radio
   switches only when the sketch calls it (`BLE.poll()`): call `update()` in
   `loop()`, at least every few milliseconds, and wait with `millis()` rather
