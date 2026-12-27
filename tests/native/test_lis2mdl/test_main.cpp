@@ -1229,6 +1229,100 @@ void test_begin_rejects_unknown_rate(void) {
     }
 }
 
+// ---- Calibration quality ----
+
+// A board that turns: the fields are on an ellipse, off center.
+static ScriptedMagnetometer turningBoard(int samples) {
+    ScriptedMagnetometer chip;
+    for (int n = 0; n < samples; n++) {
+        const double a = 2.0 * 3.14159265358979 * n / 37;
+        chip.fields.push_back({static_cast<int16_t>(lround(120 + 300 * cos(a))),
+                               static_cast<int16_t>(lround(-80 + 250 * sin(a))),
+                               static_cast<int16_t>(-400 + n % 5)});
+    }
+    return chip;
+}
+
+static double meanOf(const std::vector<double>& v) {
+    double sum = 0;
+    for (double x : v) {
+        sum += x;
+    }
+    return sum / v.size();
+}
+
+static double stdOf(const std::vector<double>& v) {
+    const double mean = meanOf(v);
+    double sum = 0;
+    for (double x : v) {
+        sum += (x - mean) * (x - mean);
+    }
+    return sqrt(sum / v.size());
+}
+
+static void check_quality(const MagCalibration& c, uint16_t asked, int used, float tolerance) {
+    ScriptedMagnetometer chip = turningBoard(used);  // one more read would fail
+    Wire.attachDevice(ADDR, &chip);
+    sensor.setCalibrateStep(c.xOff, c.yOff, c.zOff, c.xScale, c.yScale, c.zScale);
+    const CalibrationQuality q = sensor.calibrateQuality(asked, 0);
+
+    std::vector<double> xs, ys, zs, rs;
+    for (const auto& f : chip.fields) {
+        xs.push_back((f[0] - c.xOff) / c.xScale);
+        ys.push_back((f[1] - c.yOff) / c.yScale);
+        zs.push_back((f[2] - c.zOff) / c.zScale);
+        rs.push_back(sqrt(xs.back() * xs.back() + ys.back() * ys.back()));
+    }
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, meanOf(xs), q.meanX);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, meanOf(ys), q.meanY);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, meanOf(zs), q.meanZ);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, stdOf(xs), q.stdX);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, stdOf(ys), q.stdY);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, stdOf(zs), q.stdZ);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, meanOf(rs), q.rMeanXY);
+    TEST_ASSERT_FLOAT_WITHIN(tolerance, stdOf(rs), q.rStdXY);
+    const double low = fmin(stdOf(xs), stdOf(ys));
+    const double high = fmax(stdOf(xs), stdOf(ys));
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, high / low, q.anisotropyXY);
+}
+
+void test_quality_of_a_good_calibration(void) {
+    check_quality({120, -80, -398, 300, 250, 100}, 148, 148, 1e-5f);
+}
+
+void test_quality_without_calibration(void) {
+    check_quality({0, 0, 0, 1, 1, 1}, 100, 100, 1e-2f);
+}
+
+void test_quality_takes_200_samples_at_most(void) {
+    check_quality({120, -80, -398, 300, 250, 100}, 1000, 200, 1e-5f);
+}
+
+void test_quality_of_one_sample_has_no_dispersion(void) {
+    ScriptedMagnetometer chip = turningBoard(1);
+    Wire.attachDevice(ADDR, &chip);
+    const CalibrationQuality q = sensor.calibrateQuality(1, 0);
+    TEST_ASSERT_EQUAL_FLOAT(420.0f, q.meanX);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, q.stdX);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, q.rStdXY);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, q.anisotropyXY);
+}
+
+void test_quality_of_no_sample_is_zero(void) {
+    const CalibrationQuality q = sensor.calibrateQuality(0, 0);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, q.rMeanXY);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, q.anisotropyXY);
+}
+
+void test_quality_is_nan_after_a_failed_read(void) {
+    ScriptedMagnetometer chip = turningBoard(10);
+    Wire.attachDevice(ADDR, &chip);
+    const CalibrationQuality q = sensor.calibrateQuality(50, 0);
+    TEST_ASSERT_TRUE(isnan(q.meanX));
+    TEST_ASSERT_TRUE(isnan(q.stdY));
+    TEST_ASSERT_TRUE(isnan(q.rMeanXY));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -1321,5 +1415,11 @@ int main(void) {
     RUN_TEST(test_power_on_rejects_unknown_mode);
     RUN_TEST(test_begin_accepts_each_known_rate);
     RUN_TEST(test_begin_rejects_unknown_rate);
+    RUN_TEST(test_quality_of_a_good_calibration);
+    RUN_TEST(test_quality_without_calibration);
+    RUN_TEST(test_quality_takes_200_samples_at_most);
+    RUN_TEST(test_quality_of_one_sample_has_no_dispersion);
+    RUN_TEST(test_quality_of_no_sample_is_zero);
+    RUN_TEST(test_quality_is_nan_after_a_failed_read);
     return UNITY_END();
 }
