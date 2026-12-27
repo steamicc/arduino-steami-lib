@@ -135,6 +135,35 @@ static void test_a_fifth_object_hears_once_a_place_is_free() {
     TEST_ASSERT_TRUE(fifth.wasDetected());
 }
 
+static void test_destruction_stops_the_listening() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet();
+    line.plug(fake);
+    {
+        JacdacMagnetSensor sensor;
+        sensor.isConnected();
+        TEST_ASSERT_EQUAL_UINT32(1, Jacdac.subscriptionCount());
+    }
+    TEST_ASSERT_EQUAL_UINT32(0, Jacdac.subscriptionCount());
+}
+
+static void test_a_local_object_destroyed_leaves_the_first_one_hearing() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = magnet();
+    line.plug(fake);
+    JacdacMagnetSensor sensor;
+    TEST_ASSERT_TRUE(sensor.isConnected());
+    {
+        JacdacMagnetSensor local;
+        TEST_ASSERT_TRUE(local.isConnected());
+    }
+    line.emit(fake, 1, ACTIVE);
+    TEST_ASSERT_TRUE(sensor.wasDetected());
+    TEST_ASSERT_EQUAL_UINT32(1, Jacdac.subscriptionCount());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_strength_percent);
@@ -144,5 +173,7 @@ int main() {
     RUN_TEST(test_missing_magnet);
     RUN_TEST(test_late_copy_after_a_restart_counts_once);
     RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
+    RUN_TEST(test_destruction_stops_the_listening);
+    RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
     return UNITY_END();
 }

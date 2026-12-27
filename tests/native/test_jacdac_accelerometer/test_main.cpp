@@ -362,6 +362,22 @@ static void test_a_fifth_object_hears_once_a_place_is_free() {
     TEST_ASSERT_TRUE(fifth.wasGesture(JacdacGesture::SHAKE));
 }
 
+static void test_a_local_object_destroyed_leaves_the_first_one_hearing() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    TEST_ASSERT_TRUE(accelerometer.isConnected());
+    {
+        JacdacAccelerometer local;
+        TEST_ASSERT_TRUE(local.isConnected());
+    }
+    line.emit(fake, 1, 0x8B);  // shake
+    TEST_ASSERT_TRUE(accelerometer.wasGesture(JacdacGesture::SHAKE));
+    TEST_ASSERT_EQUAL_UINT32(1, Jacdac.subscriptionCount());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_forces_and_gesture_agree);
@@ -382,5 +398,6 @@ int main() {
     RUN_TEST(test_destruction_stops_the_listening);
     RUN_TEST(test_missing_accelerometer);
     RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
+    RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
     return UNITY_END();
 }

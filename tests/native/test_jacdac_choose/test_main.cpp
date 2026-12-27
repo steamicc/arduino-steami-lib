@@ -194,6 +194,8 @@ static void test_release_of_the_choosing_press_is_not_counted() {
     g.at(500, [&] { line.emit(aa, 1, DOWN); });
     JacdacKeycapButton button;
     button.choose("gauche");
+    TEST_ASSERT_FALSE(button.wasPressed());
+    TEST_ASSERT_EQUAL_INT(0, button.getPresses());
     line.emit(aa, 1, UP);
     TEST_ASSERT_FALSE(button.wasReleased());
     press(line, aa)();

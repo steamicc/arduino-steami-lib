@@ -186,7 +186,7 @@ static void test_lost_object_takes_a_free_one() {
     TEST_ASSERT_EQUAL_STRING("bb00000000000002", one.deviceId().c_str());
 }
 
-static void test_replugged_module_goes_back_to_its_object() {
+static void test_lost_object_binds_again_when_its_module_returns() {
     FakeJacdacLine line;
     fresh(line);
     FakeJacdacDevice aa = device("aa00000000000001");
@@ -540,7 +540,7 @@ int main() {
     RUN_TEST(test_numbers_pick_devices_sorted_by_id);
     RUN_TEST(test_binding_is_durable);
     RUN_TEST(test_lost_object_takes_a_free_one);
-    RUN_TEST(test_replugged_module_goes_back_to_its_object);
+    RUN_TEST(test_lost_object_binds_again_when_its_module_returns);
     RUN_TEST(test_unplugged_module_is_kept_for_its_object);
     RUN_TEST(test_replugged_module_wins_over_a_free_one);
     RUN_TEST(test_object_destroyed_without_its_module_frees_it);

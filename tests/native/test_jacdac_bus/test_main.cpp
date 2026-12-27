@@ -1263,6 +1263,28 @@ static void test_start_announces_the_board_as_a_client() {
     TEST_ASSERT_TRUE(second == announces[1]);
 }
 
+static void test_keep_announcing_sends_only_what_is_due() {
+    JacdacBus unplugged;
+    unplugged.keepAnnouncing();  // no port: nothing to do
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();
+    line.sent.clear();
+    bus.keepAnnouncing();  // start() has just announced
+    TEST_ASSERT_EQUAL_UINT(0, line.clientAnnounces().size());
+    delay(500);
+    bus.keepAnnouncing();
+    bus.keepAnnouncing();
+    TEST_ASSERT_EQUAL_UINT(1, line.clientAnnounces().size());
+    delay(400);
+    bus.keepAnnouncing();
+    TEST_ASSERT_EQUAL_UINT(1, line.clientAnnounces().size());
+    delay(100);
+    bus.keepAnnouncing();
+    TEST_ASSERT_EQUAL_UINT(2, line.clientAnnounces().size());
+}
+
 static void test_client_announce_goes_on_while_the_sketch_waits() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -1520,6 +1542,7 @@ int main() {
     RUN_TEST(test_same_counter_and_code_long_after_a_restart_counts);
     RUN_TEST(test_get_and_set_hold_the_bus);
     RUN_TEST(test_start_announces_the_board_as_a_client);
+    RUN_TEST(test_keep_announcing_sends_only_what_is_due);
     RUN_TEST(test_client_announce_goes_on_while_the_sketch_waits);
     RUN_TEST(test_client_announce_waits_for_a_public_method_and_a_frame);
     RUN_TEST(test_client_announce_from_the_interrupt_keeps_1_ms_after_a_frame_of_the_board);
