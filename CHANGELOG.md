@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.89.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.88.0...v0.89.0) (2026-12-27)
+
+### Features
+
+* Share the WSEN-HIDS and WSEN-PADS drivers with CODAL. ([#677](https://github.com/steamicc/arduino-steami-lib/issues/677)) ([a842acc](https://github.com/steamicc/arduino-steami-lib/commit/a842acc4edfbc3e39659485f4b6564caf617f87e))
+
 # [0.88.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.3...v0.88.0) (2026-12-27)
 
 ### Features
