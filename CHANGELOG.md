@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.88.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.3...v0.88.0) (2026-12-27)
+
+### Features
+
+* **bme280:** Add the CODAL class, with events. ([#673](https://github.com/steamicc/arduino-steami-lib/issues/673)) ([c7e4a01](https://github.com/steamicc/arduino-steami-lib/commit/c7e4a01938dae70f0983525375a7e06164dc8ae2))
+
 ## [0.87.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.2...v0.87.3) (2026-12-27)
 
 ## [0.87.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.1...v0.87.2) (2026-12-27)
