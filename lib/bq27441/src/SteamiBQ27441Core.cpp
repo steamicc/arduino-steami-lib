@@ -30,6 +30,13 @@ bool SteamiBQ27441Core::applyCapacity() {
 }
 
 uint16_t SteamiBQ27441Core::setCapacity(uint16_t capacity) {
+    // Nothing to write when the gauge has this capacity already: it keeps it as long as it has its
+    // battery, and a write costs a soft reset. In a session of the caller, always write.
+    if (!_user_config_control &&
+        static_cast<uint16_t>(this->capacity(CapacityMeasureType::DESIGN)) == capacity) {
+        return true;
+    }
+
     // Write to STATE subclass(82) of BQ27441 extended memory.
     // Offset 0x0A(10)Design capacity is a 2 - byte piece of data - MSB first
     uint8_t cap_msb = capacity >> 8;
@@ -264,38 +271,62 @@ uint16_t SteamiBQ27441Core::deviceId() {
 }
 
 bool SteamiBQ27441Core::enterConfig(bool user_control) {
-    // Refresh the seal flag from the current chip state on every call.
-    // Without this reset, a previous enterConfig() that found the gauge
-    // sealed would leave _seal_flag stuck at true even after someone
-    // unsealed the chip externally — and the matching exitConfig()
-    // would then re-seal it against the caller's intent.
-    _seal_flag = sealed();
-    if (_seal_flag) {
-        unseal();
+    // Read the seal again on every call: someone may have unsealed the chip meanwhile, and
+    // exitConfig() must not seal it again against their intent.
+    _seal_flag = false;
+    if (!waitInitialised()) {
+        return false;
+    }
+    if (sealed()) {
+        _seal_flag = true;
+        if (!openSeal()) {
+            return false;
+        }
     }
 
     if (executeControlWord(BQ27441_CONTROL_SET_CFGUPDATE)) {
         uint32_t start_ms = steamiMillis();
-        bool timeout = false;
-        while (!(flags() & BQ27441_FLAG_CFGUPMODE)) {
+        do {
+            if (flags() & BQ27441_FLAG_CFGUPMODE) {
+                // A user session exists only once the gauge is really in
+                // config-update mode: after a failure the setters keep
+                // entering and leaving the mode themselves.
+                if (user_control) {
+                    _user_config_control = true;
+                }
+                return true;
+            }
             steamiSleepMs(1);
-            uint32_t elapsed_ms = steamiMillis() - start_ms;
-            if (elapsed_ms > BQ27441_I2C_TIMEOUT) {
-                timeout = true;
-                break;
-            }
-        }
-        if (!timeout) {
-            // A user session exists only once the gauge is really in
-            // config-update mode: after a failure the setters keep
-            // entering and leaving the mode themselves.
-            if (user_control) {
-                _user_config_control = true;
-            }
-            return true;
-        }
+        } while (steamiMillis() - start_ms <= BQ27441_I2C_TIMEOUT);
     }
     return false;
+}
+
+bool SteamiBQ27441Core::waitInitialised() {
+    // After a reset, the one of exitConfig() included, the gauge starts again: about one second.
+    const uint32_t start_ms = steamiMillis();
+    while (!dataReady()) {
+        if (!executeControlWord(BQ27441_CONTROL_STATUS) ||
+            steamiMillis() - start_ms > BQ27441_I2C_TIMEOUT) {
+            return false;
+        }
+        steamiSleepMs(10);
+    }
+    return true;
+}
+
+bool SteamiBQ27441Core::openSeal() {
+    unseal();
+    steamiSleepMs(BQ27441_UNSEAL_DELAY);
+    if (!sealed()) {
+        return true;
+    }
+    // A soft reset seals the gauge, and it then refuses the keys for about 4 s. A refused key
+    // starts this time again: send nothing meanwhile.
+    steamiSleepMs(BQ27441_UNSEAL_RETRY_DELAY);
+    unseal();
+    steamiSleepMs(BQ27441_UNSEAL_DELAY);
+    return !sealed();
 }
 
 bool SteamiBQ27441Core::exitConfig(bool resim) {

@@ -156,3 +156,7 @@ constexpr uint16_t BQ27441_OPCONFIG_BATLOWEN = 1 << 2;
 constexpr uint16_t BQ27441_OPCONFIG_TEMPS = 1 << 0;
 
 constexpr uint32_t BQ27441_I2C_TIMEOUT = 2000;  // ms
+
+// Measured on the board: the gauge accepts the unseal keys 4 s after a soft reset or a refused key.
+constexpr uint32_t BQ27441_UNSEAL_DELAY = 5;           // ms
+constexpr uint32_t BQ27441_UNSEAL_RETRY_DELAY = 4500;  // ms

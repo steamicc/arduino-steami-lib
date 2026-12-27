@@ -164,6 +164,8 @@ class SteamiBQ27441Core : private SteamiI2cDevice {
 
     uint16_t readTemperatureDk(TempMeasureType temp_measure_type = TempMeasureType::BATTERY);
     uint16_t controlStatus();
+    bool waitInitialised();
+    bool openSeal();
     uint16_t opConfig();
     uint16_t writeOpConfig(uint16_t value);
     int16_t readWord(uint8_t sub_address);
