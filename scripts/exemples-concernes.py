@@ -61,6 +61,7 @@ PACKAGE_PATTERNS = (
 NO_EFFECT_PATTERNS = (
     "docs/*",
     "LICENSE",
+    "LICENSE-EXCEPTION.md",
     "tests/native/*",
     "tests/hardware/*",
     "tests/integration/*",
