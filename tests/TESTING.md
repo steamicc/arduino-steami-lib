@@ -95,7 +95,20 @@ edited here. After a new copy, rewrite the header of the native suite:
 python3 scripts/jacdac_catalogue_header.py
 ```
 
-A new service class or product identifier goes to micropython-steami-lib first.
+The service classes made of one single-value reading and the names table of
+`printDevices()` are generated from the excerpt, between two marker comments in
+the sources, with the choices of `scripts/jacdac_modules.json` (class, file,
+scale, documentation, names). After a change of either file:
+
+```bash
+python3 scripts/jacdac_services.py
+```
+
+`make test-tooling` fails on a stale or edited block. A new service class or
+product identifier goes to micropython-steami-lib first. Once the new excerpt is
+copied here, `python3 scripts/jacdac_services.py --new PhSensor --product
+931094303` starts the driver of a new sensor with one reading, and lists what
+remains to be done by hand.
 Where a driver differs from the catalogue on purpose (percent, centimetres, the
 axes of the accelerometer), the difference is written in the test that needs
 it, with its reason.
