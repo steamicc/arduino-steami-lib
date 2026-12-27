@@ -184,6 +184,35 @@ static void test_late_repeat_of_the_choosing_press() {
     TEST_ASSERT_EQUAL_INT(1, button.getPresses());
 }
 
+// The up event of the choosing press comes after choose() returned, with a new counter.
+static void test_release_of_the_choosing_press_is_not_counted() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice aa = keycap(A);
+    line.plug(aa);
+    g.at(500, [&] { line.emit(aa, 1, DOWN); });
+    JacdacKeycapButton button;
+    button.choose("gauche");
+    line.emit(aa, 1, UP);
+    TEST_ASSERT_FALSE(button.wasReleased());
+    press(line, aa)();
+    TEST_ASSERT_TRUE(button.wasReleased());
+}
+
+static void test_release_counts_when_the_choosing_one_was_lost() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    Gestures g(line);
+    FakeJacdacDevice aa = keycap(A);
+    line.plug(aa);
+    g.at(500, [&] { line.emit(aa, 1, DOWN); });
+    JacdacKeycapButton button;
+    button.choose("gauche");
+    press(line, aa)();  // the next press: its release is counted
+    TEST_ASSERT_TRUE(button.wasReleased());
+}
+
 static void test_choose_reminds_every_5s() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -422,6 +451,8 @@ int main() {
     RUN_TEST(test_second_choose_skips_the_taken_button);
     RUN_TEST(test_destroyed_objects_free_their_modules_for_choose);
     RUN_TEST(test_late_repeat_of_the_choosing_press);
+    RUN_TEST(test_release_of_the_choosing_press_is_not_counted);
+    RUN_TEST(test_release_counts_when_the_choosing_one_was_lost);
     RUN_TEST(test_choose_reminds_every_5s);
     RUN_TEST(test_timed_out_object_stays_missing);
     RUN_TEST(test_choose_again_after_a_timeout_binds);
