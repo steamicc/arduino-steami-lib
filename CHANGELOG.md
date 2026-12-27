@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.93.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.92.0...v0.93.0) (2026-12-27)
+
+### Features
+
+* **apds9960:** Share the driver with CODAL. ([#680](https://github.com/steamicc/arduino-steami-lib/issues/680)) ([84b7a5e](https://github.com/steamicc/arduino-steami-lib/commit/84b7a5e21776bb2765f48b545bd08d5cae81c0b6))
+
 # [0.92.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.91.0...v0.92.0) (2026-12-27)
 
 ### Features
