@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.87.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.87.0...v0.87.1) (2026-12-27)
+
+### Bug Fixes
+
+* **jacdac:** Refuse a frame longer than the 240 bytes of the norm. ([#669](https://github.com/steamicc/arduino-steami-lib/issues/669)) ([647d7b2](https://github.com/steamicc/arduino-steami-lib/commit/647d7b2deec17362aa21cae80b2a0dccdf3952a7))
+
 # [0.87.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.86.3...v0.87.0) (2026-12-27)
 
 ### Features
