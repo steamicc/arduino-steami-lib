@@ -441,10 +441,13 @@ void JacdacBus::scan() {
             i++;
             continue;
         }
-        size_t pos = i + JACDAC_HEADER_SIZE;
-        JacdacPacket p;
-        while (jacdacNextPacket(_rx, i, end, pos, p)) {
-            packet(p.flags, p.deviceId, p.serviceIndex, p.command, p.payload, p.len);
+        // The reserved flag: the frame may have another layout, it is dropped whole (jacdac-c).
+        if (!(_rx[i + 3] & JACDAC_VNEXT_FLAG)) {
+            size_t pos = i + JACDAC_HEADER_SIZE;
+            JacdacPacket p;
+            while (jacdacNextPacket(_rx, i, end, pos, p)) {
+                packet(p.flags, p.deviceId, p.serviceIndex, p.command, p.payload, p.len);
+            }
         }
         i = static_cast<size_t>(end);
         pending = -1;  // a whole frame after it: that start was noise
@@ -461,9 +464,12 @@ void JacdacBus::scan() {
 
 void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t command,
                        const uint8_t* payload, uint8_t len) {
-    if (flags & JACDAC_CMD_FLAG) {
-        return;  // a command: the board's own echo, or between other devices
+    if (flags & (JACDAC_CMD_FLAG | JACDAC_CLASS_FLAG)) {
+        // A command: the board's own echo, or between other devices. A service class in place
+        // of the identifier: not a module, whatever the packet looks like.
+        return;
     }
+    index &= JACDAC_INDEX_MASK;  // as jacdac-ts reads it
     if (index == JACDAC_CONTROL && command == JACDAC_ANNOUNCE) {
         if (len > 4) {  // no service: another brain, or the board's own echo
             announce(id, payload, len);

@@ -7,9 +7,11 @@
 // Frame flags.
 constexpr uint8_t JACDAC_CMD_FLAG = 0x01;
 constexpr uint8_t JACDAC_ACK_FLAG = 0x02;
-constexpr uint8_t JACDAC_CLASS_FLAG = 0x04;
+constexpr uint8_t JACDAC_CLASS_FLAG = 0x04;  // the identifier is a service class, not a device
+constexpr uint8_t JACDAC_VNEXT_FLAG = 0x80;  // reserved: another layout, the frame is dropped
 
 // Service indexes and commands.
+constexpr uint8_t JACDAC_INDEX_MASK = 0x3F;  // the two high bits of the byte are not the index
 constexpr uint8_t JACDAC_CONTROL = 0;
 constexpr uint8_t JACDAC_BROADCAST = 0x3D;
 constexpr uint8_t JACDAC_ACK_INDEX = 0x3F;
