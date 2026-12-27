@@ -110,6 +110,20 @@ static void test_choose_waits_even_with_one_module() {
     TEST_ASSERT_FALSE(button.isConnected());
 }
 
+// Modules that hear no client announce for 2 s act as if no brain were connected. A button is
+// only listened to while choose() waits, so nothing else would send a frame.
+static void test_choose_keeps_the_client_announce_going() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice aa = keycap(A);
+    line.plug(aa);
+    const size_t before = line.clientAnnounces().size();
+    JacdacKeycapButton button;
+    TEST_ASSERT_FALSE(button.choose("Appuie", 3000));
+    // One every 500 ms.
+    TEST_ASSERT_INT_WITHIN(1, 6, static_cast<int>(line.clientAnnounces().size() - before));
+}
+
 static void test_second_choose_skips_the_taken_button() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -327,6 +341,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_choose_prints_the_text_and_waits_for_a_press);
     RUN_TEST(test_choose_waits_even_with_one_module);
+    RUN_TEST(test_choose_keeps_the_client_announce_going);
     RUN_TEST(test_second_choose_skips_the_taken_button);
     RUN_TEST(test_destroyed_objects_free_their_modules_for_choose);
     RUN_TEST(test_late_repeat_of_the_choosing_press);

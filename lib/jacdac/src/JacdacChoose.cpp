@@ -125,6 +125,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
     uint32_t quiet = start;
     while (!choice.picked) {
         Jacdac.poll();
+        Jacdac.keepAnnouncing();  // a button is only listened to: no other frame goes out
         const uint32_t now = millis();
         // Copied first: reading the modules polls, and the table may change meanwhile.
         uint8_t freeIds[JACDAC_MAX_DEVICES][JACDAC_ID_SIZE];

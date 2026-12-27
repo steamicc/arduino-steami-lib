@@ -77,6 +77,11 @@ class JacdacBus {
     /// the end of a frame of the board: the next call will do.
     void announceFromIsr();
 
+    /// Sends the client announce if it is due, from the program. For a method that holds the
+    /// bus for long without sending a frame (choose() waiting for a press): announceFromIsr()
+    /// stays out meanwhile. Waits as any frame does: line free, 1 ms after the previous one.
+    void keepAnnouncing();
+
     /// Held by every public method of the modules: keeps pollFromIsr() out.
     class Guard {
        public:

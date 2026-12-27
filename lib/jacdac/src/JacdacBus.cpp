@@ -147,6 +147,14 @@ void JacdacBus::announceIfDue() {
     transmit(frame, packClientAnnounce(frame, sizeof(frame)));
 }
 
+void JacdacBus::keepAnnouncing() {
+    if (_port == nullptr) {
+        return;
+    }
+    const Guard guard(*this);
+    announceIfDue();
+}
+
 void JacdacBus::announceFromIsr() {
     if (_busy || _wanted || _ackPending || !announceDue() || _port->receiving() ||
         micros() - _ended < JACDAC_APART_US) {  // too close to a frame of the board: next tick
