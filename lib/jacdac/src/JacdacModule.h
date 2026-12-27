@@ -76,8 +76,9 @@ class JacdacModule {
     const char* name() const { return _name; }
     const char* kind() const { return _className; }
     /// Waits for a gesture on a free module of the kind (a press, a click, a 10 % move), prints
-    /// `text` first, and binds to it for good. 0: no timeout. False when it timed out: the
-    /// object then stays missing until the next choose().
+    /// `text` first, and binds to it for good. `timeoutMs` 0: no time limit, it waits as long
+    /// as it takes (in MicroPython, `timeout_ms=0` gives up after one look at the bus). False
+    /// when it timed out: the object then stays missing until the next choose().
     bool chooseByGesture(const char* text, uint32_t timeoutMs);
 
     /// True once bound, and the id of the device bound to (kept while it is unplugged).
