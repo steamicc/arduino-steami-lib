@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "SteamiBME280.h"
+#include "SteamiBME280Core.h"
 
+#include <SteamiTime.h>
 #include <math.h>
 
-SteamiBME280::SteamiBME280(TwoWire& wire, uint8_t address) : _wire(&wire), _address(address) {}
-
-bool SteamiBME280::begin() {
+bool SteamiBME280Core::begin() {
     _initialized = false;
     if (deviceId() != BME280_CHIP_ID_VALUE) {
         return false;
@@ -22,83 +21,83 @@ bool SteamiBME280::begin() {
     return true;
 }
 
-uint8_t SteamiBME280::deviceId() {
+uint8_t SteamiBME280Core::deviceId() {
     return readReg(BME280_REG_CHIP_ID);
 }
 
-void SteamiBME280::softReset() {
+void SteamiBME280Core::softReset() {
     writeReg(BME280_REG_SOFT_RESET, BME280_SOFT_RESET_CMD);
-    delay(BME280_RESET_DELAY_MS);
+    steamiSleepMs(BME280_RESET_DELAY_MS);
     // A reset never makes a driver usable that begin() did not accept.
     bool ok = waitBoot() && loadCalibration();
     configureDefault();
     _initialized = _initialized && ok;
 }
 
-void SteamiBME280::powerOn() {
+void SteamiBME280Core::powerOn() {
     uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
     writeReg(BME280_REG_CTRL_MEAS, (ctrl & ~BME280_MODE_MASK) | BME280_MODE_NORMAL);
     _oneShotPending = false;
 }
 
-void SteamiBME280::powerOff() {
+void SteamiBME280Core::powerOff() {
     uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
     writeReg(BME280_REG_CTRL_MEAS, ctrl & ~BME280_MODE_MASK);
     _oneShotPending = false;
 }
 
-bool SteamiBME280::dataReady() {
+bool SteamiBME280Core::dataReady() {
     if (_oneShotPending) {
         return oneShotDone();
     }
     return conversionIdle();
 }
 
-bool SteamiBME280::temperatureReady() {
+bool SteamiBME280Core::temperatureReady() {
     return dataReady();
 }
 
-bool SteamiBME280::pressureReady() {
+bool SteamiBME280Core::pressureReady() {
     return dataReady();
 }
 
-bool SteamiBME280::humidityReady() {
+bool SteamiBME280Core::humidityReady() {
     return dataReady();
 }
 
-float SteamiBME280::temperature() {
+float SteamiBME280Core::temperature() {
     return read().temperature;
 }
 
-float SteamiBME280::humidity() {
+float SteamiBME280Core::humidity() {
     return read().humidity;
 }
 
-float SteamiBME280::pressureHpa() {
+float SteamiBME280Core::pressureHpa() {
     return read().pressure;
 }
 
-SteamiBME280::ReadResult SteamiBME280::read() {
+SteamiBME280Core::ReadResult SteamiBME280Core::read() {
     if (!_initialized || !ensureData()) {
         return {NAN, NAN, NAN};
     }
     return readData();
 }
 
-void SteamiBME280::setContinuous(uint8_t standby) {
+void SteamiBME280Core::setContinuous(uint8_t standby) {
     setStandby(standby);
     powerOn();
 }
 
-void SteamiBME280::triggerOneShot() {
+void SteamiBME280Core::triggerOneShot() {
     _oneShotDurationMs = measurementTimeMs();
     uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
     writeReg(BME280_REG_CTRL_MEAS, (ctrl & ~BME280_MODE_MASK) | BME280_MODE_FORCED);
-    _oneShotStartMs = millis();
+    _oneShotStartMs = steamiMillis();
     _oneShotPending = true;
 }
 
-SteamiBME280::ReadResult SteamiBME280::readOneShot() {
+SteamiBME280Core::ReadResult SteamiBME280Core::readOneShot() {
     if (!_initialized) {
         return {NAN, NAN, NAN};
     }
@@ -110,7 +109,7 @@ SteamiBME280::ReadResult SteamiBME280::readOneShot() {
     return readData();
 }
 
-void SteamiBME280::setOversampling(uint8_t temperature, uint8_t pressure, uint8_t humidity) {
+void SteamiBME280Core::setOversampling(uint8_t temperature, uint8_t pressure, uint8_t humidity) {
     if (humidity != BME280_OSRS_KEEP) {
         writeReg(BME280_REG_CTRL_HUM, humidity & BME280_OSRS_MASK);
     }
@@ -128,15 +127,15 @@ void SteamiBME280::setOversampling(uint8_t temperature, uint8_t pressure, uint8_
     writeReg(BME280_REG_CTRL_MEAS, ctrl);
 }
 
-void SteamiBME280::setIirFilter(uint8_t coefficient) {
+void SteamiBME280Core::setIirFilter(uint8_t coefficient) {
     writeConfig(BME280_FILTER_MASK, BME280_FILTER_SHIFT, coefficient);
 }
 
-void SteamiBME280::setStandby(uint8_t standby) {
+void SteamiBME280Core::setStandby(uint8_t standby) {
     writeConfig(BME280_STANDBY_MASK, BME280_STANDBY_SHIFT, standby);
 }
 
-uint32_t SteamiBME280::measurementTimeMs() {
+uint32_t SteamiBME280Core::measurementTimeMs() {
     uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
     uint8_t osrsT = (ctrl >> BME280_OSRS_T_SHIFT) & BME280_OSRS_MASK;
     uint8_t osrsP = (ctrl >> BME280_OSRS_P_SHIFT) & BME280_OSRS_MASK;
@@ -159,23 +158,23 @@ uint32_t SteamiBME280::measurementTimeMs() {
     return (us + 999) / 1000;
 }
 
-float SteamiBME280::altitude(float seaLevelHpa) {
+float SteamiBME280Core::altitude(float seaLevelHpa) {
     return altitudeFromPressure(pressureHpa(), seaLevelHpa);
 }
 
-float SteamiBME280::dewPoint() {
+float SteamiBME280Core::dewPoint() {
     ReadResult r = read();
     return dewPointFrom(r.temperature, r.humidity);
 }
 
-float SteamiBME280::altitudeFromPressure(float pressureHpa, float seaLevelHpa) {
+float SteamiBME280Core::altitudeFromPressure(float pressureHpa, float seaLevelHpa) {
     if (isnan(pressureHpa) || seaLevelHpa <= 0.0f) {
         return NAN;
     }
     return 44330.0f * (1.0f - powf(pressureHpa / seaLevelHpa, 0.1903f));
 }
 
-float SteamiBME280::dewPointFrom(float temperatureC, float humidityPct) {
+float SteamiBME280Core::dewPointFrom(float temperatureC, float humidityPct) {
     constexpr float A = 17.625f;
     constexpr float B = 243.04f;
     constexpr float MIN_HUMIDITY = 0.01f;
@@ -186,13 +185,13 @@ float SteamiBME280::dewPointFrom(float temperatureC, float humidityPct) {
     return (B * gamma) / (A - gamma);
 }
 
-void SteamiBME280::setTemperatureOffset(float offset) {
+void SteamiBME280Core::setTemperatureOffset(float offset) {
     _tempGain = 1.0f;
     _tempOffset = offset;
 }
 
-bool SteamiBME280::calibrateTemperature(float refLow, float measLow, float refHigh,
-                                        float measHigh) {
+bool SteamiBME280Core::calibrateTemperature(float refLow, float measLow, float refHigh,
+                                            float measHigh) {
     const float span = measHigh - measLow;
     if (span == 0.0f) {
         return false;
@@ -202,56 +201,36 @@ bool SteamiBME280::calibrateTemperature(float refLow, float measLow, float refHi
     return true;
 }
 
-uint8_t SteamiBME280::readReg(uint8_t reg) {
+uint8_t SteamiBME280Core::readReg(uint8_t reg) {
     uint8_t value = 0;
     readRegs(reg, &value, 1);
     return value;
 }
 
-void SteamiBME280::writeReg(uint8_t reg, uint8_t value) {
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    _wire->write(value);
-    _wire->endTransmission();
+void SteamiBME280Core::writeReg(uint8_t reg, uint8_t value) {
+    i2cWrite(reg, &value, 1);
 }
 
-bool SteamiBME280::readRegs(uint8_t reg, uint8_t* buf, size_t len) {
-    // Zero-init up front so a short bus read leaves defined bytes in buf.
-    for (size_t i = 0; i < len; ++i) {
-        buf[i] = 0;
-    }
-
-    _wire->beginTransmission(_address);
-    _wire->write(reg);
-    if (_wire->endTransmission(false) != 0) {
-        return false;
-    }
-    if (_wire->requestFrom(_address, static_cast<uint8_t>(len)) != len) {
-        return false;
-    }
-    size_t received = 0;
-    while (received < len && _wire->available()) {
-        buf[received++] = static_cast<uint8_t>(_wire->read());
-    }
-    return received == len;
+bool SteamiBME280Core::readRegs(uint8_t reg, uint8_t* buf, size_t len) {
+    return i2cRead(reg, buf, len);
 }
 
-bool SteamiBME280::readStatus(uint8_t& value) {
+bool SteamiBME280Core::readStatus(uint8_t& value) {
     return readRegs(BME280_REG_STATUS, &value, 1);
 }
 
-bool SteamiBME280::waitBoot() {
+bool SteamiBME280Core::waitBoot() {
     for (uint8_t waited = 0; waited <= BME280_BOOT_TIMEOUT_MS; waited += 5) {
         uint8_t st;
         if (readStatus(st) && (st & BME280_STATUS_IM_UPDATE) == 0) {
             return true;
         }
-        delay(5);
+        steamiSleepMs(5);
     }
     return false;
 }
 
-bool SteamiBME280::loadCalibration() {
+bool SteamiBME280Core::loadCalibration() {
     uint8_t tp[BME280_CALIB_TP_SIZE];
     uint8_t hum[BME280_CALIB_H_SIZE];
     if (!readRegs(BME280_REG_CALIB_TEMP_PRESS, tp, sizeof(tp)) ||
@@ -289,7 +268,7 @@ bool SteamiBME280::loadCalibration() {
     return true;
 }
 
-void SteamiBME280::configureDefault() {
+void SteamiBME280Core::configureDefault() {
     // Sleep first: CONFIG writes can be ignored while the chip is converting.
     writeReg(BME280_REG_CTRL_MEAS, BME280_MODE_SLEEP);
     writeReg(BME280_REG_CONFIG, 0x00);  // standby 0.5 ms, IIR filter off
@@ -300,7 +279,7 @@ void SteamiBME280::configureDefault() {
     _oneShotPending = false;
 }
 
-void SteamiBME280::writeConfig(uint8_t mask, uint8_t shift, uint8_t value) {
+void SteamiBME280Core::writeConfig(uint8_t mask, uint8_t shift, uint8_t value) {
     // The chip may ignore CONFIG writes in normal mode: drop to sleep for
     // the write and restore the previous CTRL_MEAS afterwards.
     uint8_t ctrl = readReg(BME280_REG_CTRL_MEAS);
@@ -316,55 +295,55 @@ void SteamiBME280::writeConfig(uint8_t mask, uint8_t shift, uint8_t value) {
     }
 }
 
-bool SteamiBME280::isSleeping() {
+bool SteamiBME280Core::isSleeping() {
     return (readReg(BME280_REG_CTRL_MEAS) & BME280_MODE_MASK) == BME280_MODE_SLEEP;
 }
 
-bool SteamiBME280::conversionIdle() {
+bool SteamiBME280Core::conversionIdle() {
     // A failed STATUS read is not "idle" (0x00 would read as idle): the
     // caller's poll then times out and the read returns NAN.
     uint8_t st;
     return readStatus(st) && (st & BME280_STATUS_MEASURING) == 0;
 }
 
-bool SteamiBME280::oneShotDone() {
+bool SteamiBME280Core::oneShotDone() {
     // MEASURING may lag the trigger, so an idle STATUS alone does not mean
     // the forced conversion is over. Also require the nominal duration to
     // have elapsed and the mode bits to be back to sleep: the chip clears
     // them by itself at the end of a forced conversion.
-    if (millis() - _oneShotStartMs < _oneShotDurationMs) {
+    if (steamiMillis() - _oneShotStartMs < _oneShotDurationMs) {
         return false;
     }
     return conversionIdle() && isSleeping();
 }
 
-bool SteamiBME280::waitMeasurement(bool settle) {
+bool SteamiBME280Core::waitMeasurement(bool settle) {
     // Right after a trigger, let the conversion run for its nominal
     // duration before polling (the MEASURING flag may lag the trigger).
     // The poll has a 2x margin so slow oversampling settings never time
     // out spuriously.
     uint32_t nominal = measurementTimeMs();
     if (settle) {
-        delay(nominal);
+        steamiSleepMs(nominal);
     }
     uint32_t timeout = nominal * 2 + 10;
-    uint32_t start = millis();
-    while (millis() - start < timeout) {
+    uint32_t start = steamiMillis();
+    while (steamiMillis() - start < timeout) {
         if (dataReady()) {
             return true;
         }
-        delay(1);
+        steamiSleepMs(1);
     }
     return false;
 }
 
-bool SteamiBME280::ensureData() {
+bool SteamiBME280Core::ensureData() {
     if (_oneShotPending) {
         // Sleep through what is left of the nominal conversion time, then
         // poll dataReady(), which still applies the one-shot conditions.
-        uint32_t elapsed = millis() - _oneShotStartMs;
+        uint32_t elapsed = steamiMillis() - _oneShotStartMs;
         if (elapsed < _oneShotDurationMs) {
-            delay(_oneShotDurationMs - elapsed);
+            steamiSleepMs(_oneShotDurationMs - elapsed);
         }
         bool ok = waitMeasurement(false);
         _oneShotPending = false;
@@ -378,7 +357,7 @@ bool SteamiBME280::ensureData() {
     return true;
 }
 
-SteamiBME280::ReadResult SteamiBME280::readData() {
+SteamiBME280Core::ReadResult SteamiBME280Core::readData() {
     uint8_t d[BME280_DATA_BLOCK_SIZE];
     if (!readRegs(BME280_REG_DATA_START, d, sizeof(d))) {
         return {NAN, NAN, NAN};
@@ -416,7 +395,7 @@ SteamiBME280::ReadResult SteamiBME280::readData() {
 // multiplications by the same power of two: the results are identical.
 
 // Returns the temperature in hundredths of a degree Celsius and updates _tFine.
-int32_t SteamiBME280::compensateTemperature(int32_t rawTemp) {
+int32_t SteamiBME280Core::compensateTemperature(int32_t rawTemp) {
     int32_t t1 = static_cast<int32_t>(_digT1);
     int32_t var1 = (((rawTemp >> 3) - (t1 << 1)) * static_cast<int32_t>(_digT2)) >> 11;
     int32_t diff = (rawTemp >> 4) - t1;
@@ -426,7 +405,7 @@ int32_t SteamiBME280::compensateTemperature(int32_t rawTemp) {
 }
 
 // Returns the pressure in Pa as an unsigned Q24.8 fixed-point value.
-uint32_t SteamiBME280::compensatePressure(int32_t rawPress) {
+uint32_t SteamiBME280Core::compensatePressure(int32_t rawPress) {
     int64_t var1 = static_cast<int64_t>(_tFine) - 128000;
     int64_t var2 = var1 * var1 * _digP6;
     var2 = var2 + var1 * _digP5 * (int64_t{1} << 17);
@@ -445,7 +424,7 @@ uint32_t SteamiBME280::compensatePressure(int32_t rawPress) {
 }
 
 // Returns the relative humidity in %RH as an unsigned Q22.10 fixed-point value.
-uint32_t SteamiBME280::compensateHumidity(int32_t rawHum) {
+uint32_t SteamiBME280Core::compensateHumidity(int32_t rawHum) {
     int32_t v = _tFine - 76800;
     v = (((((rawHum << 14) - static_cast<int32_t>(_digH4) * (1 << 20) -
             (static_cast<int32_t>(_digH5) * v)) +

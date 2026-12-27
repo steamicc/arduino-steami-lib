@@ -148,10 +148,16 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   (`make sim`, [`tests/sim/`](tests/sim/)). The microphone and the Jacdac line
   are interfaces, with a function that gives the one of the target:
   `steamiPdmDefaultSource()` and `jacdacDefaultPort()`, weak outside the
-  board so that a test or a simulator defines its own. Drivers otherwise stop
-  at `Wire` and `SPI`: there is no general hardware abstraction layer.
-- Code that depends on the target tests `STEAMI_TARGET_STM32`,
-  `STEAMI_TARGET_HOST` or `STEAMI_TARGET_SIM`, from `SteamiPlatform.h`, never
+  board so that a test or a simulator defines its own.
+- A driver is being split in two, one driver at a time (issue #665, BME280 first), so that CODAL can
+  use the same code:
+  - `Steami<Chip>Core.{h,cpp}`: registers, computation and state. It takes the bus from
+    `SteamiI2cDevice.h`, by private inheritance, and the time from `SteamiTime.h`, and never includes
+    `Arduino.h`, `Wire.h` or `SPI.h` (`scripts/tests/test_target_guard_rules.py` checks it);
+  - `Steami<Chip>.h`: the class of the sketches, on top of the core. No register and no computation.
+  The other drivers stop at `Wire` and `SPI`.
+- Code that depends on the target tests `STEAMI_TARGET_STM32`, `STEAMI_TARGET_CODAL`,
+  `STEAMI_TARGET_HOST` or `STEAMI_TARGET_SIM`, from `SteamiTarget.h`, never
   `UNIT_TEST` or `ARDUINO_ARCH_STM32`. `ARDUINO` only tells a sketch build,
   the board or a simulator, from the native tests. In `src/` the guard stays
   in the file: the Arduino IDE compiles every one of them.

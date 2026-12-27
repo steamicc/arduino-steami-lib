@@ -5,12 +5,12 @@
 The output follows the Arduino Library Manager layout: a root
 library.properties, a flat src/ and examples grouped by component.
 
-The umbrella header STeaMi.h includes every driver header, except those of
-OUTSIDE_UMBRELLA (SteamiRadio.h, which brings STM32duinoBLE in, and
-SteamiPlatform.h and SteamiInternalSpi.h, internal). Its text is generated from the driver headers,
-and a copy is versioned in lib/steami/src/STeaMi.h so that PlatformIO finds it
-in the repository. The
-build fails when that copy differs from the generated text; the write mode
+The umbrella header STeaMi.h includes every driver header, except the *Core.h
+and those of OUTSIDE_UMBRELLA (SteamiRadio.h, which brings STM32duinoBLE in, and
+the internal ones of lib/steami_platform). Its text is generated from the driver
+headers, and a copy is versioned in lib/steami/src/STeaMi.h so that PlatformIO
+finds it in the repository. The build fails when that copy differs from the
+generated text; the write mode
 (`make umbrella`) regenerates it.
 
 Usage:
@@ -36,12 +36,24 @@ EXAMPLES_ONLY = ("ble",)
 
 UMBRELLA = "STeaMi.h"
 
-# Headers the umbrella header leaves out. SteamiPlatform.h and SteamiInternalSpi.h
-# are internal: the drivers include them, not the sketches. SteamiRadio.h includes a third-party
+# Headers the umbrella header leaves out. Those of lib/steami_platform are
+# internal: the drivers include them, not the sketches. SteamiRadio.h includes a third-party
 # library that would be linked into every sketch including STeaMi.h:
 # STM32duinoBLE (about 40 KB of flash and 2 KB of RAM, even unused). A sketch
 # with the radio includes it by name.
-OUTSIDE_UMBRELLA = frozenset({"SteamiInternalSpi.h", "SteamiPlatform.h", "SteamiRadio.h"})
+OUTSIDE_UMBRELLA = frozenset(
+    {
+        "SteamiI2cDevice.h",
+        "SteamiInternalSpi.h",
+        "SteamiPlatform.h",
+        "SteamiRadio.h",
+        "SteamiTarget.h",
+        "SteamiTime.h",
+    }
+)
+
+# The portable part of a driver: the header of the driver includes it.
+CORE_SUFFIX = "Core.h"
 
 # Directory holding only the versioned umbrella header (src/STeaMi.h): it is
 # neither a driver of the package nor included by the umbrella header.
@@ -119,12 +131,14 @@ def _copy_sources(sources: list[Path], out_dir: Path) -> None:
 def umbrella_text(file_names: list[str]) -> str:
     """The text of STeaMi.h: one #include per driver header.
 
-    The *_const.h headers and those of OUTSIDE_UMBRELLA are left out.
+    The *_const.h and *Core.h headers and those of OUTSIDE_UMBRELLA are left out.
     """
     headers = sorted(
         n
         for n in file_names
-        if n.endswith(".h") and not n.endswith("_const.h") and n not in OUTSIDE_UMBRELLA
+        if n.endswith(".h")
+        and not n.endswith(("_const.h", CORE_SUFFIX))
+        and n not in OUTSIDE_UMBRELLA
     )
     lines = [
         "// SPDX-License-Identifier: GPL-3.0-or-later",
