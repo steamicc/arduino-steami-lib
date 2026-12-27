@@ -3,9 +3,7 @@
 // What the drivers need from the chip and Arduino does not give: the unique ID, a cycle counter,
 // some entropy and an interrupt mask. Internal to the library: STeaMi.h does not list this header.
 //
-// One target is defined, never chosen by the build system since the Arduino IDE compiles every
-// file: STEAMI_TARGET_STM32 (the board), STEAMI_TARGET_HOST (the native tests) or
-// STEAMI_TARGET_SIM (a simulator, which defines STEAMI_SIM).
+// SteamiTarget.h names the target.
 //
 // SteamiPlatformStm32.cpp implements the board. Elsewhere SteamiPlatformDefault.cpp has weak
 // functions that answer zero: a test or a simulator defines its own.
@@ -15,15 +13,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(STEAMI_SIM)
-#define STEAMI_TARGET_SIM 1
-#elif defined(ARDUINO_ARCH_STM32)
-#define STEAMI_TARGET_STM32 1
-#elif defined(UNIT_TEST)
-#define STEAMI_TARGET_HOST 1
-#else
-#error "STeaMi: unknown target. Select a STeaMi board, or define STEAMI_SIM for a simulator."
-#endif
+#include "SteamiTarget.h"
 
 #ifdef STEAMI_TARGET_STM32
 #include <Arduino.h>

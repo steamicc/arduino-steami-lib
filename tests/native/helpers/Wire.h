@@ -46,8 +46,9 @@ class TwoWire {
         return len;
     }
 
-    uint8_t endTransmission(bool = true) {
+    uint8_t endTransmission(bool stop = true) {
         countTransaction(currentAddress_);
+        frames_.push_back({currentAddress_, txBuffer_, stop});
         if (absent_.count(currentAddress_) != 0) {
             txBuffer_.clear();
             return 2;  // NACK on address
@@ -181,6 +182,15 @@ class TwoWire {
         uint8_t value;
     };
 
+    // Every endTransmission(), accepted or not, as it went on the bus.
+    struct Frame {
+        uint8_t address;
+        std::vector<uint8_t> bytes;
+        bool stop;
+    };
+
+    const std::vector<Frame>& getFrames() const { return frames_; }
+
     const std::vector<WriteOp>& getWrites() const { return writes_; }
 
     void clearWrites() { writes_.clear(); }
@@ -212,6 +222,7 @@ class TwoWire {
     size_t rxIndex_ = 0;
     std::map<uint32_t, uint8_t> registers_;
     std::vector<WriteOp> writes_;
+    std::vector<Frame> frames_;
     uint8_t endTransmissionResult_ = 0;
     std::map<uint8_t, I2CDevice*> devices_;
     std::set<uint8_t> absent_;

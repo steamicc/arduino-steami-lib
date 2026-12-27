@@ -37,16 +37,17 @@ inline void check_read_plausible(D& drv, Reading minValue, Reading maxValue) {
     TEST_ASSERT_LESS_OR_EQUAL(maxValue, value);
 }
 
-template <class D, class Reading>
-inline void check_read_plausible(D& drv, Reading (D::*reader)(), Reading minValue,
+// `B` is `D` or the core it inherits from.
+template <class D, class B, class Reading>
+inline void check_read_plausible(D& drv, Reading (B::*reader)(), Reading minValue,
                                  Reading maxValue) {
     const Reading value = (drv.*reader)();
     TEST_ASSERT_GREATER_OR_EQUAL(minValue, value);
     TEST_ASSERT_LESS_OR_EQUAL(maxValue, value);
 }
 
-template <class D, class Result, class Value>
-inline void check_read_plausible(D& drv, Result (D::*reader)(), Value Result::* field,
+template <class D, class B, class Result, class Value>
+inline void check_read_plausible(D& drv, Result (B::*reader)(), Value Result::* field,
                                  Value minValue, Value maxValue) {
     const Result value = (drv.*reader)();
     TEST_ASSERT_GREATER_OR_EQUAL(minValue, value.*field);

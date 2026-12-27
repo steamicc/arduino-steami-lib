@@ -31,7 +31,7 @@ class SteamiDisplayRulesTest(unittest.TestCase):
                 encoding="utf-8",
             )
             result = subprocess.run(
-                [compiler, "-std=c++17", "-fsyntax-only", *includes, str(unit)],
+                [compiler, "-std=c++17", "-DUNIT_TEST", "-fsyntax-only", *includes, str(unit)],
                 capture_output=True,
                 text=True,
                 cwd=ROOT,

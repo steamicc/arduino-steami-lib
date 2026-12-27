@@ -1,18 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Rules of the code that depends on the target (lib/steami_platform).
 
-SteamiPlatform.h names the target: STEAMI_TARGET_STM32, STEAMI_TARGET_HOST or
-STEAMI_TARGET_SIM. The other sources test these names, never the macros of a
+SteamiTarget.h names the target: STEAMI_TARGET_STM32, STEAMI_TARGET_CODAL,
+STEAMI_TARGET_HOST or STEAMI_TARGET_SIM. The other sources test these names, never the macros of a
 core or of a test build: "UNIT_TEST and not STM32" leaves out the simulator.
 
 ARDUINO is another question, "is this built as a sketch?", with the same
 answer for the board and a simulator: the rules leave it alone.
 
-A source that tests a name includes SteamiPlatform.h itself, before: without
+A source that tests a name includes SteamiTarget.h itself, or a header of
+lib/steami_platform that includes it, before: without
 the header, the name is undefined and the guard is silently false.
 
 The internal SPI bus is built in SteamiInternalSpi.h only: two SPIClass
 objects on it do not share their state.
+
+A driver core (*Core.h, *Core.cpp) is shared with CODAL: it includes the C and
+C++ library, its constants, other cores, SteamiI2cDevice.h and SteamiTime.h,
+nothing of Arduino nor of CODAL.
 """
 
 from __future__ import annotations
@@ -24,17 +29,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 DIRECTIVE = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef|elif)\b(.*)")
-RAW_MACRO = re.compile(r"\b(UNIT_TEST|PIO_UNIT_TESTING|ARDUINO_ARCH_STM32|STEAMI_SIM)\b")
-TARGET = re.compile(r"\bSTEAMI_TARGET_(?:STM32|HOST|SIM)\b")
-PLATFORM_INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]SteamiPlatform\.h[>\"]")
+RAW_MACRO = re.compile(
+    r"\b(UNIT_TEST|PIO_UNIT_TESTING|ARDUINO_ARCH_STM32|STEAMI_SIM|STEAMI_CODAL)\b"
+)
+TARGET = re.compile(r"\bSTEAMI_TARGET_(?:STM32|CODAL|HOST|SIM)\b")
+PLATFORM_INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice)\.h[>\"]")
 INTERNAL_SPI = re.compile(r"\bSPI_INT_(?:MOSI|SCK)\b")  # SPI_INT_MISO is the D/C pin of the display
 
-PLATFORM = "lib/steami_platform/src/SteamiPlatform.h"
+CORE = re.compile(r"^lib/.*/Steami\w+Core\.(?:h|cpp)$")
+INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]([^>\"]+)[>\"]")
+CORE_INCLUDES = re.compile(
+    r"^(?:[a-z_]+|(?:assert|float|inttypes|limits|math|stdarg|stdbool|stddef|stdint|stdio|stdlib"
+    r"|string|time)\.h|Steami\w+(?:_const|Core)\.h|Steami(?:I2cDevice|Time)\.h)$"
+)
+
+TARGET_HEADER = "lib/steami_platform/src/SteamiTarget.h"
 INTERNAL_SPI_HEADER = "lib/steami_platform/src/SteamiInternalSpi.h"
 
 # Where a raw macro is right.
 ALLOWED = {
-    PLATFORM: {"UNIT_TEST", "ARDUINO_ARCH_STM32", "STEAMI_SIM"},
+    TARGET_HEADER: {"UNIT_TEST", "ARDUINO_ARCH_STM32", "STEAMI_SIM", "STEAMI_CODAL"},
     # A question of test, not of target: a board suite does not link the boot eyes by itself.
     "lib/steami_board/src/SteamiBoot.h": {"UNIT_TEST"},
 }
@@ -43,7 +57,7 @@ ALLOWED = {
 def violations(name: str, text: str) -> list[str]:
     """Return the broken rules of one source, empty when it follows them."""
     found: list[str] = []
-    included = name == PLATFORM
+    included = name == TARGET_HEADER
     late = False
     internal_spi = False
     joined = text.replace("\\\n", " ")  # a condition may span several lines
@@ -54,11 +68,15 @@ def violations(name: str, text: str) -> list[str]:
             found += [f"tests {macro}, not a STEAMI_TARGET_ name" for macro in sorted(raw)]
             late = late or (not included and bool(TARGET.search(match.group(1))))
         included = included or bool(PLATFORM_INCLUDE.match(code))
+        if CORE.search(name) and (match := INCLUDE.match(code)):
+            header = match.group(1)
+            if not CORE_INCLUDES.match(header):
+                found.append(f"a driver core includes {header}")
         internal_spi = internal_spi or bool(INTERNAL_SPI.search(code))
     if internal_spi and name != INTERNAL_SPI_HEADER:
         found.append("builds the internal SPI bus: use SteamiInternalSpi.h")
     if late:
-        found.append("tests a STEAMI_TARGET_ name without including SteamiPlatform.h before")
+        found.append("tests a STEAMI_TARGET_ name without including SteamiTarget.h before")
     return found
 
 
@@ -114,6 +132,31 @@ class TargetGuardRulesTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(len(violations("lib/a/src/A.cpp", text)), 1)
                 self.assertEqual(violations(INTERNAL_SPI_HEADER, text), [])
+
+    def test_a_core_includes_nothing_of_a_platform(self) -> None:
+        core = "lib/a/src/SteamiACore.cpp"
+        for header in (
+            "Arduino.h",
+            "Wire.h",
+            "SPI.h",
+            "SteamiPlatform.h",
+            "SteamiA.h",
+            "STM32I2C.h",
+        ):
+            with self.subTest(header=header):
+                text = f"#include <{header}>\n"
+                self.assertEqual(violations(core, text), [f"a driver core includes {header}"])
+                self.assertEqual(violations("lib/a/src/SteamiA.cpp", text), [])
+        for header in (
+            "math.h",
+            "algorithm",
+            "SteamiI2cDevice.h",
+            "SteamiTime.h",
+            "SteamiA_const.h",
+            "SteamiBCore.h",
+        ):
+            with self.subTest(header=header):
+                self.assertEqual(violations(core, f'#include "{header}"\n'), [])
 
     def test_internal_miso_is_the_dc_pin(self) -> None:
         self.assertEqual(violations("lib/a/src/A.cpp", "begin(SPI_INT_MISO, CS_DISPLAY);\n"), [])
