@@ -9,6 +9,8 @@ namespace {
 
 const uint32_t LED = 0x1609D4F0;
 const uint32_t REFLECTED = 0x126C4CB2;
+const uint32_t SERVO = 0x12FC9103;
+const uint16_t ANGLE = 0x002, MIN_ANGLE = 0x110, MAX_ANGLE = 0x111;  // i16.16 degrees
 // Read on the kit: status light 0x10, acks 0x100 and broadcast 0x200 supported.
 const uint16_t ANNOUNCE_FLAGS = 0x0310;
 
@@ -48,10 +50,28 @@ std::map<RegKey, Bytes> line() {
     return out;
 }
 
+// One service per output: not a sensor, it streams nothing.
+std::map<RegKey, Bytes> servo() {
+    std::map<RegKey, Bytes> out;
+    for (uint8_t index : {1, 2}) {
+        out[{index, 0x001}] = {0x00};  // enabled
+        out[{index, ANGLE}] = Bytes(4, 0);
+        out[{index, MIN_ANGLE}] = Bytes(4, 0);
+        out[{index, MAX_ANGLE}] = {0x00, 0x00, 0xB4, 0x00};  // 180 degrees
+    }
+    return out;
+}
+
+int32_t getLe32(const Bytes& in) {
+    return static_cast<int32_t>(in[0] | in[1] << 8 | in[2] << 16 |
+                                static_cast<uint32_t>(in[3]) << 24);
+}
+
 // The values read on the kit A. The variant of the Light Sensor was not read: it has none here.
 // moisture, solar and sonar (Climate Action Kit): the services and product ids of the catalogue of
 // microsoft/jacdac, and the registers the specification requires. No module was read. 7 to 13 are
-// the kit B of the MicroPython emulator, 17 its ultrasonic. dial, touch, lights and line are of the
+// the kit B of the MicroPython emulator, 17 its ultrasonic: only the servo is played here, with the
+// product id and the limits read on the module. dial, touch, lights and line are of the
 // Climate Action Kit too; the first three have the registers of the kit A, and lights the eight
 // LEDs its MakeCode extension names. ph is the pH Sensor of Forward Education, from the catalogue.
 const std::vector<KindInfo>& kinds() {
@@ -62,6 +82,7 @@ const std::vector<KindInfo>& kinds() {
         {"light", 4, {0x17DC9A1C}, 1017391393, sensor(1, {0, 0})},
         {"magnet", 5, {0x12FE180F}, 1018441315, sensor(1, {0, 0}, {{0x107, {0x01}}})},
         {"ring", 6, {LED}, 924243657, ring()},
+        {"servo", 11, {SERVO, SERVO}, 0x36BE6512, servo()},
         {"moisture", 14, {0x1D4AA3B3}, 870361737, sensor(1, {0, 0})},
         {"solar", 15, {0x17DC9A1C}, 1005257879, sensor(1, {0, 0})},
         {"sonar", 16, {0x141A6B8A}, 926591985, sensor(1, {0, 0, 0, 0})},
@@ -143,6 +164,8 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
     } else if (type == 0x2000) {
         writes.push_back({index, reg, data});
         if (it != registers.end()) {  // else acked and dropped, as the kit does
+            if (kind->services[0] == SERVO && reg == ANGLE && data.size() == 4)
+                data = withinLimits(index, data);
             it->second = data;
             if (reg == 0x001 && kind->services[0] == LED)
                 registers[{1, 0x180}] = data;  // the power cap is not modelled
@@ -155,6 +178,17 @@ std::vector<OutPacket> ModuleModel::handle(uint8_t flags, const uint8_t* deviceI
             out.push_back({0x3F, crc, Bytes()});
     }
     return out;
+}
+
+// The angle a servo keeps: the one asked, or its nearest limit.
+Bytes ModuleModel::withinLimits(uint8_t index, const Bytes& angle) const {
+    const Bytes& low = registers.at({index, MIN_ANGLE});
+    const Bytes& high = registers.at({index, MAX_ANGLE});
+    if (low.size() != 4 || high.size() != 4)  // a SET of another length can resize any register
+        return angle;
+    if (getLe32(angle) < getLe32(low))
+        return low;
+    return getLe32(angle) > getLe32(high) ? high : angle;
 }
 
 OutPacket ModuleModel::event(uint8_t index, uint8_t code, const Bytes& payload) {

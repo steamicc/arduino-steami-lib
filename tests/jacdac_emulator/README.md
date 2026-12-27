@@ -1,15 +1,17 @@
 # Jacdac module emulator (Arduino)
 
-A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A, and
-the modules of the Climate Action Kit (Forward Education), on its Jacdac connector, driven by
-text commands on the serial port (115200 baud). The STeaMi under test runs the `lib/jacdac` library
-against it, with no real module plugged. It is the Arduino twin of the MicroPython emulator of
-micropython-steami-lib, and answers the same commands (`hello` answers `impl: arduino`).
+A firmware for a bench STeaMi that plays the six module kinds of the KittenBot Jacdac kit A, the
+Servo of the kit B and the modules of the Climate Action Kit (Forward Education), on its Jacdac
+connector, driven by text commands on the serial port (115200 baud). The STeaMi under test runs the
+`lib/jacdac` library against it, with no real module plugged. It is the Arduino twin of the
+MicroPython emulator of micropython-steami-lib, and answers the same commands (`hello` answers
+`impl: arduino`).
 
 The kinds of the Climate Action Kit are `moisture` and `solar` (`level <id> <percent>`), `sonar`
 (`distance <id> <cm>`, 0 to 1000), `line` (`line <id> <1> <2> <3>`: the light sent back to each spot,
 0 to 100), `dial` (the commands of `rotary`), `touch` (those of `keycap`) and `lights` (as `ring`).
-The kind `ph` is the pH Sensor of Forward Education (`ph <id> <value>`, 0 to 14).
+The kind `servo` is the Servo of the kit B: `state` gives the angle of its two outputs (`1:002` and
+`2:002`). The kind `ph` is the pH Sensor of Forward Education (`ph <id> <value>`, 0 to 14).
 
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).
@@ -101,6 +103,10 @@ registers and their defaults, announce flags and period, copies of an event, but
 readings sent after a write of `streaming_samples`), not the firmware of the KittenBot modules
 (their quirks are in https://github.com/steamicc/micropython-steami-lib/issues/784). A run on
 real modules stays required before each release.
+
+Of the kit B, only the Servo is played. Its product id and its limits, 0 and 180 degrees, were read
+on the module, without a servo plugged in: its angle register gives 0 after -30, and 180 after 181,
+200 or 360. The emulator does the same, and shows no movement.
 
 No module of the Climate Action Kit was read. Its three kinds take their service and product id from
 the catalogue of microsoft/jacdac, and only answer the registers the specification requires. That

@@ -262,6 +262,17 @@ void scenarioPhSensor(const char*, Json& out) {
     jsonPercent(out, JacdacPhSensor().ph());
 }
 
+void scenarioServo(const char*, Json& out) {
+    JacdacServo one(0, 1);
+    JacdacServo two(0, 2);
+    one.setAngle(45);
+    two.setAngle(-30);
+    sync("low");
+    delay(1000);
+    two.setAngle(200);
+    out.boolean(one.isConnected() && two.isConnected());
+}
+
 void scenarioClimateActionKitOthers(const char*, Json& out) {
     JacdacRotaryButton dial;
     JacdacKeycapButton touch;

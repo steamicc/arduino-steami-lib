@@ -381,6 +381,17 @@ def test_ph_sensor_hardware(emu, board):
     assert result == pytest.approx(6.5, abs=0.01)
 
 
+def test_servo_angles_hardware(emu, board):
+    servo = emu.plug("servo")
+    low = {}
+    result, _ = run(board, "servo_angles", {"low": lambda: low.update(emu.state(servo))})
+    assert result is True
+    assert [register(low, i, 0x002) for i in (1, 2)] == ["00002d00", "00000000"]  # -30 gives 0
+    assert [register(low, i, 0x001) for i in (1, 2)] == ["01", "01"]
+    state = emu.state(servo)
+    assert [register(state, i, 0x002) for i in (1, 2)] == ["00002d00", "0000b400"]  # 200: 180
+
+
 def test_climate_action_kit_other_modules_hardware(emu, board):
     dial, touch, lights, line = (emu.plug(kind) for kind in ("dial", "touch", "lights", "line"))
     emu.line(line, 90, 5, 80)
