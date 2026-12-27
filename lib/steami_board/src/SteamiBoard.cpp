@@ -2,21 +2,9 @@
 
 #include "SteamiBoard.h"
 
-#include <Arduino.h>
-#include <SteamiInternalSpi.h>
+#include <SteamiTarget.h>
 #include <stdio.h>
 #include <string.h>
-
-#define STEAMI_BOOT_IMPL
-#include "SteamiBoot.h"
-
-#ifdef ARDUINO
-void steamiSerialLog(const char* line) {
-    if (Serial) {
-        Serial.println(line);
-    }
-}
-#endif
 
 SteamiBoard Steami;
 
@@ -115,16 +103,6 @@ SteamiRelease steamiForcedRelease() {
     return gForced;
 }
 
-void steamiLinkBootEyes() {}
-
-#ifdef ARDUINO
-extern "C" void initVariant() {
-    if (!steamiBootEyesDisabled()) {
-        (void)steamiShowIdleEyes();
-    }
-}
-#endif
-
 const char* steamiChipName(SteamiChip c) {
     switch (c) {
         case SteamiChip::BME280:
@@ -200,13 +178,6 @@ const char* steamiDisplayStateText(SteamiStatus s) {
     }
 }
 
-SteamiBoardPins SteamiBoardPins::steami() {
-    return {static_cast<uint32_t>(I2C_INT_SDA),  static_cast<uint32_t>(I2C_INT_SCL),
-            static_cast<uint32_t>(RST_EXPANDER), static_cast<uint32_t>(INT_EXPANDER),
-            static_cast<uint32_t>(A_BUTTON),     static_cast<uint32_t>(B_BUTTON),
-            static_cast<uint32_t>(MENU_BUTTON)};
-}
-
 void SteamiBoard::setLogger(void (*log)(const char* line)) {
     _log = log;
 }
@@ -215,9 +186,9 @@ bool SteamiBoard::deliver(const char* line) {
     if (_log == nullptr) {
         return false;
     }
-#ifdef ARDUINO
-    if (_log == &steamiSerialLog && !Serial) {
-        return false;  // the default logger drops the line until Serial is started
+#if defined(ARDUINO) || defined(STEAMI_TARGET_CODAL)
+    if (_log == &steamiSerialLog && !steamiSerialLogOpen()) {
+        return false;  // the default logger drops the line until the serial port is started
     }
 #endif
     _log(line);
@@ -262,30 +233,15 @@ const SteamiBoardPins& SteamiBoard::pins() {
     return _pins;
 }
 
-TwoWire& SteamiBoard::wire() {
-    if (_wire == nullptr) {
-#ifdef ARDUINO
-        static TwoWire internal(I2C_INT_SDA, I2C_INT_SCL);
-        _wire = &internal;
-#else
-        _wire = &Wire;
-#endif
-    }
-    if (!_begun) {
-        _wire->begin();
-        _begun = true;
-    }
-    return *_wire;
-}
-
-SPIClass& SteamiBoard::spi() {
-    return steamiInternalSpi();
-}
-
-bool SteamiBoard::begin() {
+void SteamiBoard::ensureDetected() {
     if (!_detected) {
         detect();
     }
+}
+
+bool SteamiBoard::begin() {
+    const SteamiLock::Guard guard(_lock);
+    ensureDetected();
     return _release != SteamiRelease::UNKNOWN;
 }
 
@@ -293,6 +249,7 @@ bool SteamiBoard::begin(SteamiRelease forced) {
     if (forced == SteamiRelease::UNKNOWN) {
         return begin();
     }
+    const SteamiLock::Guard guard(_lock);
     wire();
     const bool changed =
         !_detected || _release != forced || _origin != SteamiOrigin::FORCED_RUNTIME;
@@ -368,11 +325,13 @@ void SteamiBoard::detect() {
 }
 
 SteamiDaplinkBridge* SteamiBoard::daplinkBridge() {
+    const SteamiLock::Guard guard(_lock);
     SteamiDaplinkBridge& bridge = _bridge.emplace(wire());
     return bridge.begin() ? &bridge : nullptr;
 }
 
 SteamiConfig* SteamiBoard::config() {
+    const SteamiLock::Guard guard(_lock);
     return ensureConfig() ? _config.get() : nullptr;
 }
 
@@ -440,14 +399,7 @@ bool SteamiBoard::detectByProbe() {
 }
 
 bool SteamiBoard::readId(uint8_t address, uint8_t reg, uint8_t& id) {
-    TwoWire& bus = wire();
-    bus.beginTransmission(address);
-    bus.write(reg);
-    if (bus.endTransmission(false) != 0 || bus.requestFrom(address, static_cast<uint8_t>(1)) != 1) {
-        return false;
-    }
-    id = static_cast<uint8_t>(bus.read());
-    return true;
+    return SteamiI2cDevice(wire(), address).i2cRead(reg, &id, 1);
 }
 
 void SteamiBoard::formatBanner(char* line, size_t size) const {
@@ -528,13 +480,18 @@ bool SteamiBoard::built(SteamiChip c) const {
 }
 
 SteamiStatus SteamiBoard::claim(SteamiChip c) {
+    const SteamiLock::Guard guard(_lock);
+    return claimChip(c);
+}
+
+SteamiStatus SteamiBoard::claimChip(SteamiChip c) {
     if (c < SteamiChip::BME280 || c > SteamiChip::MCP23009E) {
         return SteamiStatus::NOT_STARTED;  // displays, NONE and COUNT have no shared driver
     }
-    begin();
+    ensureDetected();
     ChipState& state = stateOf(c);
     if (state == ChipState::NOT_TRIED) {
-        TwoWire& bus = wire();
+        SteamiI2cBus& bus = wire();
         bool ok = false;
         switch (c) {
             case SteamiChip::BME280:
@@ -562,12 +519,7 @@ SteamiStatus SteamiBoard::claim(SteamiChip c) {
                 ok = _bq27441.emplace(bus).begin();
                 break;
             default:
-                // No interrupt pin: INT_EXPANDER (PB0) shares EXTI line 0 with MENU_BUTTON (PA0),
-                // which SteamiButtons takes. poll() and interruptEvent() read the chip latch.
-                ok =
-                    _mcp23009e
-                        .emplace(bus, static_cast<uint8_t>(pins().expanderReset), MCP23009_I2C_ADDR)
-                        .begin();
+                ok = beginExpander();
                 break;
         }
         state = ok ? ChipState::OK : ChipState::NOT_RESPONDING;
@@ -580,10 +532,11 @@ bool SteamiBoard::calibrated(SteamiChip c) const {
 }
 
 bool SteamiBoard::calibrate(SteamiChip c) {
+    const SteamiLock::Guard guard(_lock);
     if (c == SteamiChip::IMP34DT05) {
         return calibrateMicrophone();  // not a slot of the board: claim() does not know it
     }
-    if (claim(c) != SteamiStatus::OK) {
+    if (claimChip(c) != SteamiStatus::OK) {
         return false;
     }
     const uint16_t bit = static_cast<uint16_t>(1U << static_cast<unsigned>(c));
@@ -712,15 +665,6 @@ void SteamiBoard::printInfoTo(bool (*emit)(void* ctx, const char* line), void* c
     }
 }
 
-void SteamiBoard::printInfo(Print& out) {
-    printInfoTo(
-        [](void* ctx, const char* line) {
-            static_cast<Print*>(ctx)->println(line);
-            return true;
-        },
-        &out, false);
-}
-
 void SteamiBoard::printInfo() {
     printInfoTo(
         [](void* ctx, const char* line) { return static_cast<SteamiBoard*>(ctx)->deliver(line); },
@@ -728,6 +672,11 @@ void SteamiBoard::printInfo() {
 }
 
 SteamiDisplayBackend* SteamiBoard::display() {
+    const SteamiLock::Guard guard(_lock);
+    return displayBackend();
+}
+
+SteamiDisplayBackend* SteamiBoard::displayBackend() {
     if (_displayInjected != nullptr) {
         return _displayInjected;  // no release detection
     }
@@ -740,7 +689,8 @@ SteamiDisplayBackend* SteamiBoard::display() {
         return _ssd1327.get();
     }
     // Before the panel is begun, a release forced since the last call never leaves both slots.
-    switch (steamiRoute(release(), SteamiFunction::SCREEN, 0)) {
+    ensureDetected();
+    switch (steamiRoute(_release, SteamiFunction::SCREEN, 0)) {
         case SteamiChip::GC9A01:
             _ssd1327.reset();
             return &_gc9a01.emplace();
@@ -753,6 +703,7 @@ SteamiDisplayBackend* SteamiBoard::display() {
 }
 
 void SteamiBoard::setDisplayBackend(SteamiDisplayBackend& b) {
+    const SteamiLock::Guard guard(_lock);
     if (_displayStatus == SteamiStatus::NOT_STARTED) {
         _displayInjected = &b;
         _ssd1327.reset();  // built by display() for its geometry, never begun
@@ -761,8 +712,9 @@ void SteamiBoard::setDisplayBackend(SteamiDisplayBackend& b) {
 }
 
 SteamiStatus SteamiBoard::beginDisplay() {
+    const SteamiLock::Guard guard(_lock);
     if (_displayStatus == SteamiStatus::NOT_STARTED) {
-        SteamiDisplayBackend* backend = display();
+        SteamiDisplayBackend* backend = displayBackend();
         if (backend == nullptr) {
             _displayStatus = SteamiStatus::UNKNOWN_BOARD;
         } else {
@@ -778,6 +730,7 @@ void SteamiBoard::attachMicrophone(void (*stop)(), void (*setOffset)(float)) {
 }
 
 void SteamiBoard::end() {
+    const SteamiLock::Guard guard(_lock);
     if (_microphoneStop != nullptr) {
         _microphoneStop();  // SAI1 and its DMA channel keep running otherwise
     }

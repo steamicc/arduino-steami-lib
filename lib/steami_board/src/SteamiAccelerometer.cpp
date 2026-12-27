@@ -2,7 +2,7 @@
 
 #include "SteamiAccelerometer.h"
 
-#include <Arduino.h>
+#include <SteamiTime.h>
 #include <math.h>
 
 namespace {
@@ -29,7 +29,7 @@ bool SteamiAccelerometer::begin() {
         SteamiISM330DL* imu = _handle.board().ism330dl();
         if (imu != nullptr) {
             imu->configureAccel(SteamiISM330DL::AccelOdr::HZ_104, SteamiISM330DL::AccelScale::G_8);
-            delay(kSettleMs);
+            steamiSleepMs(kSettleMs);
         }
     }
     return true;

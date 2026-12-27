@@ -20,7 +20,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "Wire.h"
+#include "I2CDevice.h"
 
 class SteamiFakeIsm330dl : public I2CDevice {
    public:

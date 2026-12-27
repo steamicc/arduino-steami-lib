@@ -3,6 +3,7 @@
 #pragma once
 
 #include <SteamiSSD1327.h>
+#include <SteamiTarget.h>
 #include <stdint.h>
 
 #include "SteamiDisplayBackend.h"
@@ -49,15 +50,21 @@ class SteamiSsd1327Backend final : public SteamiDisplayBackend {
     void powerOff() override { _oled.powerOff(); }
 
    private:
-#ifdef ARDUINO
+#if defined(ARDUINO) || defined(STEAMI_TARGET_CODAL)
     using SteamiSsd1327Driver = SteamiSSD1327;
 #else
-    // SteamiSSD1327 exists only on target: natively the backend.cpp builds the same driver on the
+    // SteamiSSD1327 needs the board: natively the backend.cpp builds the same driver on the
     // internal SPI pins over the SPI mock.
     using SteamiSsd1327Driver = SSD1327_SPI;
 #endif
 
-    uint8_t gray(uint16_t rgb565);
+    uint8_t gray(uint16_t rgb565) {
+        if (rgb565 != _lastColor) {
+            _lastColor = rgb565;
+            _lastGray = SteamiRgb::fromRgb565(rgb565).gray4();
+        }
+        return _lastGray;
+    }
 
     SteamiSsd1327Driver _oled;
     uint16_t _lastColor = 0;  // black converts to grey 0

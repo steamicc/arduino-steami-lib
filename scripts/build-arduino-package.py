@@ -46,6 +46,7 @@ OUTSIDE_UMBRELLA = frozenset(
         "SteamiI2cDevice.h",
         "SteamiInternalSpi.h",
         "SteamiInterrupt.h",
+        "SteamiLock.h",
         "SteamiPlatform.h",
         "SteamiRadio.h",
         "SteamiTarget.h",

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <SteamiGC9A01.h>
+#include <SteamiTarget.h>
 #include <stdint.h>
 
 #include "SteamiDisplayBackend.h"
@@ -38,10 +39,10 @@ class SteamiGc9a01Backend final : public SteamiDisplayBackend {
     void powerOff() override { _tft.powerOff(); }
 
    private:
-#ifdef ARDUINO
+#if defined(ARDUINO) || defined(STEAMI_TARGET_CODAL)
     using SteamiGc9a01Driver = SteamiGC9A01;
 #else
-    // SteamiGC9A01 exists only on target: natively the backend.cpp builds the same driver on the
+    // SteamiGC9A01 needs the board: natively the backend.cpp builds the same driver on the
     // internal SPI pins over the SPI mock.
     using SteamiGc9a01Driver = GC9A01_SPI;
 #endif

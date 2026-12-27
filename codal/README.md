@@ -41,6 +41,38 @@ int main() {
 }
 ```
 
+## One program for every board
+
+A V1c does not have the chips of a V1a or a V1b. `Steami` finds the release and gives each quantity from the right chip, as on Arduino:
+
+```cpp
+#include <STeaMi.h>
+#include <SteamiBoard.h>
+#include <SteamiDisplay.h>
+#include <SteamiTemperature.h>
+
+codal::STeaMi steami;
+SteamiTemperature temperature;
+SteamiDisplay display;
+
+int main() {
+    steami.init();
+    steami.serial.init(115200);
+    printf("%s\r\n", Steami.releaseName());  // "V1c"
+    float celsius = temperature.read();     // BME280 on a V1c, WSEN-HIDS on a V1a/V1b
+    display.begin();                        // GC9A01 or SSD1327
+}
+```
+
+- `steami` is the object of CODAL: the pins, the buses, the buttons. `Steami` is the board of this library. The program must create `codal::STeaMi` before it uses `Steami`: the library takes the buses and the pins from it.
+- Ready: `SteamiTemperature`, `SteamiHumidity`, `SteamiPressure`, `SteamiLight`, `SteamiColor`, `SteamiProximity`, `SteamiGesture`, `SteamiDistance`, `SteamiAccelerometer`, `SteamiGyroscope`, `SteamiMagnetometer`, `SteamiCompass`, `SteamiBattery`, `SteamiPad`, `SteamiDisplay`, `SteamiUsbFile`. Not yet: `SteamiScreen`, `SteamiLed`, `SteamiButtons`, `SteamiMicrophone`, `SteamiRadio`. On Arduino, `<STeaMi.h>` brings them all; here, include each class.
+- The release comes from `Steami.begin(SteamiRelease::V1B)`, else from the config zone, else from the sensors that answer. Without a config zone, a V1a and a V1b are the same: `releaseName()` gives `V1a/V1b`.
+- A quantity that the board does not have gives `NAN` or 0, with one message on the serial port. `status()` and `error()` say why.
+- Several fibers may use `Steami`: the board starts a chip once, and the others wait. Each quantity still belongs to one fiber. The function given to `setLogger()` must not call `Steami`.
+- Do not make a second driver for a chip that `Steami` drives: take it from `Steami.bme280()` and the like.
+
+[`tests/codal/board/main.cpp`](../tests/codal/board/main.cpp) is a complete program.
+
 ## Events
 
 `startEvents(periodMs)` measures by itself, then sends the event `STEAMI_EVT_DATA_UPDATE` from the quantities of the sensor. A listener reads the values with `last()`.
@@ -108,5 +140,5 @@ display.show();
 ```bash
 make test-codal        # on the computer, with fakes for CODAL
 make test-codal-asan   # the same with the sanitizers
-make codal-build       # with the real CODAL, in Docker: build/codal/STM32.hex
+make codal-build       # with the real CODAL, in Docker: build/codal/app.hex and board.hex
 ```
