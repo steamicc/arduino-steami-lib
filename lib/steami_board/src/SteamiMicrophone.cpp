@@ -2,7 +2,8 @@
 
 #include "SteamiMicrophone.h"
 
-#include <Arduino.h>
+#include <SteamiLock.h>
+#include <SteamiTime.h>
 #include <math.h>
 
 #include "SteamiLazy.h"
@@ -12,7 +13,7 @@ namespace {
 // Longest wait of the first level reading after a start, past the window itself.
 constexpr uint32_t FIRST_WINDOW_MARGIN_MS = 20;
 
-// Margin of a blocking recording (frequency(), readInto()) past its own length.
+// Margin of a blocking recording (readInto()) past its own length.
 constexpr uint32_t RECORD_MARGIN_MS = 100;
 
 // The one driver of the board, shared by every object and steamiImp34dt05(). Built on first use
@@ -29,6 +30,10 @@ SteamiIMP34DT05& driver() {
 // MicroPython keeps the failure in Steami. Cleared by end() of an object, Steami.end() and an
 // explicit begin().
 bool gFailed = false;
+
+// Under CODAL, the start sleeps up to 200 ms: another fiber waits for its result. Taken before the
+// lock of the board (calibrate()), so never by stopMicrophone(), which Steami.end() calls.
+SteamiLock gLock;
 
 // The hooks of SteamiBoard: end() stops the stream (and forgets a failure), the calibration
 // sets the driver offset.
@@ -47,6 +52,7 @@ void setMicrophoneOffset(float db) {
 // Registers the hooks on `board`, applies the stored calibration, then starts the shared driver
 // when it is not running, unless it already failed. True when the driver runs.
 bool microphoneProbe(SteamiBoard& board) {
+    const SteamiLock::Guard guard(gLock);
     board.attachMicrophone(&stopMicrophone, &setMicrophoneOffset);  // end() forgets a failure
     if (gFailed) {
         return false;
@@ -72,18 +78,6 @@ constexpr SteamiFunctionInfo kInfo = {SteamiFunction::MICROPHONE,
                                       &microphoneProbe};
 
 constexpr SteamiIMP34DT05::LevelResult kNoLevel = {NAN, 0, NAN, NAN};
-
-// Waits, at most `limitMs`, for `count` samples; false on timeout.
-bool waitSamples(SteamiIMP34DT05& mic, size_t count, uint32_t limitMs) {
-    const uint32_t start = millis();
-    while (mic.available() < count) {
-        if (millis() - start > limitMs) {
-            return false;
-        }
-        delay(1);
-    }
-    return true;
-}
 
 }  // namespace
 
@@ -146,9 +140,9 @@ SteamiIMP34DT05::LevelResult SteamiMicrophone::currentLevel() {
     if (_waitFirst && isnan(level.rms)) {
         // No window completed since the start yet.
         const uint32_t limit = mic->levelWindowMs() + FIRST_WINDOW_MARGIN_MS;
-        const uint32_t start = millis();
-        while (!mic->levelReady() && millis() - start < limit) {
-            delay(1);
+        const uint32_t start = steamiMillis();
+        while (!mic->levelReady() && steamiMillis() - start < limit) {
+            steamiSleepMs(1);
         }
         level = mic->level();
     }
@@ -205,26 +199,11 @@ float SteamiMicrophone::frequency(float minDb) {
     if (mic == nullptr) {
         return NAN;
     }
-    const uint8_t v = mic->volume();
-    if (v == 0) {
+    if (mic->volume() == 0) {
         return NAN;
     }
-    mic->clear();
-    const uint32_t lengthMs = IMP34DT05_FFT_SIZE * 1000UL / IMP34DT05_SAMPLE_RATE_16K;
-    if (!waitSamples(*mic, IMP34DT05_FFT_SIZE, lengthMs + RECORD_MARGIN_MS)) {
-        return NAN;
-    }
-    int16_t samples[IMP34DT05_FFT_SIZE];
-    mic->read(samples, IMP34DT05_FFT_SIZE);
-    // Silence threshold on the same record, in dB SPL as read() computes it.
-    const float rms = SteamiIMP34DT05::computeRms(samples, IMP34DT05_FFT_SIZE);
-    const float spl = SteamiIMP34DT05::dbfsToDbSpl(SteamiIMP34DT05::rmsToDbfs(rms), v) +
-                      mic->levelOffset() + _offset;
-    if (isnan(spl) || spl < minDb) {
-        return NAN;
-    }
-    return SteamiIMP34DT05::computeDominantFrequency(samples, IMP34DT05_FFT_SIZE,
-                                                     static_cast<float>(IMP34DT05_SAMPLE_RATE_16K));
+    // The threshold applies to the same record. The driver knows its own offset, not this one.
+    return mic->dominantFrequencyAbove(minDb - _offset);
 }
 
 size_t SteamiMicrophone::readInto(int16_t* samples, size_t count) {
@@ -238,14 +217,14 @@ size_t SteamiMicrophone::readInto(int16_t* samples, size_t count) {
     mic->clear();
     const uint32_t perMs = IMP34DT05_SAMPLE_RATE_16K / 1000;
     const uint32_t limit = static_cast<uint32_t>(count / perMs) + RECORD_MARGIN_MS;
-    const uint32_t start = millis();
+    const uint32_t start = steamiMillis();
     size_t copied = 0;
     while (copied < count) {
         copied += mic->read(samples + copied, count - copied);
-        if (copied == count || millis() - start > limit) {
+        if (copied == count || steamiMillis() - start > limit) {
             break;
         }
-        delay(1);
+        steamiSleepMs(1);
     }
     return copied;
 }

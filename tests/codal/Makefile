@@ -13,7 +13,7 @@ UNITY        := $(BUILD)/unity-$(UNITY_COMMIT)
 
 # As CMakeLists.txt: codal/inc before lib/<driver>/src.
 DRIVERS  := bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960 vl53l1x bq27441 mcp23009e daplink_bridge daplink_flash steami_config im34dt05 gc9a01 ssd1327
-BOARD    := Accelerometer Battery Board Buttons Color Compass Display Distance Font FontSpleen Gesture Gyroscope Handle Humidity Led Light Magnetometer Pad Pressure Proximity Screen Temperature Trig UsbFile Value
+BOARD    := Accelerometer Battery Board Buttons Color Compass Display Distance Font FontSpleen Gesture Gyroscope Handle Humidity Led Light Magnetometer Microphone Pad Pressure Proximity Screen Temperature Trig UsbFile Value
 INCLUDES := -Ihelpers -I$(ROOT)/tests/shared -I$(ROOT)/codal/inc -I$(ROOT)/lib/steami_platform/src $(DRIVERS:%=-I$(ROOT)/lib/%/src) -I$(ROOT)/lib/steami_board/src -isystem $(UNITY)/src
 SOURCES  := $(wildcard $(ROOT)/codal/source/*.cpp) $(ROOT)/lib/steami_platform/src/SteamiI2cDevice.cpp $(foreach d,$(DRIVERS),$(wildcard $(ROOT)/lib/$(d)/src/*Core.cpp))
 SOURCES  += $(ROOT)/lib/im34dt05/src/SteamiPdmFilter.cpp $(ROOT)/lib/im34dt05/src/SteamiPdmSai.cpp $(ROOT)/lib/steami_platform/src/SteamiPlatformDefault.cpp

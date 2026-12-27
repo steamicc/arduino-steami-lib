@@ -19,6 +19,7 @@
 #include <SteamiHumidity.h>
 #include <SteamiLed.h>
 #include <SteamiLight.h>
+#include <SteamiMicrophone.h>
 #include <SteamiPressure.h>
 #include <SteamiScreen.h>
 #include <SteamiTemperature.h>
@@ -36,6 +37,7 @@ SteamiDistance distance;
 SteamiAccelerometer accelerometer;
 SteamiBattery battery;
 SteamiCompass compass;
+SteamiMicrophone microphone;
 SteamiScreen screen;
 SteamiHistory<30> history;
 SteamiLed led;
@@ -169,6 +171,9 @@ int main() {
         if (light.isAvailable()) {
             printf("LIGHT %.0f\r\n", static_cast<double>(light.read()));
         }
+        const float level = microphone.read();
+        printf("SOUND %.1f dB  %.0f Hz\r\n", static_cast<double>(level),
+               static_cast<double>(microphone.frequency()));
         history.add(hpa);
         draw(turn / 3 % 7, celsius, percent, hpa);
         if (turn == 2) {

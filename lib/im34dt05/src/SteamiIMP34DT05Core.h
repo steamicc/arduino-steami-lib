@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -202,7 +203,8 @@ class SteamiIMP34DT05Core {
     // interpolation). Blocks about 35 ms; clears the samples waiting for
     // read(). NAN when not running or on silence. `work` is only used
     // after the wait.
-    float dominantFrequencyHz(FftWork& work);
+    // NAN too when the record is below `minDbSpl` (levelOffset() included).
+    float dominantFrequencyHz(FftWork& work, float minDbSpl = -INFINITY);
 
     // Frequency of the strongest component of `count` samples taken at
     // `sampleRateHz`: Hann window, radix-2 FFT, Gaussian interpolation

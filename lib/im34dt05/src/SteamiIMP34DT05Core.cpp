@@ -482,7 +482,7 @@ float SteamiIMP34DT05Core::dbSplFromDbfs(float dbfs, uint8_t volume) const {
 
 // --- Frequency ---------------------------------------------------------------
 
-float SteamiIMP34DT05Core::dominantFrequencyHz(FftWork& work) {
+float SteamiIMP34DT05Core::dominantFrequencyHz(FftWork& work, float minDbSpl) {
     if (!_running) {
         return NAN;
     }
@@ -498,11 +498,18 @@ float SteamiIMP34DT05Core::dominantFrequencyHz(FftWork& work) {
     constexpr size_t CHUNK = 32;
     static_assert(IMP34DT05_FFT_SIZE % CHUNK == 0, "the samples are read by whole chunks");
     int16_t samples[CHUNK];
+    uint64_t sum = 0;
     for (size_t i = 0; i < IMP34DT05_FFT_SIZE; i += CHUNK) {
         read(samples, CHUNK);
         for (size_t j = 0; j < CHUNK; j++) {
+            const int32_t value = samples[j];
+            sum += static_cast<uint64_t>(value * value);
             work.re[i + j] = samples[j];
         }
+    }
+    const float rms = sqrtf(static_cast<float>(sum) / static_cast<float>(IMP34DT05_FFT_SIZE));
+    if (dbfsToDbSpl(rmsToDbfs(rms), volume()) + levelOffset() < minDbSpl) {
+        return NAN;
     }
     return peakFrequency(work, IMP34DT05_FFT_SIZE, static_cast<float>(IMP34DT05_SAMPLE_RATE_16K));
 }

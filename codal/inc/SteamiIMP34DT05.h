@@ -35,6 +35,10 @@ class SteamiIMP34DT05 : public SteamiIMP34DT05Core, public SteamiSampler {
     static float computeDominantFrequency(const int16_t* samples, size_t count, float sampleRateHz);
 
    private:
+    // For frequency() of SteamiMicrophone: NAN too when the record is below minDbSpl.
+    friend class SteamiMicrophone;
+    float dominantFrequencyAbove(float minDbSpl);
+
     void measure() override;
     static FftWork& work();
 
