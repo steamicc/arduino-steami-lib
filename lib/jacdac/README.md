@@ -40,8 +40,8 @@ Design:
 
 Two frames of the board are never less than 1 ms apart, and the board waits 1 ms after a frame
 it has just read before it sends one: real modules restart when a frame starts sooner after
-another one. A sketch that sends many commands in a row therefore sends about 800 of them a
-second at most.
+another one. A sketch that sends many commands in a row therefore sends fewer than 1,000 of
+them a second (about 750 for the short ones).
 
 ## Modules
 

@@ -471,8 +471,9 @@ def test_frame_shape_under_interrupts_hardware(emu, board):
 def test_frames_in_a_row_stay_apart_hardware(emu, board):
     # Not in the MicroPython suite: 100 times two commands in a row. Real modules restart when
     # a frame starts less than 1 ms after the end of another one
-    # (https://github.com/steamicc/arduino-steami-lib/issues/656). The emulator counts the
-    # frames of the board that start less than 800 us after its previous one.
+    # (https://github.com/steamicc/arduino-steami-lib/issues/656). The emulator tells the
+    # smallest time between two command frames of the board (`frame_gap_min_us`); its counter
+    # `out_of_spec.frame_gap` only tells the frames less than 200 us apart.
     if not emu.capabilities.get("physical"):
         pytest.skip("the emulator does not check the physical layer")
     emu.plug("rotary")
@@ -496,3 +497,7 @@ def test_frames_in_a_row_stay_apart_hardware(emu, board):
     for key in ("lost_samples", "dropped", "would_panic"):
         assert answer.get(key) == 0, f"{key} is not 0: {answer}"
     assert answer["out_of_spec"]["frame_gap"] == 0, f"frames too close to each other: {answer}"
+    assert "frame_gap_min_us" in answer, "the emulator is too old: build and flash it again"
+    smallest = answer["frame_gap_min_us"]
+    assert smallest is not None, f"no time measured between two frames: {answer}"
+    assert smallest >= 1000, f"two frames less than 1 ms apart: {answer}"

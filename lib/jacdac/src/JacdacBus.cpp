@@ -145,9 +145,12 @@ void JacdacBus::announceIfDue() {
 }
 
 void JacdacBus::announceFromIsr() {
-    if (_busy || _wanted || _ackPending || !announceDue() || _port->receiving() ||
-        micros() - _ended < JACDAC_APART_US) {  // too close to a frame: at the next tick
+    if (_busy || _wanted || _ackPending || !announceDue()) {
         return;
+    }
+    poll();  // the frames nobody read yet: one of them may have just ended
+    if (_port->receiving() || micros() - _ended < JACDAC_APART_US) {
+        return;  // too close to a frame: at the next tick
     }
     _announced = millis();
     uint8_t frame[CLIENT_ANNOUNCE_CAP];

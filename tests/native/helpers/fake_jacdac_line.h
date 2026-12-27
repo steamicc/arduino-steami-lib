@@ -260,9 +260,12 @@ class FakeJacdacLine : public JacdacPort {
     std::deque<uint8_t> rx;
     std::vector<FakeJacdacDevice*> devices;
     std::vector<Bytes> sent;
-    std::vector<uint32_t> sentAt;  // micros() when each of them went out
-    int sentFromIsr = 0;           // how many of them went out with interrupts on
-    int receivingFor = 0;          // receiving() answers true this many times
+    std::vector<uint32_t> sentAt;   // micros() when each of them started
+    std::vector<uint32_t> endedAt;  // and when it ended: a frame takes time on the line
+    // False: the board does not hear its own frames, a test of what the bus remembers of them.
+    bool echo = true;
+    int sentFromIsr = 0;   // how many of them went out with interrupts on
+    int receivingFor = 0;  // receiving() answers true this many times
     int receivingCalls = 0;
     int reads = 0;
     size_t readChunk = SIZE_MAX;   // at most this many bytes per read()
@@ -293,7 +296,11 @@ class FakeJacdacLine : public JacdacPort {
         Bytes data(frame, frame + n);
         sent.push_back(data);
         sentAt.push_back(micros());
-        inject(data);  // TX and RX are tied: the board hears its own frame
+        delayMicroseconds(100 + 10 * static_cast<uint32_t>(n));  // the pulses, 10 us per byte
+        endedAt.push_back(micros());
+        if (echo) {
+            inject(data);  // TX and RX are tied: the board hears its own frame
+        }
         for (FakeJacdacDevice* d : std::vector<FakeJacdacDevice*>(devices)) {
             for (Bytes& answer : d->handle(data)) {
                 inject(answer);

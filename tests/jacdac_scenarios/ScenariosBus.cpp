@@ -91,7 +91,7 @@ void scenarioFrameShapeUnderInterrupts(const char*, Json& out) {
 
 // Two frames in a row, 100 times: real modules restart when a frame starts less than 1 ms
 // after the end of another one, so the bus keeps them apart. The emulator measures the time
-// between two frames of the board.
+// between two command frames of the board and tells the smallest one.
 void scenarioFramesInARow(const char*, Json& out) {
     JacdacRotaryButton knob;
     knob.isConnected();
