@@ -10,8 +10,8 @@
 // to a test build only when the test file includes it), so a driver suite compiles its own chip
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
 //
-// The BME280, the WSEN-HIDS and the WSEN-PADS go on any bus that has setRegister(): tests/codal
-// uses them too.
+// The BME280, the WSEN-HIDS, the WSEN-PADS and the LIS2MDL go on any bus that has setRegister():
+// tests/codal uses them too.
 
 #include <stdint.h>
 
@@ -312,7 +312,8 @@ inline void steamiFakeBq27441Health(TwoWire& wire, uint8_t healthPct, uint16_t d
 // --------------------------------------------------------------- LIS2MDL
 
 /// WHO_AM_I, STATUS with ZYXDA (data ready) and the raw field on X, Y and Z (1.5 mG per LSB).
-inline void steamiFakeLis2mdl(TwoWire& wire, int16_t x, int16_t y, int16_t z) {
+template <class Bus>
+inline void steamiFakeLis2mdl(Bus& wire, int16_t x, int16_t y, int16_t z) {
     const uint8_t addr = LIS2MDL_I2C_ADDR;
     const uint16_t ux = static_cast<uint16_t>(x);
     const uint16_t uy = static_cast<uint16_t>(y);

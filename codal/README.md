@@ -8,7 +8,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | Arduino class | `lib/<driver>/src/Steami<Chip>.h` | what a sketch uses |
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
-Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`.
+Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`, `SteamiLIS2MDL`.
 
 ## Use it in a program
 
@@ -50,6 +50,7 @@ int main() {
 | `SteamiWsenHids` | V1a, V1b | `DEVICE_ID_THERMOMETER`, `DEVICE_ID_HUMIDITY` |
 | `SteamiWsenPads` | V1a, V1b | `DEVICE_ID_PRESSURE` |
 | `SteamiISM330DL` | all | `DEVICE_ID_ACCELEROMETER`, `DEVICE_ID_GYROSCOPE` |
+| `SteamiLIS2MDL` | all | `DEVICE_ID_COMPASS` |
 
 So each quantity has one source, whatever the board. The WSEN-PADS measures a temperature too: `last()` gives it, without an event.
 
