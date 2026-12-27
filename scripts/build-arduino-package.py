@@ -48,6 +48,7 @@ OUTSIDE_UMBRELLA = frozenset(
         "SteamiPlatform.h",
         "SteamiRadio.h",
         "SteamiTarget.h",
+        "SteamiPin.h",
         "SteamiTime.h",
     }
 )

@@ -16,8 +16,8 @@ The internal SPI bus is built in SteamiInternalSpi.h only: two SPIClass
 objects on it do not share their state.
 
 A driver core (*Core.h, *Core.cpp) is shared with CODAL: it includes the C and
-C++ library, its constants, other cores, SteamiI2cDevice.h and SteamiTime.h,
-nothing of Arduino nor of CODAL.
+C++ library, its constants, other cores, SteamiI2cDevice.h, SteamiPin.h and
+SteamiTime.h, nothing of Arduino nor of CODAL.
 """
 
 from __future__ import annotations
@@ -33,14 +33,16 @@ RAW_MACRO = re.compile(
     r"\b(UNIT_TEST|PIO_UNIT_TESTING|ARDUINO_ARCH_STM32|STEAMI_SIM|STEAMI_CODAL)\b"
 )
 TARGET = re.compile(r"\bSTEAMI_TARGET_(?:STM32|CODAL|HOST|SIM)\b")
-PLATFORM_INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice)\.h[>\"]")
+PLATFORM_INCLUDE = re.compile(
+    r"^\s*#\s*include\s*[<\"]Steami(?:Target|Platform|I2cDevice|Pin)\.h[>\"]"
+)
 INTERNAL_SPI = re.compile(r"\bSPI_INT_(?:MOSI|SCK)\b")  # SPI_INT_MISO is the D/C pin of the display
 
 CORE = re.compile(r"^lib/.*/Steami\w+Core\.(?:h|cpp)$")
 INCLUDE = re.compile(r"^\s*#\s*include\s*[<\"]([^>\"]+)[>\"]")
 CORE_INCLUDES = re.compile(
     r"^(?:[a-z_]+|(?:assert|float|inttypes|limits|math|stdarg|stdbool|stddef|stdint|stdio|stdlib"
-    r"|string|time)\.h|Steami\w+(?:_const|Core)\.h|Steami(?:I2cDevice|Time)\.h)$"
+    r"|string|time)\.h|Steami\w+(?:_const|Core)\.h|Steami(?:I2cDevice|Pin|Time)\.h)$"
 )
 
 TARGET_HEADER = "lib/steami_platform/src/SteamiTarget.h"
@@ -151,6 +153,7 @@ class TargetGuardRulesTest(unittest.TestCase):
             "math.h",
             "algorithm",
             "SteamiI2cDevice.h",
+            "SteamiPin.h",
             "SteamiTime.h",
             "SteamiA_const.h",
             "SteamiBCore.h",

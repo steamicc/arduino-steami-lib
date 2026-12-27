@@ -12,12 +12,13 @@ sketches do not use it, and `STeaMi.h` does not list it.
 
 ## Driver cores
 
-The portable part of a driver (`Steami<Chip>Core`) includes these two headers and nothing of Arduino:
+The portable part of a driver (`Steami<Chip>Core`) includes these headers and nothing of Arduino:
 
 | Header | Content |
 |--------|---------|
 | `SteamiI2cDevice.h` | one chip on an I2C bus: `i2cSend()`, `i2cReceive()`, `i2cWrite()`, `i2cRead()` |
 | `SteamiTime.h` | `steamiMillis()`, `steamiSleepMs()` |
+| `SteamiPin.h` | `SteamiPin`, an output pin, and `steamiPinWrite()` |
 
 ## Targets
 

@@ -12,7 +12,7 @@ UNITY_COMMIT := cbcd08fa7de711053a3deec6339ee89cad5d2697
 UNITY        := $(BUILD)/unity-$(UNITY_COMMIT)
 
 # As CMakeLists.txt: codal/inc before lib/<driver>/src.
-DRIVERS  := bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960 vl53l1x bq27441
+DRIVERS  := bme280 wsen-hids wsen-pads ism330dl lis2mdl apds9960 vl53l1x bq27441 mcp23009e
 INCLUDES := -Ihelpers -I$(ROOT)/tests/shared -I$(ROOT)/codal/inc -I$(ROOT)/lib/steami_platform/src $(DRIVERS:%=-I$(ROOT)/lib/%/src) -isystem $(UNITY)/src
 SOURCES  := $(wildcard $(ROOT)/codal/source/*.cpp) $(ROOT)/lib/steami_platform/src/SteamiI2cDevice.cpp $(foreach d,$(DRIVERS),$(wildcard $(ROOT)/lib/$(d)/src/*Core.cpp))
 FLAGS    := -g -O1 -Wall -Wextra -Werror -funsigned-char -DSTEAMI_CODAL $(INCLUDES)
