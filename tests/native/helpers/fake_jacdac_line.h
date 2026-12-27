@@ -260,8 +260,9 @@ class FakeJacdacLine : public JacdacPort {
     std::deque<uint8_t> rx;
     std::vector<FakeJacdacDevice*> devices;
     std::vector<Bytes> sent;
-    int sentFromIsr = 0;   // how many of them went out with interrupts on
-    int receivingFor = 0;  // receiving() answers true this many times
+    std::vector<uint32_t> sentAt;  // micros() when each of them went out
+    int sentFromIsr = 0;           // how many of them went out with interrupts on
+    int receivingFor = 0;          // receiving() answers true this many times
     int receivingCalls = 0;
     int reads = 0;
     size_t readChunk = SIZE_MAX;   // at most this many bytes per read()
@@ -291,6 +292,7 @@ class FakeJacdacLine : public JacdacPort {
     void send(const uint8_t* frame, size_t n) override {
         Bytes data(frame, frame + n);
         sent.push_back(data);
+        sentAt.push_back(micros());
         inject(data);  // TX and RX are tied: the board hears its own frame
         for (FakeJacdacDevice* d : std::vector<FakeJacdacDevice*>(devices)) {
             for (Bytes& answer : d->handle(data)) {

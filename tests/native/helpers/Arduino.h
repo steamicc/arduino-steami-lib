@@ -82,6 +82,18 @@ inline uint32_t millis() {
     return millisClock();
 }
 
+// Simulated clock in microseconds, beside millisClock(): delay() and delayMicroseconds() advance
+// it, so a test can tell how long the code under test waited between two actions. Tests can
+// assign `microsClock() = <value>` to place it just before its wrap.
+inline uint32_t& microsClock() {
+    static uint32_t clock = 0;
+    return clock;
+}
+
+inline uint32_t micros() {
+    return microsClock();
+}
+
 // Run at each millisecond the clock advances, when set: what happens on the board while the code
 // waits (a finger on a button, for example). Tests that set it clear it at the end.
 inline std::function<void()>& clockHook() {
@@ -92,10 +104,12 @@ inline std::function<void()>& clockHook() {
 inline void delay(uint32_t ms) {
     if (!clockHook()) {
         millisClock() += ms;
+        microsClock() += ms * 1000;
         return;
     }
     for (uint32_t k = 0; k < ms; k++) {
         millisClock() += 1;
+        microsClock() += 1000;
         std::function<void()> hook = clockHook();
         if (hook) {
             hook();
@@ -149,4 +163,6 @@ inline int digitalPinToInterrupt(int pin) {
     return pin;
 }
 
-inline void delayMicroseconds(uint32_t) {}
+inline void delayMicroseconds(uint32_t us) {
+    microsClock() += us;
+}

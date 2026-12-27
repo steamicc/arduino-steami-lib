@@ -466,3 +466,33 @@ def test_frame_shape_under_interrupts_hardware(emu, board):
         assert answer.get(key) == 0, f"{key} is not 0: {answer}"
     late = {key: answer["out_of_spec"][key] for key in ("byte_gap", "end_gap")}
     assert not any(late.values()), f"silences inside the frames: {late}"
+
+
+def test_frames_in_a_row_stay_apart_hardware(emu, board):
+    # Not in the MicroPython suite: 100 times two commands in a row. Real modules restart when
+    # a frame starts less than 1 ms after the end of another one
+    # (https://github.com/steamicc/arduino-steami-lib/issues/656). The emulator counts the
+    # frames of the board that start less than 800 us after its previous one.
+    if not emu.capabilities.get("physical"):
+        pytest.skip("the emulator does not check the physical layer")
+    emu.plug("rotary")
+    answer = {}
+    emu.physical("on")
+    try:
+        pairs, _ = run(
+            board,
+            "frames_in_a_row_stay_apart",
+            {"start": emu.physical, "end": lambda: answer.update(emu.physical())},
+        )
+    finally:
+        emu.physical("off")
+    print(f"PHYSICAL {json.dumps(answer)}")
+    # The emulator sometimes receives one of these frames without measuring it (1 frame of 200
+    # in 2 runs of 11): tolerated here, the time between frames is counted on the others.
+    unmeasured = answer.get("unmeasured", 0)
+    assert unmeasured <= 2, f"too many frames without a measure: {answer}"
+    measured = answer.get("frames", 0) + unmeasured
+    assert measured >= 2 * pairs, f"the emulator saw too few frames: {answer}"
+    for key in ("lost_samples", "dropped", "would_panic"):
+        assert answer.get(key) == 0, f"{key} is not 0: {answer}"
+    assert answer["out_of_spec"]["frame_gap"] == 0, f"frames too close to each other: {answer}"

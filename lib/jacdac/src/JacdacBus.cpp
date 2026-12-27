@@ -104,14 +104,24 @@ void JacdacBus::write(const uint8_t* frame, size_t n) {
 }
 
 void JacdacBus::transmit(const uint8_t* frame, size_t n) {
-    for (uint8_t k = 0; k < JACDAC_BUSY_TRIES; k++) {  // let a frame being received end first
+    // Real modules restart when a frame starts less than 1 ms after the end of another one
+    // (bench of 2026-12-27). So: wait for the line to be free, then for 1 ms since the last
+    // frame, then look again, a module may have started a frame meanwhile. A limited number of
+    // times: a line that never rests must not hold the frame.
+    for (uint8_t k = 0; k < JACDAC_BUSY_TRIES; k++) {
         poll();
-        if (!_port->receiving()) {
+        if (_port->receiving()) {
+            delayMicroseconds(JACDAC_BUSY_WAIT_US);
+            continue;
+        }
+        const uint32_t since = micros() - _ended;
+        if (since >= JACDAC_APART_US) {
             break;
         }
-        delayMicroseconds(JACDAC_BUSY_WAIT_US);
+        delayMicroseconds(JACDAC_APART_US - since);
     }
     _port->send(frame, n);
+    _ended = micros();
 }
 
 size_t JacdacBus::packClientAnnounce(uint8_t* frame, size_t cap) {
@@ -132,16 +142,17 @@ void JacdacBus::announceIfDue() {
     _announced = millis();
     uint8_t frame[CLIENT_ANNOUNCE_CAP];
     transmit(frame, packClientAnnounce(frame, sizeof(frame)));
-    delayMicroseconds(JACDAC_BUSY_WAIT_US);  // before the next frame
 }
 
 void JacdacBus::announceFromIsr() {
-    if (_busy || _wanted || _ackPending || !announceDue() || _port->receiving()) {
+    if (_busy || _wanted || _ackPending || !announceDue() || _port->receiving() ||
+        micros() - _ended < JACDAC_APART_US) {  // too close to a frame: at the next tick
         return;
     }
     _announced = millis();
     uint8_t frame[CLIENT_ANNOUNCE_CAP];
     _port->sendFromIsr(frame, packClientAnnounce(frame, sizeof(frame)));
+    _ended = micros();
 }
 
 void JacdacBus::command(const JacdacDevice& d, uint8_t index, uint16_t command,
@@ -306,6 +317,7 @@ void JacdacBus::poll() {
     do {  // a full buffer is scanned, then read again
         got = _port->read(_rx + _rxLen, sizeof(_rx) - _rxLen);
         if (got) {
+            _ended = micros();  // read now: the frame ended before
             _rxLen += got;
             scan();
         }

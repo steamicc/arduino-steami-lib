@@ -198,6 +198,7 @@ class JacdacBus {
     uint16_t _generation = 0;
     uint32_t _checked = 0;
     volatile uint32_t _announced = 0;  // millis() of the last client announce
+    volatile uint32_t _ended = 0;      // micros() at the end of the last frame, sent or read
     uint8_t _restarts = 0;
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
