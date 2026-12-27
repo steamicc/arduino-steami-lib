@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.103.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.102.0...v0.103.0) (2026-12-27)
+
+### Features
+
+* **board:** Share SteamiScreen with CODAL. ([#702](https://github.com/steamicc/arduino-steami-lib/issues/702)) ([5a33dd2](https://github.com/steamicc/arduino-steami-lib/commit/5a33dd2522e1949861df98a738efe8ab3169ef55))
+
 # [0.102.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.101.0...v0.102.0) (2026-12-27)
 
 ### Features
