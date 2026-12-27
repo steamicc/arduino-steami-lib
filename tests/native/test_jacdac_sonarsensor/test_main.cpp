@@ -75,7 +75,8 @@ static void test_unplugged_sensor_gives_nan_until_it_is_back() {
     JacdacSonarSensor s;
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, s.distance());
     line.unplug(fake);
-    delay(60);  // past the reply kept by get
+    // Past the reply kept by get.
+    delay(60);
     TEST_ASSERT_TRUE(isnan(s.distance()));  // still in the table, but no answer
     delay(2500);
     TEST_ASSERT_TRUE(isnan(s.distance()));

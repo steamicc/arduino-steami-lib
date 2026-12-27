@@ -73,7 +73,8 @@ static void test_detected_from_the_module_threshold() {
     JacdacMagnetSensor sensor;
     TEST_ASSERT_TRUE(sensor.isDetected());
     fake.reg(0x101, {0x00, 0xF0});  // -4096: 12.5 %
-    delay(60);  // past the reply kept by get
+    // Past the reply kept by get.
+    delay(60);
     TEST_ASSERT_FALSE(sensor.isDetected());
 }
 
