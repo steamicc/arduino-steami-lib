@@ -11,7 +11,7 @@
 // alone, and a suite that includes SteamiBoard.h gets all of them. Include the drivers first.
 //
 // The BME280, the WSEN-HIDS, the WSEN-PADS, the LIS2MDL, the APDS-9960 and the VL53L1X go on any
-// bus that has setRegister(): tests/codal uses them too.
+// bus that has setRegister(): tests/codal uses them too, and the measures of the BQ27441.
 
 #include <stdint.h>
 
@@ -263,7 +263,8 @@ inline void steamiFakeVl53l1xRawRangeStatus(Bus& wire, uint8_t raw) {
 
 // --------------------------------------------------------------- BQ27441
 
-inline void steamiFakeBq27441WhoAmI(TwoWire& wire, bool valid = true) {
+template <class Bus>
+inline void steamiFakeBq27441WhoAmI(Bus& wire, bool valid = true) {
     const uint16_t value = valid ? BQ27441_DEVICE_ID : 0x1234;
     wire.setRegister(BQ27441_I2C_ADDRESS, 0x00, value & 0xFF);
     wire.setRegister(BQ27441_I2C_ADDRESS, 0x01, (value >> 8) & 0xFF);
@@ -271,7 +272,8 @@ inline void steamiFakeBq27441WhoAmI(TwoWire& wire, bool valid = true) {
 
 /// The control responses and the CFGUPMODE flag: begin() goes through powerOn(), setCapacity()
 /// and enterConfig(), which would otherwise wait until its timeout and fail.
-inline void steamiFakeBq27441(TwoWire& wire) {
+template <class Bus>
+inline void steamiFakeBq27441(Bus& wire) {
     wire.setControlResponse(BQ27441_CONTROL_DEVICE_TYPE, BQ27441_DEVICE_ID);
     wire.setControlResponse(BQ27441_CONTROL_STATUS, 0x0080);
     wire.setRegister(BQ27441_I2C_ADDRESS, BQ27441_COMMAND_FLAGS, BQ27441_FLAG_CFGUPMODE & 0xFF);
@@ -280,7 +282,8 @@ inline void steamiFakeBq27441(TwoWire& wire) {
     steamiFakeBq27441WhoAmI(wire, true);
 }
 
-inline void steamiFakeBq27441Measurement(TwoWire& wire, uint16_t mV, int16_t mA, uint8_t soc) {
+template <class Bus>
+inline void steamiFakeBq27441Measurement(Bus& wire, uint16_t mV, int16_t mA, uint8_t soc) {
     const uint8_t addr = BQ27441_I2C_ADDRESS;
     wire.setRegister(addr, BQ27441_COMMAND_VOLTAGE, mV & 0xFF);
     wire.setRegister(addr, BQ27441_COMMAND_VOLTAGE + 1, (mV >> 8) & 0xFF);
@@ -291,7 +294,8 @@ inline void steamiFakeBq27441Measurement(TwoWire& wire, uint16_t mV, int16_t mA,
 }
 
 /// RemainingCapacity() and FullChargeCapacity(), in mAh.
-inline void steamiFakeBq27441Capacity(TwoWire& wire, uint16_t remainingMah, uint16_t fullMah) {
+template <class Bus>
+inline void steamiFakeBq27441Capacity(Bus& wire, uint16_t remainingMah, uint16_t fullMah) {
     const uint8_t addr = BQ27441_I2C_ADDRESS;
     wire.setRegister(addr, BQ27441_COMMAND_REM_CAPACITY, remainingMah & 0xFF);
     wire.setRegister(addr, BQ27441_COMMAND_REM_CAPACITY + 1, (remainingMah >> 8) & 0xFF);
@@ -301,7 +305,8 @@ inline void steamiFakeBq27441Capacity(TwoWire& wire, uint16_t remainingMah, uint
 
 /// StateOfHealth() (percent in the low byte, status 0x03, "good", in the high one) and
 /// Temperature() in 0.1 K.
-inline void steamiFakeBq27441Health(TwoWire& wire, uint8_t healthPct, uint16_t decikelvin) {
+template <class Bus>
+inline void steamiFakeBq27441Health(Bus& wire, uint8_t healthPct, uint16_t decikelvin) {
     const uint8_t addr = BQ27441_I2C_ADDRESS;
     wire.setRegister(addr, BQ27441_COMMAND_SOH, healthPct);
     wire.setRegister(addr, BQ27441_COMMAND_SOH + 1, 0x03);

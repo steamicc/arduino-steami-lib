@@ -7,6 +7,7 @@
 #include <STeaMi.h>
 #include <SteamiAPDS9960.h>
 #include <SteamiBME280.h>
+#include <SteamiBQ27441.h>
 #include <SteamiEvents.h>
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
@@ -24,6 +25,7 @@ SteamiAPDS9960 light(steami.i2cInt);
 SteamiVL53L1X distance(steami.i2cInt);
 SteamiISM330DL imu(steami.i2cInt);
 SteamiLIS2MDL magnetometer(steami.i2cInt);
+SteamiBQ27441 battery(steami.i2cInt);
 
 static bool isV1c = false;
 
@@ -149,7 +151,17 @@ int main() {
         printf("No LIS2MDL\r\n");
     }
 
-    while (true) {
+    const bool hasBattery = battery.begin();
+    if (!hasBattery) {
+        printf("No BQ27441\r\n");
+    }
+
+    for (unsigned turn = 0;; turn++) {
+        if (hasBattery && turn % 50 == 0) {
+            printf("BATTERY %u mV  %d mA  %u %%  %u/%u mAh  %.1f C\r\n", battery.voltageMv(),
+                   battery.currentAverage(), battery.stateOfCharge(), battery.capacityRemaining(),
+                   battery.capacityFull(), battery.temperature());
+        }
         turns++;
         sleepWith(0x3FC00000, 100);
     }
