@@ -434,3 +434,33 @@ def test_frame_shape_of_a_reading_loop_hardware(emu, board):
     assert answer.get("frames", 0) > 0, f"the emulator measured no frame: {answer}"
     for key in ("unmeasured", "lost_samples", "dropped", "would_panic"):
         assert answer.get(key) == 0, f"{key} is not 0: {answer}"
+
+
+def test_frame_shape_under_interrupts_hardware(emu, board):
+    # Not in the MicroPython suite: 300 reads while a timer interrupt of the sketch holds the
+    # processor 150 us about every millisecond. Real modules restart when the line stays idle
+    # 60 us between two bytes or before the end pulse, so no interrupt may leave a silence
+    # there (https://github.com/steamicc/arduino-steami-lib/issues/655).
+    if not emu.capabilities.get("physical"):
+        pytest.skip("the emulator does not check the physical layer")
+    emu.plug("rotary")
+    answer = {}
+    emu.physical("on")
+    try:
+        interrupts, _ = run(
+            board,
+            "frame_shape_under_interrupts",
+            {"start": emu.physical, "end": lambda: answer.update(emu.physical())},
+        )
+    finally:
+        emu.physical("off")
+    # Printed, not asserted: `start_gap` (the interrupt can still delay the first byte, which
+    # the modules bear far better) and `end_pulse` (10 us, the bare break of the USART, when
+    # the interrupt runs while the line should be released).
+    print(f"PHYSICAL {json.dumps(answer)}")
+    assert interrupts > 15000, f"the timer interrupt of the scenario did not run: {interrupts}"
+    assert answer.get("frames", 0) >= 300, f"the emulator measured too few frames: {answer}"
+    for key in ("unmeasured", "lost_samples", "dropped", "would_panic"):
+        assert answer.get(key) == 0, f"{key} is not 0: {answer}"
+    late = {key: answer["out_of_spec"][key] for key in ("byte_gap", "end_gap")}
+    assert not any(late.values()), f"silences inside the frames: {late}"
