@@ -46,6 +46,10 @@ class SteamiI2cDevice {
     /// core.
     bool i2cRead(uint8_t reg, uint8_t* data, size_t length);
 
+    /// Changes the bits of `mask` in a register and keeps the others. After a failed read, writes
+    /// nothing: the chip keeps its settings. False on a bus error.
+    bool i2cUpdate(uint8_t reg, uint8_t mask, uint8_t value);
+
    private:
     SteamiI2cBus* _bus;
     uint8_t _address;

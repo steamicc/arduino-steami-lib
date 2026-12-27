@@ -107,10 +107,7 @@ bool SteamiLIS2MDLCore::setMode(const char* mode) {
         return false;
     }
 
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_A);
-    reg = (reg & ~0b11) | md;
-    writeReg(LIS2MDL_CFG_REG_A, reg);
-    return true;
+    return i2cUpdate(LIS2MDL_CFG_REG_A, 0b11, md);
 }
 
 bool SteamiLIS2MDLCore::setOdr(int hz) {
@@ -132,10 +129,7 @@ bool SteamiLIS2MDLCore::setOdr(int hz) {
             return false;
     }
 
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_A);
-    reg = (reg & ~(0b11 << 2)) | (odrBits << 2);
-    writeReg(LIS2MDL_CFG_REG_A, reg);
-    return true;
+    return i2cUpdate(LIS2MDL_CFG_REG_A, 0b11 << 2, odrBits << 2);
 }
 
 bool SteamiLIS2MDLCore::setContinuous(int hz) {
@@ -157,69 +151,29 @@ MagneticField SteamiLIS2MDLCore::readOneShot() {
 }
 
 void SteamiLIS2MDLCore::setLowPower(bool enabled) {
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_A);
-    if (enabled) {
-        reg |= 1 << 4;
-    } else {
-        reg &= ~(1 << 4);
-    }
-    writeReg(LIS2MDL_CFG_REG_A, reg);
+    i2cUpdate(LIS2MDL_CFG_REG_A, 1 << 4, enabled ? 1 << 4 : 0);
 }
 
 void SteamiLIS2MDLCore::setLowPass(bool enabled) {
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_B);
-    if (enabled) {
-        reg |= 1 << 0;
-    } else {
-        reg &= ~(1 << 0);
-    }
-    writeReg(LIS2MDL_CFG_REG_B, reg);
+    i2cUpdate(LIS2MDL_CFG_REG_B, 1 << 0, enabled ? 1 << 0 : 0);
 }
 
 void SteamiLIS2MDLCore::setOffsetCancellation(bool enabled, bool oneShot) {
     // OFF_CANC (bit1), OFF_CANC_ONE_SHOT (bit4)
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_B);
-    if (enabled) {
-        reg |= 1 << 1;
-    } else {
-        reg &= ~(1 << 1);
-    }
-    if (oneShot) {
-        reg |= 1 << 4;
-    } else {
-        reg &= ~(1 << 4);
-    }
-    writeReg(LIS2MDL_CFG_REG_B, reg);
+    i2cUpdate(LIS2MDL_CFG_REG_B, (1 << 1) | (1 << 4),
+              (enabled ? 1 << 1 : 0) | (oneShot ? 1 << 4 : 0));
 }
 
 void SteamiLIS2MDLCore::setBdu(bool enabled) {
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_C);
-    if (enabled) {
-        reg |= 1 << 4;
-    } else {
-        reg &= ~(1 << 4);
-    }
-    writeReg(LIS2MDL_CFG_REG_C, reg);
+    i2cUpdate(LIS2MDL_CFG_REG_C, 1 << 4, enabled ? 1 << 4 : 0);
 }
 
 void SteamiLIS2MDLCore::setEndianness(bool bigEndian) {
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_C);
-    if (bigEndian) {
-        reg |= 1 << 3;
-    } else {
-        reg &= ~(1 << 3);
-    }
-    writeReg(LIS2MDL_CFG_REG_C, reg);
+    i2cUpdate(LIS2MDL_CFG_REG_C, 1 << 3, bigEndian ? 1 << 3 : 0);
 }
 
 void SteamiLIS2MDLCore::useSpi4wire(bool enable) {
-    uint8_t reg = readReg(LIS2MDL_CFG_REG_C);
-    if (enable) {
-        reg |= 1 << 2;
-    } else {
-        reg &= ~(1 << 2);
-    }
-    writeReg(LIS2MDL_CFG_REG_C, reg);
+    i2cUpdate(LIS2MDL_CFG_REG_C, 1 << 2, enable ? 1 << 2 : 0);
 }
 
 void SteamiLIS2MDLCore::setHeadingOffset(float deg) {
@@ -262,7 +216,9 @@ void SteamiLIS2MDLCore::endMeasurement() {
 bool SteamiLIS2MDLCore::ensureData() {
     // Trigger a single conversion if the sensor is in idle mode.
     if (isIdle()) {
-        setMode("single");
+        if (!setMode("single")) {
+            return false;
+        }
         for (int i = 0; i < 50; i++) {
             if (dataReady())
                 return true;
@@ -779,9 +735,7 @@ const char* SteamiLIS2MDLCore::getMode() {
 
 void SteamiLIS2MDLCore::powerOff() {
     // Switches to IDLE mode (low power).
-    uint8_t r = readReg(LIS2MDL_CFG_REG_A);
-    r = (r & ~0b11) | 0b11;
-    writeReg(LIS2MDL_CFG_REG_A, r);
+    i2cUpdate(LIS2MDL_CFG_REG_A, 0b11, 0b11);
 }
 
 bool SteamiLIS2MDLCore::powerOn(const char* mode) {
@@ -797,10 +751,7 @@ bool SteamiLIS2MDLCore::powerOn(const char* mode) {
     } else {
         return false;
     }
-    uint8_t r = readReg(LIS2MDL_CFG_REG_A);
-    r = (r & ~0b11) | md;
-    writeReg(LIS2MDL_CFG_REG_A, r);
-    return true;
+    return i2cUpdate(LIS2MDL_CFG_REG_A, 0b11, md);
 }
 
 void SteamiLIS2MDLCore::softReset(uint16_t waitMs) {
@@ -808,9 +759,7 @@ void SteamiLIS2MDLCore::softReset(uint16_t waitMs) {
         The bit auto-clears; after reset, the sensor returns to default values (idle mode expected).
         */
     endMeasurement();
-    uint8_t r = readReg(LIS2MDL_CFG_REG_A);
-    r |= 1 << 5;
-    writeReg(LIS2MDL_CFG_REG_A, r);
+    i2cUpdate(LIS2MDL_CFG_REG_A, 1 << 5, 1 << 5);
     steamiSleepMs(waitMs);
 }
 
@@ -818,8 +767,6 @@ void SteamiLIS2MDLCore::reboot(uint16_t waitMs) {
     /*REBOOT (bit6) in CFG_REG_A: reload internal registers.
         The bit auto-clears.
         */
-    uint8_t r = readReg(LIS2MDL_CFG_REG_A);
-    r |= 1 << 6;
-    writeReg(LIS2MDL_CFG_REG_A, r);
+    i2cUpdate(LIS2MDL_CFG_REG_A, 1 << 6, 1 << 6);
     steamiSleepMs(waitMs);
 }

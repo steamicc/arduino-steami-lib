@@ -21,3 +21,12 @@ bool SteamiI2cDevice::i2cRead(uint8_t reg, uint8_t* data, size_t length) {
     memset(data, 0, length);
     return false;
 }
+
+bool SteamiI2cDevice::i2cUpdate(uint8_t reg, uint8_t mask, uint8_t value) {
+    uint8_t current;
+    if (!i2cRead(reg, &current, 1)) {
+        return false;
+    }
+    current = static_cast<uint8_t>((current & ~mask) | (value & mask));
+    return i2cWrite(reg, &current, 1);
+}

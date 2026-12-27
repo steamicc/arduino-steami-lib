@@ -303,12 +303,7 @@ void SteamiBME280Core::writeConfig(uint8_t mask, uint8_t shift, uint8_t value) {
 // CTRL_MEAS also holds the oversampling: after a failed read, writing it back would disable the
 // channels.
 bool SteamiBME280Core::setMode(uint8_t mode) {
-    uint8_t ctrl;
-    if (!readRegs(BME280_REG_CTRL_MEAS, &ctrl, 1)) {
-        return false;
-    }
-    ctrl = (ctrl & ~BME280_MODE_MASK) | mode;
-    return i2cWrite(BME280_REG_CTRL_MEAS, &ctrl, 1);
+    return i2cUpdate(BME280_REG_CTRL_MEAS, BME280_MODE_MASK, mode);
 }
 
 bool SteamiBME280Core::startForced() {

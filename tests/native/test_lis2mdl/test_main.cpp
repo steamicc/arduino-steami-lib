@@ -7,6 +7,7 @@
 #include <map>
 #include <vector>
 
+#include "BusFailures.h"
 #include "SteamiLIS2MDL.h"
 #include "Wire.h"
 #include "driver_checks.h"
@@ -1323,6 +1324,49 @@ void test_quality_is_nan_after_a_failed_read(void) {
     TEST_ASSERT_TRUE(isnan(q.rMeanXY));
 }
 
+// --- One failed read, then the bus works again: the settings must survive.
+
+static void checkFailures(void (*action)()) {
+    checkRegistersSurvive(
+        ADDR, {LIS2MDL_CFG_REG_A, LIS2MDL_CFG_REG_B, LIS2MDL_CFG_REG_C},
+        [] {
+            setUp();
+            Wire.setRegister(ADDR, LIS2MDL_CFG_REG_A, 0x98);  // continuous, 50 Hz, low power
+            Wire.setRegister(ADDR, LIS2MDL_CFG_REG_B, 0x03);
+            Wire.setRegister(ADDR, LIS2MDL_CFG_REG_C, 0x11);
+        },
+        action);
+}
+
+void test_a_failed_read_keeps_the_settings(void) {
+    checkFailures([] { sensor.setMode("idle"); });
+    checkFailures([] { sensor.setOdr(100); });
+    checkFailures([] { sensor.setContinuous(20); });
+    checkFailures([] { sensor.triggerOneShot(); });
+    checkFailures([] { sensor.setLowPower(false); });
+    checkFailures([] { sensor.setLowPass(false); });
+    checkFailures([] { sensor.setOffsetCancellation(true, true); });
+    checkFailures([] { sensor.setBdu(false); });
+    checkFailures([] { sensor.setEndianness(true); });
+    checkFailures([] { sensor.useSpi4wire(true); });
+    checkFailures([] { sensor.powerOff(); });
+    checkFailures([] { sensor.powerOn("single"); });
+    checkFailures([] { sensor.softReset(); });
+    checkFailures([] { sensor.reboot(); });
+    checkFailures([] { sensor.magneticField(); });
+}
+
+void test_a_failed_read_is_reported(void) {
+    sensor.begin();
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(sensor.setMode("single"));
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(sensor.setOdr(50));
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(sensor.powerOn());
+    TEST_ASSERT_TRUE(sensor.powerOn());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -1421,5 +1465,7 @@ int main(void) {
     RUN_TEST(test_quality_of_one_sample_has_no_dispersion);
     RUN_TEST(test_quality_of_no_sample_is_zero);
     RUN_TEST(test_quality_is_nan_after_a_failed_read);
+    RUN_TEST(test_a_failed_read_keeps_the_settings);
+    RUN_TEST(test_a_failed_read_is_reported);
     return UNITY_END();
 }

@@ -4,6 +4,7 @@
 
 #include <vector>
 
+#include "BusFailures.h"
 #include "SteamiWsenPads.h"
 #include "SteamiWsenPads_const.h"
 #include "Wire.h"
@@ -436,6 +437,38 @@ void test_a_failed_read_of_the_outputs_gives_nan(void) {
     }
 }
 
+// --- One failed read, then the bus works again: the settings must survive.
+
+static void checkFailures(void (*action)()) {
+    checkRegistersSurvive(
+        ADDR, {REG_CTRL_1, REG_CTRL_2},
+        [] {
+            setUp();
+            sensor.begin();
+            sensor.setContinuous(ODR_25_HZ);
+            sensor.enableLowPass(true);
+            sensor.enableLowNoise();
+            preloadMeasurement(21.0f, 1013.0f);
+            Wire.setRegister(ADDR, REG_STATUS, STATUS_P_DA | STATUS_T_DA);
+        },
+        action);
+}
+
+void test_a_failed_read_keeps_the_settings(void) {
+    checkFailures([] { sensor.powerOff(); });
+    checkFailures([] { sensor.enableLowPass(false); });
+    checkFailures([] { sensor.disableLowPass(); });
+    checkFailures([] { sensor.disableLowNoise(); });
+    checkFailures([] { sensor.triggerOneShot(); });
+}
+
+// A failed read of CTRL_1 reads as "power-down": the continuous mode must not be stopped.
+void test_a_failed_read_keeps_the_continuous_mode(void) {
+    checkFailures([] { sensor.read(); });
+    checkFailures([] { sensor.pressureHpa(); });
+    checkFailures([] { sensor.temperature(); });
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -468,5 +501,7 @@ int main(void) {
     RUN_TEST(test_one_shot_reads_time_out_despite_an_unread_sample);
     RUN_TEST(test_trigger_one_shot_is_not_ready_before_the_conversion_ends);
     RUN_TEST(test_a_failed_read_of_the_outputs_gives_nan);
+    RUN_TEST(test_a_failed_read_keeps_the_settings);
+    RUN_TEST(test_a_failed_read_keeps_the_continuous_mode);
     return UNITY_END();
 }

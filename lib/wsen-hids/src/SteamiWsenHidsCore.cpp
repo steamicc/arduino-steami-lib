@@ -45,13 +45,12 @@ void SteamiWsenHidsCore::softReset() {
 }
 
 void SteamiWsenHidsCore::powerOn() {
-    uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
-    writeReg(WSEN_HIDS_REG_CTRL1, (ctrl1 & ~WSEN_HIDS_CTRL1_BDU) | WSEN_HIDS_CTRL1_PD | _bdu);
+    i2cUpdate(WSEN_HIDS_REG_CTRL1, WSEN_HIDS_CTRL1_PD | WSEN_HIDS_CTRL1_BDU,
+              WSEN_HIDS_CTRL1_PD | _bdu);
 }
 
 void SteamiWsenHidsCore::powerOff() {
-    uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
-    writeReg(WSEN_HIDS_REG_CTRL1, ctrl1 & ~WSEN_HIDS_CTRL1_PD);
+    i2cUpdate(WSEN_HIDS_REG_CTRL1, WSEN_HIDS_CTRL1_PD, 0);
 }
 
 bool SteamiWsenHidsCore::dataReady() {
@@ -76,7 +75,11 @@ float SteamiWsenHidsCore::humidity() {
 }
 
 SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::read() {
-    if (!isContinuous()) {
+    uint8_t ctrl1;
+    if (!i2cRead(WSEN_HIDS_REG_CTRL1, &ctrl1, 1)) {
+        return {NAN, NAN};
+    }
+    if (!isContinuous(ctrl1)) {
         // Power-down, or PD = 1 with ODR = 00 (after powerOn() on a fresh
         // chip): no conversion is running, so the output registers are
         // stale. Bring the chip up in continuous mode at 12.5 Hz rather
@@ -119,31 +122,24 @@ void SteamiWsenHidsCore::setContinuous(uint8_t odr) {
 
 void SteamiWsenHidsCore::enableBdu(bool enabled) {
     _bdu = enabled ? WSEN_HIDS_CTRL1_BDU : 0;
-    uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
-    writeReg(WSEN_HIDS_REG_CTRL1, (ctrl1 & ~WSEN_HIDS_CTRL1_BDU) | _bdu);
+    i2cUpdate(WSEN_HIDS_REG_CTRL1, WSEN_HIDS_CTRL1_BDU, _bdu);
 }
 
 void SteamiWsenHidsCore::setOneShotMode() {
-    uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
-    ctrl1 &= static_cast<uint8_t>(~(WSEN_HIDS_CTRL1_ODR_MASK | WSEN_HIDS_CTRL1_BDU));
-    writeReg(WSEN_HIDS_REG_CTRL1, ctrl1 | WSEN_HIDS_CTRL1_PD | _bdu | WSEN_HIDS_ODR_ONE_SHOT);
+    i2cUpdate(WSEN_HIDS_REG_CTRL1,
+              WSEN_HIDS_CTRL1_PD | WSEN_HIDS_CTRL1_BDU | WSEN_HIDS_CTRL1_ODR_MASK,
+              WSEN_HIDS_CTRL1_PD | _bdu | WSEN_HIDS_ODR_ONE_SHOT);
 }
 
 void SteamiWsenHidsCore::enableHeater(bool enabled) {
-    uint8_t ctrl2 = readReg(WSEN_HIDS_REG_CTRL2);
-    if (enabled) {
-        ctrl2 |= WSEN_HIDS_CTRL2_HEATER;
-    } else {
-        ctrl2 &= static_cast<uint8_t>(~WSEN_HIDS_CTRL2_HEATER);
-    }
-    writeReg(WSEN_HIDS_REG_CTRL2, ctrl2);
+    i2cUpdate(WSEN_HIDS_REG_CTRL2, WSEN_HIDS_CTRL2_HEATER, enabled ? WSEN_HIDS_CTRL2_HEATER : 0);
 }
 
 void SteamiWsenHidsCore::triggerOneShot() {
     // Must be powered on at ODR=one-shot for the ONE_SHOT bit to matter.
     // Read-modify-write of CTRL2 keeps the heater as the caller set it.
     setOneShotMode();
-    writeReg(WSEN_HIDS_REG_CTRL2, readReg(WSEN_HIDS_REG_CTRL2) | WSEN_HIDS_CTRL2_ONE_SHOT);
+    i2cUpdate(WSEN_HIDS_REG_CTRL2, WSEN_HIDS_CTRL2_ONE_SHOT, WSEN_HIDS_CTRL2_ONE_SHOT);
 }
 
 SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::readOneShot() {
@@ -151,7 +147,10 @@ SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::readOneShot() {
     // (power-down after begin()), also on timeout. CTRL2.ONE_SHOT is not
     // used: it converts nothing on the STeaMi V1a/V1b (#425). Same flow as
     // read_one_shot() in the MicroPython driver.
-    uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
+    uint8_t ctrl1;
+    if (!i2cRead(WSEN_HIDS_REG_CTRL1, &ctrl1, 1)) {
+        return {NAN, NAN};
+    }
     // Reading the outputs clears H_DA and T_DA: a sample left unread
     // (continuous mode, triggerOneShot()) is not taken as new.
     readOutputs();
@@ -242,8 +241,7 @@ bool SteamiWsenHidsCore::loadCalibration() {
     return true;
 }
 
-bool SteamiWsenHidsCore::isContinuous() {
-    uint8_t ctrl1 = readReg(WSEN_HIDS_REG_CTRL1);
+bool SteamiWsenHidsCore::isContinuous(uint8_t ctrl1) {
     return (ctrl1 & WSEN_HIDS_CTRL1_PD) != 0 && (ctrl1 & WSEN_HIDS_CTRL1_ODR_MASK) != 0;
 }
 

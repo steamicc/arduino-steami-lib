@@ -3,6 +3,7 @@
 #include <math.h>
 #include <unity.h>
 
+#include "BusFailures.h"
 #include "SteamiWsenHids.h"
 #include "Wire.h"
 #include "driver_checks.h"
@@ -784,6 +785,38 @@ void test_a_failed_read_of_the_outputs_gives_nan(void) {
     }
 }
 
+// --- One failed read, then the bus works again: the settings must survive.
+
+static void checkFailures(void (*action)()) {
+    checkRegistersSurvive(
+        ADDR, {WSEN_HIDS_REG_CTRL1, WSEN_HIDS_REG_CTRL2},
+        [] {
+            setUp();
+            sensor.begin();
+            sensor.setContinuous(WSEN_HIDS_ODR_1_HZ);
+            sensor.enableHeater(true);
+            preloadMeasurement(21.0f, 40.0f);
+            Wire.setRegister(ADDR, WSEN_HIDS_REG_STATUS,
+                             WSEN_HIDS_STATUS_H_DA | WSEN_HIDS_STATUS_T_DA);
+        },
+        action);
+}
+
+void test_a_failed_read_keeps_the_settings(void) {
+    checkFailures([] { sensor.powerOff(); });
+    checkFailures([] { sensor.powerOn(); });
+    checkFailures([] { sensor.enableBdu(false); });
+    checkFailures([] { sensor.setOneShotMode(); });
+    checkFailures([] { sensor.enableHeater(false); });
+    checkFailures([] { sensor.triggerOneShot(); });
+}
+
+// The 1 Hz chosen by the caller, not the 12.5 Hz of a first measure.
+void test_a_failed_read_keeps_the_data_rate(void) {
+    checkFailures([] { sensor.read(); });
+    checkFailures([] { sensor.readOneShot(); });
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_begin_detects_device);
@@ -834,5 +867,7 @@ int main(void) {
     RUN_TEST(test_without_begin_a_reading_is_nan);
     RUN_TEST(test_begin_fails_when_the_calibration_cannot_be_read);
     RUN_TEST(test_a_failed_read_of_the_outputs_gives_nan);
+    RUN_TEST(test_a_failed_read_keeps_the_settings);
+    RUN_TEST(test_a_failed_read_keeps_the_data_rate);
     return UNITY_END();
 }

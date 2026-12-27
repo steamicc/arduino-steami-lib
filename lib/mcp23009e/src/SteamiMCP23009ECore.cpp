@@ -151,9 +151,14 @@ void SteamiMCP23009ECore::setup(uint8_t gpx, uint8_t direction, uint8_t pullup, 
         return;
     }
 
-    uint8_t iodir = readReg(MCP23009_IODIR);
-    uint8_t gppu = readReg(MCP23009_GPPU);
-    uint8_t ipol = readReg(MCP23009_IPOL);
+    // Une lecture en échec donnerait 0 : l'écrire changerait les autres broches.
+    uint8_t iodir;
+    uint8_t gppu;
+    uint8_t ipol;
+    if (!readReg(MCP23009_IODIR, iodir) || !readReg(MCP23009_GPPU, gppu) ||
+        !readReg(MCP23009_IPOL, ipol)) {
+        return;
+    }
 
     iodir = setBit(iodir, gpx, direction);
     gppu = setBit(gppu, gpx, pullup);
@@ -176,14 +181,13 @@ void SteamiMCP23009ECore::setLevel(uint8_t gpx, uint8_t level) {
         return;
     }
 
-    uint8_t iodir = readReg(MCP23009_IODIR);
-    if (getBit(iodir, gpx) == MCP23009_DIR_INPUT) {
+    uint8_t iodir;
+    if (!readReg(MCP23009_IODIR, iodir) || getBit(iodir, gpx) == MCP23009_DIR_INPUT) {
         return;
     }
 
-    uint8_t olat = readReg(MCP23009_OLAT);
-    olat = setBit(olat, gpx, level);
-    writeReg(MCP23009_OLAT, olat);
+    const uint8_t mask = 1 << gpx;
+    i2cUpdate(MCP23009_OLAT, mask, level == 0 ? 0 : mask);
 }
 
 uint8_t SteamiMCP23009ECore::getLevel(uint8_t gpx) {
