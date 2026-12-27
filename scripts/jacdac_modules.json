@@ -1,0 +1,40 @@
+{
+  "readings": [
+    {"service": "potentiometer", "register": "position", "class": "JacdacPotentiometerService", "file": "JacdacSlider", "scale": 100, "doc": "Position in percent (0 to 100; 8-bit resolution on the kit slider)"},
+    {"service": "lightlevel", "register": "light_level", "class": "JacdacLightLevelService", "file": "JacdacLightSensor", "sensor": true, "scale": 100, "doc": "Light level in percent (0 to 100)"},
+    {"service": "button", "register": "pressure", "class": "JacdacButtonService", "file": "JacdacButtons", "doc": "Pressure from 0 to 1 (0 or 1 on the kit buttons)"},
+    {"service": "rotaryencoder", "register": "position", "class": "JacdacRotaryEncoderService", "file": "JacdacButtons", "doc": "Position in clicks (20 per turn, up clockwise)"},
+    {"service": "magneticfieldlevel", "register": "strength", "class": "JacdacMagneticFieldLevelService", "file": "JacdacMagnetSensor", "scale": 100, "absolute": true, "doc": "Strength in percent (0 to 100, either pole)"},
+    {"service": "temperature", "register": "temperature", "class": "JacdacTemperatureService", "file": "JacdacEnvSensor", "sensor": true, "doc": "Temperature in degrees Celsius"},
+    {"service": "humidity", "register": "humidity", "class": "JacdacHumidityService", "file": "JacdacEnvSensor", "sensor": true, "doc": "Relative humidity in percent"},
+    {"service": "distance", "register": "distance", "class": "JacdacDistanceService", "file": "JacdacUltrasonicSensor", "sensor": true, "scale": 100, "about": "The distance service, shared by the Ultrasonic Sensor and the Sonar Sensor.", "doc": "Distance in centimetres"},
+    {"service": "soilmoisture", "register": "moisture", "class": "JacdacSoilMoistureService", "file": "JacdacMoistureSensor", "sensor": true, "scale": 100, "doc": "Soil moisture in percent, from dry (0) to wet (100)"},
+    {"service": "reflectedlight", "register": "brightness", "class": "JacdacReflectedLightService", "file": "JacdacLineSensor", "sensor": true, "scale": 100, "doc": "Light sent back in percent, from dark (0) to bright (100)"}
+  ],
+  "products": {
+    "926152985": null,
+    "984959466": null,
+    "1054684252": null,
+    "973683863": null,
+    "1017391393": null,
+    "881631743": null,
+    "1018441315": null,
+    "924243657": null,
+    "946180442": "RGB Ring",
+    "1031216668": null,
+    "998683858": null,
+    "837852806": "Haptic",
+    "1015787249": null,
+    "830413461": null,
+    "1033734884": null,
+    "918447378": null,
+    "983895657": null,
+    "870361737": null,
+    "1005257879": null,
+    "926591985": null,
+    "932148851": null,
+    "1064434129": null,
+    "1054009247": null,
+    "1000568338": null
+  }
+}
