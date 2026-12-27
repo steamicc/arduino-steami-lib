@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.95.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.94.0...v0.95.0) (2026-12-27)
+
+### Features
+
+* **bq27441:** Share the driver with CODAL. ([#684](https://github.com/steamicc/arduino-steami-lib/issues/684)) ([a104072](https://github.com/steamicc/arduino-steami-lib/commit/a104072e406cc5670524818a7dfa1b50f6f0677f))
+
 # [0.94.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.93.0...v0.94.0) (2026-12-27)
 
 ### Features
