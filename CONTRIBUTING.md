@@ -153,7 +153,7 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   board so that a test or a simulator defines its own.
 - A driver is being split in two, one driver at a time (issue #665; done: BME280, WSEN-HIDS,
   WSEN-PADS, ISM330DL, LIS2MDL, APDS9960, VL53L1X, BQ27441, MCP23009E, DAPLink
-  bridge and flash, SteamiConfig, IMP34DT05, GC9A01), so that
+  bridge and flash, SteamiConfig, IMP34DT05, GC9A01, SSD1327), so that
   CODAL can use the same code:
   - `Steami<Chip>Core.{h,cpp}`: registers, computation and state. It takes the bus from
     `SteamiI2cDevice.h`, by private inheritance, the time from `SteamiTime.h` and an
@@ -161,8 +161,8 @@ The public header of a driver is `Steami<Chip>.h` (constants in `Steami<Chip>_co
   - `Steami<Chip>.h`: the class of the sketches, on top of the core. No register and no computation;
   - `codal/inc/Steami<Chip>.h`: the class of the CODAL programs, with the same name and methods, plus
     events. See [`codal/README.md`](codal/README.md).
-  The core of a display keeps the name of the panel (`GC9A01`): a sketch may use it. Each platform
-  derives it and gives `reset()`, `writeCmd()` and `writeData()`.
+  The core of a display keeps the name of the panel (`GC9A01`, `SSD1327`): a sketch may use it. Each
+  platform derives it and gives `writeCmd()`, `writeData()` and the reset.
   The other drivers stop at `Wire` and `SPI`.
 - Code that depends on the target tests `STEAMI_TARGET_STM32`, `STEAMI_TARGET_CODAL`,
   `STEAMI_TARGET_HOST` or `STEAMI_TARGET_SIM`, from `SteamiTarget.h`, never

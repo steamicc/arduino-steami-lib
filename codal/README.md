@@ -9,7 +9,7 @@ The same drivers as on Arduino, for the programs written with [CODAL](https://gi
 | CODAL class | `codal/inc/Steami<Chip>.h` | what a CODAL program uses: the same methods, plus events |
 
 Drivers ready for CODAL: `SteamiBME280`, `SteamiWsenHids`, `SteamiWsenPads`, `SteamiISM330DL`, `SteamiLIS2MDL`, `SteamiAPDS9960`,
-`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`, `SteamiIMP34DT05`, `SteamiGC9A01`.
+`SteamiVL53L1X`, `SteamiBQ27441`, `SteamiMCP23009E`, `SteamiDaplinkBridge`, `SteamiDaplinkFlash`, `SteamiConfig`, `SteamiIMP34DT05`, `SteamiGC9A01`, `SteamiSSD1327`.
 
 ## Use it in a program
 
@@ -91,6 +91,7 @@ display.show();
 ```
 
 - `begin()` of `SteamiGC9A01` takes 115 200 bytes in one block, more than half of the RAM. Call it early: without this memory, CODAL stops the program (panic) and `begin()` does not return `false`.
+- `SteamiSSD1327`, the display of the V1a/V1b, takes the same pins. Its constructor takes 8192 bytes: build it only on these boards.
 - `show()` returns when the image is sent. The other fibers do not run meanwhile. `showRows()` sends a part of the image, faster.
 - `SteamiDisplaySpi.h` holds what the displays share. It sends a block without a copy when `codal::STM32SPI` has `transfer(data, length)`. Otherwise it sends chunks of 256 bytes, at 8 MHz at most: the image is right, `show()` is slower.
 

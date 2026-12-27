@@ -18,6 +18,7 @@
 #include <SteamiISM330DL.h>
 #include <SteamiLIS2MDL.h>
 #include <SteamiMCP23009E.h>
+#include <SteamiSSD1327.h>
 #include <SteamiVL53L1X.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
@@ -193,27 +194,36 @@ static unsigned freeHeap() {
 }
 
 // Eight bars, a frame at the edge of the panel, and a text to see that the image is not mirrored.
-static void drawColorCard() {
+static void drawColorCard(SteamiGC9A01& display) {
     static const uint16_t bars[] = {GC9A01_WHITE, GC9A01_YELLOW,  GC9A01_CYAN, GC9A01_GREEN,
                                     GC9A01_RED,   GC9A01_MAGENTA, GC9A01_BLUE, GC9A01_GREY};
     for (int16_t i = 0; i < 8; i++) {
-        colorDisplay.fillRect(i * 30, 0, 30, 160, bars[i]);
+        display.fillRect(i * 30, 0, 30, 160, bars[i]);
     }
-    colorDisplay.fillRect(0, 160, 240, 80, GC9A01_BLACK);
-    colorDisplay.line(119, 160, 119, 239, GC9A01_WHITE);
-    colorDisplay.text("STeaMi CODAL", 84, 180, GC9A01_WHITE);
+    display.fillRect(0, 160, 240, 80, GC9A01_BLACK);
+    display.line(119, 160, 119, 239, GC9A01_WHITE);
+    display.text("STeaMi CODAL", 84, 180, GC9A01_WHITE);
+}
+
+// The same for the 16 grey levels of a V1a/V1b.
+static void drawGreyCard(SteamiSSD1327& display) {
+    for (uint8_t i = 0; i < 16; i++) {
+        display.fillRect(i * 8, 0, 8, 80, i);
+    }
+    display.line(63, 80, 63, 127, 15);
+    display.text("STeaMi CODAL", 28, 96, 15);
 }
 
 // Prints the time of show(), and of a part of the image.
 template <class Display>
-static void showCard(const char* name, Display& display, void (*draw)()) {
+static void showCard(const char* name, Display& display, void (*draw)(Display&)) {
     const unsigned before = freeHeap();
     if (!display.begin()) {
         printf("DISPLAY %s error\r\n", name);
         return;
     }
     const unsigned after = freeHeap();
-    draw();
+    draw(display);
     const auto start = codal::system_timer_current_time();
     display.show();
     const auto whole = codal::system_timer_current_time();
@@ -235,6 +245,10 @@ int main() {
 
     if (isV1c) {
         showCard("GC9A01", colorDisplay, drawColorCard);
+    } else {
+        static SteamiSSD1327 greyDisplay(steami.spiInt, steami.io.misoDisplay,
+                                         steami.io.resetDisplay, steami.io.csDisplay);
+        showCard("SSD1327", greyDisplay, drawGreyCard);
     }
 
     // On a V1c, the pressure is the last event of a measure. On a V1a/V1b, it comes from the
