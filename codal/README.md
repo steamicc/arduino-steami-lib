@@ -70,6 +70,7 @@ int main() {
 - A quantity that the board does not have gives `NAN` or 0, with one message on the serial port. `status()` and `error()` say why.
 - Several fibers may use `Steami`: the board starts a chip once, and the others wait. Each quantity still belongs to one fiber. The function given to `setLogger()` must not call `Steami`.
 - `SteamiButtons` reads the seven buttons, D-PAD included. It takes the interrupts of `steami.io.buttonA`, `buttonB` and `buttonMenu`: do not make a `codal::Button` on them. `steami.io.buttonUp` and the like are not connected. A callback registered on the expander must not call `SteamiButtons`.
+- Make `SteamiButtons`, and every object that calls `startEvents()`, a global or a `static`: an interrupt or another fiber reads it. CODAL copies the stack of a fiber away while it sleeps, so a local object would not be there any more, and the program would crash.
 - `toggle()` of `SteamiLed` follows the other `SteamiLed` objects, not `steami.io.ledRed.setDigitalValue()`.
 - Do not make a second driver for a chip that `Steami` drives: take it from `Steami.bme280()` and the like.
 
