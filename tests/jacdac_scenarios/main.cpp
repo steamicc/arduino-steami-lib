@@ -32,6 +32,7 @@ const Scenario SCENARIOS[] = {
     {"traffic_of_a_reading_loop_is_printed", scenarioTraffic},
     {"frame_shape_of_a_reading_loop", scenarioFrameShape},
     {"frame_shape_under_interrupts", scenarioFrameShapeUnderInterrupts},
+    {"frames_in_a_row_stay_apart", scenarioFramesInARow},
     {"line_scan", scenarioLineScan},
 };
 const size_t SCENARIO_COUNT = sizeof(SCENARIOS) / sizeof(SCENARIOS[0]);

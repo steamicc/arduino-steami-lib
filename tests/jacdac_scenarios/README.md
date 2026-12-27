@@ -4,10 +4,14 @@ The 18 scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_
 micropython-steami-lib), run against `lib/jacdac` of this repository: a STeaMi under test faces
 the Jacdac module emulator of [tests/jacdac_emulator](../jacdac_emulator/README.md), with nobody
 at the bench. Both libraries are held to the same behaviour, and the frames of the Arduino
-library meet the physical layer check of the emulator. One more scenario has no MicroPython twin:
-`frame_shape_under_interrupts`, 300 reads while a timer interrupt of the sketch holds the
-processor 150 µs about every millisecond; no silence may appear between two bytes or before the
-end pulse (https://github.com/steamicc/arduino-steami-lib/issues/655).
+library meet the physical layer check of the emulator. Two more scenarios have no MicroPython
+twin:
+
+- `frame_shape_under_interrupts`, 300 reads while a timer interrupt of the sketch holds the
+  processor 150 µs about every millisecond; no silence may appear between two bytes or before the
+  end pulse (https://github.com/steamicc/arduino-steami-lib/issues/655);
+- `frames_in_a_row_stay_apart`, 100 times two commands in a row; the second frame may not start
+  less than 1 ms after the first (https://github.com/steamicc/arduino-steami-lib/issues/656).
 
 Design: [docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md](../../docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md)
 (issue [arduino-steami-lib#575](https://github.com/steamicc/arduino-steami-lib/issues/575)).

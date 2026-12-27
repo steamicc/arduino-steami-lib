@@ -38,6 +38,11 @@ Design:
 - Transmission by DMA1 channel 3, the end pulse of a frame by the break of the USART.
 - STeaMi releases: V1c (tested); V1a and V1b on a best-effort basis.
 
+Two frames of the board are never less than 1 ms apart: real modules restart when a frame of
+the board starts sooner after its previous one. A sketch that sends many commands in a row
+therefore sends fewer than 1,000 of them a second (about 750 for the short ones). A frame of a
+module, an answer for example, adds no wait of its own.
+
 ## Modules
 
 | Class | Module | Methods |

@@ -222,6 +222,29 @@ void test_spec_frame_has_no_deviation_and_a_missing_end_counts_both() {
     TEST_ASSERT_TRUE(contains(answer, "\"end_pulse_us\": null"));
 }
 
+// The smallest gap between two command frames since the last `physical`: what a test of the
+// 1 ms between two frames of the library asserts on. Read in microseconds, cleared by the read.
+void test_smallest_gap_between_two_command_frames() {
+    Rig rig;
+    rig.emu.execute("physical on", 0);
+    TEST_ASSERT_TRUE(contains(rig.physical(), "\"frame_gap_min_us\": null"));
+    FrameShape f = shapeOf(getFrame());
+    f.hasFrameGap = true;
+    f.frameGap = 300 * SAMPLES_PER_US;
+    shapes(rig.check, f, 0);  // first frame: no command frame before it
+    f.frameGap = 1500 * SAMPLES_PER_US;
+    shapes(rig.check, f, 1);
+    f.frameGap = 1020 * SAMPLES_PER_US;
+    shapes(rig.check, f, 2);
+    f.frameGap = 1200 * SAMPLES_PER_US;
+    shapes(rig.check, f, 3);
+    shapes(rig.check, shapeOf(getFrame(0x00)), 4);  // the emulator's own
+    f.frameGap = 50 * SAMPLES_PER_US;
+    shapes(rig.check, f, 5);  // after its own: not a gap between two command frames
+    TEST_ASSERT_EQUAL(1020.0, numberOf(rig.physical(), "frame_gap_min_us"));
+    TEST_ASSERT_TRUE(contains(rig.physical(), "\"frame_gap_min_us\": null"));
+}
+
 void test_frame_gap_only_between_two_command_frames() {
     Rig rig;
     rig.emu.execute("physical on", 0);
@@ -481,6 +504,7 @@ int main() {
     RUN_TEST(test_out_of_spec_counts_784_after_column);
     RUN_TEST(test_spec_frame_has_no_deviation_and_a_missing_end_counts_both);
     RUN_TEST(test_frame_gap_only_between_two_command_frames);
+    RUN_TEST(test_smallest_gap_between_two_command_frames);
     RUN_TEST(test_byte_gap_counts_past_80_us);
     RUN_TEST(test_would_panic_is_counted);
     RUN_TEST(test_physical_reads_and_clears);

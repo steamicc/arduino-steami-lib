@@ -22,6 +22,7 @@ namespace {
 constexpr uint32_t QUIET_MS = 2;  // no answer, announce or event goes out sooner after a byte
 constexpr size_t READ_MAX = 256;  // characters read from Serial in one turn
 constexpr size_t PORT_CHUNK = 64;
+constexpr uint8_t LINE_FREE_TRIES = 3;  // looks at the line before a frame, 100 us apart
 
 // The sampler as the physical check drives it.
 class SamplerControl : public LineControl {
@@ -72,12 +73,14 @@ void measureLine() {
     physical.shapes(shapes, millis());
 }
 
-// The line busy wait of the library (JacdacBus::write) and of the MicroPython emulator, before
-// EACH frame: a few tries to let a frame being received end, draining the port into the scanner.
+// The line busy wait of the MicroPython emulator, before EACH frame: a few tries to let a frame
+// being received end, draining the port into the scanner. Its own number of tries: the one of
+// the library (JACDAC_BUSY_TRIES) also serves its 1 ms between two frames, which a module does
+// not keep (a real one answers when it is ready).
 // Safe while due() is iterated: receive() only appends to the answers, never to the vector that
 // due() returned.
 void waitLineFree() {
-    for (uint8_t k = 0; k < JACDAC_BUSY_TRIES; k++) {
+    for (uint8_t k = 0; k < LINE_FREE_TRIES; k++) {
         uint8_t chunk[PORT_CHUNK];
         size_t n;
         measureLine();

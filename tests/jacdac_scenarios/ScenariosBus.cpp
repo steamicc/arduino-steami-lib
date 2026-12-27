@@ -61,6 +61,7 @@ void readingLoop(int reads = 20, HardwareTimer* load = nullptr) {
 constexpr uint32_t LOAD_PERIOD_US = 937;
 constexpr uint32_t LOAD_US = 150;
 constexpr int LOAD_READS = 300;
+constexpr int FRAME_PAIRS = 100;
 volatile uint32_t loadCount = 0;
 
 void holdTheProcessor() {
@@ -86,4 +87,22 @@ void scenarioFrameShapeUnderInterrupts(const char*, Json& out) {
     load.attachInterrupt(holdTheProcessor);
     readingLoop(LOAD_READS, &load);
     out.integer(loadCount);  // how many times the handler ran
+}
+
+// Two frames in a row, 100 times: real modules restart when a frame starts less than 1 ms
+// after the end of another one, so the bus keeps them apart. The emulator measures the time
+// between two command frames of the board and tells the smallest one.
+void scenarioFramesInARow(const char*, Json& out) {
+    JacdacRotaryButton knob;
+    knob.isConnected();
+    sync("start");
+    delay(300);
+    for (int i = 0; i < FRAME_PAIRS; i++) {
+        knob.identify();
+        knob.identify();
+        delay(20);
+    }
+    sync("end");
+    delay(300);
+    out.integer(FRAME_PAIRS);
 }

@@ -63,6 +63,7 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
         uint32_t frames = 0, unmeasured = 0, dropped = 0, wouldPanic = 0;
         uint32_t drop[6] = {};  // by Drop
         uint32_t startPulse = 0, startGap = 0, byteGap = 0, endGap = 0, endPulse = 0, frameGap = 0;
+        uint32_t frameGapMin = UINT32_MAX;  // smallest gap between two command frames, in ticks
     };
 
     static uint32_t keyOf(const uint8_t* f);
