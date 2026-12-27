@@ -47,6 +47,7 @@ class SteamiConfigCore {
         NONE,            // the last save() succeeded, or save() was never called
         NO_CONFIG_ZONE,  // no bridge, or a DAPLink firmware without the zone: zone not touched
         TOO_LARGE,       // the JSON does not fit in the zone: zone not touched
+        INVALID_VALUE,   // a calibration is NaN, infinite or 2^31 and more: zone not touched
         ERASE_FAILED,    // the erase failed: the zone may be partly erased
         WRITE_FAILED,    // the zone was erased, then the write failed: it is empty or partial
     };
@@ -57,8 +58,8 @@ class SteamiConfigCore {
     bool begin();
     bool load();
     /// Erase the zone, then write the current JSON. Every check that can fail without touching
-    /// the zone (bridge, config zone, size) runs before the erase. On false, lastSaveError()
-    /// says why.
+    /// the zone (bridge, values, size, config zone) runs before the erase. On false,
+    /// lastSaveError() says why.
     bool save();
     SaveError lastSaveError() const;
     /// A short English sentence for `error`, e.g. to print it.
@@ -185,6 +186,7 @@ class SteamiConfigCore {
     const char* sensorShortKey(uint8_t index) const;
 
     bool parseJson(const char* json);
+    bool hasOnlyStorableValues() const;
     bool serializeJson(std::string& json) const;
 
     static const char* skipWhitespace(const char* cursor);

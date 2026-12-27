@@ -3,6 +3,7 @@
 
 #include <SteamiDaplinkBridgeCore.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,31 +21,26 @@ constexpr const char* kSensorShortKeys[STEAMI_CONFIG_SENSOR_COUNT] = {
     "hts", "mag", "ism", "hid", "pad", "bme",
 };
 
-// The double to integer conversions of the Cortex-M, on every target: they saturate, NaN gives 0.
-uint32_t toUint32(double value) {
-    if (!(value > 0.0)) {
-        return 0;
-    }
-    return value >= 4294967295.0 ? UINT32_MAX : static_cast<uint32_t>(value);
+// False for NaN, an infinite value, or 2^31 and more: no calibration has such a value, but a
+// division by zero in a sketch gives one, and appendFloat() cannot write it.
+bool isStorable(float value) {
+    return fabsf(value) < 2147483648.0f;  // every comparison with NaN is false
 }
 
 // Six decimals, without the last zeros, and without printf("%f"), which the C library of the board
 // may lack. The text is, byte for byte, the one of String(value, 6) of the STM32 Arduino core, that
 // the boards already have in their zone: half of the last decimal is added, then the rest is cut.
-// From 2^31 the text is wrong, as it always was: no calibration has such a value.
+// The value must be storable.
 void appendFloat(std::string& out, float value) {
     constexpr double kHalf = 0.5 / 10.0 / 10.0 / 10.0 / 10.0 / 10.0 / 10.0;
     const bool negative = value < 0.0f;
     const double magnitude = static_cast<double>(negative ? -value : value) + kHalf;
-    const uint32_t whole = toUint32(magnitude);
-    uint32_t fraction = toUint32((magnitude - whole) * 1000000.0);
-    if (fraction > INT32_MAX) {
-        fraction = INT32_MAX;
-    }
+    const uint32_t whole = static_cast<uint32_t>(magnitude);
+    const uint32_t fraction = static_cast<uint32_t>((magnitude - whole) * 1000000.0);
 
     char text[32];
-    int length = snprintf(text, sizeof(text), "%s%" PRId32 ".%06" PRIu32, negative ? "-" : "",
-                          static_cast<int32_t>(whole), fraction);
+    int length = snprintf(text, sizeof(text), "%s%" PRIu32 ".%06" PRIu32, negative ? "-" : "",
+                          whole, fraction);
     while (text[length - 1] == '0') {
         --length;
     }
@@ -105,6 +101,12 @@ bool SteamiConfigCore::save() {
         return false;
     }
 
+    // An unreadable number would make load() refuse the settings of the zone.
+    if (!hasOnlyStorableValues()) {
+        _lastSaveError = SaveError::INVALID_VALUE;
+        return false;
+    }
+
     std::string json;
     if (!serializeJson(json) || json.length() >= STEAMI_CONFIG_MAX_SIZE) {
         _lastSaveError = SaveError::TOO_LARGE;
@@ -142,6 +144,8 @@ const char* SteamiConfigCore::saveErrorText(SaveError error) {
             return "no DAPLink config zone, nothing written";
         case SaveError::TOO_LARGE:
             return "the settings do not fit in the config zone, nothing written";
+        case SaveError::INVALID_VALUE:
+            return "a calibration is not a valid number, nothing written";
         case SaveError::ERASE_FAILED:
             return "the erase of the config zone failed, the zone may be partly erased";
         case SaveError::WRITE_FAILED:
@@ -414,6 +418,21 @@ const char* SteamiConfigCore::sensorShortKey(uint8_t index) const {
 // ---------------------------------------------------------------------
 // JSON serialization
 // ---------------------------------------------------------------------
+
+bool SteamiConfigCore::hasOnlyStorableValues() const {
+    // What is not set has its default value, which is storable.
+    for (const TemperatureEntry& entry : _temperature) {
+        if (!isStorable(entry.calibration.gain) || !isStorable(entry.calibration.offset)) {
+            return false;
+        }
+    }
+    const MagnetometerCalibration& mag = _magnetometerCalibration;
+    const AccelerometerCalibration& accel = _accelerometerCalibration;
+    return isStorable(mag.hardIronX) && isStorable(mag.hardIronY) && isStorable(mag.hardIronZ) &&
+           isStorable(mag.softIronX) && isStorable(mag.softIronY) && isStorable(mag.softIronZ) &&
+           isStorable(accel.offsetX) && isStorable(accel.offsetY) && isStorable(accel.offsetZ) &&
+           isStorable(_microphoneCalibration.offset);
+}
 
 bool SteamiConfigCore::serializeJson(std::string& json) const {
     json = "{";
