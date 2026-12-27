@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The program of `make codal-build`: the climate sensors of the board, by events, on the serial
-// port. The BME280 on a V1c, the WSEN-HIDS and the WSEN-PADS on a V1a/V1b.
+// The program of `make codal-build`: the sensors of the board, by events, on the serial port. The
+// climate comes from the BME280 on a V1c, from the WSEN-HIDS and the WSEN-PADS on a V1a/V1b.
 
 #include <MessageBus.h>
 #include <STeaMi.h>
 #include <SteamiBME280.h>
 #include <SteamiEvents.h>
+#include <SteamiISM330DL.h>
 #include <SteamiWsenHids.h>
 #include <SteamiWsenPads.h>
 
@@ -16,6 +17,7 @@ codal::STeaMi steami;
 SteamiBME280 bme280(steami.i2cInt);
 SteamiWsenHids hids(steami.i2cInt);
 SteamiWsenPads pads(steami.i2cInt);
+SteamiISM330DL imu(steami.i2cInt);
 
 static bool isV1c = false;
 
@@ -53,6 +55,17 @@ static void onMeasure(codal::Event) {
     sleepWith(0x40200000, 150);
 }
 
+// 50 measures a second, and one line for 50.
+static void onMotion(codal::Event) {
+    static unsigned count = 0;
+    if (++count % 50 != 0) {
+        return;
+    }
+    const auto& m = imu.last();
+    printf("IMU %.2f %.2f %.2f g  %.1f %.1f %.1f dps\r\n", m.accelerationG.x, m.accelerationG.y,
+           m.accelerationG.z, m.gyroscopeDps.x, m.gyroscopeDps.y, m.gyroscopeDps.z);
+}
+
 int main() {
     steami.init();
     steami.serial.init(115200);
@@ -72,6 +85,14 @@ int main() {
         const int first = hids.startEvents(1000);
         const int second = pads.startEvents(1000);
         printf("startEvents: %d %d\r\n", first, second);
+    }
+
+    if (imu.begin()) {
+        codal::EventModel::defaultEventBus->listen(DEVICE_ID_GYROSCOPE, STEAMI_EVT_DATA_UPDATE,
+                                                   onMotion);
+        printf("IMU startEvents: %d\r\n", imu.startEvents(20));
+    } else {
+        printf("No ISM330DL\r\n");
     }
 
     while (true) {
