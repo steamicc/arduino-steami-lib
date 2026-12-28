@@ -261,10 +261,13 @@ or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
 
 While the sketch runs, the [Jacdac dashboard](https://wiki.steami.cc/docs/software/preparer/tableau-de-bord-jacdac)
 of the wiki shows the modules plugged on the board and the values that the sketch reads or writes.
-The board only has to be connected by USB: nothing to add to the sketch, and the serial port stays free.
+The board only has to be connected by USB: nothing to add to the sketch.
 The page reads the frames in the RAM of the board through the debug probe, and sends nothing to the
 modules. The buffer is described in `src/JacdacBridge.h`. It lies in SRAM2A: 3 KB beside the tables
 of the radio, none taken from the sketch.
+
+The page only shows what passes on the line, and a sensor is read when the sketch asks for its value:
+during a long `delay()`, a module plugged in still appears, but the values wait for the next read.
 
 The page raises the interrupt of the segment LCD, which the board does not have, at the lowest
 priority: the library defines `LCD_IRQHandler()`. While a page reads, the line is also read every 5 ms
