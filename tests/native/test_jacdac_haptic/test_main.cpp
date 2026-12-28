@@ -112,6 +112,32 @@ static void test_a_restarted_haptic_does_not_vibrate_again() {
     TEST_ASSERT_EQUAL_UINT32(0, fake.writes.size());
 }
 
+// Nor in the background, where a ring, a strip or a servo get what they were told again.
+static void test_a_restarted_haptic_does_not_vibrate_again_in_the_background() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = haptic();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacHaptic motor;
+    motor.vibrate(400);
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    jacdacSleep(1200);
+    fake.restarts = 1;
+    fake.commands.clear();
+    line.announceAll();
+    jacdacSleep(5000);
+    TEST_ASSERT_EQUAL_UINT32(0, fake.commands.size());
+    TEST_ASSERT_EQUAL_UINT32(0, fake.writes.size());
+    line.unplug(fake);  // nor when it is plugged back
+    jacdacSleep(2500);
+    line.plug(fake);
+    jacdacSleep(5000);
+    TEST_ASSERT_EQUAL_UINT32(0, fake.commands.size());
+    TEST_ASSERT_EQUAL_UINT32(0, fake.writes.size());
+    TEST_ASSERT_FALSE(Jacdac.replayDue());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_short_vibration);
@@ -125,5 +151,6 @@ int main() {
     RUN_TEST(test_no_power_hint);
     RUN_TEST(test_missing_haptic);
     RUN_TEST(test_a_restarted_haptic_does_not_vibrate_again);
+    RUN_TEST(test_a_restarted_haptic_does_not_vibrate_again_in_the_background);
     return UNITY_END();
 }

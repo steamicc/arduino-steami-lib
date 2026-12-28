@@ -116,8 +116,10 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   x = -1 g and `TILT_LEFT`, the bottom edge down gives y = 1 g and `TILT_UP`. The KittenBot module
   itself uses other axes and names, which the library corrects.
 - A module that restarts forgets what the board wrote to it: a ring or a strip goes dark, a servo
-  lets its arm go. At the next call of a method of its object (any of them, `isConnected()` too),
-  the library writes it again:
+  lets its arm go. The library writes it again in two ways: by itself in the background, as soon
+  as it sees the module announce its restart (see below), and at the next call of a method of its
+  object (any of them, `isConnected()` too), this time waiting for the answers of the module.
+  What is written at the next call:
   - `JacdacRgbRing` and `JacdacRgbStrip`: the brightness and the LED current cap, then the image
     last shown by `fill()`, `clear()` or `show()`, not the pixels changed by `setPixel()` since.
     The pixels wait for the cap to be acknowledged. The image follows the object to another
@@ -133,12 +135,105 @@ it has one) and `deviceId()` (a `String`, empty without the module).
     forgotten: nothing is written when the module comes back, until the next `fill()`, `show()`
     or `setAngle()`.
   - An image or an angle that the module does not acknowledge is written again at the next call.
-  - Two objects on the same module each write their own image or angle again, at their own next
-    call: the module gets the one of the object called last, not the last one asked.
+  - Two objects on the same ring, strip or servo output: only the image or the angle asked last
+    is written again. The object whose image or angle was replaced by the other one forgets it:
+    its next call after a restart writes the settings, not its old image, and does not move the
+    arm. The brightness is the one asked last for that ring or strip, by either object: after
+    a restart the next call of either object writes that one, not an older one of its own.
+    Only an object that shows an image (`fill()`, `clear()`, `show()`) replaces the image of
+    the other one. A second object created later, whose first call is `numPixels()` or
+    `setBrightness()`, writes the brightness asked last (before its own, for `setBrightness()`)
+    and leaves the image where it is.
 
-  Nothing is written while the sketch does not call the object: a ring filled once stays dark
-  after a restart until its next call. The image goes back at each restart, as often as the
-  module restarts and the sketch calls the object.
+  In the background, without any call of the sketch (a ring filled once in `setup()`, a sketch
+  waiting in `delay()`):
+  - The same writes in the same order, for the ring, the strip and the servo: the brightness, the
+    LED current cap, the image; the angle, then the switching on of the output, also after
+    several `setAngle()`. Always the whole list from its first write: never the pixels without
+    the cap before them, never the output switched on without its angle before. The Env Sensor,
+    the Accelerometer and the other sensors that sleep are woken too, so their gestures are heard
+    before the next call.
+  - The last value asked: the image last shown, the last angle, the brightness last given to
+    `setBrightness()`, also when it was given while the module was unplugged.
+  - The length of a strip is written first, but only when a call had to write it to that module
+    (the module had another length than the one given to the object). A module that already had
+    the right length is never written it, in the background either.
+  - **Never the relay, never the vibration motor**, whatever the sketch did before.
+  - Only to the same module, when it restarts or is plugged back; never to a module plugged in its
+    place, which waits for the next call (its number of LEDs is not known before). Nothing can be
+    asked in the background: a strip whose object was given no length gets its image as it was
+    shown, even if the module came back with another length.
+  - The LED current cap written is the present share. A ring or a strip that was unplugged while
+    a call shared the budget again between the others gets **nothing** in the background when it
+    comes back: it waits for the next call of its object, which shares the budget again first.
+    Unplugged and plugged back without any call to a ring or strip object in between, it still
+    has its share and is written again.
+  - One frame every 50 ms, the first one 50 ms at the earliest after the board read the announce
+    of the restart, only while no method of the sketch is running and no frame is arriving: a
+    frame of the background never leaves between two exchanges of a method in progress. The
+    board reads the announce within 0.5 s when the sketch calls nothing, so the image is back
+    about 0.2 to 0.7 s after it.
+  - Before each of these frames the board checks that the module is still on the bus and still
+    announces the same service at the same place. If not, what was kept for it is forgotten until
+    the next call of the object.
+  - These frames are not acknowledged: one lost is not sent again before the next call of the
+    object. A cap or an angle lost while the frame after it arrives leaves the image at the cap of
+    the module, or the output on at the angle of the module, until that call.
+  - Ring, strip and sensors: what a call could not write, because the module did not acknowledge
+    it (a module still deaf just after its restart, for example), is written in the background
+    50 ms later, with or without a restart: the whole list again, the cap before the pixels,
+    also when a replay had already sent its first frames. It does not wait for the 2 s below,
+    and the replay of a restart announced after it does not wait for these frames either: it
+    leaves 50 ms after the announce is read. They do not shorten the 2 s either: after the
+    replay of a restart, the next one leaves no earlier than 2 s after its last frame, whatever
+    was written again in between.
+  - **Servo: never.** An angle or a switching on that the module did not acknowledge is not
+    written in the background: the servo stays off, and the next call of the object tries
+    again. The background sets the angle and switches the output on only when a module that had
+    acknowledged both restarts. What remains: these two frames are not acknowledged, so if the
+    one of the angle is lost and the other one arrives, the output is on at the angle of the
+    module until the next call. With two objects on one output, an angle or a switching on not
+    acknowledged takes the older angle of the other object out too: nothing is written to that
+    output in the background until a call is acknowledged. The same for an angle asked while
+    the module is unplugged, when the object was bound to that output before. An object that
+    never was cannot tell which output it means: the older angle is taken out only if it is the
+    only servo angle kept for a module that is no longer on the bus (it is then taken out
+    whatever the output of that object). With several, all are left and written again when
+    their module comes back; the angle of a module that is there is never taken out this way.
+  - A module that restarts again less than 2 s after it was written to in the background (a bad
+    contact when it is plugged, for example) is not forgotten: it is written again 2 s after the
+    last of these frames, the whole list. A restart in the middle of a replay stops it, and the
+    whole list is sent 2 s later.
+  - Three times in a row at most. A module that restarts each time it gets its image or its
+    angle (not enough current) would otherwise restart for ever: after three replays without a
+    call of the object in between, the module is left as it is until the sketch calls the object.
+    Only a call whose writes the module all acknowledges starts the count again: the settings
+    and the image of a ring or a strip, the wake-up of a sensor, the angle and the switching on
+    of a servo. Settings acknowledged before an image that is not do not start it again: a ring
+    that never acknowledges its image is written again three times in a row at most, however
+    often the sketch calls. What a call wrote without an acknowledgement, written again in the
+    background, is one of the three.
+  - A new image or angle asked after the restart wins: what was queued for the old one is given
+    up, also in the middle of it.
+  - An object destroyed is forgotten, with everything that was kept or queued for it: settings,
+    image, angle, wake-up of a sensor. Nothing of it is written any more.
+  - The next call of the object after a background replay still writes everything again: the
+    module gets its settings, its image or its angle a second time, with no visible effect (the
+    same image, the same angle).
+  - Unlike MicroPython, where the background task goes on once the program has ended, a sketch
+    never ends: the background lives as long as the objects do. A local object that goes out of
+    scope takes its image or its angle with it, where MicroPython keeps writing those of an
+    object dropped without `release()`.
+  - One state is kept per service of a module. Two objects on the same ring, strip or servo
+    output: the image or the angle asked last is written again, once, and never the one it
+    replaced. If the object whose image was replaced then only changes the brightness, the ring
+    is written that brightness and the image it shows, the one of the other object. Once that
+    other object is destroyed its image is forgotten, as for any object: the settings alone.
+    A brightness asked while the module is unplugged is kept only from the object that showed
+    the last image.
+  - Known limit: two restarts between two announces of a module (less than 0.5 s apart) are
+    seen as one. If the second one falls in the middle of a replay, the frames left are sent to
+    a module that forgot the first ones.
 - `JacdacRelay::isOn()` reads the module. A relay that restarts opens its contact, and the
   library never closes it again by itself (it would switch a circuit on that nobody asked for at
   that moment): the sketch closes it again if it needs to. KittenBot gives 5 V and 1 A at most
@@ -247,8 +342,9 @@ The same classes and the same behaviour, with these changes for C++:
    A time limit of 0 means no limit, where `timeout_ms=0` gives up after one look at the bus.
 3. The J01, J02, J04, J05 and J06 lines go to a logger, `Serial` by default (`Jacdac.setLogger()`).
 4. `Jacdac.printDevices(Print&)` instead of `jacdac.devices()`.
-5. Background listening runs in the DMA interrupts (every half ring), with no hardware timer: presses
-   made during a `delay()` are kept.
+5. Background listening runs in the DMA interrupts (every half ring, and every 0.5 s with the
+   announce of the board), with no hardware timer: presses made during a `delay()` are kept. What
+   a restarted module is written again goes out from the same interrupt.
 6. `deviceId()` returns a `String`.
 7. Gestures are values of `JacdacGesture` instead of strings.
 8. An impossible servo output (neither 1 nor 2) prints J06 and does nothing, instead of raising an
@@ -288,8 +384,14 @@ with acknowledgement keeps its three tries and no more: sent again, it could run
 without acknowledgement is sent once, and so is the announce of the board.
 
 Every 500 ms the system tick raises the interrupt of DMA1 channel 2 to send the announce of the
-board, which takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` for that. A sketch
-or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
+board, which takes about 0.5 ms; the line is read there too, so a restart is seen while the
+sketch calls nothing. After the restart of a ring, a strip, a servo or a sleeping sensor that has
+its object, the tick raises it every 50 ms for the frames written again, one per interrupt (one
+for a sensor, two for a servo, three for a ring, four for a strip given a length). Such a frame keeps the lowest priority interrupt for its length on the line, 10 µs per
+byte (computed, not measured): about 0.5 ms for the image of a ring of 8 LEDs, 2.2 ms for 64
+LEDs, 2.6 ms for a strip of 75 LEDs; the settings take 0.3 ms each. The other interrupts keep
+running meanwhile, the sketch waits. The library defines `HAL_SYSTICK_Callback()` for that. A
+sketch or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
 `JacdacUartPort::handleTick()` from its own.
 
 ## Frames shown to a web page

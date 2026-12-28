@@ -9,7 +9,8 @@ constexpr uint8_t JACDAC_RING_MAX_PIXELS = 64;  // a ring announcing more uses t
 class JacdacLedService : public JacdacPixelService {
    public:
     JacdacLedService() : JacdacPixelService(0x1609D4F0) {}
-    bool setPixels(const uint8_t* data, uint8_t len) override;
+    uint8_t packPixels(const uint8_t* data, uint8_t len, uint8_t* out) const override;
+    uint16_t pixelsCommand() const override;
     int numPixels() override;
 };
 
@@ -22,5 +23,6 @@ class JacdacRgbRing : public JacdacPixels {
    private:
     JacdacLedService _led;
     JacdacService* _list[1] = {&_led};
-    uint8_t _colours[2 * 3 * JACDAC_RING_MAX_PIXELS] = {};  // drawn, then shown
+    // Drawn, then shown.
+    uint8_t _colours[2 * 3 * JACDAC_RING_MAX_PIXELS + JACDAC_PIXELS_PAYLOAD_EXTRA] = {};
 };

@@ -58,6 +58,7 @@ void scenarioMagnet(const char* arg, Json& out);
 void scenarioRing(const char* arg, Json& out);
 void scenarioRestartClicks(const char* arg, Json& out);
 void scenarioRestartedRing(const char* arg, Json& out);
+void scenarioRestartedRingWithoutACall(const char* arg, Json& out);
 void scenarioUnplug(const char* arg, Json& out);
 void scenarioTwoOfAKind(const char* arg, Json& out);
 void scenarioChoose(const char* arg, Json& out);

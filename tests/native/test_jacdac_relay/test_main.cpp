@@ -104,6 +104,34 @@ static void test_missing_relay() {
                              jacdacLogged().c_str());
 }
 
+// The background writes again what a ring, a strip or a servo was told. Never a relay: it would
+// switch a circuit on long after the sketch asked, maybe once the sketch has ended.
+static void test_a_restarted_relay_stays_open_in_the_background() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = relay();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacRelay output;
+    output.on();
+    TEST_ASSERT_EQUAL_UINT32(1, fake.writes.size());
+    jacdacSleep(1200);
+    fake.restarts = 1;
+    fake.reg(0x01, {0});
+    fake.writes.clear();
+    line.announceAll();
+    jacdacSleep(5000);
+    TEST_ASSERT_EQUAL_UINT32(0, fake.writes.size());
+    TEST_ASSERT_EQUAL_UINT32(0, fake.commands.size());
+    line.unplug(fake);  // nor when it is plugged back
+    jacdacSleep(2500);
+    line.plug(fake);
+    jacdacSleep(5000);
+    TEST_ASSERT_EQUAL_UINT32(0, fake.writes.size());
+    TEST_ASSERT_EQUAL_UINT32(0, fake.commands.size());
+    TEST_ASSERT_FALSE(Jacdac.replayDue());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_on_and_off);
@@ -112,5 +140,6 @@ int main() {
     RUN_TEST(test_hint_without_a_power_module);
     RUN_TEST(test_no_hint_with_a_power_module);
     RUN_TEST(test_missing_relay);
+    RUN_TEST(test_a_restarted_relay_stays_open_in_the_background);
     return UNITY_END();
 }

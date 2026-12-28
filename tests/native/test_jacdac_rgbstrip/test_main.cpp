@@ -380,6 +380,156 @@ static void test_unacked_length_after_a_restart_is_written_again() {
     TEST_ASSERT_TRUE(fake.commands[0] == program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
 }
 
+// -- and in the background, without a call of the sketch
+
+static void test_a_restart_runs_the_image_again_without_a_call() {
+    OrderedBench bench;
+    JacdacRgbStrip strip(0, 2);
+    strip.fill(1, 2, 3);
+    bench.restart();
+    bench.fake.writes.clear();
+    jacdacSleep(1200);
+    const std::vector<std::pair<char, uint16_t>> expected = {
+        {'r', 0x81}, {'r', 0x01}, {'r', 0x07}, {'p', 0}};
+    TEST_ASSERT_TRUE(bench.fake.order == expected);
+    TEST_ASSERT_TRUE(bench.fake.writes ==
+                     (std::vector<Packet>{Packet(1, 0x81, {2, 0}), Packet(1, 0x01, {26}),
+                                          Packet(1, 0x07, {60, 0})}));
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program({1, 2, 3, 1, 2, 3}));
+    jacdacSleep(3000);  // once
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());
+}
+
+static void test_the_background_leaves_the_length_of_a_strip_without_one() {
+    OrderedBench bench;
+    JacdacRgbStrip strip;
+    strip.fill(1, 2, 3);
+    bench.restart();
+    jacdacSleep(1200);
+    const std::vector<std::pair<char, uint16_t>> expected = {{'r', 0x01}, {'r', 0x07}, {'p', 0}};
+    TEST_ASSERT_TRUE(bench.fake.order == expected);
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
+}
+
+static void test_the_background_runs_nothing_before_a_first_image() {
+    OrderedBench bench;
+    JacdacRgbStrip strip(0, 2);
+    strip.setPixel(0, 9, 9, 9);
+    bench.restart();
+    jacdacSleep(1200);
+    const std::vector<std::pair<char, uint16_t>> expected = {{'r', 0x81}, {'r', 0x01}, {'r', 0x07}};
+    TEST_ASSERT_TRUE(bench.fake.order == expected);
+}
+
+// The longest image: 75 LEDs, 230 bytes of light program in one frame.
+static void test_the_background_runs_the_image_of_a_long_strip() {
+    OrderedBench bench;
+    bench.fake.reg(0x81, {75, 0});
+    JacdacRgbStrip strip;
+    strip.fill(4, 5, 6);
+    bench.fake.restarts = 5;
+    bench.line.announceAll();
+    bench.fake.restarts = 1;
+    bench.fake.commands.clear();
+    bench.line.announceAll();
+    jacdacSleep(1200);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());
+    Bytes colours;
+    for (int k = 0; k < 75; k++) {
+        colours.insert(colours.end(), {4, 5, 6});
+    }
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program(colours));
+}
+
+static void test_a_new_image_after_a_restart_is_not_followed_by_the_old_one() {
+    OrderedBench bench;
+    JacdacRgbStrip strip(0, 2);
+    strip.fill(1, 2, 3);
+    bench.restart();
+    Jacdac.poll();  // the restart is seen, the old image is queued
+    strip.fill(7, 8, 9);
+    bench.fake.order.clear();
+    jacdacSleep(1200);
+    TEST_ASSERT_EQUAL_UINT32(0, bench.fake.order.size());
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program({7, 8, 9, 7, 8, 9}));
+}
+
+// The module already had the length asked: the call did not write it, the background does
+// not either.
+static void test_the_background_writes_the_length_only_if_the_call_had_to() {
+    OrderedBench bench;
+    JacdacRgbStrip strip(0, 3);
+    strip.fill(1, 2, 3);
+    bench.restart();
+    jacdacSleep(1200);
+    const std::vector<std::pair<char, uint16_t>> expected = {{'r', 0x01}, {'r', 0x07}, {'p', 0}};
+    TEST_ASSERT_TRUE(bench.fake.order == expected);
+}
+
+// Once the call had to write it, it is written at each replay, also after a call that found it
+// right (the module may lose it at each restart).
+static void test_a_length_written_once_is_replayed_from_then_on() {
+    OrderedBench bench;
+    JacdacRgbStrip strip(0, 2);
+    strip.fill(1, 2, 3);
+    bench.restart();
+    bench.fake.reg(0x81, {2, 0});  // this time it kept its length
+    TEST_ASSERT_EQUAL_INT(2, strip.numPixels());
+    bench.restart();
+    jacdacSleep(1200);
+    const std::vector<std::pair<char, uint16_t>> expected = {
+        {'r', 0x81}, {'r', 0x01}, {'r', 0x07}, {'p', 0}};
+    TEST_ASSERT_TRUE(bench.fake.order == expected);
+}
+
+// The length was not acknowledged at the call after the restart: the background writes it,
+// before the settings and the image.
+static void test_a_length_not_acknowledged_is_written_in_the_background() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    DeafToLength fake("28a27704d2c2c5e9", {STRIP});
+    fake.reg(0x81, {3, 0});
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacRgbStrip strip(0, 2);
+    strip.fill(1, 2, 3);
+    fake.restarts = 1;
+    fake.reg(0x81, {3, 0});  // back from its restart with its own length
+    fake.deaf = true;
+    line.announceAll();
+    strip.numPixels();
+    fake.deaf = false;
+    fake.writes.clear();
+    fake.commands.clear();
+    jacdacSleep(1200);
+    TEST_ASSERT_TRUE(fake.writes ==
+                     (std::vector<Packet>{Packet(1, 0x81, {2, 0}), Packet(1, 0x01, {26}),
+                                          Packet(1, 0x07, {60, 0})}));
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    TEST_ASSERT_TRUE(fake.commands[0] == program({1, 2, 3, 1, 2, 3}));
+}
+
+// A second object made late, on a strip another object lit: its first call does not take the
+// strip over. The brightness asked last is written, and the image of the first object stays.
+static void test_a_late_second_object_does_not_take_the_strip_over() {
+    OrderedBench bench;
+    JacdacRgbStrip a;
+    a.setBrightness(80);
+    a.fill(1, 2, 3);
+    const std::vector<Packet> settings = {Packet(1, 0x01, {204}), Packet(1, 0x07, {60, 0})};
+    JacdacRgbStrip b;
+    bench.fake.writes.clear();
+    TEST_ASSERT_EQUAL_INT(3, b.numPixels());
+    TEST_ASSERT_TRUE(bench.fake.writes == settings);
+    bench.restart();
+    bench.fake.writes.clear();
+    jacdacSleep(3000);
+    TEST_ASSERT_TRUE(bench.fake.writes == settings);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_binding_writes_safe_defaults);
@@ -403,5 +553,14 @@ int main() {
     RUN_TEST(test_a_new_image_after_a_restart_is_run_alone);
     RUN_TEST(test_an_image_lost_after_a_restart_is_run_again_at_the_next_call);
     RUN_TEST(test_unacked_length_after_a_restart_is_written_again);
+    RUN_TEST(test_a_restart_runs_the_image_again_without_a_call);
+    RUN_TEST(test_the_background_leaves_the_length_of_a_strip_without_one);
+    RUN_TEST(test_the_background_runs_nothing_before_a_first_image);
+    RUN_TEST(test_the_background_runs_the_image_of_a_long_strip);
+    RUN_TEST(test_a_new_image_after_a_restart_is_not_followed_by_the_old_one);
+    RUN_TEST(test_the_background_writes_the_length_only_if_the_call_had_to);
+    RUN_TEST(test_a_length_written_once_is_replayed_from_then_on);
+    RUN_TEST(test_a_length_not_acknowledged_is_written_in_the_background);
+    RUN_TEST(test_a_late_second_object_does_not_take_the_strip_over);
     return UNITY_END();
 }

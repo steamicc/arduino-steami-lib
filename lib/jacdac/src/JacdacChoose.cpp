@@ -111,6 +111,7 @@ bool JacdacModule::chooseByGesture(const char* text, uint32_t timeoutMs) {
         Jacdac.start();
     }
     Jacdac.release(*this);  // chosen again: give the current module back, even unplugged
+    forgetWrites();         // and nothing of this object is written to it any more
     if (_bound) {
         _bound = false;
         unbound();

@@ -71,6 +71,11 @@ void JacdacBus::attach(JacdacPort& port) {
     _checked = millis();
     _restarts = 0;
     _attaches++;
+    while (_states != nullptr) {  // listed again by the next keepState() of their drivers
+        unlist(*_states);
+    }
+    _replaying = false;
+    _replayed = false;
 }
 
 void JacdacBus::start() {
@@ -165,6 +170,260 @@ void JacdacBus::announceFromIsr() {
     uint8_t frame[CLIENT_ANNOUNCE_CAP];
     _port->sendFromIsr(frame, packClientAnnounce(frame, sizeof(frame)));
     _ended = micros();
+}
+
+// -- replay in the background
+
+JacdacState::~JacdacState() {
+    if (_bus != nullptr) {
+        _bus->dropState(*this);
+    }
+}
+
+bool JacdacState::wasFor(const uint8_t id[JACDAC_ID_SIZE]) const {
+    return _index != 0 && memcmp(_id, id, JACDAC_ID_SIZE) == 0;
+}
+
+bool JacdacState::keptFor(const uint8_t id[JACDAC_ID_SIZE]) const {
+    return _listed && memcmp(_id, id, JACDAC_ID_SIZE) == 0;
+}
+
+// Out of the list, with nothing left to send. Its count and the time of its last frame stay:
+// kept again for the same service, it goes on with them.
+void JacdacBus::unlist(JacdacState& state) {
+    for (JacdacState** s = &_states; *s != nullptr; s = &(*s)->_next) {
+        if (*s == &state) {
+            *s = state._next;
+            break;
+        }
+    }
+    state._next = nullptr;
+    state._listed = false;
+    state._left = 0;
+    state._wanted = false;
+}
+
+// A whole replay of `state` is to start, a step after `now` (a module is not written to at once
+// when it announces). Not after JACDAC_REPLAY_ROW replays in a row: then the sketch has to write
+// first.
+// `restart`: it is the replay of a restart, the 2 s after its frames hold the next one back.
+// `spaced`: it waits for JACDAC_REPLAY_APART_MS after the last frame of such a replay.
+void JacdacBus::wantReplay(JacdacState& state, uint32_t now, bool restart, bool spaced) {
+    state._left = 0;  // the replay going on stops: never its last frames alone
+    state._wanted = false;
+    if (state._replays >= JACDAC_REPLAY_ROW) {
+        return;
+    }
+    uint32_t at = now + JACDAC_REPLAY_STEP_MS;
+    if (spaced && state._spaced && at - state._lastAt < JACDAC_REPLAY_APART_MS) {
+        at = state._lastAt + JACDAC_REPLAY_APART_MS;
+    }
+    state._wanted = true;
+    state._restart = restart;
+    state._notBefore = at;
+    if (!_replaying || static_cast<int32_t>(at - _replayNext) < 0) {
+        _replayNext = at;
+    }
+    _replaying = true;
+}
+
+void JacdacBus::keepState(JacdacState& state, const uint8_t id[JACDAC_ID_SIZE], uint8_t index,
+                          uint32_t serviceClass, const JacdacWrite* writes, uint8_t count,
+                          bool written, bool whole) {
+    const Guard guard(*this);  // the interrupt never sees the list half linked
+    if (state._bus != nullptr && state._bus != this) {
+        state._bus->dropState(state);
+    }
+    if (state._bus != this || state._index != index || memcmp(state._id, id, JACDAC_ID_SIZE) != 0) {
+        unlist(state);
+        state._spaced = false;  // another service: this state replayed nothing to it
+        state._replays = 0;
+    }
+    // The replay of a restart of this service that waits for its time, or that is going on.
+    bool waits = state._restart && state._wanted;
+    bool going = state._restart && state._left > 0;
+    unlist(state);
+    for (JacdacState* other = _states; other != nullptr; other = other->_next) {
+        if (other->_index == index && memcmp(other->_id, id, JACDAC_ID_SIZE) == 0) {
+            // One state per service: what the bus counted for that service goes on.
+            state._spaced = other->_spaced;
+            state._lastAt = other->_lastAt;
+            state._replays = other->_replays;
+            waits = other->_restart && other->_wanted;
+            going = other->_restart && other->_left > 0;
+            unlist(*other);
+            other->_displaced = true;
+            break;
+        }
+    }
+    state._bus = this;
+    memcpy(state._id, id, JACDAC_ID_SIZE);
+    state._index = index;
+    state._class = serviceClass;
+    state._writes = writes;
+    state._count = count;
+    state._displaced = false;
+    state._listed = true;
+    JacdacState** last = &_states;
+    while (*last != nullptr) {
+        last = &(*last)->_next;
+    }
+    *last = &state;
+    if (written) {  // what was wanted is given up: the driver wrote it itself
+        if (whole) {
+            state._replays = 0;
+        }
+        settleReplays();
+    } else {
+        // Not acknowledged: written again a step later, whatever was replayed before, and the
+        // replay of a restart seen after it does not wait for these frames (they may go to a
+        // module that restarted and is not heard yet). Unless the replay of a restart waits or
+        // goes on: it stays one, and one that waits keeps its time.
+        wantReplay(state, millis(), waits || going, waits);
+    }
+}
+
+// After a state left the list or gave its replay up: is there still something to send?
+void JacdacBus::settleReplays() {
+    bool left = false;
+    for (const JacdacState* s = _states; s != nullptr; s = s->_next) {
+        left = left || s->_wanted || s->_left > 0;
+    }
+    _replaying = left;
+}
+
+void JacdacBus::dropState(JacdacState& state) {
+    const Guard guard(*this);
+    unlist(state);
+    settleReplays();
+}
+
+void JacdacBus::dropState(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+    const Guard guard(*this);
+    for (JacdacState* s = _states; s != nullptr; s = s->_next) {
+        if (s->_index == index && memcmp(s->_id, id, JACDAC_ID_SIZE) == 0) {
+            unlist(*s);
+            break;  // one state per service
+        }
+    }
+    settleReplays();
+}
+
+void JacdacBus::displaceState(const uint8_t* id, uint8_t index, uint32_t serviceClass) {
+    const Guard guard(*this);
+    JacdacState* found = nullptr;
+    int count = 0;
+    for (JacdacState* s = _states; s != nullptr; s = s->_next) {
+        // Without an id, a module that is on the bus is not the one meant: it answers.
+        if (id != nullptr ? s->_index == index && memcmp(s->_id, id, JACDAC_ID_SIZE) == 0
+                          : s->_class == serviceClass && find(s->_id) == nullptr) {
+            found = s;
+            count++;
+        }
+    }
+    if (count == 1) {
+        unlist(*found);
+        found->_displaced = true;
+        settleReplays();
+    }
+}
+
+bool JacdacBus::touchState(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, bool written) {
+    const Guard guard(*this);
+    for (JacdacState* s = _states; s != nullptr; s = s->_next) {
+        if (s->_index == index && memcmp(s->_id, id, JACDAC_ID_SIZE) == 0) {
+            if (!written) {  // as keepState() does for its own writes
+                const bool waits = s->_restart && s->_wanted;
+                wantReplay(*s, millis(), waits || (s->_restart && s->_left > 0), waits);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+// A device is new on the bus or restarted: what was written to it is to send again.
+void JacdacBus::queueReplays(const uint8_t id[JACDAC_ID_SIZE]) {
+    const uint32_t now = millis();
+    for (JacdacState* s = _states; s != nullptr; s = s->_next) {
+        if (memcmp(s->_id, id, JACDAC_ID_SIZE) == 0) {
+            wantReplay(*s, now, true, true);
+        }
+    }
+}
+
+// Sends the next write due, if any. Only what the drivers gave is read: no driver code runs in
+// the interrupt.
+void JacdacBus::replayOne() {
+    const uint32_t now = millis();
+    if (_replayed && now - _replayedAt < JACDAC_REPLAY_STEP_MS) {
+        _replayNext = _replayedAt + JACDAC_REPLAY_STEP_MS;  // one frame per step
+        return;
+    }
+    bool waiting = false;
+    uint32_t next = 0;
+    JacdacState** link = &_states;
+    while (*link != nullptr) {
+        JacdacState* s = *link;
+        if (s->_wanted && static_cast<int32_t>(now - s->_notBefore) < 0) {
+            if (!waiting || static_cast<int32_t>(s->_notBefore - next) < 0) {
+                next = s->_notBefore;
+            }
+            waiting = true;
+        } else if (s->_wanted || s->_left > 0) {
+            const JacdacDevice* d = find(s->_id);
+            if (d == nullptr || s->_index == 0 || s->_index > d->serviceCount ||
+                d->services[s->_index - 1] != s->_class) {
+                unlist(*s);  // gone, or not the service the driver wrote to: forgotten
+                continue;    // *link is the next one now
+            }
+            const bool first = s->_wanted;
+            if (first) {
+                s->_wanted = false;
+                s->_left = s->_count;
+            }
+            while (s->_left > 0) {
+                const JacdacWrite& w = s->_writes[s->_count - s->_left];
+                s->_left--;
+                uint8_t frame[FRAME_CAP];
+                const size_t n =
+                    w.len == 0 ? 0
+                               : jacdacPackFrame(frame, sizeof(frame), s->_id, JACDAC_CMD_FLAG,
+                                                 s->_index, w.command, w.payload, w.len);
+                if (n) {
+                    _port->sendFromIsr(frame, n);
+                    _ended = micros();
+                    _replayedAt = millis();
+                    _replayed = true;
+                    _replayNext = _replayedAt + JACDAC_REPLAY_STEP_MS;
+                    if (s->_restart) {
+                        s->_lastAt = _replayedAt;
+                        s->_spaced = true;
+                    }
+                    if (first && s->_replays < UINT8_MAX) {
+                        s->_replays++;
+                    }
+                    return;
+                }
+            }
+        }
+        link = &s->_next;
+    }
+    _replayNext = next;
+    _replaying = waiting;
+}
+
+void JacdacBus::tickFromIsr() {
+    pollFromIsr();  // the announce of a restart is seen here when the sketch calls nothing
+    if (announceDue()) {
+        announceFromIsr();  // one frame per tick: a replay waits for the next one
+        return;
+    }
+    if (_busy || _wanted || _ackPending || !replayDue() || _port->receiving() ||
+        micros() - _ended < JACDAC_APART_US) {
+        return;
+    }
+    replayOne();
 }
 
 void JacdacBus::command(const JacdacDevice& d, uint8_t index, uint16_t command,
@@ -539,6 +798,7 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
 void JacdacBus::announce(const uint8_t* id, const uint8_t* payload, uint8_t len) {
     JacdacDevice* d = findMutable(id);
     const uint8_t restarts = payload[0] & 0x0F;
+    bool fresh = false;
     if (d == nullptr || restarts < d->restarts) {  // new, or reset: configure again
         if (d == nullptr) {
             for (uint8_t k = 0; k < JACDAC_MAX_DEVICES; k++) {
@@ -564,6 +824,7 @@ void JacdacBus::announce(const uint8_t* id, const uint8_t* payload, uint8_t len)
             }
         }
         sortDevices();
+        fresh = true;
     }
     d->restarts = restarts;
     d->serviceCount = 0;
@@ -573,6 +834,9 @@ void JacdacBus::announce(const uint8_t* id, const uint8_t* payload, uint8_t len)
     }
     d->seen = millis();
     d->mute = false;
+    if (fresh) {
+        queueReplays(id);  // once its services are known
+    }
 }
 
 void JacdacBus::forget(uint32_t now) {

@@ -123,6 +123,27 @@ static void test_silent_sensor_gives_nan() {
     TEST_ASSERT_TRUE(isnan(env.humidity()));
 }
 
+// Both services of the module are woken in the background, without a call of the sketch.
+static void test_a_restarted_sensor_is_woken_without_a_call() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacEnvSensor env;
+    env.temperature();
+    fake.restart();
+    fake.writes.clear();
+    line.announceAll();
+    jacdacSleep(1200);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<std::tuple<uint8_t, uint16_t, Bytes>>{
+                                        std::make_tuple(uint8_t(1), uint16_t(0x001), Bytes{1}),
+                                        std::make_tuple(uint8_t(2), uint16_t(0x001), Bytes{1})}));
+    TEST_ASSERT_TRUE(fake.awake(1));
+    TEST_ASSERT_TRUE(fake.awake(2));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 20.5f, env.temperature());  // and the next call still works
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_first_temperature_and_humidity_are_measured);
@@ -133,5 +154,6 @@ int main() {
     RUN_TEST(test_a_slow_sensor_is_waited_for_again);
     RUN_TEST(test_missing_sensor_gives_nan);
     RUN_TEST(test_silent_sensor_gives_nan);
+    RUN_TEST(test_a_restarted_sensor_is_woken_without_a_call);
     return UNITY_END();
 }

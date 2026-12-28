@@ -81,6 +81,16 @@ constexpr uint32_t JACDAC_BUSY_WAIT_US = 100;
 #endif
 constexpr uint32_t JACDAC_QUIET_US = STEAMI_JACDAC_QUIET_US;
 
+// Replay in the background of what a driver wrote, after the announce of a restart: one frame
+// per step, the first one a step after the announce was read. A module that restarts again less
+// than JACDAC_REPLAY_APART_MS after a frame replayed to it is replayed once that time has passed,
+// and JACDAC_REPLAY_ROW times in a row at most without a write of the sketch in between (a replay
+// that overloads its module must not loop). What a call of the sketch wrote without an
+// acknowledgement goes again a step later: counted in the row, but not in that time.
+constexpr uint32_t JACDAC_REPLAY_STEP_MS = 50;
+constexpr uint32_t JACDAC_REPLAY_APART_MS = 2000;
+constexpr uint8_t JACDAC_REPLAY_ROW = 3;
+
 // Receive buffers.
 constexpr uint16_t JACDAC_RX_SIZE = 768;
 constexpr uint16_t JACDAC_KEEP = 512;

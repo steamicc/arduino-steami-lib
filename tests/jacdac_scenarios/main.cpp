@@ -22,6 +22,7 @@ const Scenario SCENARIOS[] = {
     {"ring_pixels_brightness_and_power_share", scenarioRing},
     {"restart_between_two_clicks_counts_both", scenarioRestartClicks},
     {"restarted_ring_gets_brightness_and_cap_again", scenarioRestartedRing},
+    {"restarted_ring_is_written_again_without_a_call", scenarioRestartedRingWithoutACall},
     {"unplug_then_replug", scenarioUnplug},
     {"two_of_a_kind_get_different_ids", scenarioTwoOfAKind},
     {"choose_binds_the_clicked_one", scenarioChoose},

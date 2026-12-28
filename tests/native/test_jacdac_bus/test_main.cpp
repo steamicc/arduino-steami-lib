@@ -1902,6 +1902,1049 @@ static void test_no_client_announce_before_the_bus_is_used() {
     TEST_ASSERT_EQUAL_UINT(0, line.sent.size());
 }
 
+// -- replay in the background: what a driver wrote goes back to a module that restarted
+
+constexpr uint32_t SERVO = 0x12FC9103;
+
+/// The sketch sleeps for `ms`: only the system tick runs, and the interrupt it raises.
+static void sleepTicking(JacdacBus& bus, uint32_t ms) {
+    for (uint32_t k = 0; k < ms; k++) {
+        delay(1);
+        if (bus.announceDue() || bus.replayDue()) {
+            bus.tickFromIsr();
+        }
+    }
+}
+
+/// The module restarts: it forgets what it was told, and its announce counter starts again.
+static void restartNow(FakeJacdacLine& line, FakeJacdacDevice& fake) {
+    fake.restarts = 5;  // a real restart each time: the counter climbs, then falls
+    line.announceAll();
+    fake.restarts = 1;
+    fake.writes.clear();
+    fake.commands.clear();
+    line.announceAll();
+}
+
+/// The frames of the board that are not its announce, by their place in `line.sent`.
+static std::vector<size_t> framesToModules(const FakeJacdacLine& line) {
+    std::vector<size_t> out;
+    for (size_t i = 0; i < line.sent.size(); i++) {
+        if (line.sent[i][3] & 0x01) {
+            out.push_back(i);
+        }
+    }
+    return out;
+}
+
+using Written = std::tuple<uint8_t, uint16_t, Bytes>;
+
+static const uint8_t BRIGHT[] = {26};
+static const uint8_t CAP[] = {60, 0};
+static const uint8_t IMAGE[] = {1, 2, 3, 4, 5, 6};
+static const JacdacWrite RING_WRITES[] = {
+    {BRIGHT, JACDAC_SET | 0x01, 1}, {CAP, JACDAC_SET | 0x07, 2}, {IMAGE, JACDAC_SET | 0x02, 6}};
+static const std::vector<Written> RING_WRITTEN = {Written(1, 0x01, {26}), Written(1, 0x07, {60, 0}),
+                                                  Written(1, 0x02, {1, 2, 3, 4, 5, 6})};
+
+static FakeJacdacDevice oldRing(const char* id = "943aa9036cc36b98") {
+    FakeJacdacDevice d(id, {LED});
+    d.restarts = 5;
+    return d;
+}
+
+static void test_a_restart_is_replayed_in_the_background_in_order() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());  // plain announces: nothing to write again
+    TEST_ASSERT_FALSE(bus.replayDue());
+    line.sent.clear();
+    line.sentAt.clear();
+    line.sentFromIsr = 0;
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);  // no method of the sketch is called
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    const std::vector<size_t> frames = framesToModules(line);
+    TEST_ASSERT_EQUAL_UINT(3, frames.size());
+    for (size_t k = 0; k < frames.size(); k++) {
+        TEST_ASSERT_EQUAL_HEX8(0x01, line.sent[frames[k]][3]);  // a command, no acknowledgement
+        if (k > 0) {                                            // one frame per tick of the replay
+            TEST_ASSERT_GREATER_OR_EQUAL_UINT32(
+                JACDAC_REPLAY_STEP_MS * 1000, line.sentAt[frames[k]] - line.sentAt[frames[k - 1]]);
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(line.sent.size()), line.sentFromIsr);
+    TEST_ASSERT_FALSE(bus.replayDue());
+    sleepTicking(bus, 3000);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());  // once
+}
+
+static void test_the_tick_reads_the_line() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    bus.start();
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
+    sleepTicking(bus, 600);
+    TEST_ASSERT_EQUAL_UINT(1, bus.deviceCount());
+}
+
+static void test_one_frame_per_tick_the_announce_first() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(600);  // both are due
+    TEST_ASSERT_TRUE(bus.announceDue());
+    TEST_ASSERT_TRUE(bus.replayDue());
+    line.sent.clear();
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(1, line.clientAnnounces().size());
+    TEST_ASSERT_TRUE(bus.replayDue());
+    delay(1);
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    TEST_ASSERT_FALSE(bus.replayDue());  // the next one in 50 ms
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+}
+
+static void test_replay_waits_for_a_public_method_and_a_frame() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(100);
+    TEST_ASSERT_TRUE(bus.replayDue());
+    {
+        JacdacBus::Guard guard(bus);
+        bus.tickFromIsr();
+        TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    }
+    line.receivingFor = 1;  // a frame is arriving
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    TEST_ASSERT_TRUE(bus.replayDue());  // still due: the next tick will do
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+}
+
+// The interrupt comes in the middle of a get of the sketch: the frame waits.
+static void test_nothing_is_replayed_during_a_get() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    fake.reg(0x182, {8, 0});
+    const JacdacDevice& d = plugged(bus, line, fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(100);
+    line.sent.clear();
+    line.onRead = [&bus] { bus.tickFromIsr(); };
+    uint8_t out[2];
+    uint8_t len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(d, 1, 0x182, out, len));
+    line.onRead = nullptr;
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    TEST_ASSERT_EQUAL_UINT(1, framesToModules(line).size());  // the get alone
+    delay(1);
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+}
+
+static void test_replay_keeps_1_ms_after_a_frame_of_the_board() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    const JacdacDevice& d = plugged(bus, line, fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(100);
+    line.sent.clear();
+    line.sentAt.clear();
+    line.endedAt.clear();
+    bus.command(d, 0, 0x81);
+    delayMicroseconds(400);
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    delayMicroseconds(JACDAC_APART_US - 400);
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.endedAt[0]);
+}
+
+// An object destroyed between the restart and the replay: nothing is sent, nothing dangles.
+static void test_a_state_dropped_before_its_replay_sends_nothing() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("7df3a2b9c4e5f601", {SERVO, SERVO});
+    fake.restarts = 5;
+    line.plug(fake);
+    bus.start();
+    JacdacState other;
+    {
+        JacdacState state;
+        JacdacWrite writes[3];
+        memcpy(writes, RING_WRITES, sizeof(writes));
+        bus.keepState(state, fake.id.data(), 1, SERVO, writes, 3);
+        bus.keepState(other, fake.id.data(), 2, SERVO, RING_WRITES, 1);
+        restartNow(line, fake);
+        bus.poll();
+        delay(100);
+        TEST_ASSERT_TRUE(bus.replayDue());
+    }
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());  // the one that is still there
+    bus.dropState(other);
+    bus.dropState(other);  // twice is harmless
+    sleepTicking(bus, 2500);
+    restartNow(line, fake);
+    sleepTicking(bus, 3000);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
+// A second restart less than 2 s after a replay is not lost (a module that bounces when it is
+// plugged): it is replayed 2 s after the last frame of the first replay, the whole of it.
+static void test_a_second_restart_within_2_s_is_replayed_2_s_after_the_replay() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 350);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    const uint32_t last = line.sentAt[framesToModules(line).back()];
+    line.sent.clear();
+    line.sentAt.clear();
+    restartNow(line, fake);
+    bus.poll();  // 0.35 s after the first one
+    sleepTicking(bus, 1700);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());  // not yet
+    sleepTicking(bus, 600);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(JACDAC_REPLAY_APART_MS * 1000,
+                                        line.sentAt[framesToModules(line)[0]] - last);
+    sleepTicking(bus, 5000);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());  // once
+}
+
+// The second restart comes in the middle of the replay: the frames left do not go alone to a
+// module that forgot the first ones (pixels without their cap, an output on without its angle).
+static void test_a_restart_in_the_middle_of_a_replay_starts_it_all_again() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    for (int ms = 0; ms < 1200 && fake.writes.empty(); ms++) {
+        sleepTicking(bus, 1);
+    }
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());  // the brightness went, two frames are left
+    restartNow(line, fake);
+    sleepTicking(bus, 1900);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());  // no cap, no pixels alone
+    sleepTicking(bus, 400);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// The same when the sketch held the bus for long, so that the replay starts late.
+static void test_a_restart_before_a_late_replay_gets_the_whole_of_it() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    {
+        JacdacBus::Guard guard(bus);  // a long method of the sketch
+        for (int ms = 0; ms < 2500; ms++) {
+            delay(1);
+            bus.poll();
+            bus.tickFromIsr();
+            if (ms == 1000) {
+                restartNow(line, fake);
+            }
+        }
+        TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    }
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// A replay that overloads its module makes it restart, and would be replayed for ever: after
+// three replays in a row without a write of the sketch, the bus waits for the sketch.
+static void test_four_restarts_in_a_row_get_three_replays() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    for (int k = 0; k < JACDAC_REPLAY_ROW; k++) {
+        restartNow(line, fake);
+        sleepTicking(bus, 2500);
+        TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    }
+    for (int k = 0; k < 3; k++) {
+        restartNow(line, fake);
+        sleepTicking(bus, 5000);
+        TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+        TEST_ASSERT_FALSE(bus.replayDue());
+    }
+}
+
+// The same count when the restarts come during the replays.
+static void test_restarts_during_the_replays_are_counted_too() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    size_t frames = 0;
+    restartNow(line, fake);
+    for (int ms = 0; ms < 20000; ms++) {
+        sleepTicking(bus, 1);
+        if (!fake.writes.empty()) {  // each first frame makes it restart
+            frames += fake.writes.size();
+            restartNow(line, fake);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT(JACDAC_REPLAY_ROW, frames);
+    TEST_ASSERT_FALSE(bus.replayDue());
+}
+
+static void test_a_write_of_the_sketch_starts_the_count_again() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    for (int k = 0; k < JACDAC_REPLAY_ROW + 1; k++) {
+        restartNow(line, fake);
+        sleepTicking(bus, 2500);
+    }
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);  // the sketch wrote it itself
+    for (int k = 0; k < JACDAC_REPLAY_ROW; k++) {
+        restartNow(line, fake);
+        sleepTicking(bus, 2500);
+        TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    }
+    restartNow(line, fake);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
+// The 2 s are counted from the last frame replayed, whatever the sketch wrote since.
+static void test_a_write_of_the_sketch_does_not_shorten_the_2_s() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 500);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    sleepTicking(bus, 500);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 700);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 1000);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+}
+
+// The module is not written to at once when it announces: 50 ms after the announce was read.
+static void test_the_first_replayed_frame_waits_50_ms_after_the_announce() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    sleepTicking(bus, 30);
+    line.sent.clear();
+    line.sentAt.clear();
+    restartNow(line, fake);
+    bus.poll();  // the announce is read now
+    const uint32_t read = micros();
+    TEST_ASSERT_FALSE(bus.replayDue());
+    for (int ms = 0; ms < JACDAC_REPLAY_STEP_MS - 1; ms++) {
+        delay(1);
+        bus.tickFromIsr();  // even when the tick runs for another reason
+    }
+    TEST_ASSERT_EQUAL_UINT(0, framesToModules(line).size());
+    TEST_ASSERT_FALSE(bus.replayDue());
+    sleepTicking(bus, 5);
+    TEST_ASSERT_EQUAL_UINT(1, framesToModules(line).size());
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(JACDAC_REPLAY_STEP_MS * 1000,
+                                        line.sentAt[framesToModules(line)[0]] - read);
+}
+
+// A frame of the sketch right after a frame of a replay: 1 ms apart, as after any of its frames.
+static void test_a_frame_of_the_sketch_stays_1_ms_after_a_replayed_frame() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    const JacdacDevice& d = plugged(bus, line, fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(100);
+    line.sent.clear();
+    line.sentAt.clear();
+    line.endedAt.clear();
+    line.echo = false;  // only what the bus remembers of its own frame
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    bus.command(d, 0, 0x81);
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.endedAt[0]);
+}
+
+// What the sketch asks after the restart wins: the old state queued is not sent after it.
+static void test_a_state_kept_after_the_restart_is_not_replayed() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(100);
+    TEST_ASSERT_TRUE(bus.replayDue());
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);  // the driver wrote it itself
+    TEST_ASSERT_FALSE(bus.replayDue());
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    restartNow(line, fake);  // 2 s are counted from a replay sent, not from one given up
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+}
+
+static void test_replay_goes_to_the_same_device_and_service_only() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    FakeJacdacDevice other = oldRing("aaaaaaaaaaaaaaaa");
+    line.plug(fake);
+    line.plug(other);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, other);
+    fake.restarts = 5;
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    TEST_ASSERT_EQUAL_UINT(0, other.writes.size());
+    restartNow(line, fake);
+    fake.services = {LIGHT_LEVEL};  // it comes back as another kind of module
+    line.announceAll();
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    // What was kept is forgotten for good: the module was not what the driver wrote to.
+    fake.services = {LED};
+    fake.restarts = 5;
+    sleepTicking(bus, 3000);
+    restartNow(line, fake);
+    sleepTicking(bus, 3000);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
+// The class is looked at before each frame, not only before the first one.
+static void test_a_service_that_changes_during_a_replay_gets_no_more_frame() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    for (int ms = 0; ms < 1200 && fake.writes.empty(); ms++) {
+        sleepTicking(bus, 1);
+    }
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    fake.services = {LIGHT_LEVEL};  // same restart counter: only its services change
+    fake.restarts = 2;
+    line.announceAll();
+    sleepTicking(bus, 3000);
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+}
+
+static void test_a_module_plugged_back_is_replayed() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    line.unplug(fake);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    fake.restarts = 1;
+    line.plug(fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// A module unplugged while its replay is queued: nothing goes to an absent module, and what
+// was kept for it is forgotten.
+static void test_a_module_gone_before_its_replay_gets_nothing() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    line.unplug(fake);
+    delay(2500);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(0, bus.deviceCount());
+    line.sent.clear();
+    bus.tickFromIsr();  // the announce
+    delay(1);
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(0, framesToModules(line).size());
+    TEST_ASSERT_FALSE(bus.replayDue());
+    fake.restarts = 1;
+    line.plug(fake);
+    sleepTicking(bus, 3000);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
+static void test_a_write_without_length_is_skipped() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    const JacdacWrite writes[] = {
+        {BRIGHT, JACDAC_SET | 0x01, 0}, {CAP, JACDAC_SET | 0x07, 2}, {IMAGE, JACDAC_SET | 0x02, 0}};
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, writes, 3);
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Written>{Written(1, 0x07, {60, 0})}));
+    TEST_ASSERT_FALSE(bus.replayDue());
+}
+
+// A command (the light program of a strip) and two services of one device (two servos).
+static void test_commands_and_several_services_are_replayed() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("7df3a2b9c4e5f601", {SERVO, SERVO});
+    fake.restarts = 5;
+    line.plug(fake);
+    bus.start();
+    static const uint8_t first[] = {0, 0, 30, 0};
+    static const uint8_t second[] = {0, 0, 60, 0};
+    static const uint8_t program[] = {0xD0, 0xC0, 1, 9, 9, 9, 0xD5, 0};
+    const JacdacWrite one[] = {{first, JACDAC_SET | 0x02, 4}};
+    const JacdacWrite two[] = {{second, JACDAC_SET | 0x02, 4}, {program, 0x81, 8}};
+    JacdacState a;
+    JacdacState b;
+    bus.keepState(a, fake.id.data(), 1, SERVO, one, 1);
+    bus.keepState(b, fake.id.data(), 2, SERVO, two, 2);
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Written>{Written(1, 0x02, {0, 0, 30, 0}),
+                                                          Written(2, 0x02, {0, 0, 60, 0})}));
+    TEST_ASSERT_EQUAL_UINT(1, fake.commands.size());
+    TEST_ASSERT_TRUE(fake.commands[0] == Written(2, 0x81, {0xD0, 0xC0, 1, 9, 9, 9, 0xD5, 0}));
+}
+
+// Two objects on one service of one module: a single state is kept for it, the last one
+// given, and it is written once.
+static void test_one_state_per_service_the_last_one_kept() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    static const uint8_t red[] = {255, 0, 0};
+    static const uint8_t blue[] = {0, 0, 255};
+    const JacdacWrite first[] = {{red, JACDAC_SET | 0x02, 3}};
+    const JacdacWrite second[] = {{blue, JACDAC_SET | 0x02, 3}};
+    JacdacState a;
+    JacdacState b;
+    bus.keepState(a, fake.id.data(), 1, LED, first, 1);
+    TEST_ASSERT_FALSE(a.displaced());
+    bus.keepState(b, fake.id.data(), 1, LED, second, 1);
+    TEST_ASSERT_TRUE(a.displaced());
+    TEST_ASSERT_FALSE(b.displaced());
+    restartNow(line, fake);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Written>{Written(1, 0x02, {0, 0, 255})}));
+    bus.keepState(a, fake.id.data(), 1, LED, first, 1);  // asked again: now the one kept
+    TEST_ASSERT_FALSE(a.displaced());
+    TEST_ASSERT_TRUE(b.displaced());
+    restartNow(line, fake);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Written>{Written(1, 0x02, {255, 0, 0})}));
+}
+
+// The state that takes the place of another one takes its 2 s and its count of replays too.
+static void test_the_state_that_takes_a_service_keeps_its_2_s() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState a;
+    JacdacState b;
+    bus.keepState(a, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 500);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    bus.keepState(b, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 1000);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    for (int k = 0; k < 3; k++) {  // two replays so far, and b was not written by the sketch
+        restartNow(line, fake);
+        bus.poll();
+        sleepTicking(bus, 2500);
+        TEST_ASSERT_EQUAL_UINT(k == 0 ? 3 : 0, fake.writes.size());
+    }
+}
+
+// The driver could not write it all itself (a write without its acknowledgement): the bus
+// writes the whole state in the background, as after a restart.
+static void test_a_state_not_written_by_the_sketch_is_written_in_the_background() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    const uint32_t kept = micros();
+    line.sent.clear();
+    line.sentAt.clear();
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(JACDAC_REPLAY_STEP_MS * 1000,
+                                        line.sentAt[framesToModules(line)[0]] - kept);
+    fake.writes.clear();
+    // Again within 2 s: these frames are no replay of a restart, they hold nothing back.
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 300);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// The sketch wrote to a module that had restarted and was not heard yet: the frames written
+// again in the background are lost too. Its announce read, the replay leaves a step later, not
+// 2 s after those frames.
+static void test_a_write_again_does_not_hold_the_replay_of_a_restart() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 300);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    line.sent.clear();
+    line.sentAt.clear();
+    restartNow(line, fake);
+    bus.poll();
+    const uint32_t read = micros();
+    sleepTicking(bus, 300);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    const uint32_t waited = line.sentAt[framesToModules(line)[0]] - read;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(JACDAC_REPLAY_STEP_MS * 1000, waited);
+    TEST_ASSERT_LESS_THAN_UINT32(2 * JACDAC_REPLAY_STEP_MS * 1000, waited);
+}
+
+// But it is one of the JACDAC_REPLAY_ROW times in a row the bus writes without the sketch.
+static void test_a_write_again_counts_in_the_replays_in_a_row() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 300);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    for (int k = 1; k < JACDAC_REPLAY_ROW; k++) {
+        restartNow(line, fake);
+        sleepTicking(bus, 2500);
+        TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    }
+    restartNow(line, fake);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    // Nor does a write that was not acknowledged start the count again.
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
+// A driver that wrote the start of its list with the acknowledgements, the end of it still to
+// come in the same call (`whole` false): what was wanted is given up, as for a whole list, but
+// the count of replays in a row goes on. Only the whole list acknowledged starts it again.
+static void test_a_list_acknowledged_in_part_does_not_start_the_count_again() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    for (int k = 0; k < JACDAC_REPLAY_ROW; k++) {
+        restartNow(line, fake);
+        bus.poll();
+        if (k == 0) {  // the driver wrote the settings itself: this replay is given up
+            bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, true, false);
+            TEST_ASSERT_FALSE(bus.replayDue());
+            sleepTicking(bus, 2500);
+            TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+        }
+        bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);  // the image is not
+        sleepTicking(bus, 2500);
+        TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+        fake.writes.clear();
+        bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, true, false);
+    }
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());  // three in a row already
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, true);
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+}
+
+// Less than 2 s after a replay, a write of the sketch is not acknowledged: written again a step
+// later all the same. The 2 s still hold the replay of the next restart.
+static void test_a_write_again_does_not_wait_for_the_2_s_of_a_replay() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 500);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    fake.writes.clear();
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 300);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    restartNow(line, fake);  // 0.8 s after the replay
+    bus.poll();
+    sleepTicking(bus, 700);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 1000);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// The replay of a restart waits for its 2 s: a write of the sketch that is not acknowledged
+// meanwhile does not bring it forward, and the whole list goes once.
+static void test_a_write_again_does_not_bring_a_held_replay_forward() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 350);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    restartNow(line, fake);
+    bus.poll();
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 700);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 1500);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    sleepTicking(bus, 5000);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+}
+
+// A replay has sent its first frame when a write of the sketch is not acknowledged: the whole
+// list goes again a step later, no frame of it is left out. It is still the replay of a restart:
+// the next one waits for 2 s after it.
+static void test_a_write_again_in_the_middle_of_a_replay_gets_the_whole_list_soon() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    for (int ms = 0; ms < 1200 && fake.writes.empty(); ms++) {
+        sleepTicking(bus, 1);
+    }
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    fake.writes.clear();
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 300);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    const uint32_t last = line.sentAt[framesToModules(line).back()];
+    line.sent.clear();
+    line.sentAt.clear();
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 1500);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 1000);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(JACDAC_REPLAY_APART_MS * 1000,
+                                        line.sentAt[framesToModules(line)[0]] - last);
+}
+
+// The clock of the board wraps between a replay and the restart that follows it: the 2 s hold.
+static void test_the_2_s_of_a_replay_hold_across_the_wrap_of_the_clock() {
+    millisClock() = 0xFFFFFFFFu - JACDAC_DISCOVERY_MS - 1000;
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 350);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 500);
+    TEST_ASSERT_TRUE(millis() > 0xF0000000u);  // the replay waits for a time past the wrap
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 700);
+    TEST_ASSERT_TRUE(millis() < 100000);  // the clock did wrap, and the replay still waits
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);  // and a write again
+    fake.writes.clear();
+    sleepTicking(bus, 300);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// A restart was seen, then the driver could not write: what was queued stays queued.
+static void test_a_state_not_written_after_a_restart_stays_due() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+}
+
+// Not written, again and again, without the module answering: three replays, then nothing.
+static void test_states_never_written_by_the_sketch_are_replayed_three_times() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    size_t frames = 0;
+    for (int k = 0; k < 6; k++) {
+        bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3, false);
+        sleepTicking(bus, 2500);
+        frames += fake.writes.size();
+        fake.writes.clear();
+    }
+    TEST_ASSERT_EQUAL_UINT(3 * JACDAC_REPLAY_ROW, frames);
+}
+
+// By device and service, for a driver that shares something between its modules.
+static void test_the_state_of_a_service_can_be_dropped_by_its_place() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("7df3a2b9c4e5f601", {SERVO, SERVO});
+    fake.restarts = 5;
+    line.plug(fake);
+    bus.start();
+    JacdacState a;
+    JacdacState b;
+    bus.keepState(a, fake.id.data(), 1, SERVO, RING_WRITES, 1);
+    bus.keepState(b, fake.id.data(), 2, SERVO, RING_WRITES, 2);
+    bus.dropState(fake.id.data(), 2);
+    bus.dropState(fake.id.data(), 2);  // twice is harmless
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Written>{Written(1, 0x01, {26})}));
+    TEST_ASSERT_FALSE(b.displaced());  // dropped, not replaced by another object
+}
+
+// A state moved to another service starts with a new count and no 2 s to wait.
+static void test_a_state_moved_to_another_service_starts_afresh() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("7df3a2b9c4e5f601", {SERVO, SERVO});
+    fake.restarts = 5;
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, SERVO, RING_WRITES, 1);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 300);
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    bus.keepState(state, fake.id.data(), 2, SERVO, RING_WRITES, 1);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 300);
+    TEST_ASSERT_TRUE(fake.writes == (std::vector<Written>{Written(2, 0x01, {26})}));
+}
+
+static void test_attach_forgets_the_states() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    bus.attach(line);
+    bus.start();
+    TEST_ASSERT_FALSE(bus.replayDue());
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);  // kept again: listed again
+    sleepTicking(bus, 2000);
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+}
+
+// The largest frame, the image of a strip of 75 LEDs: 230 bytes of light program.
+static void test_the_longest_write_fits_in_a_frame() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    static uint8_t program[230];
+    memset(program, 7, sizeof(program));
+    const JacdacWrite writes[] = {{program, 0x81, sizeof(program)}};
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, writes, 1);
+    restartNow(line, fake);
+    sleepTicking(bus, 1200);
+    TEST_ASSERT_EQUAL_UINT(1, fake.commands.size());
+    TEST_ASSERT_TRUE(std::get<2>(fake.commands[0]) == Bytes(230, 7));
+}
+
 static void test_a_brain_is_not_a_device() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -2608,6 +3651,45 @@ int main() {
     RUN_TEST(test_a_frame_stays_1_ms_after_the_announce_from_the_interrupt);
     RUN_TEST(test_busy_sketch_announces_before_its_own_frame);
     RUN_TEST(test_no_client_announce_before_the_bus_is_used);
+    RUN_TEST(test_a_restart_is_replayed_in_the_background_in_order);
+    RUN_TEST(test_the_tick_reads_the_line);
+    RUN_TEST(test_one_frame_per_tick_the_announce_first);
+    RUN_TEST(test_replay_waits_for_a_public_method_and_a_frame);
+    RUN_TEST(test_nothing_is_replayed_during_a_get);
+    RUN_TEST(test_replay_keeps_1_ms_after_a_frame_of_the_board);
+    RUN_TEST(test_a_state_dropped_before_its_replay_sends_nothing);
+    RUN_TEST(test_a_second_restart_within_2_s_is_replayed_2_s_after_the_replay);
+    RUN_TEST(test_a_restart_in_the_middle_of_a_replay_starts_it_all_again);
+    RUN_TEST(test_a_restart_before_a_late_replay_gets_the_whole_of_it);
+    RUN_TEST(test_four_restarts_in_a_row_get_three_replays);
+    RUN_TEST(test_restarts_during_the_replays_are_counted_too);
+    RUN_TEST(test_a_write_of_the_sketch_starts_the_count_again);
+    RUN_TEST(test_a_write_of_the_sketch_does_not_shorten_the_2_s);
+    RUN_TEST(test_the_first_replayed_frame_waits_50_ms_after_the_announce);
+    RUN_TEST(test_a_frame_of_the_sketch_stays_1_ms_after_a_replayed_frame);
+    RUN_TEST(test_a_state_kept_after_the_restart_is_not_replayed);
+    RUN_TEST(test_replay_goes_to_the_same_device_and_service_only);
+    RUN_TEST(test_a_service_that_changes_during_a_replay_gets_no_more_frame);
+    RUN_TEST(test_a_module_plugged_back_is_replayed);
+    RUN_TEST(test_a_module_gone_before_its_replay_gets_nothing);
+    RUN_TEST(test_a_write_without_length_is_skipped);
+    RUN_TEST(test_commands_and_several_services_are_replayed);
+    RUN_TEST(test_one_state_per_service_the_last_one_kept);
+    RUN_TEST(test_the_state_that_takes_a_service_keeps_its_2_s);
+    RUN_TEST(test_a_state_not_written_by_the_sketch_is_written_in_the_background);
+    RUN_TEST(test_a_write_again_does_not_hold_the_replay_of_a_restart);
+    RUN_TEST(test_a_write_again_counts_in_the_replays_in_a_row);
+    RUN_TEST(test_a_list_acknowledged_in_part_does_not_start_the_count_again);
+    RUN_TEST(test_a_write_again_does_not_wait_for_the_2_s_of_a_replay);
+    RUN_TEST(test_a_write_again_does_not_bring_a_held_replay_forward);
+    RUN_TEST(test_a_write_again_in_the_middle_of_a_replay_gets_the_whole_list_soon);
+    RUN_TEST(test_the_2_s_of_a_replay_hold_across_the_wrap_of_the_clock);
+    RUN_TEST(test_a_state_not_written_after_a_restart_stays_due);
+    RUN_TEST(test_states_never_written_by_the_sketch_are_replayed_three_times);
+    RUN_TEST(test_the_state_of_a_service_can_be_dropped_by_its_place);
+    RUN_TEST(test_a_state_moved_to_another_service_starts_afresh);
+    RUN_TEST(test_attach_forgets_the_states);
+    RUN_TEST(test_the_longest_write_fits_in_a_frame);
     RUN_TEST(test_a_brain_is_not_a_device);
     RUN_TEST(test_a_packet_longer_than_its_frame_is_dropped);
     RUN_TEST(test_an_announce_longer_than_its_frame_makes_no_device);

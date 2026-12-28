@@ -378,6 +378,106 @@ static void test_a_local_object_destroyed_leaves_the_first_one_hearing() {
     TEST_ASSERT_EQUAL_UINT32(1, Jacdac.subscriptionCount());
 }
 
+// A module that restarted sleeps and tells no gesture. The background wakes it, so the gestures
+// made before the next call of the sketch are heard.
+static void test_a_restarted_module_is_woken_without_a_call() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    accelerometer.read();
+    jacdacSleep(1200);
+    fake.restart();
+    fake.writes.clear();
+    line.announceAll();
+    TEST_ASSERT_FALSE(fake.awake());
+    jacdacSleep(1200);
+    TEST_ASSERT_TRUE(fake.awake());
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    TEST_ASSERT_TRUE(fake.writes[0] == std::make_tuple(uint8_t(1), uint16_t(0x001), Bytes{1}));
+    line.emit(fake, 1, 0x8B);
+    jacdacSleep(600);
+    TEST_ASSERT_TRUE(accelerometer.wasGesture(JacdacGesture::SHAKE));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -1.0f, accelerometer.read().z);
+}
+
+static void test_the_background_wakes_nothing_once_the_object_is_gone() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    {
+        JacdacAccelerometer accelerometer;
+        accelerometer.read();
+    }
+    fake.restart();
+    fake.writes.clear();
+    line.announceAll();
+    jacdacSleep(1200);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
+// The module is deaf right after its announce: the single call of the sketch cannot wake it.
+// The background does.
+static void test_a_wake_up_not_acknowledged_is_written_in_the_background() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer accelerometer;
+    fake.silent = true;
+    accelerometer.read();
+    fake.silent = false;
+    TEST_ASSERT_FALSE(fake.awake());
+    jacdacSleep(1200);
+    TEST_ASSERT_TRUE(fake.awake());
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+}
+
+// Two objects for one module: it is woken once.
+static void test_two_objects_of_one_module_wake_it_once() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacAccelerometer a;
+    JacdacAccelerometer b;
+    a.read();
+    b.read();
+    fake.restart();
+    fake.writes.clear();
+    line.announceAll();
+    jacdacSleep(3000);
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+}
+
+/// An accelerometer class with a choose(), as the buttons have: to give the module back.
+struct ChoosableAccelerometer : JacdacAccelerometer {
+    bool choose(uint32_t timeoutMs) { return chooseByGesture("choose", timeoutMs); }
+};
+
+// choose() again on a live object gives its module back: it is not woken for it any more.
+static void test_an_object_that_chooses_again_does_not_wake_its_old_module() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor();
+    fake.restarts = 5;
+    line.plug(fake);
+    ChoosableAccelerometer accelerometer;
+    accelerometer.read();
+    TEST_ASSERT_FALSE(accelerometer.choose(50));  // no gesture: it times out
+    fake.restart();
+    fake.writes.clear();
+    line.announceAll();
+    jacdacSleep(3000);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_forces_and_gesture_agree);
@@ -399,5 +499,10 @@ int main() {
     RUN_TEST(test_missing_accelerometer);
     RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
     RUN_TEST(test_a_local_object_destroyed_leaves_the_first_one_hearing);
+    RUN_TEST(test_a_restarted_module_is_woken_without_a_call);
+    RUN_TEST(test_the_background_wakes_nothing_once_the_object_is_gone);
+    RUN_TEST(test_a_wake_up_not_acknowledged_is_written_in_the_background);
+    RUN_TEST(test_two_objects_of_one_module_wake_it_once);
+    RUN_TEST(test_an_object_that_chooses_again_does_not_wake_its_old_module);
     return UNITY_END();
 }
