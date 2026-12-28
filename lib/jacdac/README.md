@@ -33,7 +33,8 @@ Design:
 
 - Jacdac connector of the STeaMi board: one data line, half duplex, 1 Mbaud.
 - `JACDAC_DATA_TX` (PB6) and `JACDAC_DATA_RX` (PB7) of USART1, tied together on the board; TX is
-  open drain at rest.
+  open drain at rest. USART1 is in single-wire mode: it sends and listens through PB6, and
+  releases it by itself when it sends nothing; PB7 is only read as a pin.
 - Reception by DMA1 channel 2 (channel 1 belongs to the microphone), into a 512-byte ring.
 - Transmission by DMA1 channel 3, the end pulse of a frame by the break of the USART.
 - STeaMi releases: V1c (tested); V1a and V1b on a best-effort basis.
