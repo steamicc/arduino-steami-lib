@@ -286,9 +286,12 @@ class ScenarioBoard:
     def run(self, name, on_sync=None, arg=None, timeout=60.0):
         """Run the scenario `name` once after a reset and return `(result, lines)`.
 
-        Each `SYNC <x>` line calls `on_sync[x]()`. `lines` holds every line but RESULT and
-        DONE, SYNC lines included. A handler that never ran is an error, as a SYNC the
-        scenario forgot would otherwise pass unnoticed.
+        Each `SYNC <x>` or `WAIT <x>` line calls `on_sync[x]()`. After a `WAIT <x>` the
+        scenario stands still until it reads `go`, sent here once the handler returned: what
+        the handler did (counters of the emulator cleared) is done before the scenario goes
+        on, however busy the PC is. `lines` holds every line but RESULT and DONE, SYNC and
+        WAIT lines included. A handler that never ran is an error, as a SYNC the scenario
+        forgot would otherwise pass unnoticed.
         """
         on_sync = on_sync or {}
         names = self.reset()
@@ -320,11 +323,13 @@ class ScenarioBoard:
             if line.startswith("ERR "):
                 raise BoardError(line[4:])
             lines.append(line)
-            if line.startswith("SYNC "):
+            if line.startswith(("SYNC ", "WAIT ")):
                 key = line[5:]
                 if key in on_sync:
                     seen.add(key)
                     on_sync[key]()
+                if line.startswith("WAIT "):
+                    self._write("go\n")
         missing = [key for key in on_sync if key not in seen]
         if missing:
             raise BoardError(f"the board never printed SYNC {missing}; lines: {lines}")

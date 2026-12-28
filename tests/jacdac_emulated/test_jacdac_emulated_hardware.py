@@ -27,8 +27,10 @@ Handshake: the board is reset (serial break) before each scenario, so every scen
 from a fresh library, and its startup time varies. A scenario prints "SYNC <name>" once its
 objects are bound and subscribed. The test sends the emulator its actions when it sees that
 line (delays between actions go through `after`), and the scenario then waits a fixed time
-before it checks. A reading made after a `level` waits more than 50 ms, because a get reuses a
-reply younger than 50 ms (micropython-steami-lib#785).
+before it checks. A scenario that counts every frame prints "WAIT <name>" instead and goes on
+only when the runner answers "go", sent once the actions are done. A reading made after a
+`level` waits more than 50 ms, because a get reuses a reply younger than 50 ms
+(micropython-steami-lib#785).
 """
 
 import json
