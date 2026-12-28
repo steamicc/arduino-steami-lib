@@ -12,7 +12,7 @@ set -eu
 IMAGE=letssteam/makecode-toolchain:latest@sha256:957c27d3d589234f31a24e7ecb4dd5dc336055413b0161c751c3fbfeeef5f909
 
 # Exact versions, never a branch: a change of CODAL comes here on purpose.
-CODAL=f451e48e8d184d4a46f0f4b54c3b7cac9e6f71d4
+CODAL=a22624a4d80825097e5543b44292ec2c6f5f5ce1
 CODAL_CORE=a3b38534b41d2bf7393d90702f165670084d9b20
 CODAL_STM32=f262564d0ef21998dce4a3b7bea72868e97b6645
 CODAL_STEAMI=a7922e539df87d13e3d14a137d2aeaa712951c63
