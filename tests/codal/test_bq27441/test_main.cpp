@@ -146,6 +146,13 @@ void test_reads_the_battery() {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 24.95f, sensor->temperature());
 }
 
+// The bus runs at 400 kHz: the gauge needs it free for 66 us after each packet.
+void test_the_bus_stays_free_after_each_packet() {
+    const uint64_t before = fakeTimer.waitedUs;
+    sensor->voltageMv();
+    TEST_ASSERT_EQUAL(66, fakeTimer.waitedUs - before);
+}
+
 // The gauge takes its time to enter its configuration mode.
 void test_the_other_fibers_run_while_the_gauge_gets_ready() {
     slowConfiguration = true;
@@ -204,6 +211,7 @@ int main() {
     RUN_TEST(test_begin_sets_the_capacity);
     RUN_TEST(test_an_absent_chip);
     RUN_TEST(test_reads_the_battery);
+    RUN_TEST(test_the_bus_stays_free_after_each_packet);
     RUN_TEST(test_the_other_fibers_run_while_the_gauge_gets_ready);
     RUN_TEST(test_a_gauge_that_never_gets_ready);
     RUN_TEST(test_begin_twice_writes_the_capacity_once);

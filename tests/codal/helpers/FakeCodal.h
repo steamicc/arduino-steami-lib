@@ -152,6 +152,7 @@ struct FakeTimer {
         uint16_t id, value;
     };
     uint64_t now = 0;
+    uint64_t waitedUs = 0;
     size_t slots = 10;
     std::vector<Tick> ticks;
 };
@@ -159,6 +160,12 @@ inline FakeTimer fakeTimer;
 
 inline uint64_t system_timer_current_time() {
     return fakeTimer.now;
+}
+
+// Too short to move the time, which counts in milliseconds here.
+inline int system_timer_wait_us(uint32_t us) {
+    fakeTimer.waitedUs += us;
+    return DEVICE_OK;
 }
 
 inline int system_timer_event_every(uint64_t period, uint16_t id, uint16_t value) {

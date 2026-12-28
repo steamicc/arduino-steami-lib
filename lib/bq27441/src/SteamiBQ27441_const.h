@@ -156,6 +156,8 @@ constexpr uint16_t BQ27441_OPCONFIG_BATLOWEN = 1 << 2;
 constexpr uint16_t BQ27441_OPCONFIG_TEMPS = 1 << 0;
 
 constexpr uint32_t BQ27441_I2C_TIMEOUT = 2000;  // ms
+// Over 100 kHz, the bus must stay free between two packets (datasheet, 9.5.4.3).
+constexpr uint32_t BQ27441_BUS_FREE_TIME = 66;  // us
 
 // Measured on the board: the gauge accepts the unseal keys 4 s after a soft reset or a refused key.
 constexpr uint32_t BQ27441_UNSEAL_DELAY = 5;           // ms
