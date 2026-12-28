@@ -272,10 +272,20 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
     _wantedCommand = command;
     _wanted = true;
     bool ok = false;
+    // A frame left without answer whose start gap was stretched by an interrupt is not counted
+    // as a try: real modules ignore it, so it tells nothing about the module. JACDAC_EXTRA_TRIES
+    // times at most, for a mute module too. The port is asked right after the frame: an event
+    // handler run by wait() may send another one.
+    uint8_t extra = JACDAC_EXTRA_TRIES;
     for (uint8_t k = 0; k < tries && !ok; k++) {
         _replied = false;
         write(frame, n);
+        const bool stretched = _port != nullptr && _port->stretched();
         ok = wait(JACDAC_TIMEOUT_MS, _replied);
+        if (!ok && stretched && extra > 0) {
+            extra--;
+            k--;
+        }
     }
     _wanted = false;
     if (!ok) {
@@ -312,10 +322,18 @@ bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const ui
     _ackCrc = static_cast<uint16_t>(frame[0] | frame[1] << 8);
     _ackPending = true;
     bool ok = false;
+    // As in get(): a stretched frame is not a try. For a register only: a command sent again
+    // could run twice in a module that took the first frame and lost its acknowledgement.
+    uint8_t extra = kind == JACDAC_SET ? JACDAC_EXTRA_TRIES : 0;
     for (uint8_t k = 0; k < tries && !ok; k++) {
         _acked = false;
         write(frame, n);
+        const bool stretched = _port != nullptr && _port->stretched();
         ok = wait(JACDAC_TIMEOUT_MS, _acked);
+        if (!ok && stretched && extra > 0) {
+            extra--;
+            k--;
+        }
     }
     _ackPending = false;
     // The value changes, even without an acknowledgement (it may be the one that got lost).

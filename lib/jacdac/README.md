@@ -253,6 +253,14 @@ on the line: between the start pulse and the first byte (60 µs), a handler make
 longer by its own length. The modules bear it far better: nothing up to 130 µs, and a Slider
 restarted 2 to 5 times in 120 frames from 230 µs on.
 
+A module may still ignore a frame whose silence was made longer (Keycap buttons do, with up to
+210 µs seen). So the board measures that silence at each frame. A read or a register write waits
+30 ms for the answer of the module and makes three tries; when a try gets no answer and the
+silence of its frame was longer than 100 µs, the frame is sent again without counting the try,
+twice at most per call. A call that fails then takes 150 ms at most instead of 90 ms. A command
+with acknowledgement keeps its three tries and no more: sent again, it could run twice. A command
+without acknowledgement is sent once, and so is the announce of the board.
+
 Every 500 ms the system tick raises the interrupt of DMA1 channel 2 to send the announce of the
 board, which takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` for that. A sketch
 or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
@@ -290,7 +298,10 @@ The module classes are built from one class per Jacdac service (`JacdacLightLeve
 are internal, and these three methods are protected: subclass a service class, or
 `JacdacService`, and a module class, to reach a module the library does not know yet.
 `get()` gives again a reply younger than 50 ms without asking the module, unless a `set()` of
-the same register came in between.
+the same register came in between. `get()` and `set()` make three tries of 30 ms, a single one
+for a module that left its last call without answer until it announces itself again, and up to
+two more for frames an interrupt delayed (see [Interrupts](#interrupts)). A command with
+acknowledgement (`ackedCommand(cmd, payload, len)`) makes the same tries, without the two more.
 
 ## Examples
 

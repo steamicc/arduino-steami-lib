@@ -42,6 +42,10 @@ constexpr uint32_t JACDAC_CHECK_MS = 200;
 constexpr uint32_t JACDAC_ANNOUNCE_MS = 500;
 constexpr uint32_t JACDAC_TIMEOUT_MS = 30;
 constexpr uint8_t JACDAC_RETRIES = 2;
+// A get or a set sends again, without counting the try, a frame left without answer whose start
+// gap was stretched by an interrupt: real modules ignore such a frame. At most this many times
+// per call.
+constexpr uint8_t JACDAC_EXTRA_TRIES = 2;
 // get() reuses a reply younger than this: 20 GET/s per register at most, as in MicroPython.
 constexpr uint32_t JACDAC_KEEP_MS = 50;
 // Replies kept at once, and the longest one kept (the longest reading, three forces of the
@@ -52,6 +56,8 @@ constexpr uint8_t JACDAC_KEPT_SIZE = 12;
 // Physical layer (µs), measured on the bench.
 constexpr uint32_t JACDAC_BREAK_US = 11;
 constexpr uint32_t JACDAC_GAP_US = 60;
+// A start gap longer than JACDAC_GAP_US by more than this was stretched by an interrupt.
+constexpr uint32_t JACDAC_GAP_SLACK_US = 40;
 constexpr uint32_t JACDAC_FINAL_BREAK_US = 12;
 // From the break request of the USART to the release of the line: the last byte (10 us) leaves,
 // then the break (10 us) holds the line low.
