@@ -56,6 +56,8 @@ class JacdacBus {
 
     /// Uses `port` and forgets everything known so far.
     void attach(JacdacPort& port);
+    /// Changes at each attach(): what was noted about the devices of the bus before is void.
+    uint8_t attachCount() const { return _attaches; }
 
     bool started() const { return _started; }
 
@@ -168,6 +170,7 @@ class JacdacBus {
         int number;
         uint8_t users;  // objects of that kind and number: the last one frees the module
         bool used;
+        const JacdacModule* user;  // one of them if known: tells whether the module is of the kind
     };
 
     // One subscriber. No handler: a free place.
@@ -219,6 +222,7 @@ class JacdacBus {
     Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
     const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
     Holder* holderFor(const JacdacModule& module);
+    bool otherKind(const Holder& h) const;
 
     JacdacPort* _port = nullptr;
     bool _started = false;
@@ -236,6 +240,7 @@ class JacdacBus {
     volatile uint32_t _announced = 0;  // millis() of the last client announce
     volatile uint32_t _ended = 0;      // micros() at the end of the last frame sent
     uint8_t _restarts = 0;
+    uint8_t _attaches = 0;
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
     Holder _holders[JACDAC_MAX_HOLDERS] = {};

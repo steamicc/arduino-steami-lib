@@ -2,14 +2,17 @@
 // RGB Ring, ported from test_jacdac_rgbring_mock.py (micropython-steami-lib).
 
 #include <math.h>
+#include <stdio.h>
 #include <unity.h>
 
 #include <algorithm>
+#include <deque>
 
 #include "JacdacRgbRing.h"
 #include "jacdac_test_bus.h"
 
 constexpr uint32_t LED = 0x1609D4F0;
+constexpr uint32_t BUTTON = 0x1473A263;
 
 static FakeJacdacDevice ring(const char* id = "943aa9036cc36b98") {
     FakeJacdacDevice d(id, {LED});
@@ -207,7 +210,6 @@ static void test_a_ring_without_its_object_keeps_its_share() {
 static void test_a_ring_without_its_object_gives_a_share_to_a_new_one() {
     FakeJacdacLine line;
     jacdacFresh(line);
-    // Other ids than in the tests before: a ring counted stays so while its id is on the bus.
     FakeJacdacDevice a = ring("cc00000000000003");
     FakeJacdacDevice b = ring("dd00000000000004");
     line.plug(a);
@@ -218,6 +220,78 @@ static void test_a_ring_without_its_object_gives_a_share_to_a_new_one() {
     TEST_ASSERT_EQUAL_INT(8, ringB.numPixels());
     TEST_ASSERT_TRUE(cap(a) == (Bytes{30, 0}));
     TEST_ASSERT_TRUE(cap(b) == (Bytes{30, 0}));
+}
+
+// A new bus knows no light: a ring that got an object on the bus before is not counted, even
+// still plugged.
+static void test_a_new_bus_forgets_the_lights() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice a = ring("ee00000000000005");
+    FakeJacdacDevice b = ring("ff00000000000006");
+    line.plug(a);
+    line.plug(b);
+    JacdacRgbRing(0).fill(255, 255, 255);
+    TEST_ASSERT_TRUE(cap(a) == (Bytes{60, 0}));
+    jacdacFresh(line);
+    JacdacRgbRing ringB(1);
+    TEST_ASSERT_EQUAL_INT(8, ringB.numPixels());
+    TEST_ASSERT_TRUE(cap(b) == (Bytes{60, 0}));
+    TEST_ASSERT_TRUE(cap(a) == (Bytes{60, 0}));
+}
+
+// A module restarted with another firmware keeps its id but has no LED service: not a light
+// any more, it takes no share, and its cap is not written at the index its LEDs had.
+static void test_a_ring_restarted_as_another_kind_is_not_counted() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice a = ring("aa00000000000001");
+    FakeJacdacDevice b = ring("bb00000000000002");
+    a.restarts = 3;
+    line.plug(a);
+    line.plug(b);
+    JacdacRgbRing ringA(0);
+    JacdacRgbRing ringB(1);
+    ringA.numPixels();
+    ringB.numPixels();
+    TEST_ASSERT_TRUE(cap(a) == (Bytes{30, 0}));
+    TEST_ASSERT_TRUE(cap(b) == (Bytes{30, 0}));
+    a.restarts = 1;
+    a.services = {BUTTON};
+    line.announceAll();
+    const size_t before = a.writes.size();
+    ringB.clear();
+    TEST_ASSERT_TRUE(cap(b) == (Bytes{60, 0}));
+    TEST_ASSERT_EQUAL_UINT(before, a.writes.size());
+}
+
+// The table of lights has a place for each device the bus can hold. With every place taken by
+// rings unplugged since, a new ring is still counted and capped at its first call.
+static void test_a_new_ring_is_capped_after_a_table_of_rings_gone() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    std::deque<FakeJacdacDevice> gone;
+    for (int k = 0; k < JACDAC_MAX_DEVICES; k++) {
+        char id[2 * JACDAC_ID_SIZE + 1];
+        snprintf(id, sizeof(id), "a0000000000000%02x", k);
+        gone.push_back(ring(id));
+        line.plug(gone.back());
+    }
+    for (int k = 0; k < JACDAC_MAX_DEVICES; k++) {
+        TEST_ASSERT_EQUAL_INT(8, JacdacRgbRing(k).numPixels());
+    }
+    TEST_ASSERT_TRUE(cap(gone.front()) == (Bytes{60 / JACDAC_MAX_DEVICES, 0}));
+    for (FakeJacdacDevice& d : gone) {
+        line.unplug(d);
+    }
+    delay(2001);
+    Jacdac.poll();  // the bus forgets them: a place for the new one
+    FakeJacdacDevice fake = ring("bb00000000000002");
+    line.plug(fake);
+    JacdacRgbRing r;
+    r.fill(1, 2, 3);
+    TEST_ASSERT_TRUE(fake.writes.back() == write(0x02, repeat({1, 2, 3}, 8)));
+    TEST_ASSERT_TRUE(wrote(fake, 0x07, {60, 0}));
 }
 
 static void test_missing_ring_does_nothing() {
@@ -324,6 +398,9 @@ int main() {
     RUN_TEST(test_two_objects_of_one_ring_keep_the_whole_budget);
     RUN_TEST(test_a_ring_without_its_object_keeps_its_share);
     RUN_TEST(test_a_ring_without_its_object_gives_a_share_to_a_new_one);
+    RUN_TEST(test_a_new_bus_forgets_the_lights);
+    RUN_TEST(test_a_ring_restarted_as_another_kind_is_not_counted);
+    RUN_TEST(test_a_new_ring_is_capped_after_a_table_of_rings_gone);
     RUN_TEST(test_missing_ring_does_nothing);
     RUN_TEST(test_restart_rewrites_settings);
     RUN_TEST(test_restart_seen_while_idle_rewrites_settings);
