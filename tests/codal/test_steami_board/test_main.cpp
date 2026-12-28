@@ -58,7 +58,7 @@ void setUp() {
     steami->io = codal::STeaMiIO();
     steami->serial = codal::FakeSerial();
     steami->i2cInt = codal::STM32I2C();
-    steami->spiInt = codal::STM32SPI(steami->io.misoDisplay, steami->io.csDisplay);
+    steami->spiInt = codal::STM32SPI(steami->io.dcDisplay, steami->io.csDisplay);
 }
 void tearDown() {}
 

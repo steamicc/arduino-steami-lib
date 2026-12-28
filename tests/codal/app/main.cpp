@@ -41,7 +41,7 @@ SteamiDaplinkFlash flash(bridge);
 SteamiConfig config(bridge);
 SteamiMCP23009E expander(steami.i2cInt, steami.io.resetExpander);
 SteamiIMP34DT05 microphone;
-SteamiGC9A01 colorDisplay(steami.spiInt, steami.io.misoDisplay, steami.io.resetDisplay,
+SteamiGC9A01 colorDisplay(steami.spiInt, steami.io.dcDisplay, steami.io.resetDisplay,
                           steami.io.csDisplay);
 
 static bool isV1c = false;
@@ -246,8 +246,8 @@ int main() {
     if (isV1c) {
         showCard("GC9A01", colorDisplay, drawColorCard);
     } else {
-        static SteamiSSD1327 greyDisplay(steami.spiInt, steami.io.misoDisplay,
-                                         steami.io.resetDisplay, steami.io.csDisplay);
+        static SteamiSSD1327 greyDisplay(steami.spiInt, steami.io.dcDisplay, steami.io.resetDisplay,
+                                         steami.io.csDisplay);
         showCard("SSD1327", greyDisplay, drawGreyCard);
     }
 

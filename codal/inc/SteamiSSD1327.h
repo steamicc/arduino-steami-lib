@@ -8,7 +8,7 @@
 // CODAL class of the SSD1327, the display of the STeaMi V1a and V1b: the methods of SSD1327 in
 // SteamiSSD1327Core.h, the same as on Arduino. Call them from a fiber, after steami.init():
 //
-//   SteamiSSD1327 display(steami.spiInt, steami.io.misoDisplay, steami.io.resetDisplay,
+//   SteamiSSD1327 display(steami.spiInt, steami.io.dcDisplay, steami.io.resetDisplay,
 //                         steami.io.csDisplay);
 //
 // The constructor takes 8192 bytes for the image: a program for all the boards builds it on a V1a

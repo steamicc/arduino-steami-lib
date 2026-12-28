@@ -69,7 +69,7 @@ int main() {
 - The release comes from `Steami.begin(SteamiRelease::V1B)`, else from the config zone, else from the sensors that answer. Without a config zone, a V1a and a V1b are the same: `releaseName()` gives `V1a/V1b`.
 - A quantity that the board does not have gives `NAN` or 0, with one message on the serial port. `status()` and `error()` say why.
 - Several fibers may use `Steami`: the board starts a chip once, and the others wait. Each quantity still belongs to one fiber. The function given to `setLogger()` must not call `Steami`.
-- `SteamiButtons` reads the seven buttons, D-PAD included. It takes the interrupts of `steami.io.buttonA`, `buttonB` and `buttonMenu`: do not make a `codal::Button` on them. `steami.io.buttonUp` and the like are not connected. A callback registered on the expander must not call `SteamiButtons`.
+- `SteamiButtons` reads the seven buttons, D-PAD included. It takes the interrupts of `steami.io.buttonA`, `buttonB` and `buttonMenu`: do not make a `codal::Button` on them. A callback registered on the expander must not call `SteamiButtons`.
 - Make `SteamiButtons`, and every object that calls `startEvents()`, a global or a `static`: an interrupt or another fiber reads it. CODAL copies the stack of a fiber away while it sleeps, so a local object would not be there any more, and the program would crash.
 - `SteamiScreen` has the widgets of Arduino: `title()`, `value()`, `gauge()`, `graph()`, `menu()`... `scroll()` returns when the text has left the screen: the other fibers run meanwhile, and must not draw. For a `ManagedString`, give `text.toCharArray()`.
 - `SteamiMicrophone` starts the driver that every object shares, with the calibration of the board. `steamiImp34dt05()` gives this driver: do not make a second `SteamiIMP34DT05`. Only one fiber may call `frequency()` or `readInto()`: they would share the samples.
@@ -122,7 +122,7 @@ A display takes its bus and its pins, then has the methods of the Arduino class:
 ```cpp
 #include <SteamiGC9A01.h>  // the display of the V1c
 
-SteamiGC9A01 display(steami.spiInt, steami.io.misoDisplay, steami.io.resetDisplay, steami.io.csDisplay);
+SteamiGC9A01 display(steami.spiInt, steami.io.dcDisplay, steami.io.resetDisplay, steami.io.csDisplay);
 
 display.begin();
 display.fill(GC9A01_BLACK);

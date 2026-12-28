@@ -40,7 +40,7 @@ bool SteamiBoard::beginExpander() {
 }
 
 SteamiGc9a01Backend::SteamiGc9a01Backend()
-    : _tft(default_device_instance->spiInt, default_device_instance->io.misoDisplay,
+    : _tft(default_device_instance->spiInt, default_device_instance->io.dcDisplay,
            default_device_instance->io.resetDisplay, default_device_instance->io.csDisplay) {}
 
 bool SteamiGc9a01Backend::begin() {
@@ -48,7 +48,7 @@ bool SteamiGc9a01Backend::begin() {
 }
 
 SteamiSsd1327Backend::SteamiSsd1327Backend()
-    : _oled(default_device_instance->spiInt, default_device_instance->io.misoDisplay,
+    : _oled(default_device_instance->spiInt, default_device_instance->io.dcDisplay,
             default_device_instance->io.resetDisplay, default_device_instance->io.csDisplay) {}
 
 bool SteamiSsd1327Backend::begin() {
