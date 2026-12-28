@@ -12,7 +12,7 @@ struct STeaMiIO {
     STM32Pin intSda, intScl, resetExpander, irqExpander;
     STM32Pin buttonA, buttonB, buttonMenu;
     STM32Pin ledRed, ledGreen, ledBlue;
-    STM32Pin misoDisplay, resetDisplay, csDisplay;
+    STM32Pin dcDisplay, resetDisplay, csDisplay;
 };
 
 struct FakeSerial {
@@ -26,7 +26,7 @@ inline STeaMi* default_device_instance = nullptr;
 
 class STeaMi {
    public:
-    STeaMi() : spiInt(io.misoDisplay, io.csDisplay) { default_device_instance = this; }
+    STeaMi() : spiInt(io.dcDisplay, io.csDisplay) { default_device_instance = this; }
     ~STeaMi() { default_device_instance = nullptr; }
     STeaMi(const STeaMi&) = delete;
     STeaMi& operator=(const STeaMi&) = delete;

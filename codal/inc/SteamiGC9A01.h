@@ -8,7 +8,7 @@
 // CODAL class of the GC9A01, the display of the STeaMi V1c: the methods of GC9A01 in
 // SteamiGC9A01Core.h, the same as on Arduino. Call them from a fiber, after steami.init():
 //
-//   SteamiGC9A01 display(steami.spiInt, steami.io.misoDisplay, steami.io.resetDisplay,
+//   SteamiGC9A01 display(steami.spiInt, steami.io.dcDisplay, steami.io.resetDisplay,
 //                        steami.io.csDisplay);
 //
 // begin() takes 115 200 bytes for the image, more than half of the RAM. Call it early: when they
