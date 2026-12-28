@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.105.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.2...v0.105.3) (2026-12-28)
+
+### Bug Fixes
+
+* **jacdac:** Ask for a silent line before sending a frame. ([#719](https://github.com/steamicc/arduino-steami-lib/issues/719)) ([227c477](https://github.com/steamicc/arduino-steami-lib/commit/227c477ab18118fe2ec38fde32a73ea878d75d18))
+
 ## [0.105.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.1...v0.105.2) (2026-12-27)
 
 ### Bug Fixes
