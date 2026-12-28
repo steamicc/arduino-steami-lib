@@ -541,6 +541,26 @@ static void test_a_start_gap_is_stretched_past_its_slack() {
     TEST_ASSERT_TRUE(jacdacGapStretched(0xFFFFFFF0, 0x000000C2));   // 210 us
 }
 
+// The port of the board reads the end of the start pulse with interrupts off. micros() is then
+// 1000 us late when the system tick wraps under the pulse: its interrupt waits, the milliseconds
+// are not counted yet and the counter has started again. The port counts the waiting tick.
+static void test_a_tick_that_waits_is_counted_in_the_time_of_a_gap() {
+    const uint32_t load = 31999;  // 32 MHz: 32000 counts a millisecond, counted down
+    TEST_ASSERT_EQUAL_UINT32(5000, jacdacTickMicros(5, 32000, load, false));
+    TEST_ASSERT_EQUAL_UINT32(5250, jacdacTickMicros(5, 24000, load, false));
+    TEST_ASSERT_EQUAL_UINT32(5999, jacdacTickMicros(5, 32, load, false));
+    // The tick wrapped 11 us ago and its interrupt waits: millisecond 6, not 5.
+    TEST_ASSERT_EQUAL_UINT32(6011, jacdacTickMicros(5, 32000 - 352, load, true));
+    // The pulse ends there and the bytes start 64 us later, the tick counted: not stretched.
+    const uint32_t pulseEnd = jacdacTickMicros(5, 32000 - 352, load, true);
+    const uint32_t firstByte = jacdacTickMicros(6, 32000 - 2400, load, false);
+    TEST_ASSERT_EQUAL_UINT32(64, firstByte - pulseEnd);
+    TEST_ASSERT_FALSE(jacdacGapStretched(pulseEnd, firstByte));
+    // At 64 MHz, and across the wrap of the microseconds.
+    TEST_ASSERT_EQUAL_UINT32(5500, jacdacTickMicros(5, 32000, 63999, false));
+    TEST_ASSERT_EQUAL_UINT32(704, jacdacTickMicros(4294967, 64000, 63999, true));
+}
+
 // A bus without a port sends nothing, so it has no port to ask about a gap.
 static void test_get_and_set_fail_without_a_port() {
     JacdacBus bus;
@@ -2472,6 +2492,7 @@ int main() {
     RUN_TEST(test_get_times_out_within_budget);
     RUN_TEST(test_a_port_tells_no_stretched_gap_by_default);
     RUN_TEST(test_a_start_gap_is_stretched_past_its_slack);
+    RUN_TEST(test_a_tick_that_waits_is_counted_in_the_time_of_a_gap);
     RUN_TEST(test_get_and_set_fail_without_a_port);
     RUN_TEST(test_get_sends_again_a_frame_whose_start_gap_was_stretched);
     RUN_TEST(test_get_makes_three_tries_when_no_start_gap_was_stretched);

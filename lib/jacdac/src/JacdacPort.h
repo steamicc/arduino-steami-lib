@@ -51,6 +51,15 @@ inline bool jacdacGapStretched(uint32_t pulseEnd, uint32_t firstByte) {
     return firstByte - pulseEnd > JACDAC_GAP_US + JACDAC_GAP_SLACK_US;
 }
 
+/// micros() from the system tick, for the two ends of a start gap. `ms` is the count of
+/// milliseconds, `value` the counter of the tick (it counts down from `load`) and `pending` tells
+/// that the tick wrapped and its interrupt still waits, as under the start pulse where interrupts
+/// are off: `ms` is then one millisecond late, and `value` is to be read after `pending`.
+inline uint32_t jacdacTickMicros(uint32_t ms, uint32_t value, uint32_t load, bool pending) {
+    const uint32_t period = load + 1;
+    return (ms + (pending ? 1 : 0)) * 1000 + ((period - value) * 1000) / period;
+}
+
 /// The port of the board, or nullptr where there is none. Weak outside the board: a simulator
 /// defines its own. The native tests attach a fake line to the bus instead.
 JacdacPort* jacdacDefaultPort();

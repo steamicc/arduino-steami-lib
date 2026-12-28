@@ -38,6 +38,24 @@ void onDma(DMA_HandleTypeDef* /*dma*/) {
     Jacdac.pollFromIsr();
 }
 
+// micros() for the two ends of the start gap. The one of the core is 1 ms late where the system
+// tick wrapped and its interrupt has not run yet: at the end of the start pulse, interrupts off
+// (about 13 frames in 1000), or in an interrupt. That would look like a stretched gap.
+uint32_t gapMicros() {
+    uint32_t ms;
+    uint32_t value;
+    bool pending;
+    do {  // again when the tick interrupt ran in between
+        ms = HAL_GetTick();
+        value = SysTick->VAL;
+        pending = (SCB->ICSR & SCB_ICSR_PENDSTSET_Msk) != 0;
+    } while (ms != HAL_GetTick());
+    if (pending) {
+        value = SysTick->VAL;  // read after the wrap for sure
+    }
+    return jacdacTickMicros(ms, value, SysTick->LOAD, pending);
+}
+
 // PB6 driven low by the GPIO for `us` microseconds, then back to the USART.
 void lowFor(uint32_t us) {
     GPIOB->BSRR = TX_BIT << 16;
@@ -275,7 +293,7 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     noInterrupts();
     GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
     lowFor(JACDAC_BREAK_US);
-    const uint32_t pulseEnd = micros();
+    const uint32_t pulseEnd = gapMicros();  // interrupts are off: micros() may be 1 ms late
     interrupts();
     // An interrupt of the sketch that runs here stretches the gap (up to 210 us seen), and real
     // modules then ignore the frame. Interrupts stay on all the same, for tone(): the gap is
@@ -284,7 +302,7 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     // The DMA feeds the USART: an interrupt during the frame leaves no gap between two bytes.
     DMA1_Channel3->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_PL_1 | DMA_CCR_TCIE | DMA_CCR_EN;
     const uint32_t t0 = micros();
-    _stretched = jacdacGapStretched(pulseEnd, t0);
+    _stretched = jacdacGapStretched(pulseEnd, gapMicros());
     // The interrupt of the channel arms the break, at the top priority. Where it does not run
     // (called from an interrupt of that priority or with interrupts off, interrupt left off by
     // STEAMI_JACDAC_NO_DMA_IRQ_HANDLER), this loop does it.
