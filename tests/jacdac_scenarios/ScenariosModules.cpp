@@ -225,12 +225,19 @@ void scenarioMuteGet(const char* arg, Json& out) {
     startBus();
     sync("mute");
     delay(300);
-    const float silent = sensor.lightLevel();
-    const JacdacDevice* dev = deviceById(id);
-    const bool marked = dev != nullptr && dev->mute;
+    float silent;
+    bool marked;
+    {
+        // The mark is read in the same step as the get: an announce read in between (by a
+        // poll() here or in the background) would clear it, as the library intends.
+        JacdacBus::Guard guard(Jacdac);
+        silent = sensor.lightLevel();
+        const JacdacDevice* muted = Jacdac.find(id);
+        marked = muted != nullptr && muted->mute;
+    }
     sync("normal");
     delay(1000);  // two announces
-    dev = deviceById(id);
+    const JacdacDevice* dev = deviceById(id);
     const bool unmarked = dev != nullptr && !dev->mute;
     const float back = sensor.lightLevel();
     out.beginObject();
