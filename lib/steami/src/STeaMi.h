@@ -3,6 +3,7 @@
 
 // Umbrella header: includes every STeaMi driver.
 #include "JacdacAccelerometer.h"
+#include "JacdacBridge.h"
 #include "JacdacBus.h"
 #include "JacdacButtons.h"
 #include "JacdacEnvSensor.h"

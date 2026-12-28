@@ -31,6 +31,10 @@ class JacdacPort {
     /// True while a frame is arriving: the bus waits a little before sending. The port of the
     /// board takes up to JACDAC_QUIET_US to answer false: it watches the line for that long.
     virtual bool receiving() = 0;
+
+    /// Told each whole frame decoded on the line, once, those of the board included: it hears
+    /// itself. Held by the bus, so never called twice at the same time.
+    virtual void heard(const uint8_t* /*frame*/, size_t /*n*/) {}
 };
 
 /// The port of the board, or nullptr where there is none. Weak outside the board: a simulator

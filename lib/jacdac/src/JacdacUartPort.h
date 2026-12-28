@@ -20,6 +20,11 @@
 // system tick raises it when the announce is due. This file defines HAL_SYSTICK_Callback() for
 // that; define STEAMI_JACDAC_NO_SYSTICK_CALLBACK when the sketch needs its own, and call
 // JacdacUartPort::handleTick() from it.
+//
+// Each frame of the line also goes to a web page connected by USB, if there is one: the Jacdac
+// tab of the STeaMi Python editor, the dashboard of the wiki (see JacdacBridge.h). The page
+// raises the interrupt of the segment LCD, which the board does not have: this file defines
+// LCD_IRQHandler(). Define STEAMI_JACDAC_NO_USB_BRIDGE to leave all this out.
 #pragma once
 
 #include "JacdacPort.h"
@@ -32,6 +37,7 @@ class JacdacUartPort : public JacdacPort {
     void sendFromIsr(const uint8_t* frame, size_t n) override;
     void boardId(uint8_t id[JACDAC_ID_SIZE]) override;
     bool receiving() override;
+    void heard(const uint8_t* frame, size_t n) override;
 
     /// Body of DMA1_Channel2_IRQHandler().
     static void handleDmaInterrupt();
@@ -39,6 +45,8 @@ class JacdacUartPort : public JacdacPort {
     static void handleSendInterrupt();
     /// Body of HAL_SYSTICK_Callback().
     static void handleTick();
+    /// Body of LCD_IRQHandler(): the page has taken a frame.
+    static void handleBridgeInterrupt();
 
    private:
     uint16_t _tail = 0;  // next byte of the ring to read
