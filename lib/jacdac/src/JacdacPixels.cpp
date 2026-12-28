@@ -20,6 +20,15 @@ struct Light {
 };
 
 Light lights[JACDAC_MAX_DEVICES] = {};
+uint8_t attaches = 0;  // of the bus the lights were noted on
+
+// A bus attached again forgot its devices: the lights noted before are not on it.
+void forgetOnNewBus() {
+    if (attaches != Jacdac.attachCount()) {
+        attaches = Jacdac.attachCount();
+        memset(lights, 0, sizeof(lights));
+    }
+}
 
 Light* lightOf(const uint8_t id[JACDAC_ID_SIZE]) {
     for (Light& light : lights) {
@@ -42,6 +51,7 @@ uint8_t toByte(float value) {
 
 // A new or restarted light: its cap is written again.
 void enlist(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+    forgetOnNewBus();
     Light* light = lightOf(id);
     for (size_t k = 0; light == nullptr && k < JACDAC_MAX_DEVICES; k++) {
         if (!lights[k].used) {
@@ -59,6 +69,7 @@ void enlist(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
 
 // Gives each light on the bus its part of the budget.
 void share() {
+    forgetOnNewBus();
     size_t live = 0;
     for (Light& light : lights) {
         if (light.used && Jacdac.find(light.id) == nullptr) {

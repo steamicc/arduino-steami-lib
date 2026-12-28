@@ -70,6 +70,7 @@ void JacdacBus::attach(JacdacPort& port) {
     _ackPending = false;
     _checked = millis();
     _restarts = 0;
+    _attaches++;
 }
 
 void JacdacBus::start() {

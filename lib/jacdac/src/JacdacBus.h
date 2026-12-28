@@ -56,6 +56,8 @@ class JacdacBus {
 
     /// Uses `port` and forgets everything known so far.
     void attach(JacdacPort& port);
+    /// Changes at each attach(): what was noted about the devices of the bus before is void.
+    uint8_t attachCount() const { return _attaches; }
 
     bool started() const { return _started; }
 
@@ -236,6 +238,7 @@ class JacdacBus {
     volatile uint32_t _announced = 0;  // millis() of the last client announce
     volatile uint32_t _ended = 0;      // micros() at the end of the last frame sent
     uint8_t _restarts = 0;
+    uint8_t _attaches = 0;
 
     Subscription _subscriptions[JACDAC_MAX_SUBSCRIPTIONS] = {};
     Holder _holders[JACDAC_MAX_HOLDERS] = {};
