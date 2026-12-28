@@ -3,6 +3,8 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.105.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.3...v0.105.4) (2026-12-28)
+
 ## [0.105.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.2...v0.105.3) (2026-12-28)
 
 ### Bug Fixes
