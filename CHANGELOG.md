@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.106.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.106.0...v0.106.1) (2026-12-28)
+
+### Bug Fixes
+
+* **bq27441:** Give the gauge up to 5 s to start again after a reset. ([#752](https://github.com/steamicc/arduino-steami-lib/issues/752)) ([d9de3a2](https://github.com/steamicc/arduino-steami-lib/commit/d9de3a2a047e8d5bf4a6154b52e258aa101b4127))
+
 # [0.106.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.4...v0.106.0) (2026-12-28)
 
 ### Features
