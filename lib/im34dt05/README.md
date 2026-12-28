@@ -238,8 +238,6 @@ window sizes and the datasheet sensitivity.
 * The filter's lookup tables take 1.5 KB of RAM (they are faster there than
   in flash at 32 MHz).
 * `levelDbSpl()` is an estimate, not a calibrated sound level meter.
-* A [CODAL](../../codal/README.md) program must not use `STM32SAI` nor
-  `MP34DT01` of codal-stm32 with this driver: they configure the same SAI1.
 * STM32WB55 only: on another board `begin()` returns `false` (the sources
   still compile, for host tests, simulators and the Library Manager package).
 

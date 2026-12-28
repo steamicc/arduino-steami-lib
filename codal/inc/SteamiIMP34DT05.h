@@ -14,9 +14,8 @@
 // period that last() has the sound level of the last completed window. Take a period of
 // levelWindowMs() or more: a shorter one gives the same window twice.
 //
-// The driver owns SAI1, PLLSAI1 and DMA1 channel 1: do not use STM32SAI nor MP34DT01 of codal-stm32
-// in the same program. The callback of onReceive() runs in the interrupt: no event listener is
-// called there, and it must not sleep.
+// The driver owns SAI1, PLLSAI1 and DMA1 channel 1. The callback of onReceive() runs in the
+// interrupt: no event listener is called there, and it must not sleep.
 class SteamiIMP34DT05 : public SteamiIMP34DT05Core, public SteamiSampler {
    public:
     SteamiIMP34DT05();
