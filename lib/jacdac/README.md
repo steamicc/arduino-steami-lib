@@ -258,6 +258,7 @@ A module may still ignore a frame whose silence was made longer (Keycap buttons 
 30 ms for the answer of the module and makes three tries; when a try gets no answer and the
 silence of its frame was longer than 100 µs, the frame is sent again without counting the try,
 twice at most per call. A call that fails then takes 150 ms at most instead of 90 ms. A command
+with acknowledgement keeps its three tries and no more: sent again, it could run twice. A command
 without acknowledgement is sent once, and so is the announce of the board.
 
 Every 500 ms the system tick raises the interrupt of DMA1 channel 2 to send the announce of the
@@ -299,7 +300,8 @@ are internal, and these three methods are protected: subclass a service class, o
 `get()` gives again a reply younger than 50 ms without asking the module, unless a `set()` of
 the same register came in between. `get()` and `set()` make three tries of 30 ms, a single one
 for a module that left its last call without answer until it announces itself again, and up to
-two more for frames an interrupt delayed (see [Interrupts](#interrupts)).
+two more for frames an interrupt delayed (see [Interrupts](#interrupts)). A command with
+acknowledgement (`ackedCommand(cmd, payload, len)`) makes the same tries, without the two more.
 
 ## Examples
 

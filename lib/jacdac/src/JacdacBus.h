@@ -104,7 +104,8 @@ class JacdacBus {
     bool get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out, uint8_t& len);
 
     /// Writes register `reg` and waits for the acknowledgement, with the same tries as get().
-    /// `kind` 0: the command `reg`, acknowledged in the same way.
+    /// `kind` 0: the command `reg`, acknowledged in the same way, with JACDAC_RETRIES + 1 tries
+    /// (a single one for a mute module) and none in more for a stretched start gap.
     bool set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
              uint8_t len, uint16_t kind = JACDAC_SET);
 

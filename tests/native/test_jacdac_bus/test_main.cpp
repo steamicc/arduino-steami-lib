@@ -696,6 +696,58 @@ static void test_get_asks_the_port_about_its_own_frame() {
     TEST_ASSERT_EQUAL_UINT(4, line.gets(0x101));
 }
 
+// As for a get: the port is asked right after the frame of the set, before the wait.
+static void test_set_asks_the_port_about_its_own_frame() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    const Bytes other = fakeJacdacFrame(fakeJacdacHex("0102030405060708"), 0x01, 1, 0x0080);
+    bool done = false;
+    line.onRead = [&] {
+        if (!done && line.sent.size() == 1) {  // during the wait for the first acknowledgement
+            done = true;
+            line.send(other.data(), other.size());
+        }
+    };
+    uint8_t value = 0x1A;
+    line.script = {STRETCHED, HEARD, LOST, LOST, HEARD};  // the second one is `other`
+    TEST_ASSERT_TRUE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_TRUE(done);
+    TEST_ASSERT_EQUAL_UINT(5, line.sent.size());  // four frames of the set, and `other`
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    TEST_ASSERT_FALSE(ring.mute);
+}
+
+// An acknowledged command keeps its three tries and no more: sent again after a stretched gap,
+// it could be run twice by a module that took the first frame and lost its acknowledgement.
+static void test_an_acknowledged_command_gets_no_extra_try() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    // The fourth frame would be the try in more: it is not sent.
+    line.script = {STRETCHED, LOST, LOST, HEARD};
+    const uint32_t t0 = millis();
+    TEST_ASSERT_FALSE(bus.set(ring, 1, 0x0081, nullptr, 0, 0));
+    TEST_ASSERT_EQUAL_UINT(JACDAC_RETRIES + 1, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(3, line.sent.size());
+    TEST_ASSERT_TRUE(millis() - t0 <= 3 * JACDAC_TIMEOUT_MS + 1);
+    TEST_ASSERT_EQUAL_UINT(0, fake.commands.size());
+    // The module is mute from now: a single try, stretched or not.
+    TEST_ASSERT_TRUE(ring.mute);
+    line.script = {STRETCHED};
+    TEST_ASSERT_FALSE(bus.set(ring, 1, 0x0081, nullptr, 0, 0));
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(0, fake.commands.size());
+    // A frame the module gets is acknowledged, as before.
+    TEST_ASSERT_TRUE(bus.set(ring, 1, 0x0081, nullptr, 0, 0));
+    TEST_ASSERT_EQUAL_UINT(5, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(1, fake.commands.size());
+}
+
 static void test_set_sends_again_a_frame_whose_start_gap_was_stretched() {
     StretchingLine line;
     JacdacBus bus;
@@ -2499,6 +2551,8 @@ int main() {
     RUN_TEST(test_get_makes_two_more_tries_at_most_for_stretched_start_gaps);
     RUN_TEST(test_get_sends_once_when_a_stretched_frame_is_answered);
     RUN_TEST(test_get_asks_the_port_about_its_own_frame);
+    RUN_TEST(test_set_asks_the_port_about_its_own_frame);
+    RUN_TEST(test_an_acknowledged_command_gets_no_extra_try);
     RUN_TEST(test_set_sends_again_a_frame_whose_start_gap_was_stretched);
     RUN_TEST(test_set_makes_three_tries_when_no_start_gap_was_stretched);
     RUN_TEST(test_set_makes_two_more_tries_at_most_for_stretched_start_gaps);

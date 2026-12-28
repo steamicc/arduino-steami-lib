@@ -322,7 +322,9 @@ bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const ui
     _ackCrc = static_cast<uint16_t>(frame[0] | frame[1] << 8);
     _ackPending = true;
     bool ok = false;
-    uint8_t extra = JACDAC_EXTRA_TRIES;  // as in get(): a stretched frame is not a try
+    // As in get(): a stretched frame is not a try. For a register only: a command sent again
+    // could run twice in a module that took the first frame and lost its acknowledgement.
+    uint8_t extra = kind == JACDAC_SET ? JACDAC_EXTRA_TRIES : 0;
     for (uint8_t k = 0; k < tries && !ok; k++) {
         _acked = false;
         write(frame, n);
