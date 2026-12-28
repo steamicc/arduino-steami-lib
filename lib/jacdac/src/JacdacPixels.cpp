@@ -14,7 +14,7 @@ constexpr uint16_t REG_MAX_POWER = 0x07;
 // the objects. A light whose object was destroyed may stay lit, so it stays counted.
 struct Light {
     uint8_t id[JACDAC_ID_SIZE];
-    uint8_t index;  // of its LED service
+    uint32_t serviceClass;  // of its LEDs: a device that lost it is not a light any more
     bool used;
     int16_t cap;  // max_power last acknowledged, -1 before
 };
@@ -50,7 +50,7 @@ uint8_t toByte(float value) {
 }
 
 // A new or restarted light: its cap is written again.
-void enlist(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
+void enlist(const uint8_t id[JACDAC_ID_SIZE], uint32_t serviceClass) {
     forgetOnNewBus();
     Light* light = lightOf(id);
     for (size_t k = 0; light == nullptr && k < JACDAC_MAX_DEVICES; k++) {
@@ -62,7 +62,7 @@ void enlist(const uint8_t id[JACDAC_ID_SIZE], uint8_t index) {
         return;  // table full: as many lights as the bus has devices, so never
     }
     memcpy(light->id, id, JACDAC_ID_SIZE);
-    light->index = index;
+    light->serviceClass = serviceClass;
     light->used = true;
     light->cap = -1;
 }
@@ -72,8 +72,11 @@ void share() {
     forgetOnNewBus();
     size_t live = 0;
     for (Light& light : lights) {
-        if (light.used && Jacdac.find(light.id) == nullptr) {
-            light.used = false;  // gone: an object that went to another light leaves nothing
+        const JacdacDevice* d = light.used ? Jacdac.find(light.id) : nullptr;
+        if (d == nullptr || d->index(light.serviceClass) < 0) {
+            // Gone: an object that went to another light leaves nothing. Or restarted with
+            // another firmware, without its LEDs.
+            light.used = false;
         }
         live += light.used ? 1 : 0;
     }
@@ -83,8 +86,10 @@ void share() {
         if (!light.used || light.cap == part) {
             continue;
         }
-        const JacdacDevice* d = Jacdac.find(light.id);
-        if (d != nullptr && Jacdac.set(*d, light.index, REG_MAX_POWER, payload, sizeof(payload))) {
+        const JacdacDevice* d = Jacdac.find(light.id);  // again: a set() above reads the bus
+        const int index = d != nullptr ? d->index(light.serviceClass) : -1;
+        if (index >= 0 &&
+            Jacdac.set(*d, static_cast<uint8_t>(index), REG_MAX_POWER, payload, sizeof(payload))) {
             light.cap = part;  // only once acknowledged: written again otherwise
         }
     }
@@ -107,7 +112,7 @@ bool JacdacPixels::configure() {
     }
     _count = static_cast<uint8_t>(count < _maxPixels ? count : _maxPixels);
     const bool ok = _leds.setBrightness(_brightness);
-    enlist(boundId(), _leds.index());
+    enlist(boundId(), _leds.serviceClass());
     share();
     const Light* light = lightOf(boundId());
     return ok && light != nullptr && light->cap >= 0;
