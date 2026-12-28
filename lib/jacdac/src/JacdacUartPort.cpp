@@ -12,6 +12,7 @@
 
 #ifdef STEAMI_JACDAC_HARDWARE
 
+#include "JacdacBridge.h"
 #include "JacdacBus.h"
 #include "JacdacQuiet.h"
 #include "JacdacRing.h"
@@ -54,7 +55,86 @@ void clearErrors() {
 
 }  // namespace
 
+#ifndef STEAMI_JACDAC_NO_USB_BRIDGE
+
+// End of the shared memory that the linker script fills, on the scripts that have one.
+extern "C" uint8_t _eMB_MEM2 __attribute__((weak));
+
+namespace {
+
+// The word where the page finds the address of the buffer: the last one of the 10 KB of SRAM2A
+// open to the program. The same in every firmware of the board.
+constexpr uint32_t BRIDGE_ADDRESS_WORD = 0x200327FC;
+// While a page reads, the ring is emptied every few milliseconds: the buffer holds 10 frames, and
+// a sketch in a long delay() would give it more at once.
+constexpr uint32_t BRIDGE_POLL_MS = 5;
+// A page that has taken nothing for this long is gone: modules speak every 500 ms.
+constexpr uint32_t BRIDGE_GONE_MS = 2000;
+
+// In SRAM2A, with the tables of the radio: no RAM taken from the sketch.
+JacdacBridge bridge __attribute__((section("MB_MEM1"), aligned(4)));
+bool bridgeStarted = false;
+volatile bool bridgeRead = false;
+volatile uint32_t bridgeReadAt = 0;
+
+void beginBridge() {
+    if (reinterpret_cast<uint32_t>(&_eMB_MEM2) > BRIDGE_ADDRESS_WORD) {
+        return;  // the word is taken
+    }
+    HAL_NVIC_DisableIRQ(LCD_IRQn);
+    bridge.begin(LCD_IRQn);
+    bridgeRead = false;
+    *reinterpret_cast<volatile uint32_t*>(BRIDGE_ADDRESS_WORD) =
+        reinterpret_cast<uint32_t>(&bridge);
+    DBGMCU->CR |= DBGMCU_CR_DBG_SLEEP;  // the probe reads the RAM while the core sleeps too
+    HAL_NVIC_SetPriority(LCD_IRQn, JACDAC_DMA_IRQ_PRIORITY, 0);
+    HAL_NVIC_ClearPendingIRQ(LCD_IRQn);
+    HAL_NVIC_EnableIRQ(LCD_IRQn);
+    bridgeStarted = true;
+}
+
+bool pageListens() {
+    return bridgeRead && HAL_GetTick() - bridgeReadAt < BRIDGE_GONE_MS;
+}
+
+}  // namespace
+
+void JacdacUartPort::heard(const uint8_t* frame, size_t n) {
+    if (!bridgeStarted) {
+        return;
+    }
+    HAL_NVIC_DisableIRQ(LCD_IRQn);  // the only other user of the buffer
+    bridge.log(frame, n);
+    HAL_NVIC_EnableIRQ(LCD_IRQn);
+}
+
+void JacdacUartPort::handleBridgeInterrupt() {
+    bridgeReadAt = HAL_GetTick();
+    bridgeRead = true;
+    bridge.next();
+}
+
+extern "C" void LCD_IRQHandler(void) {
+    JacdacUartPort::handleBridgeInterrupt();
+}
+
+#else
+
+namespace {
+constexpr uint32_t BRIDGE_POLL_MS = 1;
+void beginBridge() {}
+bool pageListens() {
+    return false;
+}
+}  // namespace
+
+void JacdacUartPort::heard(const uint8_t* /*frame*/, size_t /*n*/) {}
+void JacdacUartPort::handleBridgeInterrupt() {}
+
+#endif
+
 void JacdacUartPort::begin() {
+    beginBridge();
     __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_USART1_CLK_ENABLE();
     __HAL_RCC_DMAMUX1_CLK_ENABLE();
@@ -237,12 +317,16 @@ void JacdacUartPort::boardId(uint8_t id[JACDAC_ID_SIZE]) {
 
 void JacdacUartPort::handleDmaInterrupt() {
     HAL_DMA_IRQHandler(&dmaHandle);
+    if (pageListens()) {
+        Jacdac.pollFromIsr();
+    }
     Jacdac.announceFromIsr();
 }
 
 void JacdacUartPort::handleTick() {
-    if (Jacdac.announceDue()) {
-        NVIC_SetPendingIRQ(DMA1_Channel2_IRQn);  // sent there, at the lowest priority
+    // Both are done there, at the lowest priority.
+    if (Jacdac.announceDue() || (pageListens() && HAL_GetTick() % BRIDGE_POLL_MS == 0)) {
+        NVIC_SetPendingIRQ(DMA1_Channel2_IRQn);
     }
 }
 
@@ -286,6 +370,8 @@ bool JacdacUartPort::receiving() {
 void JacdacUartPort::handleDmaInterrupt() {}
 void JacdacUartPort::handleSendInterrupt() {}
 void JacdacUartPort::handleTick() {}
+void JacdacUartPort::heard(const uint8_t* /*frame*/, size_t /*n*/) {}
+void JacdacUartPort::handleBridgeInterrupt() {}
 
 __attribute__((weak)) JacdacPort* jacdacDefaultPort() {
     return nullptr;

@@ -443,6 +443,7 @@ void JacdacBus::scan() {
         }
         // The reserved flag: the frame may have another layout, it is dropped whole (jacdac-c).
         if (!(_rx[i + 3] & JACDAC_VNEXT_FLAG)) {
+            _port->heard(_rx + i, static_cast<size_t>(end) - i);
             size_t pos = i + JACDAC_HEADER_SIZE;
             JacdacPacket p;
             while (jacdacNextPacket(_rx, i, end, pos, p)) {

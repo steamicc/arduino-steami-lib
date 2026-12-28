@@ -257,6 +257,20 @@ board, which takes about 0.5 ms. The library defines `HAL_SYSTICK_Callback()` fo
 or library that needs it defines `STEAMI_JACDAC_NO_SYSTICK_CALLBACK` and calls
 `JacdacUartPort::handleTick()` from its own.
 
+## Frames shown to a web page
+
+While the sketch runs, the [Jacdac dashboard](https://wiki.steami.cc/docs/software/preparer/tableau-de-bord-jacdac)
+of the wiki shows the modules plugged on the board and the values that the sketch reads or writes.
+The board only has to be connected by USB: nothing to add to the sketch, and the serial port stays free.
+The page reads the frames in the RAM of the board through the debug probe, and sends nothing to the
+modules. The buffer is described in `src/JacdacBridge.h`. It lies in SRAM2A: 3 KB beside the tables
+of the radio, none taken from the sketch.
+
+The page raises the interrupt of the segment LCD, which the board does not have, at the lowest
+priority: the library defines `LCD_IRQHandler()`. While a page reads, the line is also read every 5 ms
+from the interrupt of DMA1 channel 2, so event handlers may run more often from an interrupt.
+Define `STEAMI_JACDAC_NO_USB_BRIDGE` (in `build_opt.h` or `build_flags`) to leave all this out.
+
 ## Footprint
 
 The interrupts are always there, so a sketch that includes `STeaMi.h` without using a Jacdac module
