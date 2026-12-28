@@ -14,7 +14,7 @@ IMAGE=letssteam/makecode-toolchain:latest@sha256:957c27d3d589234f31a24e7ecb4dd5d
 # Exact versions, never a branch: a change of CODAL comes here on purpose.
 CODAL=a22624a4d80825097e5543b44292ec2c6f5f5ce1
 CODAL_CORE=a3b38534b41d2bf7393d90702f165670084d9b20
-CODAL_STM32=3a39334218dfe6586f524543b7f8ff8810e74c52
+CODAL_STM32=6f71d49d18281bda265c038ee1ab3043f9340244
 CODAL_STEAMI=a7922e539df87d13e3d14a137d2aeaa712951c63
 
 cd "$(dirname "$0")/.."
