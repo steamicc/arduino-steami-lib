@@ -16,6 +16,7 @@
 
 #include "Arduino.h"
 #include "JacdacPort.h"
+#include "JacdacQuiet.h"
 #include "SteamiJacdac_const.h"
 
 using Bytes = std::vector<uint8_t>;
@@ -254,6 +255,28 @@ struct ReplayJacdacSensor : FakeJacdacDevice {
     }
 };
 
+/// A frame of a module told by its times on the line (micros()): a start pulse of 12 us, the
+/// start gap, `bytes` bytes of 10 us, the final break of 12 us. Only for receiving(): its bytes
+/// are not given to read().
+struct FakeJacdacTraffic {
+    uint32_t start;
+    uint32_t gapUs;
+    uint32_t bytes;
+
+    uint32_t firstByte() const { return start + 12 + gapUs; }
+    uint32_t end() const { return firstByte() + 10 * bytes + 12; }
+    /// The USART of the board is busy: from the first start bit to the end of the frame.
+    bool busyAt(uint32_t t) const { return t - firstByte() < end() - firstByte(); }
+    bool lowAt(uint32_t t) const { return t - start < 12 || busyAt(t); }
+    uint32_t receivedAt(uint32_t t) const {
+        if (static_cast<int32_t>(t - firstByte()) < 0) {
+            return 0;
+        }
+        const uint32_t n = (t - firstByte()) / 10;
+        return n < bytes ? n : bytes;
+    }
+};
+
 /// The Jacdac cable seen from the board: a JacdacPort.
 class FakeJacdacLine : public JacdacPort {
    public:
@@ -268,6 +291,12 @@ class FakeJacdacLine : public JacdacPort {
     int receivingFor = 0;   // receiving() answers true this many times
     int receivingSkip = 0;  // after it answered false this many times
     int receivingCalls = 0;
+    // True: receiving() looks at `traffic` on the simulated clock instead, as the port of the
+    // board does: for `quietUs` microseconds (the clock moves by 1 us per look), or once at the
+    // USART alone when `quietUs` is 0.
+    bool timed = false;
+    uint32_t quietUs = 0;
+    std::vector<FakeJacdacTraffic> traffic;
     int reads = 0;
     size_t readChunk = SIZE_MAX;   // at most this many bytes per read()
     std::function<void()> onRead;  // run at each read(), before the bytes are given
@@ -343,6 +372,12 @@ class FakeJacdacLine : public JacdacPort {
 
     bool receiving() override {
         receivingCalls++;
+        if (timed) {
+            if (busy()) {
+                return true;
+            }
+            return quietUs != 0 && !jacdacLineQuiet(*this, quietUs);
+        }
         if (receivingSkip > 0) {
             receivingSkip--;
             return false;
@@ -350,6 +385,32 @@ class FakeJacdacLine : public JacdacPort {
         if (receivingFor > 0) {
             receivingFor--;
             return true;
+        }
+        return false;
+    }
+
+    // What jacdacLineQuiet() looks at, on the simulated clock.
+    uint32_t now() { return ++microsClock(); }
+    bool low() const {
+        for (const FakeJacdacTraffic& t : traffic) {
+            if (t.lowAt(micros())) {
+                return true;
+            }
+        }
+        return false;
+    }
+    size_t received() const {
+        size_t n = 0;
+        for (const FakeJacdacTraffic& t : traffic) {
+            n += t.receivedAt(micros());
+        }
+        return n;
+    }
+    bool busy() const {
+        for (const FakeJacdacTraffic& t : traffic) {
+            if (t.busyAt(micros())) {
+                return true;
+            }
         }
         return false;
     }

@@ -17,6 +17,7 @@
 #include "JacdacPixels.h"
 #include "JacdacPort.h"
 #include "JacdacPowerModule.h"
+#include "JacdacQuiet.h"
 #include "JacdacRelay.h"
 #include "JacdacRgbRing.h"
 #include "JacdacRgbStrip.h"

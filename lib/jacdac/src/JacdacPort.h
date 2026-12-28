@@ -28,7 +28,8 @@ class JacdacPort {
     /// Writes the device id of the board.
     virtual void boardId(uint8_t id[JACDAC_ID_SIZE]) = 0;
 
-    /// True while a frame is arriving: the bus waits a little before sending.
+    /// True while a frame is arriving: the bus waits a little before sending. The port of the
+    /// board takes up to JACDAC_QUIET_US to answer false: it watches the line for that long.
     virtual bool receiving() = 0;
 };
 
