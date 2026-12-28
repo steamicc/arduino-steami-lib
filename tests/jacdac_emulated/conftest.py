@@ -48,11 +48,12 @@ def scenario_board(request):
     if not port:
         pytest.skip("needs --port (the tested board)")
     emulator_port = request.config.getoption("--emulator-port")
+    flash = not request.config.getoption("--no-flash")
     if emulator_port:
-        check_distinct_boards(port, emulator_port)  # never flash the emulator board
+        check_distinct_boards(port, emulator_port, flash=flash)  # never flash the emulator
     board = ScenarioBoard(port)
     try:
-        if not request.config.getoption("--no-flash"):
+        if flash:
             board.flash(FIRMWARE)
         yield board
     finally:

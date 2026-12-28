@@ -35,10 +35,14 @@ def usb_serial_number(port):
     raise BoardError(f"no USB serial number found for {port}")
 
 
-def check_distinct_boards(port, emulator_port, serial_number=usb_serial_number):
-    """Refuse a tested board that is the emulator board: the flash would erase the emulator."""
+def check_distinct_boards(port, emulator_port, serial_number=usb_serial_number, flash=True):
+    """Refuse a tested board that is the emulator board: the flash would erase the emulator.
+
+    Without a flash (`flash` false) only the two paths are compared: no USB serial number is
+    read, as nothing can be erased.
+    """
     same = os.path.realpath(port) == os.path.realpath(emulator_port)
-    if not same:
+    if not same and flash:
         same = serial_number(port) == serial_number(emulator_port)
     if same:
         raise BoardError(

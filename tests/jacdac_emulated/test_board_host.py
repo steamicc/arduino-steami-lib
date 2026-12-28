@@ -328,3 +328,11 @@ def test_run_sends_nothing_after_a_sync(no_break_wait):
     make_board(fake).run("a", {"start": lambda: None})
     assert fake.port.written == [b"run a\n"]  # only a WAIT is answered
 
+
+def test_check_distinct_boards_reads_no_serial_number_without_a_flash(tmp_path):
+    def unknown(port):
+        raise BoardError(f"no USB serial number found for {port}")
+
+    check_distinct_boards("/dev/ttyACM0", "/dev/ttyACM1", serial_number=unknown, flash=False)
+    with pytest.raises(BoardError, match="same board"):
+        check_distinct_boards("/dev/ttyACM0", "/dev/ttyACM0", serial_number=unknown, flash=False)
