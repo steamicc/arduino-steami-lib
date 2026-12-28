@@ -12,10 +12,10 @@ set -eu
 IMAGE=letssteam/makecode-toolchain:latest@sha256:957c27d3d589234f31a24e7ecb4dd5dc336055413b0161c751c3fbfeeef5f909
 
 # Exact versions, never a branch: a change of CODAL comes here on purpose.
-CODAL=2732d6f1ca3c2439380005ef2aae3b7c34fd2fe9
-CODAL_CORE=9d1788c9d4bf0fed0597a6056a103febf5e4eea1
-CODAL_STM32=ab0d21d5c2ac9522580510b17741bad56e0611e2
-CODAL_STEAMI=4da30b2c5949eb4b6297f3528844e199fab58bd6
+CODAL=f451e48e8d184d4a46f0f4b54c3b7cac9e6f71d4
+CODAL_CORE=a3b38534b41d2bf7393d90702f165670084d9b20
+CODAL_STM32=f262564d0ef21998dce4a3b7bea72868e97b6645
+CODAL_STEAMI=a7922e539df87d13e3d14a137d2aeaa712951c63
 
 cd "$(dirname "$0")/.."
 OUT=build/codal
