@@ -37,7 +37,7 @@ static void set_mode(bool configuration) {
 
 static void reset_the_gauge() {
     set_mode(false);
-    readyAt = fakeTimer.now + 1100;
+    readyAt = fakeTimer.now + 3100;
     isSealed = true;
     keysFrom = fakeTimer.now + 4000;
     // DesignCapacity(), low byte first, from the block, high byte first.

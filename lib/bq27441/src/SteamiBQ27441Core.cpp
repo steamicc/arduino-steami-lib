@@ -303,11 +303,12 @@ bool SteamiBQ27441Core::enterConfig(bool user_control) {
 }
 
 bool SteamiBQ27441Core::waitInitialised() {
-    // After a reset, the one of exitConfig() included, the gauge starts again: about one second.
+    // After a reset, the one of exitConfig() included, the gauge starts again: one to three
+    // seconds.
     const uint32_t start_ms = steamiMillis();
     while (!dataReady()) {
         if (!executeControlWord(BQ27441_CONTROL_STATUS) ||
-            steamiMillis() - start_ms > BQ27441_I2C_TIMEOUT) {
+            steamiMillis() - start_ms > BQ27441_INIT_TIMEOUT) {
             return false;
         }
         steamiSleepMs(10);
