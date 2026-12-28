@@ -109,6 +109,17 @@ void test_bq27441_battery_temperature_in_plausible_range() {
     TEST_ASSERT_LESS_OR_EQUAL_FLOAT(50.0f, t);
 }
 
+// Each write ends with a soft reset of the gauge, which takes 1 s to 3 s to start again and refuses
+// a new session for 4 s: the next write waits for it. Last, with the capacity of begin() at the
+// end.
+void test_bq27441_two_capacities_in_a_row() {
+    const auto design = SteamiBQ27441::CapacityMeasureType::DESIGN;
+    TEST_ASSERT_TRUE(sensor.setCapacity(1000));
+    TEST_ASSERT_EQUAL(1000, sensor.capacity(design));
+    TEST_ASSERT_TRUE(sensor.setCapacity(650));
+    TEST_ASSERT_EQUAL(650, sensor.capacity(design));
+}
+
 void setup() {
     delay(2000);
 
@@ -121,6 +132,7 @@ void setup() {
     RUN_TEST(test_bq27441_capacity_remaining_positive);
     RUN_TEST(test_bq27441_capacity_full_positive);
     RUN_TEST(test_bq27441_battery_temperature_in_plausible_range);
+    RUN_TEST(test_bq27441_two_capacities_in_a_row);
     UNITY_END();
 }
 
