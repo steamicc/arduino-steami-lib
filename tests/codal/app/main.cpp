@@ -246,8 +246,8 @@ int main() {
     if (isV1c) {
         showCard("GC9A01", colorDisplay, drawColorCard);
     } else {
-        static SteamiSSD1327 greyDisplay(steami.spiInt, steami.io.dcDisplay,
-                                         steami.io.resetDisplay, steami.io.csDisplay);
+        static SteamiSSD1327 greyDisplay(steami.spiInt, steami.io.dcDisplay, steami.io.resetDisplay,
+                                         steami.io.csDisplay);
         showCard("SSD1327", greyDisplay, drawGreyCard);
     }
 
