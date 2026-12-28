@@ -111,7 +111,6 @@ So each quantity has one source, whatever the board. The WSEN-PADS measures a te
 
 `SteamiIMP34DT05` takes no bus. An interrupt filters the sound and measures its level every millisecond, as on Arduino: it takes about a tenth of the processor at 64 MHz, the clock of the core under CODAL (measured on a V1c: 6425 cycles a block, 9980 for the longest).
 
-- Do not use `STM32SAI` nor `MP34DT01` of codal-stm32 in the same program: they configure the same SAI1.
 - DMA1 channel 1 belongs to the microphone. Jacdac uses the channels 2 and 3.
 - `read()` gives the samples: the buffer holds 64 ms. The callback of `onReceive()` runs in the interrupt: it must not sleep.
 - `begin()` writes `DMA Init: 0x00` on the serial port: this line comes from codal-stm32.
