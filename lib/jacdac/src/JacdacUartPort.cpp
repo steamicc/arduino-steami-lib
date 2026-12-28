@@ -147,8 +147,10 @@ void JacdacUartPort::begin() {
     gpio.Speed = GPIO_SPEED_FREQ_HIGH;
     gpio.Alternate = GPIO_AF7_USART1;
     HAL_GPIO_Init(GPIOB, &gpio);
+    // PB7 is tied to PB6 on the board. The USART listens through PB6 (single-wire mode below):
+    // PB7 is only read as a pin, to see the start pulse of a module.
     gpio.Pin = RX_PIN;
-    gpio.Mode = GPIO_MODE_AF_PP;
+    gpio.Mode = GPIO_MODE_INPUT;
     HAL_GPIO_Init(GPIOB, &gpio);
 
     // 8N1, 16x oversampling, no interrupt from the USART: the DMA takes every byte, a break
@@ -157,7 +159,11 @@ void JacdacUartPort::begin() {
     const uint32_t clock = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_USART1);
     USART1->BRR = (clock + BAUD / 2) / BAUD;
     USART1->CR2 = 0;
-    USART1->CR3 = USART_CR3_DMAR | USART_CR3_DMAT | USART_CR3_OVRDIS;
+    // Single-wire half-duplex: the USART itself releases PB6 whenever it sends nothing, also
+    // while the pin is push-pull. A sketch held in an interrupt handler at the end of a frame
+    // then never leaves the line driven high against a module (measured on the board,
+    // 2026-12-28: released less than 55 us after the last bit).
+    USART1->CR3 = USART_CR3_DMAR | USART_CR3_DMAT | USART_CR3_OVRDIS | USART_CR3_HDSEL;
     USART1->CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
     clearErrors();
 
