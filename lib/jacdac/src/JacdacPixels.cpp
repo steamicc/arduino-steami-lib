@@ -49,26 +49,8 @@ uint8_t toByte(float value) {
     return static_cast<uint8_t>(lroundf(value));
 }
 
-// A new or restarted light: its cap is written again.
-void enlist(const uint8_t id[JACDAC_ID_SIZE], uint32_t serviceClass) {
-    forgetOnNewBus();
-    Light* light = lightOf(id);
-    for (size_t k = 0; light == nullptr && k < JACDAC_MAX_DEVICES; k++) {
-        if (!lights[k].used) {
-            light = &lights[k];
-        }
-    }
-    if (light == nullptr) {
-        return;  // table full: as many lights as the bus has devices, so never
-    }
-    memcpy(light->id, id, JACDAC_ID_SIZE);
-    light->serviceClass = serviceClass;
-    light->used = true;
-    light->cap = -1;
-}
-
-// Gives each light on the bus its part of the budget.
-void share() {
+// Drops the lights that left the bus and returns how many stay.
+size_t prune() {
     forgetOnNewBus();
     size_t live = 0;
     for (Light& light : lights) {
@@ -80,6 +62,33 @@ void share() {
         }
         live += light.used ? 1 : 0;
     }
+    return live;
+}
+
+// A new or restarted light: its cap is written again.
+void enlist(const uint8_t id[JACDAC_ID_SIZE], uint32_t serviceClass) {
+    prune();  // first: the lights gone must not keep the place of this one
+    Light* light = lightOf(id);
+    for (size_t k = 0; light == nullptr && k < JACDAC_MAX_DEVICES; k++) {
+        if (!lights[k].used) {
+            light = &lights[k];
+        }
+    }
+    if (light == nullptr) {
+        // Table full. Not with the lights gone just dropped: it has a place for each device
+        // the bus holds, and this light is one of them. Were it to happen, the light would not
+        // be counted nor capped, and configure() would fail and try again at each call.
+        return;
+    }
+    memcpy(light->id, id, JACDAC_ID_SIZE);
+    light->serviceClass = serviceClass;
+    light->used = true;
+    light->cap = -1;
+}
+
+// Gives each light on the bus its part of the budget.
+void share() {
+    const size_t live = prune();
     const int16_t part = static_cast<int16_t>(JACDAC_LED_BUDGET_MA / (live > 0 ? live : 1));
     const uint8_t payload[2] = {static_cast<uint8_t>(part & 0xFF), static_cast<uint8_t>(part >> 8)};
     for (Light& light : lights) {
