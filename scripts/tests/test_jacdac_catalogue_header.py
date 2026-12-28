@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = ROOT / "scripts" / "jacdac_catalogue_header.py"
 SOURCES = ROOT / "lib" / "jacdac" / "src"
 CONTROL = 0
+# The word where a web page reads the address of the exchange buffer, common to every firmware.
+BRIDGE_ADDRESS_WORD = 0x200327FC
 
 
 def load():
@@ -107,13 +109,14 @@ class JacdacSourcesTest(unittest.TestCase):
         self.assertEqual(set(source["sha256"]), {"dist/services.json", "dist/devices.json"})
 
     def test_service_classes(self) -> None:
-        # A service class is the only number of eight hexadecimal digits of these sources.
+        # Besides the word of the exchange buffer, a service class is the only number of eight
+        # hexadecimal digits of these sources.
         written = set()
         for path in sorted(SOURCES.iterdir()):
             text = path.read_text(encoding="utf-8")
             written.update(int(v, 16) for v in re.findall(r"\b0x([0-9A-Fa-f]{8})\b", text))
         pinned = {service["classIdentifier"] for service in self.catalogue["services"]}
-        self.assertEqual(written, pinned - {CONTROL})
+        self.assertEqual(written, (pinned - {CONTROL}) | {BRIDGE_ADDRESS_WORD})
 
     def test_product_identifiers(self) -> None:
         text = (SOURCES / "JacdacDevices.cpp").read_text(encoding="utf-8")
