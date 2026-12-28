@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.106.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.4...v0.106.0) (2026-12-28)
+
+### Features
+
+* **board:** Run the internal I2C bus at 400 kHz. ([#746](https://github.com/steamicc/arduino-steami-lib/issues/746)) ([175fcba](https://github.com/steamicc/arduino-steami-lib/commit/175fcbabf90f4d4736133478ce046888ff836236))
+
 ## [0.105.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.3...v0.105.4) (2026-12-28)
 
 ## [0.105.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.105.2...v0.105.3) (2026-12-28)
