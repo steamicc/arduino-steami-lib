@@ -634,13 +634,15 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     if (module._bound) {
         const JacdacDevice* current = find(module._id);
         Holder* h = holderFor(module);
+        const bool together = h == nullptr || memcmp(h->id, module._id, JACDAC_ID_SIZE) == 0;
+        if (h != nullptr && together) {
+            // Noted even when the device is of the kind no more: the object that was noted
+            // may be gone, and otherKind() needs one to free the device.
+            h->user = &module;
+        }
         // Not when another object of the same number moved on: they stay together. Nor when
         // the device announces other services since a restart: not of the kind any more.
-        if (current != nullptr && module.matches(*current) &&
-            (h == nullptr || memcmp(h->id, module._id, JACDAC_ID_SIZE) == 0)) {
-            if (h != nullptr) {
-                h->user = &module;
-            }
+        if (current != nullptr && module.matches(*current) && together) {
             return current;
         }
     }
@@ -706,7 +708,7 @@ void JacdacBus::release(JacdacModule& module) {
             h->users--;
         }
         if (h->user == &module) {
-            h->user = nullptr;  // until another of its objects looks for the module
+            h->user = nullptr;  // until another of its objects, if any, looks for the module
         }
         if (h->users == 0) {  // also what hold() kept for an object that did not take it
             h->used = false;
