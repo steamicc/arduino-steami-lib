@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.107.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.0...v0.107.1) (2026-12-28)
+
+### Bug Fixes
+
+* **jacdac:** Let the USART release the line at the end of a frame. ([#742](https://github.com/steamicc/arduino-steami-lib/issues/742)) ([34ceefe](https://github.com/steamicc/arduino-steami-lib/commit/34ceefeb37ccef776eae97d084940c3a2f8eecca)), closes [#659](https://github.com/steamicc/arduino-steami-lib/issues/659)
+
 # [0.107.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.106.1...v0.107.0) (2026-12-28)
 
 ### Features
