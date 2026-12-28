@@ -109,7 +109,7 @@ So each quantity has one source, whatever the board. The WSEN-PADS measures a te
 
 ## Microphone
 
-`SteamiIMP34DT05` takes no bus. An interrupt filters the sound and measures its level every millisecond, as on Arduino: it takes about a sixth of the processor at 32 MHz.
+`SteamiIMP34DT05` takes no bus. An interrupt filters the sound and measures its level every millisecond, as on Arduino: it takes about a tenth of the processor at 64 MHz, the clock of the core under CODAL (measured on a V1c: 6425 cycles a block, 9980 for the longest).
 
 - Do not use `STM32SAI` nor `MP34DT01` of codal-stm32 in the same program: they configure the same SAI1.
 - DMA1 channel 1 belongs to the microphone. Jacdac uses the channels 2 and 3.
@@ -133,7 +133,7 @@ display.show();
 
 - `begin()` of `SteamiGC9A01` takes 115 200 bytes in one block, more than half of the RAM. Call it early: without this memory, CODAL stops the program (panic) and `begin()` does not return `false`.
 - `SteamiSSD1327`, the display of the V1a/V1b, takes the same pins. Its constructor takes 8192 bytes: build it only on these boards.
-- `show()` returns when the image is sent. The other fibers do not run meanwhile. `showRows()` sends a part of the image, faster.
+- `show()` returns when the image is sent. The other fibers do not run meanwhile: 61 ms on a V1c, 9 ms on a V1b. `showRows()` sends a part of the image, faster.
 - `SteamiDisplaySpi.h` holds what the displays share. It sends a block without a copy when `codal::STM32SPI` has `transfer(data, length)`. Otherwise it sends chunks of 256 bytes, at 8 MHz at most: the image is right, `show()` is slower.
 
 ## Rules
@@ -149,5 +149,5 @@ display.show();
 ```bash
 make test-codal        # on the computer, with fakes for CODAL
 make test-codal-asan   # the same with the sanitizers
-make codal-build       # with the real CODAL, in Docker: build/codal/app.hex and board.hex
+make codal-build       # with the real CODAL, in Docker: build/codal/app.hex, board.hex and radio.hex
 ```
