@@ -22,6 +22,12 @@ extern const size_t SCENARIO_COUNT;
 /// Prints "SYNC <name>": the PC sends the emulator its actions when it reads that line.
 void sync(const char* name);
 
+/// Prints "WAIT <name>" and stands still until the PC answers "go": the PC sends that line once
+/// its emulator actions are done, so none of them can come after what the scenario does next.
+/// False, with "ERR no go after WAIT <name>" printed, when no answer came within 5 s: the
+/// scenario ends there.
+bool syncAndWait(const char* name);
+
 /// The device id as a string of 16 lowercase hex digits (MicroPython `id.hex()`).
 void jsonId(Json& out, const uint8_t id[JACDAC_ID_SIZE]);
 

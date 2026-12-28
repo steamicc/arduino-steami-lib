@@ -57,9 +57,16 @@ void scenarioMuteAck(const char* arg, Json& out) {
     delay(300);
     const uint8_t dim = 100;
     dev = deviceById(id);
-    const bool failed = dev != nullptr && Jacdac.set(*dev, index, 0x01, &dim, 1);
-    dev = deviceById(id);
-    const bool marked = dev != nullptr && dev->mute;
+    bool failed;
+    bool marked;
+    {
+        // The mark is read in the same step as the set: an announce read in between (by a
+        // poll() here or in the background) would clear it, as the library intends.
+        JacdacBus::Guard guard(Jacdac);
+        failed = dev != nullptr && Jacdac.set(*dev, index, 0x01, &dim, 1);
+        dev = Jacdac.find(id);
+        marked = dev != nullptr && dev->mute;
+    }
     sync("normal");
     delay(1000);
     const uint8_t normal = 26;

@@ -5,6 +5,7 @@
 // protocol at 115200 baud, one line per message (README.md):
 //   boot           READY {"scenarios":[...]}
 //   run <name> [a] the scenario's own lines, then RESULT <json> and DONE
+//   go             answers a "WAIT <x>" line of the scenario, which stands still until then
 //   errors         ERR unknown scenario <name> | ERR reset first | ERR unknown command
 
 #include <Arduino.h>

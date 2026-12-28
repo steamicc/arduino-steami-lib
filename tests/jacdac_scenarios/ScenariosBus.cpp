@@ -95,8 +95,12 @@ void scenarioFrameShapeUnderInterrupts(const char*, Json& out) {
 void scenarioFramesInARow(const char*, Json& out) {
     JacdacRotaryButton knob;
     knob.isConnected();
-    sync("start");
-    delay(300);
+    // Not a fixed wait: every frame is counted, so the PC must have cleared the counters of
+    // the emulator before the first one, however busy it is.
+    if (!syncAndWait("start")) {
+        out.null();
+        return;
+    }
     for (int i = 0; i < FRAME_PAIRS; i++) {
         knob.identify();
         knob.identify();

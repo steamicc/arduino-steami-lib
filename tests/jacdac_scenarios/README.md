@@ -42,12 +42,16 @@ break of 1 s before each one, so every scenario starts from a fresh library.
 | Board → PC | When |
 | --- | --- |
 | `READY {"scenarios":[...]}` | at boot, with every scenario name |
-| `SYNC <x>` | the scenario is ready for the emulator actions `x` |
+| `SYNC <x>` | the scenario is ready for the emulator actions `x`, and goes on after a fixed wait |
+| `WAIT <x>` | the same, but the scenario goes on only when the PC answers `go` |
 | `RESULT <json>` then `DONE` | the scenario ended; the JSON has the shape of the MicroPython `result` |
 | `ERR unknown scenario <name>`, `ERR reset first`, `ERR unknown command`, `ERR bad id <arg>` | refused command |
+| `ERR no go after WAIT <x>` | the PC did not answer a `WAIT` within 5 s; the scenario ends there |
 
 The PC sends `run <name>` or `run <name> <id>` (the two `faults_mute_*` scenarios take the
-module id). Lines of the library (`[STeaMi] … (J01)`) come in between, as on any sketch.
+module id), and `go` once it has sent the emulator the actions of a `WAIT <x>`: a scenario
+that counts every frame (`frames_in_a_row_stay_apart`) cannot rely on a fixed wait when the PC
+is busy. Lines of the library (`[STeaMi] … (J01)`) come in between, as on any sketch.
 
 ## Run
 

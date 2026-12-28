@@ -287,3 +287,52 @@ def test_the_serial_number_is_only_read_to_flash(no_break_wait, monkeypatch):
     fake = FakeBoard()
     board = ScenarioBoard("/dev/fake-board", serial_factory=lambda name: fake.port)
     assert board.reset() == ["a", "b"]
+
+
+class WaitingBoard(FakeBoard):
+    """A scenario that prints `WAIT start`, then goes on only when it reads `go`."""
+
+    def __init__(self, first, rest):
+        super().__init__(lines=first)
+        self.rest = list(rest)
+        self.events = []
+
+    def on_write(self, serial, data):
+        super().on_write(serial, data)
+        if data == b"go\n":
+            self.events.append("go")
+            serial.incoming += b"".join(line.encode() + b"\r\n" for line in self.rest)
+
+
+def test_run_answers_go_to_a_wait_once_its_handler_ran(no_break_wait):
+    fake = WaitingBoard(["WAIT start"], ["SYNC end", "RESULT 100", "DONE"])
+    result, lines = make_board(fake).run(
+        "a",
+        {"start": lambda: fake.events.append("start"), "end": lambda: fake.events.append("end")},
+        timeout=0.5,
+    )
+    assert fake.events == ["start", "go", "end"]  # the scenario goes on after the handler
+    assert result == 100
+    assert lines == ["WAIT start", "SYNC end"]
+
+
+def test_run_answers_go_to_a_wait_without_handler(no_break_wait):
+    fake = WaitingBoard(["WAIT start"], ["RESULT true", "DONE"])
+    result, _ = make_board(fake).run("a", timeout=0.5)
+    assert result is True
+    assert fake.events == ["go"]
+
+
+def test_run_sends_nothing_after_a_sync(no_break_wait):
+    fake = FakeBoard(lines=["SYNC start", "RESULT true", "DONE"])
+    make_board(fake).run("a", {"start": lambda: None})
+    assert fake.port.written == [b"run a\n"]  # only a WAIT is answered
+
+
+def test_check_distinct_boards_reads_no_serial_number_without_a_flash(tmp_path):
+    def unknown(port):
+        raise BoardError(f"no USB serial number found for {port}")
+
+    check_distinct_boards("/dev/ttyACM0", "/dev/ttyACM1", serial_number=unknown, flash=False)
+    with pytest.raises(BoardError, match="same board"):
+        check_distinct_boards("/dev/ttyACM0", "/dev/ttyACM0", serial_number=unknown, flash=False)
