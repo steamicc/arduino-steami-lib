@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.107.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.106.1...v0.107.0) (2026-12-28)
+
+### Features
+
+* **jacdac:** Show the frames to a web page connected by USB. ([#754](https://github.com/steamicc/arduino-steami-lib/issues/754)) ([bc01e5f](https://github.com/steamicc/arduino-steami-lib/commit/bc01e5f5ea30a220552c66969055bfcbab963e56))
+
 ## [0.106.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.106.0...v0.106.1) (2026-12-28)
 
 ### Bug Fixes
