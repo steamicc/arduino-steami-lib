@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.107.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.1...v0.107.2) (2026-12-28)
+
+### Bug Fixes
+
+* **jacdac:** Fix the minor points of the light share and the holders. ([#739](https://github.com/steamicc/arduino-steami-lib/issues/739)) ([730fb54](https://github.com/steamicc/arduino-steami-lib/commit/730fb546df4b31656d97118ae51956a6d4ff4a8a)), closes [#710](https://github.com/steamicc/arduino-steami-lib/issues/710)
+
 ## [0.107.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.0...v0.107.1) (2026-12-28)
 
 ### Bug Fixes
