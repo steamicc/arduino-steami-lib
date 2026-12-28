@@ -15,4 +15,8 @@ void steamiSleepMs(uint32_t ms) {
     delay(ms);
 }
 
+void steamiWaitUs(uint32_t us) {
+    delayMicroseconds(us);
+}
+
 #endif

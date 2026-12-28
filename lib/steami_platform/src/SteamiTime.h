@@ -12,3 +12,6 @@ uint32_t steamiMillis();
 /// Waits at least `ms` milliseconds. Other tasks may run meanwhile on a platform that has some.
 /// Never from an interrupt.
 void steamiSleepMs(uint32_t ms);
+
+/// Waits at least `us` microseconds, up to 1000, without letting the other tasks run.
+void steamiWaitUs(uint32_t us);

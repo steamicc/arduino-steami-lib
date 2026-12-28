@@ -12,3 +12,7 @@ uint32_t steamiMillis() {
 void steamiSleepMs(uint32_t ms) {
     codal::fiber_sleep(ms);
 }
+
+void steamiWaitUs(uint32_t us) {
+    codal::system_timer_wait_us(us);
+}

@@ -48,6 +48,8 @@ TwoWire& SteamiBoard::wire() {
     }
     if (!_begun) {
         _wire->begin();
+        // The fastest speed of the chips of the board: the APDS-9960 does not work at 1 MHz.
+        _wire->setClock(400000);
         _begun = true;
     }
     return *_wire;

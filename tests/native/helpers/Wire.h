@@ -16,7 +16,9 @@ class TwoWire {
     // Pin constructor of the STM32duino core; the pins are not modelled.
     TwoWire(uint32_t /* sda */, uint32_t /* scl */) {}
 
-    void begin() {}
+    // As on the board, begin() goes back to 100 kHz.
+    void begin() { clock_ = 100000; }
+    void setClock(uint32_t hz) { clock_ = hz; }
 
     void beginTransmission(uint8_t address) {
         currentAddress_ = address;
@@ -149,6 +151,9 @@ class TwoWire {
 
     // Host-side helpers — not part of the real Arduino TwoWire API.
 
+    // The speed of the bus, 0 before begin().
+    uint32_t clock() const { return clock_; }
+
     // From now on the address NACKs: endTransmission() returns 2 and
     // requestFrom() returns 0.
     void setAbsent(uint8_t address) { absent_.insert(address); }
@@ -214,6 +219,7 @@ class TwoWire {
         return (static_cast<uint32_t>(addr) << 16) | reg;
     }
 
+    uint32_t clock_ = 0;
     uint8_t currentAddress_ = 0;
     std::map<uint8_t, uint16_t> currentRegisterByAddr_;
     std::vector<uint8_t> txBuffer_;

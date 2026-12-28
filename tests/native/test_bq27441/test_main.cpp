@@ -279,6 +279,27 @@ static bool controlSent(uint16_t subcommand) {
     return false;
 }
 
+// Over 100 kHz, the gauge only takes writes of one byte.
+void test_every_write_has_one_byte_of_data(void) {
+    TEST_ASSERT_TRUE(sensor->begin());
+    TEST_ASSERT_TRUE(sensor->setCapacity(1000));
+    TEST_ASSERT_FALSE(Wire.getFrames().empty());
+    for (const auto& frame : Wire.getFrames()) {
+        TEST_ASSERT_LESS_OR_EQUAL(2, frame.bytes.size());  // the register, then the data
+    }
+}
+
+// Over 100 kHz, the gauge needs the bus free for 66 us after each packet.
+void test_the_bus_stays_free_after_each_packet(void) {
+    uint32_t start = microsClock();
+    sensor->voltageMv();
+    TEST_ASSERT_GREATER_OR_EQUAL(66, microsClock() - start);
+
+    start = microsClock();
+    sensor->softReset();  // two writes
+    TEST_ASSERT_GREATER_OR_EQUAL(2 * 66, microsClock() - start);
+}
+
 static void preloadWord(uint8_t reg, uint16_t value) {
     Wire.setRegister(ADDR, reg, value & 0xFF);
     Wire.setRegister(ADDR, reg + 1, (value >> 8) & 0xFF);
@@ -516,5 +537,7 @@ int main(void) {
     RUN_TEST(test_failed_enter_config_does_not_open_a_user_session);
     RUN_TEST(test_exit_config_ends_the_user_session_even_after_resim);
     RUN_TEST(test_percentage_setters_clamp_negative_values_to_zero);
+    RUN_TEST(test_every_write_has_one_byte_of_data);
+    RUN_TEST(test_the_bus_stays_free_after_each_packet);
     return UNITY_END();
 }

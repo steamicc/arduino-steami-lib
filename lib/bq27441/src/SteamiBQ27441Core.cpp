@@ -424,11 +424,17 @@ int16_t SteamiBQ27441Core::readWord(uint8_t sub_address) {
     return (int16_t)(data[0] | (data[1] << 8));
 }
 
+bool SteamiBQ27441Core::sendControlWord(uint16_t function) {
+    // One byte per write: over 100 kHz, the gauge takes no more (datasheet, 9.5.4.3). It runs the
+    // command at the second one.
+    const uint8_t lsb = static_cast<uint8_t>(function & 0xFF);
+    const uint8_t msb = static_cast<uint8_t>(function >> 8);
+    return writeReg(BQ27441_COMMAND_CONTROL, &lsb, 1) &&
+           writeReg(BQ27441_COMMAND_CONTROL + 1, &msb, 1);
+}
+
 uint16_t SteamiBQ27441Core::readControlWord(uint16_t function) {
-    uint16_t sub_command_msb = function >> 8;
-    uint16_t sub_command_lsb = function & 0x00FF;
-    uint8_t command[2] = {(uint8_t)sub_command_lsb, (uint8_t)sub_command_msb};
-    writeReg(0, command, 2);
+    sendControlWord(function);
     uint8_t data[2];
     if (readReg(0, data, 2)) {
         return (data[1] << 8) | data[0];
@@ -437,10 +443,7 @@ uint16_t SteamiBQ27441Core::readControlWord(uint16_t function) {
 }
 
 uint16_t SteamiBQ27441Core::executeControlWord(uint16_t function) {
-    uint16_t sub_command_msb = function >> 8;
-    uint16_t sub_command_lsb = function & 0x00FF;
-    uint8_t command[2] = {(uint8_t)sub_command_lsb, (uint8_t)sub_command_msb};
-    return bool(writeReg(0, command, 2));
+    return sendControlWord(function);
 }
 
 uint16_t SteamiBQ27441Core::blockDataControl() {
@@ -624,11 +627,15 @@ uint16_t SteamiBQ27441Core::writeExtendedData(uint16_t class_id, uint16_t offset
 }
 
 bool SteamiBQ27441Core::readReg(uint8_t sub_address, uint8_t* buf, uint16_t count) {
-    return i2cRead(sub_address, buf, count);
+    const bool ok = i2cRead(sub_address, buf, count);
+    steamiWaitUs(BQ27441_BUS_FREE_TIME);
+    return ok;
 }
 
 bool SteamiBQ27441Core::writeReg(uint8_t sub_address, const uint8_t* buf, uint16_t count) {
-    return i2cWrite(sub_address, buf, count);
+    const bool ok = i2cWrite(sub_address, buf, count);
+    steamiWaitUs(BQ27441_BUS_FREE_TIME);
+    return ok;
 }
 
 uint16_t SteamiBQ27441Core::status() {

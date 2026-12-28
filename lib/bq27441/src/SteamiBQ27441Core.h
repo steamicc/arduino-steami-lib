@@ -170,6 +170,7 @@ class SteamiBQ27441Core : private SteamiI2cDevice {
     uint16_t writeOpConfig(uint16_t value);
     int16_t readWord(uint8_t sub_address);
     uint16_t readControlWord(uint16_t function);
+    bool sendControlWord(uint16_t function);
     uint16_t executeControlWord(uint16_t function);
     uint16_t blockDataControl();
     uint16_t blockDataClass(uint16_t id);
