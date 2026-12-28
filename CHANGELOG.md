@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.107.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.2...v0.107.3) (2026-12-28)
+
+### Bug Fixes
+
+* **jacdac:** Send a frame again when its start gap was stretched. ([#748](https://github.com/steamicc/arduino-steami-lib/issues/748)) ([4d94a16](https://github.com/steamicc/arduino-steami-lib/commit/4d94a16591db137de0f6e17aa1a18b7a267f18e1)), closes [#660](https://github.com/steamicc/arduino-steami-lib/issues/660) [#660](https://github.com/steamicc/arduino-steami-lib/issues/660)
+
 ## [0.107.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.1...v0.107.2) (2026-12-28)
 
 ### Bug Fixes
