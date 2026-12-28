@@ -601,9 +601,16 @@ JacdacDevice* JacdacBus::findMutable(const uint8_t id[JACDAC_ID_SIZE]) {
 
 // -- binding modules
 
+// The device of the holder announces other services since a restart (another firmware): the
+// holder is kept for its objects, as for a module unplugged, but holds that device no more.
+bool JacdacBus::otherKind(const Holder& h) const {
+    const JacdacDevice* d = h.user != nullptr ? find(h.id) : nullptr;
+    return d != nullptr && !h.user->matches(*d);
+}
+
 JacdacBus::Holder* JacdacBus::holderOf(const uint8_t id[JACDAC_ID_SIZE]) {
     for (Holder& h : _holders) {
-        if (h.used && memcmp(h.id, id, JACDAC_ID_SIZE) == 0) {
+        if (h.used && memcmp(h.id, id, JACDAC_ID_SIZE) == 0 && !otherKind(h)) {
             return &h;
         }
     }
@@ -626,11 +633,14 @@ JacdacBus::Holder* JacdacBus::holderFor(const JacdacModule& module) {
 const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     if (module._bound) {
         const JacdacDevice* current = find(module._id);
-        const Holder* h = holderFor(module);
+        Holder* h = holderFor(module);
         // Not when another object of the same number moved on: they stay together. Nor when
         // the device announces other services since a restart: not of the kind any more.
         if (current != nullptr && module.matches(*current) &&
             (h == nullptr || memcmp(h->id, module._id, JACDAC_ID_SIZE) == 0)) {
+            if (h != nullptr) {
+                h->user = &module;
+            }
             return current;
         }
     }
@@ -679,6 +689,7 @@ const JacdacDevice* JacdacBus::claim(JacdacModule& module) {
     }
     if (h != nullptr) {
         memcpy(h->id, pick->id, JACDAC_ID_SIZE);
+        h->user = &module;
         if (!module._holding && h->users < UINT8_MAX) {
             h->users++;
             module._holding = true;
@@ -693,6 +704,9 @@ void JacdacBus::release(JacdacModule& module) {
     if (h != nullptr) {
         if (module._holding && h->users > 0) {
             h->users--;
+        }
+        if (h->user == &module) {
+            h->user = nullptr;  // until another of its objects looks for the module
         }
         if (h->users == 0) {  // also what hold() kept for an object that did not take it
             h->used = false;
@@ -758,6 +772,7 @@ bool JacdacBus::hold(const uint8_t id[JACDAC_ID_SIZE], const char* kind, int num
     h->kind = kind;
     h->number = number;
     h->used = true;
+    h->user = nullptr;  // the bind() of the object notes it
     return true;
 }
 

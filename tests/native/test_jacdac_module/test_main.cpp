@@ -454,6 +454,32 @@ static void test_restarted_as_another_kind_leaves_for_a_free_one() {
     TEST_ASSERT_TRUE(obj.level());
 }
 
+// The place its old object held does not keep it from an object of its new kind, even when
+// the old object did not look for it since.
+static void test_restarted_as_another_kind_is_free_for_that_kind() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice fake = device("aa00000000000001");
+    fake.restarts = 3;
+    line.plug(fake);
+    DemoModule obj;
+    TEST_ASSERT_TRUE(obj.level());
+    fake.restarts = 1;
+    fake.services = {BUTTON};
+    line.announceAll();
+    Keycap key;
+    TEST_ASSERT_TRUE(key.isConnected());
+    TEST_ASSERT_EQUAL_STRING("aa00000000000001", key.deviceId().c_str());
+    TEST_ASSERT_FALSE(obj.isConnected());
+    TEST_ASSERT_TRUE(key.isConnected());  // nor once the old object looked
+    // Back to the first kind: to its first object.
+    fake.services = {LIGHT_LEVEL};
+    line.announceAll();
+    delay(60);  // past the reply kept by get
+    TEST_ASSERT_FALSE(key.isConnected());
+    TEST_ASSERT_TRUE(obj.level());
+}
+
 static void test_exclusion() {
     FakeJacdacLine line;
     fresh(line);
@@ -599,6 +625,7 @@ int main() {
     RUN_TEST(test_replugged_module_is_reconfigured);
     RUN_TEST(test_restarted_as_another_kind_is_not_kept);
     RUN_TEST(test_restarted_as_another_kind_leaves_for_a_free_one);
+    RUN_TEST(test_restarted_as_another_kind_is_free_for_that_kind);
     RUN_TEST(test_exclusion);
     RUN_TEST(test_identify_sends_the_control_command);
     RUN_TEST(test_device_id_is_empty_without_the_module);

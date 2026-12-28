@@ -170,6 +170,7 @@ class JacdacBus {
         int number;
         uint8_t users;  // objects of that kind and number: the last one frees the module
         bool used;
+        const JacdacModule* user;  // one of them if known: tells whether the module is of the kind
     };
 
     // One subscriber. No handler: a free place.
@@ -221,6 +222,7 @@ class JacdacBus {
     Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]);
     const Holder* holderOf(const uint8_t id[JACDAC_ID_SIZE]) const;
     Holder* holderFor(const JacdacModule& module);
+    bool otherKind(const Holder& h) const;
 
     JacdacPort* _port = nullptr;
     bool _started = false;
