@@ -275,11 +275,16 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
     noInterrupts();
     GPIOB->OTYPER &= ~TX_BIT;  // push-pull while sending
     lowFor(JACDAC_BREAK_US);
+    const uint32_t pulseEnd = micros();
     interrupts();
+    // An interrupt of the sketch that runs here stretches the gap (up to 210 us seen), and real
+    // modules then ignore the frame. Interrupts stay on all the same, for tone(): the gap is
+    // measured instead, and the bus sends a read or a register write again (stretched()).
     delayMicroseconds(JACDAC_GAP_US);
     // The DMA feeds the USART: an interrupt during the frame leaves no gap between two bytes.
     DMA1_Channel3->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_PL_1 | DMA_CCR_TCIE | DMA_CCR_EN;
     const uint32_t t0 = micros();
+    _stretched = jacdacGapStretched(pulseEnd, t0);
     // The interrupt of the channel arms the break, at the top priority. Where it does not run
     // (called from an interrupt of that priority or with interrupts off, interrupt left off by
     // STEAMI_JACDAC_NO_DMA_IRQ_HANDLER), this loop does it.
@@ -312,6 +317,8 @@ void JacdacUartPort::send(const uint8_t* frame, size_t n) {
 }
 
 void JacdacUartPort::sendFromIsr(const uint8_t* frame, size_t n) {
+    // Measures its start gap as well: stretched() tells about the last frame, whoever sent it.
+    // The bus is not misled: it sends nothing from an interrupt while a get or a set is running.
     send(frame, n);
 }
 

@@ -510,6 +510,276 @@ static void test_get_times_out_within_budget() {
     TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
 }
 
+/// The first byte of a register, -1 without an answer.
+static int got(JacdacBus& bus, const JacdacDevice& d, uint8_t index, uint16_t reg) {
+    uint8_t out[8] = {};
+    uint8_t len = sizeof(out);
+    return bus.get(d, index, reg, out, len) && len > 0 ? out[0] : -1;
+}
+
+// -- a start gap stretched by an interrupt of the sketch: real modules ignore the frame (#660)
+
+static void test_a_port_tells_no_stretched_gap_by_default() {
+    FakeJacdacLine line;
+    JacdacPort& port = line;
+    TEST_ASSERT_FALSE(port.stretched());
+    uint8_t frame[4] = {0};
+    port.send(frame, sizeof(frame));
+    TEST_ASSERT_FALSE(port.stretched());
+}
+
+// The port of the board takes micros() at the end of the start pulse and when the bytes start.
+static void test_a_start_gap_is_stretched_past_its_slack() {
+    TEST_ASSERT_EQUAL_UINT32(60, JACDAC_GAP_US);
+    TEST_ASSERT_EQUAL_UINT32(40, JACDAC_GAP_SLACK_US);
+    TEST_ASSERT_FALSE(jacdacGapStretched(1000, 1060));
+    TEST_ASSERT_FALSE(jacdacGapStretched(1000, 1100));  // the slack: what the port itself adds
+    TEST_ASSERT_TRUE(jacdacGapStretched(1000, 1101));
+    TEST_ASSERT_TRUE(jacdacGapStretched(1000, 1210));  // seen on the bench
+    // micros() wraps every 71 minutes: the gap is still right across the wrap.
+    TEST_ASSERT_FALSE(jacdacGapStretched(0xFFFFFFF0, 0x00000030));  // 64 us
+    TEST_ASSERT_TRUE(jacdacGapStretched(0xFFFFFFF0, 0x000000C2));   // 210 us
+}
+
+// A bus without a port sends nothing, so it has no port to ask about a gap.
+static void test_get_and_set_fail_without_a_port() {
+    JacdacBus bus;
+    const JacdacDevice nobody = {};
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, nobody, 1, 0x101));
+    const uint8_t value = 1;
+    TEST_ASSERT_FALSE(bus.set(nobody, 1, 0x01, &value, 1));
+}
+
+// What happens to each frame the board sends, in order. Past the end of the script: HEARD.
+enum Gap : uint8_t {
+    HEARD,      // the modules get the frame
+    LOST,       // no module gets it, and its start gap was right
+    STRETCHED,  // no module gets it: an interrupt stretched its start gap
+    SLOW,       // its start gap was stretched, and the modules get it all the same
+};
+
+/// A line whose port tells, as the port of the board does, whether the start gap of the last
+/// frame sent was stretched.
+class StretchingLine : public FakeJacdacLine {
+   public:
+    std::deque<Gap> script;
+
+    void send(const uint8_t* frame, size_t n) override {
+        _last = HEARD;
+        if (!script.empty()) {
+            _last = script.front();
+            script.pop_front();
+        }
+        std::vector<FakeJacdacDevice*> deaf;
+        const bool dropped = _last == LOST || _last == STRETCHED;
+        if (dropped) {
+            deaf.swap(devices);
+        }
+        FakeJacdacLine::send(frame, n);
+        if (dropped) {
+            deaf.swap(devices);
+        }
+    }
+
+    bool stretched() override { return _last == STRETCHED || _last == SLOW; }
+
+   private:
+    Gap _last = HEARD;
+};
+
+static void test_get_sends_again_a_frame_whose_start_gap_was_stretched() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80}).reg(0x102, {0x12});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    // One stretched frame is not counted: the fourth frame is the third try.
+    line.script = {STRETCHED, LOST, LOST, HEARD};
+    TEST_ASSERT_EQUAL_INT(0x00, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(4, line.gets(0x101));
+    TEST_ASSERT_FALSE(light.mute);
+    // Two of them: the fifth frame is the third try.
+    line.script = {LOST, STRETCHED, LOST, STRETCHED, HEARD};
+    TEST_ASSERT_EQUAL_INT(0x12, got(bus, light, 1, 0x102));
+    TEST_ASSERT_EQUAL_UINT(5, line.gets(0x102));
+    TEST_ASSERT_FALSE(light.mute);
+}
+
+static void test_get_makes_three_tries_when_no_start_gap_was_stretched() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    line.script = {LOST, LOST, LOST, LOST, LOST};
+    const uint32_t t0 = millis();
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(JACDAC_RETRIES + 1, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(3, line.sent.size());
+    TEST_ASSERT_TRUE(millis() - t0 <= 3 * JACDAC_TIMEOUT_MS + 1);
+    TEST_ASSERT_TRUE(light.mute);
+}
+
+static void test_get_makes_two_more_tries_at_most_for_stretched_start_gaps() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    line.script = std::deque<Gap>(10, STRETCHED);
+    const uint32_t t0 = millis();
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(JACDAC_RETRIES + 1 + JACDAC_EXTRA_TRIES, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(5, line.sent.size());
+    TEST_ASSERT_TRUE(millis() - t0 <= 5 * JACDAC_TIMEOUT_MS + 1);
+    TEST_ASSERT_TRUE(light.mute);
+}
+
+// The module took the frame after all: nothing to send again.
+static void test_get_sends_once_when_a_stretched_frame_is_answered() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    line.script = {SLOW};
+    TEST_ASSERT_EQUAL_INT(0x00, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+}
+
+// The port tells about the last frame it sent. Another frame may leave during the wait for the
+// answer (an event handler that writes, for example): the bus asks the port right after its
+// own frame.
+static void test_get_asks_the_port_about_its_own_frame() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    const Bytes other = fakeJacdacFrame(fakeJacdacHex("0102030405060708"), 0x01, 1, 0x0080);
+    bool done = false;
+    line.onRead = [&] {
+        if (!done && line.gets(0x101) == 1) {  // during the wait for the first answer
+            done = true;
+            line.send(other.data(), other.size());
+        }
+    };
+    line.script = {STRETCHED, HEARD, LOST, LOST, HEARD};  // the second one is `other`
+    TEST_ASSERT_EQUAL_INT(0x00, got(bus, light, 1, 0x101));
+    TEST_ASSERT_TRUE(done);
+    TEST_ASSERT_EQUAL_UINT(4, line.gets(0x101));
+}
+
+static void test_set_sends_again_a_frame_whose_start_gap_was_stretched() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    uint8_t value = 0x1A;
+    line.script = {STRETCHED, LOST, LOST, HEARD};
+    TEST_ASSERT_TRUE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(4, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    TEST_ASSERT_FALSE(ring.mute);
+    value = 0x2B;
+    line.script = {LOST, STRETCHED, LOST, STRETCHED, HEARD};
+    TEST_ASSERT_TRUE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(9, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(2, fake.writes.size());
+    TEST_ASSERT_EQUAL_HEX8(0x2B, std::get<2>(fake.writes[1])[0]);
+    TEST_ASSERT_FALSE(ring.mute);
+}
+
+static void test_set_makes_three_tries_when_no_start_gap_was_stretched() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    uint8_t value = 0x1A;
+    line.script = {LOST, LOST, LOST, LOST, LOST};
+    const uint32_t t0 = millis();
+    TEST_ASSERT_FALSE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(JACDAC_RETRIES + 1, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(3, line.sent.size());
+    TEST_ASSERT_TRUE(millis() - t0 <= 3 * JACDAC_TIMEOUT_MS + 1);
+    TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
+    TEST_ASSERT_TRUE(ring.mute);
+}
+
+static void test_set_makes_two_more_tries_at_most_for_stretched_start_gaps() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    uint8_t value = 0x1A;
+    line.script = std::deque<Gap>(10, STRETCHED);
+    const uint32_t t0 = millis();
+    TEST_ASSERT_FALSE(bus.set(ring, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(JACDAC_RETRIES + 1 + JACDAC_EXTRA_TRIES, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(5, line.sent.size());
+    TEST_ASSERT_TRUE(millis() - t0 <= 5 * JACDAC_TIMEOUT_MS + 1);
+    TEST_ASSERT_TRUE(ring.mute);
+}
+
+// A mute module, probably unplugged, keeps its single try. A frame it could not take is still
+// sent again: that one tells nothing about the module.
+static void test_a_mute_module_gets_one_try_and_the_stretched_frames_again() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    fake.reg(0x101, {0x00, 0x80}).reg(0x102, {0x12});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x1FF));  // a register it lacks: mute from now
+    TEST_ASSERT_TRUE(light.mute);
+    size_t sent = line.sent.size();
+    line.script = {LOST, HEARD};
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
+    sent = line.sent.size();
+    line.script = std::deque<Gap>(10, STRETCHED);
+    TEST_ASSERT_EQUAL_INT(-1, got(bus, light, 1, 0x101));
+    TEST_ASSERT_EQUAL_UINT(sent + 1 + JACDAC_EXTRA_TRIES, line.sent.size());
+    sent = line.sent.size();
+    line.script = {STRETCHED, STRETCHED, HEARD};
+    TEST_ASSERT_EQUAL_INT(0x12, got(bus, light, 1, 0x102));
+    TEST_ASSERT_EQUAL_UINT(sent + 3, line.sent.size());
+    // The same for a write.
+    TEST_ASSERT_TRUE(light.mute);
+    uint8_t value = 1;
+    sent = line.sent.size();
+    line.script = {LOST, HEARD};
+    TEST_ASSERT_FALSE(bus.set(light, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(sent + 1, line.sent.size());
+    sent = line.sent.size();
+    line.script = {STRETCHED, STRETCHED, HEARD};
+    TEST_ASSERT_TRUE(bus.set(light, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_UINT(sent + 3, line.sent.size());
+}
+
+// Nothing tells whether a command arrived: it is sent once, whatever its start gap.
+static void test_a_command_is_never_sent_again() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("943aa9036cc36b98", {LED});
+    const JacdacDevice& ring = plugged(bus, line, fake);
+    line.script = {STRETCHED, HEARD};
+    bus.command(ring, 1, 0x0081);
+    TEST_ASSERT_EQUAL_UINT(1, line.sent.size());
+    TEST_ASSERT_EQUAL_UINT(0, fake.commands.size());
+    TEST_ASSERT_EQUAL_UINT(1, line.script.size());
+}
+
 // -- replies kept for 50 ms: a sketch that reads in a tight loop asks 20 times a second at most
 
 static void test_get_reuses_a_reply_younger_than_50_ms() {
@@ -556,12 +826,6 @@ static void test_get_asks_again_after_50_ms() {
 }
 
 // One byte of `reg`, read with a get: the first byte of the reply, or -1 without a reply.
-static int got(JacdacBus& bus, const JacdacDevice& d, uint8_t index, uint16_t reg) {
-    uint8_t out[8] = {};
-    uint8_t len = sizeof(out);
-    return bus.get(d, index, reg, out, len) && len > 0 ? out[0] : -1;
-}
-
 static void test_get_keeps_registers_apart() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -2206,6 +2470,19 @@ int main() {
     RUN_TEST(test_get_drops_a_reply_longer_than_the_norm);
     RUN_TEST(test_get_ignores_own_echo);
     RUN_TEST(test_get_times_out_within_budget);
+    RUN_TEST(test_a_port_tells_no_stretched_gap_by_default);
+    RUN_TEST(test_a_start_gap_is_stretched_past_its_slack);
+    RUN_TEST(test_get_and_set_fail_without_a_port);
+    RUN_TEST(test_get_sends_again_a_frame_whose_start_gap_was_stretched);
+    RUN_TEST(test_get_makes_three_tries_when_no_start_gap_was_stretched);
+    RUN_TEST(test_get_makes_two_more_tries_at_most_for_stretched_start_gaps);
+    RUN_TEST(test_get_sends_once_when_a_stretched_frame_is_answered);
+    RUN_TEST(test_get_asks_the_port_about_its_own_frame);
+    RUN_TEST(test_set_sends_again_a_frame_whose_start_gap_was_stretched);
+    RUN_TEST(test_set_makes_three_tries_when_no_start_gap_was_stretched);
+    RUN_TEST(test_set_makes_two_more_tries_at_most_for_stretched_start_gaps);
+    RUN_TEST(test_a_mute_module_gets_one_try_and_the_stretched_frames_again);
+    RUN_TEST(test_a_command_is_never_sent_again);
     RUN_TEST(test_get_reuses_a_reply_younger_than_50_ms);
     RUN_TEST(test_get_asks_again_after_50_ms);
     RUN_TEST(test_get_keeps_registers_apart);

@@ -97,15 +97,18 @@ class JacdacBus {
     };
 
     /// Reads register `reg` of a service. On success `len` holds the payload length (it is
-    /// the capacity of `out` on entry).
+    /// the capacity of `out` on entry). Without an answer after JACDAC_TIMEOUT_MS the frame is
+    /// sent again: JACDAC_RETRIES + 1 tries, a single one for a mute module. A frame whose start
+    /// gap was stretched by an interrupt (JacdacPort::stretched()) is not counted, up to
+    /// JACDAC_EXTRA_TRIES times per call: five frames and 150 ms at most.
     bool get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t* out, uint8_t& len);
 
-    /// Writes register `reg` and waits for the acknowledgement. `kind` 0: the command `reg`,
-    /// acknowledged in the same way.
+    /// Writes register `reg` and waits for the acknowledgement, with the same tries as get().
+    /// `kind` 0: the command `reg`, acknowledged in the same way.
     bool set(const JacdacDevice& d, uint8_t index, uint16_t reg, const uint8_t* payload,
              uint8_t len, uint16_t kind = JACDAC_SET);
 
-    /// Sends a command, without acknowledgement.
+    /// Sends a command, without acknowledgement: once, whatever its start gap.
     void command(const JacdacDevice& d, uint8_t index, uint16_t command,
                  const uint8_t* payload = nullptr, uint8_t len = 0);
 

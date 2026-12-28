@@ -38,6 +38,7 @@ class JacdacUartPort : public JacdacPort {
     void boardId(uint8_t id[JACDAC_ID_SIZE]) override;
     bool receiving() override;
     void heard(const uint8_t* frame, size_t n) override;
+    bool stretched() override { return _stretched; }
 
     /// Body of DMA1_Channel2_IRQHandler().
     static void handleDmaInterrupt();
@@ -50,4 +51,7 @@ class JacdacUartPort : public JacdacPort {
 
    private:
     uint16_t _tail = 0;  // next byte of the ring to read
+    // The start gap of the last frame was stretched. Written by send(), from the sketch or from
+    // the interrupt that sends the announce of the board.
+    volatile bool _stretched = false;
 };
