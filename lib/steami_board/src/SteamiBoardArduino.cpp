@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <SteamiInternalSpi.h>
+#include <SteamiTarget.h>
 
 #include "SteamiBoard.h"
 
