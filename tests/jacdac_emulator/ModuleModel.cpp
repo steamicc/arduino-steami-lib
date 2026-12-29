@@ -11,6 +11,7 @@ namespace {
 const uint32_t LED = 0x1609D4F0;
 const uint32_t REFLECTED = 0x126C4CB2;
 const uint32_t SERVO = 0x12FC9103;
+const uint32_t RELAY = 0x183FE656;
 const uint32_t STRIP = 0x126F00E0;
 const uint16_t NUM_PIXELS = 0x081, RUN = 0x0081;                     // a register and a command
 const uint16_t ANGLE = 0x002, MIN_ANGLE = 0x110, MAX_ANGLE = 0x111;  // i16.16 degrees
@@ -81,14 +82,22 @@ std::map<RegKey, Bytes> line() {
 }
 
 // One service per output: not a sensor, it streams nothing.
-std::map<RegKey, Bytes> servo() {
+std::map<RegKey, Bytes> servo(uint8_t outputs, uint16_t maxDegrees) {
     std::map<RegKey, Bytes> out;
-    for (uint8_t index : {1, 2}) {
+    for (uint8_t index = 1; index <= outputs; index++) {
         out[{index, 0x001}] = {0x00};  // enabled
         out[{index, ANGLE}] = Bytes(4, 0);
         out[{index, MIN_ANGLE}] = Bytes(4, 0);
-        out[{index, MAX_ANGLE}] = {0x00, 0x00, 0xB4, 0x00};  // 180 degrees
+        out[{index, MAX_ANGLE}] = {0x00, 0x00, static_cast<uint8_t>(maxDegrees),
+                                   static_cast<uint8_t>(maxDegrees >> 8)};
     }
+    return out;
+}
+
+// The Breakout Board: three servo outputs that turn to 270 degrees, then the relay of its pump.
+std::map<RegKey, Bytes> breakout() {
+    std::map<RegKey, Bytes> out = servo(3, 270);
+    out[{4, 0x001}] = {0x00};  // open
     return out;
 }
 
@@ -103,7 +112,8 @@ int32_t getLe32(const Bytes& in) {
 // and a sleep assumed from the other sensors of the kit. moisture, solar, sonar, dial, touch,
 // lights and line are the Climate Action Kit: services, sleep and first registers as read on the
 // modules, but the 100 ms to wake are made up. The Sonar Sensor gives its range and its error as 4,
-// without the scale of the service. ph is the pH Sensor of Forward Education, from the catalogue.
+// without the scale of the service. breakout is the Breakout Board of that kit, also as read. ph is
+// the pH Sensor of Forward Education, from the catalogue.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
         {"keycap", 1, {BUTTON}, 926152985, sensor(1, {0, 0}, {{0x180, {0x00}}})},
@@ -127,9 +137,9 @@ const std::vector<KindInfo>& kinds() {
          sleeper(1, Bytes(12, 0)),
          forceReadings(0, 0, -1),
          {{1, 77}}},
-        {"relay", 9, {0x183FE656}, 0x317F1A95, {{{1, 0x001}, {0x00}}}},
+        {"relay", 9, {RELAY}, 0x317F1A95, {{{1, 0x001}, {0x00}}}},
         {"haptic", 10, {0x183FC4A2}, 0x31F09E86, {}},
-        {"servo", 11, {SERVO, SERVO}, 0x36BE6512, servo()},
+        {"servo", 11, {SERVO, SERVO}, 0x36BE6512, servo(2, 180)},
         {"strip", 12, {STRIP}, 0x3D9D8AE4, strip()},
         {"power", 13, {0x1FA4C95A}, 0x3C8BAEF1, {{{1, POWER_STATUS}, {0x01}}}},
         {"moisture",
@@ -165,6 +175,7 @@ const std::vector<KindInfo>& kinds() {
          ratioReadings({100, 100, 100}),
          {{1, 100}, {2, 100}, {3, 100}}},
         {"ph", 22, {0x1E9778C5}, 931094303, sensor(1, {0, 0})},
+        {"breakout", 23, {SERVO, SERVO, SERVO, RELAY}, 943529908, breakout()},
     };
     return table;
 }

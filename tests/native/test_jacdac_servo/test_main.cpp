@@ -131,6 +131,22 @@ static void test_hint_without_a_power_module() {
                              jacdacLogged().c_str());
 }
 
+/// The Breakout Board of the Climate Action Kit: three servos, then the relay of its pump. It has
+/// its own supply, so nothing asks for the Power module.
+static void test_the_three_outputs_of_the_breakout_board() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice board("614274d67b1755c5", {SERVO, SERVO, SERVO, 0x183FE656});
+    line.plug(board);
+    for (uint8_t output : {1, 2, 3}) {
+        board.writes.clear();
+        JacdacServo(0, output).setAngle(200);
+        TEST_ASSERT_TRUE(board.writes ==
+                         (std::vector<Packet>{angle(output, 200 * 65536), enabled(output)}));
+    }
+    TEST_ASSERT_EQUAL_STRING("", jacdacLogged().c_str());
+}
+
 static void test_missing_servo() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -840,6 +856,7 @@ int main() {
     RUN_TEST(test_the_output_is_enabled_again_without_an_acknowledgement);
     RUN_TEST(test_nan_is_ignored);
     RUN_TEST(test_hint_without_a_power_module);
+    RUN_TEST(test_the_three_outputs_of_the_breakout_board);
     RUN_TEST(test_missing_servo);
     RUN_TEST(test_a_restart_sets_the_angle_again_before_enabling);
     RUN_TEST(test_a_restart_moves_nothing_before_a_first_angle);

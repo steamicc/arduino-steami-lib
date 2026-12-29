@@ -387,6 +387,8 @@ const EnumMember ENUM_MEMBERS[] = {
 };
 
 const Device DEVICES[] = {
+    {"Breakout Board + Relay + Pump", 873600795, 2, {0x183FE656, 0x12FC9103}},
+    {"Breakout Board + Relay + Pump", 943529908, 2, {0x183FE656, 0x12FC9103}},
     {"Dial Button", 932148851, 2, {0x1473A263, 0x10FA29C9}},
     {"LED Lights", 1054009247, 1, {0x1609D4F0}},
     {"Line Sensor", 1000568338, 3, {0x126C4CB2, 0x126C4CB2, 0x126C4CB2}},

@@ -4210,6 +4210,19 @@
  ],
  "devices": [
   {
+   "id": "forward-education-breakoutboardrelaypumpv10",
+   "name": "Breakout Board + Relay + Pump",
+   "company": "Forward Education",
+   "productIdentifiers": [
+    873600795,
+    943529908
+   ],
+   "services": [
+    406840918,
+    318542083
+   ]
+  },
+  {
    "id": "forward-education-dialbuttonv10",
    "name": "Dial Button",
    "company": "Forward Education",

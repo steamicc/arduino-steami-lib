@@ -122,6 +122,11 @@ void JacdacModule::tellMissingPower() {
     if (!needsPower()) {
         return;
     }
+    // Four services: the Breakout Board (three servos, a relay), which has its own supply.
+    const JacdacDevice* d = Jacdac.find(_id);
+    if (d != nullptr && d->serviceCount >= 4) {
+        return;
+    }
     for (size_t i = 0; i < Jacdac.deviceCount(); i++) {
         if (Jacdac.device(i).index(JACDAC_POWER_CLASS) >= 0) {
             return;

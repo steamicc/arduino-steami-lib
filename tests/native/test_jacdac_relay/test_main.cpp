@@ -82,6 +82,18 @@ static void test_hint_without_a_power_module() {
                              jacdacLogged().c_str());
 }
 
+static void test_no_hint_for_the_breakout_board() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    constexpr uint32_t SERVO = 0x12FC9103;
+    FakeJacdacDevice board("3f1f0b2c5d7e9a11", {SERVO, SERVO, SERVO, 0x183FE656});
+    line.plug(board);
+    JacdacRelay().on();
+    TEST_ASSERT_EQUAL_UINT32(1, board.writes.size());
+    TEST_ASSERT_EQUAL_UINT8(4, std::get<0>(board.writes[0]));  // the relay comes last
+    TEST_ASSERT_EQUAL_STRING("", jacdacLogged().c_str());      // the board has its own supply
+}
+
 static void test_no_hint_with_a_power_module() {
     FakeJacdacLine line;
     jacdacFresh(line);
@@ -138,6 +150,7 @@ int main() {
     RUN_TEST(test_is_on_follows_on_and_off_at_once);
     RUN_TEST(test_a_restarted_relay_stays_open);
     RUN_TEST(test_hint_without_a_power_module);
+    RUN_TEST(test_no_hint_for_the_breakout_board);
     RUN_TEST(test_no_hint_with_a_power_module);
     RUN_TEST(test_missing_relay);
     RUN_TEST(test_a_restarted_relay_stays_open_in_the_background);

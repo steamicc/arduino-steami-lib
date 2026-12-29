@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Servo module of the KittenBot Jacdac kit B. It drives two servos, one Jacdac service each: one
-// object per output. The object keeps the angle it set: the same module, restarted, gets it again
-// at the next call, before its output is switched on. Another module in its place is left alone.
-// Once the module acknowledged both, the bus is given the same two writes
-// (JacdacBus::keepState()) and sends them again by itself, in the background, to that same module
-// when it restarts or is plugged back.
+// Servo module of the KittenBot Jacdac kit B. It drives two servos, and the Breakout Board of the
+// Climate Action Kit three, one Jacdac service each: one object per output. The object keeps the
+// angle it set: the same module, restarted, gets it again at the next call, before its output is
+// switched on. Another module in its place is left alone. Once the module acknowledged both, the
+// bus is given the same two writes (JacdacBus::keepState()) and sends them again by itself, in the
+// background, to that same module when it restarts or is plugged back.
 #pragma once
 
 #include "JacdacModule.h"
@@ -20,7 +20,7 @@ class JacdacServoService : public JacdacService {
 
 class JacdacServo : public JacdacModule {
    public:
-    /// `output` is 1 or 2, as written on the module.
+    /// `output` is 1 or 2, as written on the module, or 1 to 3 on the Breakout Board (L, M, R).
     explicit JacdacServo(int number = 0, int output = 1)
         : JacdacModule("Servo", "JacdacServo", _list, 1, nullptr, 0, number), _output(output) {}
 

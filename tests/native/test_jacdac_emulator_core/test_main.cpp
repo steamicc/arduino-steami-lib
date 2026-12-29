@@ -1374,9 +1374,10 @@ static void test_events_of_a_silent_module_are_dropped() {
 static void test_every_kind_plugs() {
     Emulator emu;
     for (const char* kind :
-         {"keycap",        "rotary", "slider", "light",  "magnet", "ring",      "moisture", "solar",
-          "sonar",         "dial",   "touch",  "lights", "line",   "ph",        "servo",    "env",
-          "accelerometer", "relay",  "haptic", "strip",  "power",  "ultrasonic"})
+         {"keycap",   "rotary", "slider", "light",      "magnet",        "ring",
+          "moisture", "solar",  "sonar",  "dial",       "touch",         "lights",
+          "line",     "ph",     "servo",  "env",        "accelerometer", "relay",
+          "haptic",   "strip",  "power",  "ultrasonic", "breakout"})
         TEST_ASSERT_EQUAL_UINT(16, plug(emu, kind).size());
 }
 
