@@ -101,7 +101,7 @@ units only when required for clarity, and avoid redundant `read` /
 | `void powerOn()` / `void powerOff()` | Enable or disable the sensor. |
 | `uint8_t status()` | Raw `STATUS` register. |
 | `uint8_t mode()` | Raw `ENABLE` register (one bit per engine). |
-| `bool setMode(Mode mode, bool enable = true)` | Set or clear one `ENABLE` bit (`Mode::POWER`, `AMBIENT_LIGHT`, `PROXIMITY`, `WAIT`, `AMBIENT_LIGHT_INTERRUPT`, `PROXIMITY_INTERRUPT`, `GESTURE`), or all of them with `Mode::ALL`. |
+| `bool setMode(Mode mode, bool enable = true)` | Set or clear one `ENABLE` bit (`Mode::POWER`, `AMBIENT_LIGHT`, `PROXIMITY`, `WAIT`, `AMBIENT_LIGHT_INTERRUPT`, `PROXIMITY_INTERRUPT`, `GESTURE`), or all of them with `Mode::ALL`. Returns `false`, without any change, when `ENABLE` cannot be read. |
 | `bool dataReady()` | Both ambient light and proximity data are valid. |
 
 ### Ambient light and RGB

@@ -230,6 +230,22 @@ void test_set_mode_rejects_invalid_enum_value(void) {
     TEST_ASSERT_FALSE(sensor.setMode(invalid, true));
 }
 
+// A failed read of ENABLE must not be written back as 0: the sensor would lose its other modes,
+// its power included.
+void test_set_mode_writes_nothing_when_enable_cannot_be_read(void) {
+    Wire.setRegister(ADDR, APDS9960_REG_ENABLE, 0x47);
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(sensor.setMode(SteamiAPDS9960::Mode::AMBIENT_LIGHT, true));
+    TEST_ASSERT_EQUAL_HEX8(0x47, Wire.getRegister(ADDR, APDS9960_REG_ENABLE));
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(sensor.setMode(SteamiAPDS9960::Mode::GESTURE, false));
+    TEST_ASSERT_EQUAL_HEX8(0x47, Wire.getRegister(ADDR, APDS9960_REG_ENABLE));
+    // Every mode at once needs no read.
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_TRUE(sensor.setMode(SteamiAPDS9960::Mode::ALL, false));
+    TEST_ASSERT_EQUAL_HEX8(0x00, Wire.getRegister(ADDR, APDS9960_REG_ENABLE));
+}
+
 void test_power_control_toggles_pon(void) {
     Wire.setRegister(ADDR, APDS9960_REG_ENABLE, APDS9960_ENABLE_AEN);
 
@@ -841,6 +857,7 @@ int main(void) {
     RUN_TEST(test_set_mode_sets_and_clears_requested_bit);
     RUN_TEST(test_set_mode_all_controls_all_enable_bits);
     RUN_TEST(test_set_mode_rejects_invalid_enum_value);
+    RUN_TEST(test_set_mode_writes_nothing_when_enable_cannot_be_read);
     RUN_TEST(test_power_control_toggles_pon);
     RUN_TEST(test_status_readiness_helpers_decode_status);
     RUN_TEST(test_enable_and_disable_light_sensor_control_bits);

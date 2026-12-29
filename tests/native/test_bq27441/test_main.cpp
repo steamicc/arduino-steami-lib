@@ -394,6 +394,23 @@ void test_set_gpout_function_skips_the_write_when_unchanged(void) {
     TEST_ASSERT_FALSE(controlSent(BQ27441_CONTROL_SET_CFGUPDATE));
 }
 
+// A failed read of OpConfig must not be written back as 0: it would clear every other setting.
+void test_gpout_setters_write_nothing_when_op_config_cannot_be_read(void) {
+    Wire.setRegister(ADDR, BQ27441_EXTENDED_OPCONFIG, 0xF8);
+    Wire.setRegister(ADDR, BQ27441_EXTENDED_OPCONFIG + 1, 0x25);
+    Wire.setRegister(ADDR, BQ27441_EXTENDED_BLOCKDATA, 0x25);
+    Wire.setRegister(ADDR, BQ27441_EXTENDED_BLOCKDATA + 1, 0xF8);
+    for (const bool wanted : {true, false}) {
+        Wire.failRequestAfter(0);
+        TEST_ASSERT_FALSE(sensor->setGpoutPolarity(wanted));
+        Wire.failRequestAfter(0);
+        TEST_ASSERT_FALSE(sensor->setGpoutFunction(wanted));
+    }
+    Wire.failRequestAfter(-1);
+    TEST_ASSERT_EQUAL_HEX8(0x25, Wire.getRegister(ADDR, BQ27441_EXTENDED_BLOCKDATA));
+    TEST_ASSERT_EQUAL_HEX8(0xF8, Wire.getRegister(ADDR, BQ27441_EXTENDED_BLOCKDATA + 1));
+}
+
 void test_seal_and_unseal_send_their_subcommands(void) {
     Wire.clearWrites();
     TEST_ASSERT_TRUE(sensor->seal());
@@ -529,6 +546,7 @@ int main(void) {
     RUN_TEST(test_set_soc_thresholds_return_false_when_config_fails);
     RUN_TEST(test_set_gpout_function_sets_batlowen_in_op_config);
     RUN_TEST(test_set_gpout_function_skips_the_write_when_unchanged);
+    RUN_TEST(test_gpout_setters_write_nothing_when_op_config_cannot_be_read);
     RUN_TEST(test_seal_and_unseal_send_their_subcommands);
     RUN_TEST(test_reset_and_soft_reset_send_their_subcommands);
     RUN_TEST(test_control_commands_return_false_on_i2c_error);
