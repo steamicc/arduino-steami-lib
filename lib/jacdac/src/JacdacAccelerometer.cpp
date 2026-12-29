@@ -29,9 +29,10 @@ JacdacAccelerometer::~JacdacAccelerometer() {
 
 bool JacdacAccelerometer::configure() {
     // Kept for the same service: the bus knows the last event heard on it.
-    if (_listening && (memcmp(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE) != 0 ||
-                       _heardIndex != _accelerometer.index())) {
-        stopListening();
+    if (memcmp(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE) != 0 ||
+        _heardIndex != _accelerometer.index()) {
+        stopListening();  // what another module told is not for this one
+        _seen = 0;
     }
     memcpy(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _accelerometer.index();

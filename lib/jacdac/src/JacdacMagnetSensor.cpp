@@ -29,9 +29,9 @@ JacdacMagnetSensor::~JacdacMagnetSensor() {
 
 bool JacdacMagnetSensor::configure() {
     // Kept for the same service: the bus knows the last event heard on it.
-    if (_listening && (memcmp(_heardId, _field.deviceId(), JACDAC_ID_SIZE) != 0 ||
-                       _heardIndex != _field.index())) {
-        stopListening();
+    if (memcmp(_heardId, _field.deviceId(), JACDAC_ID_SIZE) != 0 || _heardIndex != _field.index()) {
+        stopListening();  // what another module told is not for this one
+        _came = false;
     }
     memcpy(_heardId, _field.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _field.index();

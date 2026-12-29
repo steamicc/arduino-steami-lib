@@ -333,6 +333,50 @@ static void test_an_object_follows_the_module_its_number_moved_to() {
     TEST_ASSERT_FALSE(Jacdac.held(x.id.data()));
 }
 
+// Issue #766: a press nobody read went to the button plugged in place of the one pressed.
+static void test_presses_of_a_button_unplugged_do_not_pass_to_the_next_one() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice aa = keycap("aa00000000000001");
+    FakeJacdacDevice bb = keycap("bb00000000000002");
+    line.plug(aa);
+    JacdacKeycapButton button;
+    TEST_ASSERT_TRUE(button.isConnected());
+    press(line, aa);
+    line.unplug(aa);
+    delay(2001);
+    line.plug(bb);
+    TEST_ASSERT_EQUAL_INT(0, button.getPresses());
+    TEST_ASSERT_FALSE(button.wasPressed());
+    TEST_ASSERT_FALSE(button.wasReleased());
+    press(line, bb);
+    TEST_ASSERT_EQUAL_INT(1, button.getPresses());
+}
+
+// The same when the sketch looked at the bus meanwhile, and the same button comes back.
+static void test_presses_are_kept_for_a_button_plugged_back() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice aa = keycap("aa00000000000001");
+    FakeJacdacDevice bb = keycap("bb00000000000002");
+    line.plug(aa);
+    JacdacKeycapButton button;
+    TEST_ASSERT_TRUE(button.isConnected());
+    press(line, aa);
+    line.unplug(aa);
+    delay(2001);
+    TEST_ASSERT_FALSE(button.isConnected());
+    line.plug(aa);
+    TEST_ASSERT_TRUE(button.isConnected());
+    TEST_ASSERT_EQUAL_INT(1, button.getPresses());
+    press(line, aa);
+    line.unplug(aa);
+    delay(2001);
+    TEST_ASSERT_FALSE(button.isConnected());
+    line.plug(bb);
+    TEST_ASSERT_EQUAL_INT(0, button.getPresses());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_is_pressed_reads_the_pressure);
@@ -352,5 +396,7 @@ int main() {
     RUN_TEST(test_a_shared_module_stays_held_until_its_last_object_goes);
     RUN_TEST(test_a_fifth_object_hears_once_a_place_is_free);
     RUN_TEST(test_an_object_follows_the_module_its_number_moved_to);
+    RUN_TEST(test_presses_of_a_button_unplugged_do_not_pass_to_the_next_one);
+    RUN_TEST(test_presses_are_kept_for_a_button_plugged_back);
     return UNITY_END();
 }
