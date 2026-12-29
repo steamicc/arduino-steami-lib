@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.2...v0.108.3) (2026-12-29)
+
+### Bug Fixes
+
+* **jacdac:** Keep the read in progress when a handler calls get(). ([#779](https://github.com/steamicc/arduino-steami-lib/issues/779)) ([e5eec5b](https://github.com/steamicc/arduino-steami-lib/commit/e5eec5b6a2b16ce49415420762ac7d4b8497d8fa))
+
 ## [0.108.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.1...v0.108.2) (2026-12-29)
 
 ### Bug Fixes
