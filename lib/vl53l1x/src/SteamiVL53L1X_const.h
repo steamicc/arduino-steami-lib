@@ -36,6 +36,8 @@ constexpr uint16_t REG_OSC_CALIBRATE_VAL = 0x00DE;
 constexpr uint16_t OSC_CALIBRATE_MASK = 0x03FF;
 
 // Ranging control
+constexpr uint16_t DEFAULT_BUDGET_MS = 100;  // time of a measure of the default configuration
+
 constexpr uint16_t REG_SYSTEM_START = 0x0087;
 constexpr uint8_t RANGING_START = 0x40;
 constexpr uint8_t RANGING_STOP = 0x00;

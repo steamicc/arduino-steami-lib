@@ -230,6 +230,7 @@ uint16_t SteamiVL53L1XCore::deviceId() {
 
 void SteamiVL53L1XCore::reset() {
     _continuous = _running = false;
+    _budgetMs = DEFAULT_BUDGET_MS;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
     steamiSleepMs(100);
     writeReg(REG_SOFT_RESET, SOFT_RESET_RELEASE);
@@ -283,11 +284,16 @@ bool SteamiVL53L1XCore::setContinuous(uint16_t budgetMs, uint16_t periodMs, Dist
                              settings.vcselPeriodB};
 
     _continuous = _running = false;
+    if (!writeReg(REG_SYSTEM_START, RANGING_STOP)) {
+        return false;
+    }
+    // The measure in progress may end all the same: it would be the first distance given.
+    steamiSleepMs(_budgetMs + 10);
+    _budgetMs = budgetMs;
     uint8_t clock[2];
     // The end of VL53L1X_SensorInit() (a shorter voltage calibration, from the previous one), then
     // the distance mode and the timing budget.
-    if (!writeReg(REG_SYSTEM_START, RANGING_STOP) || !writeReg(REG_VHV_TIMEOUT_LOOP_BOUND, 0x09) ||
-        !writeReg(REG_VHV_START, 0x00) ||
+    if (!writeReg(REG_VHV_TIMEOUT_LOOP_BOUND, 0x09) || !writeReg(REG_VHV_START, 0x00) ||
         !writeReg(REG_PHASECAL_TIMEOUT, settings.phasecalTimeout) ||
         !writeReg(REG_VALID_PHASE_HIGH, settings.validPhaseHigh) ||
         !writeRegBytes(REG_RANGE_TIMEOUT_A, range, sizeof(range)) ||
