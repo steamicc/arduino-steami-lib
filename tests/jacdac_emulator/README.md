@@ -22,6 +22,17 @@ with the number of times it was drawn (`shows`).
 
 `replug <id> cold` plugs a module back after a cut of its supply: it starts again.
 
+`restart <id>` starts a module again where it is: registers and counters as new, restart counter
+back at 1, announced at once. `restart <id> <ms>` holds that first announce back `ms` milliseconds,
+as a real module that announces some time after it starts: meanwhile the module answers, asleep if
+it is a sensor, and tells its events, counted from 1 again. A restart is refused
+(`restart not visible yet`) until the module has announced once since its last start: two starts
+with no announce in between are one start for the board. A second restart sent before the next
+announce (523 ms) makes the module announce the counter 1 twice in a row. `hello` answers
+`protocol` 6 from the firmware that takes the delay; before it, `restart` also refused a module
+that had not announced a counter above 1. `unplug` during the delay keeps the module silent, and
+`replug` makes it announce at once, whatever was left of the delay.
+
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).
 
@@ -128,6 +139,13 @@ The kit B follows the MicroPython emulator, where its modules were read:
   (https://github.com/steamicc/micropython-steami-lib/issues/866), and the emulator does not show
   that.
 - The shutdown broadcasts of the Power module are not sent.
+
+The delay of `restart <id> <ms>` is the one the test gives, not one read on a module, and nothing
+else of a real start is played: no glitch on the line, and a module that answers from the first
+millisecond. While it waits to announce, a restarted module is the one of a power-up: the Env
+Sensor asleep has no reading at all (the library gets no answer, not a zero), the Accelerometer and
+the Ultrasonic Sensor answer zeros. A delay of 2 s or more is longer than the time after which the
+library forgets a silent module.
 
 No module of the Climate Action Kit was read. Its three kinds take their service and product id from
 the catalogue of microsoft/jacdac, and only answer the registers the specification requires. That

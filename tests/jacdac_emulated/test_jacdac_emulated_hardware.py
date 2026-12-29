@@ -48,6 +48,9 @@ MAGNETIC_FIELD_LEVEL = 0x12FE180F
 
 SCRIPT_TIMEOUT = 60  # seconds for one scenario once started; the reset has up to 10 s more
 TOLERANCE = 0.5  # percentage points (slider and light), strength points (magnet)
+DELAYED_ANNOUNCE = 6  # protocol of the emulator that takes `restart <id> <ms>`
+SAME_COUNTER_MS = 350  # a second restart, before the second announce of the first one (523 ms)
+SAME_COUNTER_LATEST = 0.15  # seconds the PC may take to send it: 350 + 150 < 523
 
 pytestmark = pytest.mark.hardware
 
@@ -106,8 +109,9 @@ def run(board, name, on_sync=None, arg=None):
 def restart_after_settling(emu, device_id, plugged_at):
     """Restart a module at least 1 s after its `plug` (two announces).
 
-    The emulator refuses a restart the library could not see, until the module announced a
-    restart counter above 1; one retry covers a slow start.
+    The module has then announced a restart counter above 1, so its restart shows a counter
+    that went down. An emulator older than protocol 6 refuses the restart until then; one
+    retry covers a slow start.
     """
     wait = plugged_at + 1.0 - time.monotonic()
     if wait > 0:
@@ -121,6 +125,63 @@ def restart_after_settling(emu, device_id, plugged_at):
 
 def register(state, index, reg):
     return state["registers"][f"{index}:{reg:03x}"]
+
+
+def needs_delayed_announce(emu):
+    """Skip unless the emulator takes `restart <id> <ms>` and a restart after one announce."""
+    protocol = emu.capabilities.get("protocol", 0)
+    if protocol < DELAYED_ANNOUNCE:
+        pytest.skip(
+            f"the emulator firmware is too old (protocol {protocol}, {DELAYED_ANNOUNCE} "
+            "needed): it has no `restart <id> <ms>` to hold back the announce of a restart, and "
+            "refuses a second restart with the same counter; rebuild it and flash it on the "
+            "emulator board (make jacdac-emulator, tests/jacdac_emulator/README.md)"
+        )
+
+
+def not_played(why):
+    """End the test: the bench did not make the sequence the scenario is about."""
+    pytest.fail(f"scenario not played: {why}; no verdict on the library, run it again")
+
+
+def announce_still_to_come(emu, device_id, what):
+    """The `state` of a restarted module, taken while its announce is still held back.
+
+    `what`: what had to come before that announce. The emulator gives the last counter it
+    announced, 0 from a restart to its announce.
+    """
+    state = emu.state(device_id)
+    if state["restarts"] != 0:
+        not_played(
+            f"the PC was too slow, the restarted module had announced (counter "
+            f"{state['restarts']}) when {what} was checked"
+        )
+    return state
+
+
+def restart_twice_with_the_same_counter(emu, device_id):
+    """Restart a module, then again 350 ms later; return the seconds the PC lost in between.
+
+    The second restart is timed by the emulator (`after`), before the module announces the
+    counter 2: it announces 1 twice in a row. The first `state` clears the log, so the writes
+    read later came after the restarts.
+    """
+    emu.state(device_id)
+    began = time.monotonic()
+    emu.restart(device_id)
+    emu.after(SAME_COUNTER_MS, f"restart {device_id}")
+    late = time.monotonic() - began
+    if late >= SAME_COUNTER_LATEST:
+        not_played(
+            f"the PC took {late:.3f} s to send the second restart, which may have come after "
+            "the announce of the counter 2"
+        )
+    return late
+
+
+def writes_of(state, index):
+    """The writes of a `state` answer for one service, as [register, payload]."""
+    return [[reg, payload] for i, reg, payload in state["writes"] if i == index]
 
 
 # -- scenarios ----------------------------------------------------------------------------
@@ -585,3 +646,190 @@ def test_frames_in_a_row_stay_apart_hardware(emu, board):
     smallest = answer["frame_gap_min_us"]
     assert smallest is not None, f"no time measured between two frames: {answer}"
     assert smallest >= 1000, f"two frames less than 1 ms apart: {answer}"
+
+
+# -- restarts as a real module makes them: announced late, or twice in a row ---------------------
+# (https://github.com/steamicc/arduino-steami-lib/issues/783). No MicroPython twin at 801b460.
+# Each test prints the raw numbers it asserts on in a line that starts with "RAW" (run with -s).
+
+
+def test_press_before_the_announce_of_a_restart_hardware(emu, board):
+    """One click, then the button restarts, announces 300 ms later and is clicked meanwhile:
+    its press and its release are counted 1 and 2 again, as those of the click before. The
+    sketch calls nothing for 1.5 s.
+
+    Expected: before 1, after 1, released true, one restart seen by the bus.
+
+    Failed on the library before https://github.com/steamicc/arduino-steami-lib/pull/775
+    (v0.108.5): after 0 and released false, the two events were taken for old copies (bench of
+    2026-12-29, v0.108.2, same emulator command).
+    """
+    needs_delayed_announce(emu)
+    key = emu.plug("keycap")
+    seen = {}
+
+    def restart():
+        emu.restart(key, 300)
+        emu.click(key)
+        time.sleep(0.1)  # the release leaves 50 ms after the press
+        seen["announced"] = announce_still_to_come(emu, key, "the click")["restarts"]
+
+    result, _ = run(
+        board,
+        "press_before_the_announce_of_a_restart",
+        {"click": lambda: emu.click(key), "restart": restart},
+    )
+    print(
+        f"RAW presses before {result['before']}, after {result['after']}, released "
+        f"{result['released']}; counter announced 0.1 s after the click: {seen['announced']} "
+        f"(0: none yet); bus {json.dumps(result['bus'])}"
+    )
+    if result["before"] != 1:
+        not_played(f"the click before the restart was counted {result['before']} times, not 1")
+    assert result["bus"]["generation_delta"] == 1, f"restarts seen: {result['bus']}"
+    assert {k: result[k] for k in ("after", "released")} == {"after": 1, "released": True}
+
+
+def test_ring_written_again_after_a_second_restart_with_the_same_counter_hardware(emu, board):
+    """A ring lit by fill(), restarted, then restarted again 350 ms later, before its second
+    announce: it announces the counter 1 twice. No method of the ring is called; the sketch
+    only reads the line every 10 ms (Jacdac.poll()), so the first announce is read at once and
+    its replay has ended before the second restart.
+
+    Expected: 3.5 s later the ring has its brightness (1a), its cap (3c00) and its red image
+    again, and the bus made the entry of the module twice (generation_delta 2, counters
+    [.., 1, 1, ..]).
+
+    Failed on the library before https://github.com/steamicc/arduino-steami-lib/pull/776
+    (v0.108.6): generation_delta 1, nothing written after the second restart, the ring kept
+    the registers of a power-up (brightness 64, cap 4b00, image all zeros) (bench of
+    2026-12-29, v0.108.2, the second restart sent then by `replug <id> cold`).
+    """
+    needs_delayed_announce(emu)
+    ring_id = emu.plug("ring")
+    seen = {}
+
+    def restart():
+        seen["late"] = restart_twice_with_the_same_counter(emu, ring_id)
+
+    def check():
+        seen["state"] = emu.state(ring_id)
+
+    result, _ = run(
+        board,
+        "ring_written_again_after_a_second_restart_with_the_same_counter",
+        {"restart": restart, "check": check},
+    )
+    state = seen["state"]
+    raw = {
+        "brightness 1:001": register(state, 1, 0x001),
+        "cap 1:007": register(state, 1, 0x007),
+        "image 1:002": register(state, 1, 0x002),
+        "writes since the first restart": writes_of(state, 1),
+        "counter last announced": state["restarts"],
+        "bus": result["bus"],
+        "second restart sent late by (s)": round(seen["late"], 3),
+    }
+    print(f"RAW ring after two restarts: {json.dumps(raw)}")
+    assert result["count"] == 8
+    assert result["bus"]["generation_delta"] == 2, f"restarts seen by the bus: {result['bus']}"
+    assert result["bus"]["counters"][1:3] == [1, 1], f"counters read: {result['bus']}"
+    assert register(state, 1, 0x001) == "1a"
+    assert register(state, 1, 0x007) == "3c00"
+    assert register(state, 1, 0x002) == "ff0000" * 8
+
+
+def test_servo_written_again_after_a_second_restart_with_the_same_counter_hardware(emu, board):
+    """A servo output set to 45 degrees, then the two restarts 350 ms apart of the ring test
+    (counter 1 twice), the sketch reading the line every 10 ms and calling nothing else.
+
+    Expected: 3.5 s later the output has its angle (00002d00) and is switched on (01), written
+    in that order after each restart; generation_delta 2.
+
+    Failed on the library before https://github.com/steamicc/arduino-steami-lib/pull/776
+    (v0.108.6): generation_delta 1, the angle and the switch written once, before the second
+    restart: the module ended with the angle 00000000 and its output off (00) (bench of
+    2026-12-29, v0.108.2, the second restart sent then by `replug <id> cold`).
+    """
+    needs_delayed_announce(emu)
+    servo_id = emu.plug("servo")
+    seen = {}
+
+    def restart():
+        seen["late"] = restart_twice_with_the_same_counter(emu, servo_id)
+
+    def check():
+        seen["state"] = emu.state(servo_id)
+
+    result, _ = run(
+        board,
+        "servo_written_again_after_a_second_restart_with_the_same_counter",
+        {"restart": restart, "check": check},
+    )
+    state = seen["state"]
+    written = writes_of(state, 1)
+    raw = {
+        "angle 1:002": register(state, 1, 0x002),
+        "enabled 1:001": register(state, 1, 0x001),
+        "writes since the first restart": written,
+        "counter last announced": state["restarts"],
+        "bus": result["bus"],
+        "second restart sent late by (s)": round(seen["late"], 3),
+    }
+    print(f"RAW servo after two restarts: {json.dumps(raw)}")
+    assert result["bus"]["generation_delta"] == 2, f"restarts seen by the bus: {result['bus']}"
+    assert result["bus"]["counters"][1:3] == [1, 1], f"counters read: {result['bus']}"
+    assert register(state, 1, 0x002) == "00002d00"  # 45 degrees
+    assert register(state, 1, 0x001) == "01"
+    assert written[-2:] == [[0x002, "00002d00"], [0x001, "01"]], (
+        f"the angle then the output switched on were not the last writes: {written}"
+    )
+
+
+def test_ultrasonic_gives_no_zero_before_the_announce_of_a_restart_hardware(emu, board):
+    """The distance read every 100 ms for 9 s; the Ultrasonic Sensor restarts four times, 2 s
+    apart, and announces 400 ms later each time: meanwhile it sleeps again and answers 0 to a
+    reading, which also wakes it.
+
+    Expected: 0 zeros among the 90 readings, only 87.5 or nan, four restarts seen by the bus.
+
+    Failed on the library before https://github.com/steamicc/arduino-steami-lib/pull/777
+    (v0.108.7): 4 zeros, one after each restart (bench of 2026-12-29, v0.108.2, same emulator
+    command).
+
+    Not for the temperature: asleep, the emulated Env Sensor has no reading and does not
+    answer, so the library gives nan, never 0 (tests/jacdac_emulator/README.md, "Limit").
+    """
+    needs_delayed_announce(emu)
+    sonar = emu.plug("ultrasonic")
+    emu.distance(sonar, 87.5)
+    asked = []  # registers asked of the module before the announce of each restart
+
+    def restart():
+        before = emu.state(sonar)["gets"]
+        emu.restart(sonar, 400)
+        time.sleep(0.25)
+        asked.append(announce_still_to_come(emu, sonar, "the readings")["gets"] - before)
+
+    result, _ = run(
+        board, "ultrasonic_gives_no_zero_before_the_announce_of_a_restart", {"restart": restart}
+    )
+    readings = result["readings"]
+    print(
+        f"RAW ultrasonic: first {result['first']}, {readings['reads']} readings 100 ms apart: "
+        f"{readings['zeros']} zeros, {readings['nans']} nan, others from {readings['low']} to "
+        f"{readings['high']}; registers asked before the announce of each restart: {asked}; "
+        f"bus {json.dumps(result['bus'])}"
+    )
+    if len(asked) != 4 or min(asked) < 1:
+        not_played(
+            "no register of the sensor was asked in the 250 ms after one of the four restarts, "
+            f"before its announce: {asked}"
+        )
+    assert readings["reads"] == 90
+    assert readings["zeros"] == 0, f"zeros given: {readings}"
+    assert result["first"] == pytest.approx(87.5, abs=0.05)
+    assert readings["low"] == pytest.approx(87.5, abs=0.05), readings
+    assert readings["high"] == pytest.approx(87.5, abs=0.05), readings
+    assert readings["reads"] - readings["nans"] >= 45, f"too few true readings: {readings}"
+    assert result["bus"]["generation_delta"] == 4, f"restarts seen: {result['bus']}"

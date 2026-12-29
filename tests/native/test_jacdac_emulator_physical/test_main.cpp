@@ -327,14 +327,14 @@ void test_lost_samples_are_counted_since_the_previous_read() {
 
 void test_hello_has_capability() {
     Rig rig;
-    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 5, \"impl\": \"arduino\", \"physical\": true}",
+    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 6, \"impl\": \"arduino\", \"physical\": true}",
                              rig.emu.execute("hello", 0).c_str());
 }
 
 void test_core_without_a_check_answers_unknown_command() {
     Emulator emu;
     TEST_ASSERT_EQUAL_STRING("ERR unknown command physical", emu.execute("physical", 0).c_str());
-    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 5, \"impl\": \"arduino\"}",
+    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 6, \"impl\": \"arduino\"}",
                              emu.execute("hello", 0).c_str());
 }
 

@@ -75,3 +75,7 @@ void scenarioTraffic(const char* arg, Json& out);
 void scenarioFrameShape(const char* arg, Json& out);
 void scenarioFrameShapeUnderInterrupts(const char* arg, Json& out);
 void scenarioFramesInARow(const char* arg, Json& out);
+void scenarioPressBeforeAnnounce(const char* arg, Json& out);
+void scenarioRingSameCounter(const char* arg, Json& out);
+void scenarioServoSameCounter(const char* arg, Json& out);
+void scenarioUltrasonicBeforeAnnounce(const char* arg, Json& out);
