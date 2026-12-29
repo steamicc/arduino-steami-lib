@@ -30,7 +30,8 @@ it is a sensor, and tells its events, counted from 1 again. A restart is refused
 with no announce in between are one start for the board. A second restart sent before the next
 announce (523 ms) makes the module announce the counter 1 twice in a row. `hello` answers
 `protocol` 6 from the firmware that takes the delay; before it, `restart` also refused a module
-that had not announced a counter above 1.
+that had not announced a counter above 1. `unplug` during the delay keeps the module silent, and
+`replug` makes it announce at once, whatever was left of the delay.
 
 Design: [docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md](../../docs/superpowers/specs/2026-12-18-jacdac-emulator-arduino-design.md)
 (issue [arduino-steami-lib#567](https://github.com/steamicc/arduino-steami-lib/issues/567)).

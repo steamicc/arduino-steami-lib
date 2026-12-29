@@ -1189,6 +1189,30 @@ static void test_events_and_answers_leave_before_a_delayed_announce() {
     TEST_ASSERT_EQUAL_UINT16(0, emu.due(900)[0].command);
 }
 
+// Plugging a module in makes it announce: a delay still running is dropped.
+static void test_unplug_and_replug_during_a_delayed_announce() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    run(emu, "restart " + ident + " 300", 100);
+    run(emu, "unplug " + ident, 150);
+    run(emu, "press " + ident, 160);
+    for (uint32_t t = 150; t < 1000; t++)
+        TEST_ASSERT_TRUE(emu.due(t).empty());  // neither the event nor the announce
+    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
+                             emu.execute("restart " + ident, 1000).c_str());
+    run(emu, "replug " + ident, 1000);
+    Packets packets = emu.due(1000);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
+    TEST_ASSERT_EQUAL_UINT8(1, packets[0].payload[0] & 0x0F);
+    run(emu, "restart " + ident + " 300", 1100);
+    run(emu, "replug " + ident, 1200);  // not unplugged: the same
+    TEST_ASSERT_EQUAL_UINT8(1, emu.due(1200)[0].payload[0] & 0x0F);
+    TEST_ASSERT_TRUE(emu.due(1400).empty());
+    TEST_ASSERT_EQUAL_UINT8(2, emu.due(1723)[0].payload[0] & 0x0F);
+}
+
 static void test_restart_rejects_a_bad_delay() {
     Emulator emu;
     std::string ident = plug(emu, "keycap");
@@ -1452,6 +1476,7 @@ int main() {
     RUN_TEST(test_a_second_restart_announces_the_same_counter);
     RUN_TEST(test_restart_with_a_delay_announces_that_much_later);
     RUN_TEST(test_events_and_answers_leave_before_a_delayed_announce);
+    RUN_TEST(test_unplug_and_replug_during_a_delayed_announce);
     RUN_TEST(test_restart_rejects_a_bad_delay);
     RUN_TEST(test_restart_resets_the_event_counter);
     RUN_TEST(test_restart_of_an_unplugged_module_is_an_error);

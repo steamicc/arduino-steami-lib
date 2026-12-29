@@ -103,8 +103,8 @@ already runs:
 A scenario missing from `READY` fails with "rebuild and flash": the board runs an older
 firmware. The emulator board is never flashed by the suite: after a change of
 `tests/jacdac_emulator`, build it (`make jacdac-emulator`) and copy it onto its board first
-([Flash](../jacdac_emulator/README.md#flash)). `make test-jacdac-host` runs the host tests of the PC side, with no board (`make ci`
-includes them).
+([Flash](../jacdac_emulator/README.md#flash)). `make test-jacdac-host` runs the host tests of the
+PC side, with no board (`make ci` includes them).
 
 ## When a scenario fails
 
