@@ -270,6 +270,25 @@ static void test_servo_registers() {
                        {0x111, {0x00, 0x00, 0xB4, 0x00}}});  // 180 degrees
 }
 
+// Read on the Breakout Board of the Climate Action Kit.
+static void test_breakout_board_matches_the_board() {
+    const KindInfo* k = findKind("breakout");
+    TEST_ASSERT_NOT_NULL(k);
+    TEST_ASSERT_EQUAL_INT(23, k->number);  // as in MicroPython
+    TEST_ASSERT_EQUAL_UINT32(943529908, k->product);
+    TEST_ASSERT_TRUE((std::vector<uint32_t>{0x12FC9103, 0x12FC9103, 0x12FC9103, 0x183FE656}) ==
+                     k->services);
+    for (uint8_t output : {1, 2, 3}) {
+        assertAnswers(
+            "breakout", output,
+            {{0x001, {0x00}}, {0x002, Bytes(4, 0)}, {0x110, Bytes(4, 0)}, {0x111, angle(270)}});
+        ModuleModel m = make("breakout");
+        send(m, 0x01, output, 0x2002, angle(300));
+        TEST_ASSERT_TRUE(angle(270) == m.registers.at({output, 0x002}));
+    }
+    assertAnswers("breakout", 4, {{0x001, {0x00}}});
+}
+
 static void test_ring_actual_brightness_follows_the_brightness() {
     for (const char* kind : {"ring", "lights"}) {
         ModuleModel m = make(kind);
@@ -359,6 +378,7 @@ int main() {
     RUN_TEST(test_a_frame_for_another_device_is_ignored);
     RUN_TEST(test_other_commands_are_logged);
     RUN_TEST(test_a_command_is_acked_when_asked);
+    RUN_TEST(test_breakout_board_matches_the_board);
     RUN_TEST(test_event_counter_runs_1_to_127_then_wraps_to_1);
     return UNITY_END();
 }

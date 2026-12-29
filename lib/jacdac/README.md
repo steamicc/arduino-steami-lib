@@ -59,7 +59,7 @@ module, an answer for example, adds no wait of its own.
 | `JacdacAccelerometer(number = 0)` | Accelerometer (kit B) | `read()`: a `JacdacForces` (`x`, `y`, `z`) in g; `x()`, `y()`, `z()`, `strength()`; `wasGesture(gesture)` |
 | `JacdacRelay(number = 0)` | Relay (kit B) | `on()`, `off()`, `isOn()` |
 | `JacdacHaptic(number = 0)` | Haptic Output (kit B) | `vibrate(ms, percent = 100)`: at most 10 s; `vibrate(0)` stops |
-| `JacdacServo(number = 0, output = 1)` | Servo (kit B) | `setAngle(degrees)` |
+| `JacdacServo(number = 0, output = 1)` | Servo (kit B), Breakout Board (Climate Action Kit) | `setAngle(degrees)`; `output` is 1 or 2, or 3 on the Breakout Board |
 | `JacdacRgbStrip(number = 0, length = 0)` | RGB Strip (kit B) | the `JacdacRgbRing` methods |
 | `JacdacPowerModule()` | Power (kit B) | `status()`, `wasOverloaded()` |
 | `JacdacMoistureSensor(number = 0)` | Moisture Sensor (Climate Action Kit) | `moisture()`: percent, from dry (0) to wet (100) |
@@ -299,7 +299,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   Jacdac cable **without the 5 V wire** only, each board on its own supply, and never insert the
   STeaMi into its edge connector: the 3.3 V supplies of the two boards would be joined, and the
   Jacdac pin of that connector is not the one of the STeaMi. Joined with that cable,
-  it shows three servo outputs and a relay for the pump. This was tried in MicroPython only.
+  it shows three servo outputs and a relay for the pump: `JacdacServo(0, 1)` to `JacdacServo(0, 3)`
+  and `JacdacRelay()` drive them. Its servos turn from 0 to 270 degrees. It needs no Power module.
+  The board was tried in MicroPython only, without port M (output 2) nor a real pump.
 - Do not plug the servos of the Climate Action Kit into the Jacdac chain either. Their plug fits,
   but they are plain servos made for the motor ports of the Breakout Board. On the chain, one of
   them moved wildly although no sketch drove it, and the library cannot see it.
@@ -333,7 +335,7 @@ actions do nothing, and one line is printed per object:
 | J01 | The module is not on the Jacdac bus. |
 | J02 | Several modules of that kind are on the bus; the message says which one is used. |
 | J04 | `choose()` waits for a module of its kind that no other object holds. |
-| J05 | The module needs kit B's Power module, and none is on the bus. |
+| J05 | The module needs kit B's Power module, and none is on the bus. Never printed for the Breakout Board, which has its own supply. |
 | J06 | The Servo module does not have the output asked for. |
 
 Methods that take numbers ignore a call with a `NAN` value, so

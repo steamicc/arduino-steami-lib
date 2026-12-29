@@ -9,7 +9,8 @@ MicroPython emulator of micropython-steami-lib, and answers the same commands (`
 
 The kinds of the Climate Action Kit are `moisture` and `solar` (`level <id> <percent>`), `sonar`
 (`distance <id> <cm>`, 0 to 1000), `line` (`line <id> <1> <2> <3>`: the light sent back to each spot,
-0 to 100), `dial` (the commands of `rotary`), `touch` (those of `keycap`) and `lights` (as `ring`).
+0 to 100), `dial` (the commands of `rotary`), `touch` (those of `keycap`), `lights` (as `ring`) and
+`breakout` (the Breakout Board: three servo outputs, then the relay of its pump).
 The kind `ph` is the pH Sensor of Forward Education (`ph <id> <value>`, 0 to 14).
 
 The kinds of the kit B are `env` (`climate <id> <celsius> <percent>`), `accelerometer`

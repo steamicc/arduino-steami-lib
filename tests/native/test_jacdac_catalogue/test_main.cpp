@@ -71,6 +71,8 @@ constexpr uint32_t SONAR_SENSOR = 926591985;
 constexpr uint32_t MOISTURE_SENSOR = 870361737;
 constexpr uint32_t PH_SENSOR = 931094303;
 constexpr uint32_t LINE_SENSOR = 1000568338;
+constexpr uint32_t BREAKOUT_BOARD = 943529908;
+constexpr uint32_t BREAKOUT_BOARD_2 = 873600795;
 
 // The name printDevices() gives, when it is not the one of the catalogue.
 struct OtherName {
@@ -78,8 +80,10 @@ struct OtherName {
     const char* name;
 };
 const OtherName OTHER_NAMES[] = {
-    {HAPTIC, "Haptic"},         // "Haptic Output" in the catalogue: the name of the class
-    {JM_RGB_RING, "RGB Ring"},  // the Microsoft Research ring, shown as the one of the kit
+    {HAPTIC, "Haptic"},                  // "Haptic Output" in the catalogue: the name of the class
+    {JM_RGB_RING, "RGB Ring"},           // the Microsoft Research ring, shown as the one of the kit
+    {BREAKOUT_BOARD, "Breakout Board"},  // "Breakout Board + Relay + Pump" in the catalogue
+    {BREAKOUT_BOARD_2, "Breakout Board"},
 };
 
 // The register the library writes to wake the sensors of the KittenBot kit B: "intensity" in the
@@ -574,6 +578,20 @@ static void test_relay_orders() {
     TEST_ASSERT_EQUAL_UINT8(0, bench.written("relay", "active")[0]);
 }
 
+/// The catalogue gives one servo and one relay; the real board has three servos before the relay.
+static void test_breakout_board() {
+    for (uint32_t product : {BREAKOUT_BOARD, BREAKOUT_BOARD_2}) {
+        Bench bench(product);
+        bench.plug();
+        JacdacServo().setAngle(90);
+        const std::vector<Field> angle = fieldsOf(packet("servo", "rw", "angle").format);
+        TEST_ASSERT_EQUAL_FLOAT(
+            90, static_cast<float>(decode(angle, bench.written("servo", "angle"))[0]));
+        JacdacRelay().on();
+        TEST_ASSERT_EQUAL_UINT8(1, bench.written("relay", "active")[0]);
+    }
+}
+
 static void test_haptic() {
     Bench bench(HAPTIC);
     bench.plug();
@@ -771,6 +789,7 @@ int main() {
     RUN_TEST(test_strip);
     RUN_TEST(test_servo);
     RUN_TEST(test_relay_orders);
+    RUN_TEST(test_breakout_board);
     RUN_TEST(test_haptic);
     RUN_TEST(test_sleeping_sensors_are_woken_by_a_register_of_no_service);
     RUN_TEST(test_button_events);
