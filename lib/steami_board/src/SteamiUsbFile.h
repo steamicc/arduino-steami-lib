@@ -12,8 +12,9 @@
 ///
 /// setName(), writeLine() and clear() write to the external flash of the board: the file stays
 /// after a reset and a new sketch. The config zone (board name, calibrations) is elsewhere and is
-/// not touched. The USB drive lists the file as it was when the DAPLink chip started: unplug and
-/// replug the board to see what the sketch wrote. Appending is slow: about 6 ms per byte.
+/// not touched. The USB drive lists the file as it was when the DAPLink chip started: unplug the
+/// USB cable and the battery, then plug the board back in, to see what the sketch wrote.
+/// Appending is slow: about 6 ms per byte.
 class SteamiUsbFile {
    public:
     /// Stores the address of the board only; touches no hardware.

@@ -633,10 +633,14 @@ did not answer. Check the board or update its DAPLink firmware. (E10)`.
 I2C `0x3B`) on every release; `printInfo()` does not list that chip.
 
 `setName()`, `writeLine()` and `clear()` modify the board: the file stays after a reset and after a new
-sketch. They do not touch the config zone (board name, calibrations). The USB
-drive lists the file as it was when the DAPLink chip started: unplug and replug
-the board (and the battery) to see what the sketch wrote. Appending is slow,
-about 6 to 7 ms per byte. For a file of more than about 4 KB, the board needs
+sketch. They do not touch the config zone (board name, calibrations). The DAPLink
+chip fixes the name and the size of the file when it builds the USB drive: when it
+starts, and after a sketch is copied to the drive. To see the new name and all the
+lines, unplug the USB cable **and** the battery, then plug the board back in. Neither
+unmounting (ejecting) the drive on the computer and mounting it again (the file keeps its
+old name and size, so the lines added since can be cut off, and a file that was empty
+stays missing), nor unplugging the USB cable alone while the battery is connected, is
+enough. Appending is slow, about 6 to 7 ms per byte. For a file of more than about 4 KB, the board needs
 DAPLink 2026-12-25.6 or later: see
 [Long files](../daplink_flash/README.md#long-files). A flash failure in the middle of a line is not reported by
 the DAPLink firmware: only a full file or a missing bridge make `writeLine()`

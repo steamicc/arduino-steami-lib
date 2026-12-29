@@ -6,10 +6,11 @@
  * WARNING: the content of the user file is lost at every start-up. Copy
  * the file from the STeaMi USB drive first if it matters.
  *
- * The rows are fixed values separated by ';'. Unplug and replug the board
- * to see DATA.CSV on the STeaMi USB drive. clearFlash() only erases the
- * file in the external flash: the config zone, kept in the internal flash
- * of the DAPLink chip, is not touched.
+ * The rows are fixed values separated by ';'. Unplug the USB
+ * cable and the battery, then plug the board back in, to see DATA.CSV on
+ * the STeaMi USB drive. clearFlash() only erases the file in the external
+ * flash: the config zone, kept in the internal flash of the DAPLink chip,
+ * is not touched.
  */
 
 #include <STeaMi.h>
