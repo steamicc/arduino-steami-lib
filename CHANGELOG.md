@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.13](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.12...v0.108.13) (2026-12-29)
+
+### Bug Fixes
+
+* **wsen-pads:** Refuse a wrong rate and set the low noise at rest. ([#807](https://github.com/steamicc/arduino-steami-lib/issues/807)) ([ede54e0](https://github.com/steamicc/arduino-steami-lib/commit/ede54e0d350eb83841ffb274e0970a99cde023de))
+
 ## [0.108.12](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.11...v0.108.12) (2026-12-29)
 
 ### Bug Fixes
