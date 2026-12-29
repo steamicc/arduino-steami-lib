@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "tests" / "vectors"
 TARGETS = ROOT / "tests" / "shared"
-DRIVERS = ("bme280", "ism330dl", "lis2mdl", "wsen_hids")
+DRIVERS = ("bme280", "bq27441", "ism330dl", "lis2mdl", "wsen_hids")
 
 DATA_KEYS = {
     "about",
@@ -30,12 +30,14 @@ DATA_KEYS = {
     "address_mask",
     "auto_increment_bit",
     "one_shot",
+    "control",
     "tolerance",
     "registers",
     "cases",
 }
-CASE_KEYS = {"name", "registers", "steps", "after", "differs"}
+CASE_KEYS = {"name", "registers", "steps", "after", "differs", "effects"}
 ONE_SHOT_KEYS = {"register", "mask", "value", "then"}
+CONTROL_KEYS = {"register", "answers", "effects"}
 STEP_KEYS = {"call", "args", "expect", "registers"}
 
 
@@ -104,6 +106,20 @@ def one_shot(data: dict) -> str:
     return f"{{{item['register']}, 0x{item['mask']}, 0x{item['value']}, 0x{then}}}"
 
 
+def effects(items: dict) -> str:
+    return "{" + ", ".join(f"{{0x{k}, {blocks(v)}}}" for k, v in items.items()) + "}"
+
+
+def control(data: dict) -> str:
+    """The control register as the last member of a driver, or nothing."""
+    item = data.get("control")
+    if item is None:
+        return ""
+    check_keys(item, CONTROL_KEYS)
+    answers = ", ".join(f"{{0x{k}, {v}}}" for k, v in item.get("answers", {}).items())
+    return f"    {{{item['register']}, {{{answers}}}, {effects(item.get('effects', {}))}}},"
+
+
 def render(data: dict) -> str:
     check_keys(data, DATA_KEYS)
     name = data["driver"]
@@ -138,8 +154,10 @@ def render(data: dict) -> str:
         lines += [f"             {step(item)}," for item in case["steps"]]
         lines.append("         },")
         lines.append(f"         {blocks(case.get('after', {}))},")
-        lines.append(f"         {'nullptr' if issue is None else text(issue)}}},")
-    lines += ["    },", "};", "// clang-format on", "", f"}}  // namespace {name}_vectors", ""]
+        end = f", {effects(case['effects'])}" if "effects" in case else ""
+        lines.append(f"         {'nullptr' if issue is None else text(issue)}{end}}},")
+    lines += ["    },"] + [line for line in [control(data)] if line]
+    lines += ["};", "// clang-format on", "", f"}}  // namespace {name}_vectors", ""]
     return "\n".join(lines)
 
 

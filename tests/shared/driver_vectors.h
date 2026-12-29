@@ -49,13 +49,35 @@ struct Step {
     const char* text = nullptr;
 };
 
-// differs is the issue that follows a known difference of this library, or nullptr.
+// The registers that a subcommand of the control register changes.
+struct Effect {
+    uint16_t command;
+    std::vector<Block> blocks;
+};
+
+// The address of what the control register answers after a subcommand.
+struct Answer {
+    uint16_t command;
+    uint8_t reg;
+};
+
+// A register of two bytes that runs a subcommand at its second byte. No such register without
+// answers nor effects.
+struct Control {
+    uint8_t reg = 0;
+    std::vector<Answer> answers;
+    std::vector<Effect> effects;
+};
+
+// differs is the issue that follows a known difference of this library, or nullptr. effects replace
+// those of the driver for the same subcommands.
 struct Case {
     const char* name;
     std::vector<Block> registers;
     std::vector<Step> steps;
     std::vector<Block> after;
     const char* differs;
+    std::vector<Effect> effects = {};
 };
 
 // The bits of a register that start a single measure when they are `value`, and become `then` once
@@ -75,6 +97,7 @@ struct Driver {
     double tolerance;
     std::vector<Block> registers;
     std::vector<Case> cases;
+    Control control = {};
 };
 
 // What a call gave. A reading is an error when all its values are NAN.
@@ -143,13 +166,30 @@ inline const char* argText(const Step& step, const char* name) {
 
 // A chip made of registers. As the real one, it gives the same register again when a read of
 // several bytes does not set its auto-increment bit. A single measure is over at once: the bits
-// that start it take the value of its end.
+// that start it take the value of its end. A subcommand of the control register changes registers,
+// or chooses what this register answers.
 class RegisterChip : public I2CDevice {
    public:
     explicit RegisterChip(const Driver& driver)
         : _bit(driver.autoIncrementBit),
           _mask(static_cast<uint8_t>(driver.addressMask & ~driver.autoIncrementBit)),
-          _oneShot(driver.oneShot) {}
+          _oneShot(driver.oneShot),
+          _control(driver.control) {}
+
+    void replaceEffects(const std::vector<Effect>& effects) {
+        for (const Effect& effect : effects) {
+            bool found = false;
+            for (Effect& own : _control.effects) {
+                if (own.command == effect.command) {
+                    own = effect;
+                    found = true;
+                }
+            }
+            if (!found) {
+                _control.effects.push_back(effect);
+            }
+        }
+    }
 
     void set(const std::vector<Block>& blocks) {
         for (const Block& block : blocks) {
@@ -174,21 +214,50 @@ class RegisterChip : public I2CDevice {
                 value = static_cast<uint8_t>((value & ~_oneShot.mask) | _oneShot.then);
             }
             _values[reg] = value;
+            if (hasControl() && reg == static_cast<uint8_t>(_control.reg + 1)) {
+                runSubcommand();
+            }
         }
         return 0;
     }
     std::vector<uint8_t> onRead(size_t quantity) override {
+        const uint8_t first = answerOf(_pointer);
         std::vector<uint8_t> out;
         for (size_t i = 0; i < quantity; ++i) {
-            out.push_back(_values[static_cast<uint8_t>(_pointer + i * _step)]);
+            out.push_back(_values[static_cast<uint8_t>(first + i * _step)]);
         }
         return out;
     }
 
    private:
+    bool hasControl() const { return !_control.answers.empty() || !_control.effects.empty(); }
+    uint16_t subcommand() {
+        return static_cast<uint16_t>(_values[_control.reg] |
+                                     (_values[static_cast<uint8_t>(_control.reg + 1)] << 8));
+    }
+    void runSubcommand() {
+        const uint16_t command = subcommand();
+        for (const Effect& effect : _control.effects) {
+            if (effect.command == command) {
+                set(effect.blocks);
+            }
+        }
+    }
+    uint8_t answerOf(uint8_t reg) {
+        if (hasControl() && reg == _control.reg) {
+            for (const Answer& answer : _control.answers) {
+                if (answer.command == subcommand()) {
+                    return answer.reg;
+                }
+            }
+        }
+        return reg;
+    }
+
     uint8_t _bit;
     uint8_t _mask;
     OneShot _oneShot;
+    Control _control;
     uint8_t _pointer = 0;
     uint8_t _step = 1;
     std::map<uint8_t, uint8_t> _values;
@@ -233,6 +302,7 @@ template <class Call>
 std::string run(const Driver& driver, const Case& c, RegisterChip& chip, Call call) {
     chip.set(driver.registers);
     chip.set(c.registers);
+    chip.replaceEffects(c.effects);
     for (const Step& step : c.steps) {
         if (step.call == nullptr) {
             chip.set(step.registers);

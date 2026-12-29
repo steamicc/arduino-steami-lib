@@ -117,6 +117,7 @@ it, with its reason.
 
 `make test-native/driver_vectors` and `make test-codal` run the cases of
 [`vectors/bme280.json`](vectors/bme280.json),
+[`vectors/bq27441.json`](vectors/bq27441.json),
 [`vectors/ism330dl.json`](vectors/ism330dl.json),
 [`vectors/lis2mdl.json`](vectors/lis2mdl.json) and
 [`vectors/wsen_hids.json`](vectors/wsen_hids.json) on the drivers: registers of the
