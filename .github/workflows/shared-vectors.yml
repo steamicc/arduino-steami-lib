@@ -1,0 +1,40 @@
+name: Shared vectors
+
+# tests/vectors/*.json are copies of files of micropython-steami-lib, where they are changed
+# first. Every day, compares them with the reference; when they differ, opens one issue, and
+# closes it once they are the same again. Not a check of the pull requests: a change over there
+# must not block the work here.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: shared-vectors
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    if: github.repository == 'steamicc/arduino-steami-lib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: steamicc/micropython-steami-lib
+          path: reference
+          persist-credentials: false
+      - name: Compare the copies, and open or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'tests: Update the vectors shared with micropython-steami-lib.'
+        run: scripts/check-shared-vectors.sh reference

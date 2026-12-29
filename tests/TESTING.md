@@ -134,6 +134,16 @@ reported as ignored, and fails once the difference is gone. To add a driver, cop
 its file, add it to `DRIVERS` in the script, write its calls as in
 `shared/wsen_hids_calls.h`, and add it to the two suites `test_driver_vectors`.
 
+### Copies of the shared vectors
+
+The JSON files of `vectors/` are copies of those of micropython-steami-lib. Every
+day, `shared-vectors.yml` compares them and opens an issue when they differ. To
+do it by hand, with a clone of micropython-steami-lib:
+
+```bash
+scripts/check-shared-vectors.sh ../micropython-steami-lib
+```
+
 ### Simulator target (host-side)
 
 ```bash
