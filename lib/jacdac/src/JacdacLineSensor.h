@@ -39,7 +39,9 @@ class JacdacLineSensor : public JacdacSensorModule {
    private:
     static constexpr uint8_t SPOTS = 3;
 
-    float brightness(uint8_t i) { return i < _found ? _spots[i].brightness() : NAN; }
+    float brightness(uint8_t i) {
+        return i < _found ? measure(_spots[i], &JacdacReflectedLightService::brightness) : NAN;
+    }
 
     JacdacReflectedLightService _spots[SPOTS];
     JacdacService* _list[SPOTS] = {&_spots[0], &_spots[1], &_spots[2]};

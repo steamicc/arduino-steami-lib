@@ -30,9 +30,9 @@ float JacdacHumidityService::humidity() {
 // End of the generated part.
 
 float JacdacEnvSensor::temperature() {
-    return bind() ? _temperature.temperature() : NAN;
+    return measure(_temperature, &JacdacTemperatureService::temperature);
 }
 
 float JacdacEnvSensor::humidity() {
-    return bind() ? _humidity.humidity() : NAN;
+    return measure(_humidity, &JacdacHumidityService::humidity);
 }

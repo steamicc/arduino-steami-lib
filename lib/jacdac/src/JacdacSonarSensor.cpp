@@ -5,5 +5,5 @@
 #include <math.h>
 
 float JacdacSonarSensor::distance() {
-    return bind() ? _distance.distance() : NAN;
+    return measure(_distance, &JacdacDistanceService::distance);
 }

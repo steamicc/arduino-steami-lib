@@ -19,5 +19,5 @@ float JacdacAcidityService::acidity() {
 // End of the generated part.
 
 float JacdacPhSensor::ph() {
-    return bind() ? _acidity.acidity() : NAN;
+    return measure(_acidity, &JacdacAcidityService::acidity);
 }

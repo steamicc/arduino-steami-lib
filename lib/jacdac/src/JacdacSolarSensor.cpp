@@ -5,5 +5,5 @@
 #include <math.h>
 
 float JacdacSolarSensor::lightLevel() {
-    return bind() ? _light.lightLevel() : NAN;
+    return measure(_light, &JacdacLightLevelService::lightLevel);
 }

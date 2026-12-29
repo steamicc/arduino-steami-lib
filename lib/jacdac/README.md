@@ -104,6 +104,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   since the last call, even during a `delay()`.
 - The Env Sensor and the Accelerometer sleep after a power-up. The library wakes them at the first
   call, which then takes about 0.2 s, and again if the module restarts.
+- Asleep, some sensors answer 0. A sensor that tells its status is therefore asked it before a 0 is
+  given: a sensor that has just restarted is woken, and the call gives its first true measure, or
+  `NAN` if it still sleeps.
 - `JacdacAccelerometer::read()` wakes a module that restarted, which takes about 0.2 s, and gives
   `NAN` for each axis while it still sleeps. Three zeros are a true reading: a free fall.
 - `JacdacAccelerometer` is the Jacdac module; the accelerometer of the board is

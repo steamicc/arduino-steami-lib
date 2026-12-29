@@ -36,11 +36,6 @@ bool JacdacAccelerometer::configure() {
     memcpy(_heardId, _accelerometer.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _accelerometer.index();
     keepListening();
-    const bool ahead = _wokenAhead;
-    _wokenAhead = false;
-    if (ahead && _accelerometer.status() == 0) {
-        return true;  // the announce of the restart, and it already measures
-    }
     return JacdacSensorModule::configure();
 }
 
@@ -74,23 +69,13 @@ JacdacForces JacdacAccelerometer::read() {
     if (!bind()) {
         return none;
     }
-    auto zeros = [](const JacdacForces& g) { return g.x == 0 && g.y == 0 && g.z == 0; };
-    JacdacForces g = _accelerometer.forces();
-    if (!zeros(g)) {
+    const JacdacForces g = _accelerometer.forces();
+    if (g.x != 0 || g.y != 0 || g.z != 0) {
         return g;
     }
-    const int status = _accelerometer.status();
-    if (status == 0) {
-        return g;  // three zeros from an awake module: a free fall
-    }
-    if (status > 0 && isConfigured()) {  // it restarted, its announce is to come
-        reconfigure();
-        if (bind()) {
-            g = _accelerometer.forces();
-            _wokenAhead = isConfigured();
-        }
-    }
-    return zeros(g) ? none : g;
+    // Three zeros from an awake module are a free fall.
+    const Zero zero = zeroOf(_accelerometer);
+    return zero == Zero::MEASURED ? g : zero == Zero::WOKEN ? _accelerometer.forces() : none;
 }
 
 float JacdacAccelerometer::strength() {
