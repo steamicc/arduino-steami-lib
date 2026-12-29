@@ -222,6 +222,104 @@ void test_ensure_data_returns_false_on_timeout(void) {
     TEST_ASSERT_EQUAL_INT16(0x0000, field.z);
 }
 
+// The sensor in one-shot mode: a conversion ends 10 ms after "single" is written, puts the sensor
+// back in idle mode and sets Zyxda, which only a read of the output registers clears.
+class OneShotLis2mdl : public I2CDevice {
+   public:
+    uint8_t regs[256] = {};
+    int16_t next = 100;
+    int conversions = 0;
+    bool running = false;
+
+    OneShotLis2mdl() {
+        regs[LIS2MDL_WHO_AM_I] = LIS2MDL_WHO_AM_I_VAL;
+        regs[LIS2MDL_CFG_REG_A] = 0b11;
+    }
+
+    uint8_t onWrite(const std::vector<uint8_t>& frame) override {
+        update();
+        if (frame.empty()) {
+            return 0;
+        }
+        pointer = frame[0] & 0x7F;
+        for (size_t i = 1; i < frame.size(); ++i) {
+            const uint8_t reg = static_cast<uint8_t>(pointer + i - 1);
+            regs[reg] = frame[i];
+            if (reg == LIS2MDL_CFG_REG_A && (frame[i] & 0b11) == 0b01) {
+                running = true;
+                end = millis() + 10;
+            }
+        }
+        return 0;
+    }
+
+    std::vector<uint8_t> onRead(size_t quantity) override {
+        update();
+        std::vector<uint8_t> out;
+        for (size_t i = 0; i < quantity; ++i) {
+            const uint8_t reg = static_cast<uint8_t>(pointer + i);
+            out.push_back(regs[reg]);
+            if (reg == LIS2MDL_OUTZ_H_REG) {
+                regs[LIS2MDL_STATUS_REG] = 0;
+            }
+        }
+        return out;
+    }
+
+   private:
+    void update() {
+        if (!running || millis() < end) {
+            return;
+        }
+        running = false;
+        conversions++;
+        for (uint8_t reg = LIS2MDL_OUTX_L_REG; reg <= LIS2MDL_OUTZ_L_REG; reg += 2) {
+            regs[reg] = static_cast<uint8_t>(next & 0xFF);
+            regs[reg + 1] = static_cast<uint8_t>(next >> 8);
+        }
+        next = static_cast<int16_t>(next + 100);
+        regs[LIS2MDL_STATUS_REG] = 0b1000;
+        regs[LIS2MDL_CFG_REG_A] |= 0b11;
+    }
+
+    uint8_t pointer = 0;
+    unsigned long end = 0;
+};
+
+static void test_each_one_shot_returns_its_own_measurement(void) {
+    OneShotLis2mdl chip;
+    Wire.attachDevice(ADDR, &chip);
+    for (int i = 1; i <= 3; ++i) {
+        TEST_ASSERT_EQUAL_INT16(100 * i, sensor.readOneShot().x);
+        TEST_ASSERT_EQUAL_INT(i, chip.conversions);
+        TEST_ASSERT_FALSE(chip.running);  // one conversion per reading, not two
+    }
+}
+
+static void test_one_shot_forgets_a_measurement_nobody_read(void) {
+    OneShotLis2mdl chip;
+    Wire.attachDevice(ADDR, &chip);
+    sensor.triggerOneShot();
+    delay(20);
+    TEST_ASSERT_TRUE(sensor.dataReady());
+    sensor.triggerOneShot();
+    TEST_ASSERT_FALSE(sensor.dataReady());
+    delay(20);
+    TEST_ASSERT_TRUE(sensor.dataReady());
+    TEST_ASSERT_EQUAL_INT16(300, sensor.readOneShot().x);
+}
+
+static void test_idle_reading_is_a_new_measurement(void) {
+    OneShotLis2mdl chip;
+    Wire.attachDevice(ADDR, &chip);
+    sensor.triggerOneShot();
+    delay(20);
+    // The measurement above was never read: the reading below must wait for its own.
+    TEST_ASSERT_EQUAL_INT16(200, sensor.magneticField().x);
+    TEST_ASSERT_FALSE(isnan(sensor.temperature()));
+    TEST_ASSERT_EQUAL_INT16(400, sensor.magneticField().x);
+}
+
 static void setField(int16_t x, int16_t y, int16_t z) {
     const uint16_t ux = static_cast<uint16_t>(x);
     const uint16_t uy = static_cast<uint16_t>(y);
@@ -1387,6 +1485,9 @@ int main(void) {
     RUN_TEST(test_read_one_shot_returns_magnetic_field);
     RUN_TEST(test_read_one_shot_returns_zeros_on_timeout);
     RUN_TEST(test_ensure_data_returns_false_on_timeout);
+    RUN_TEST(test_each_one_shot_returns_its_own_measurement);
+    RUN_TEST(test_one_shot_forgets_a_measurement_nobody_read);
+    RUN_TEST(test_idle_reading_is_a_new_measurement);
     RUN_TEST(test_magnetic_field_reads_in_one_burst);
     RUN_TEST(test_magnetic_field_reports_absent_chip);
     RUN_TEST(test_magnetic_field_reports_failed_address_write);

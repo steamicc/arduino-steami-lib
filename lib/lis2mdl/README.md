@@ -154,7 +154,7 @@ correction: `setTemperatureOffset()` resets the gain to 1.0.
 | Method | Description |
 |--------|-------------|
 | `bool setContinuous(int hz = 10)` | Continuous mode at the given ODR (10, 20, 50, or 100 Hz). Any other rate writes nothing, keeps the mode and returns `false`. |
-| `void triggerOneShot()` | Non-blocking: start a single conversion. |
+| `void triggerOneShot()` | Non-blocking: start a single conversion. `dataReady()` is then `false` until the new measurement is there. |
 | `MagneticField readOneShot()` | Trigger + wait + return. Returns `{0, 0, 0}` on timeout. |
 | `bool setOdr(int hz)` | Set ODR bits only (10, 20, 50, or 100 Hz), without changing mode. Any other rate writes nothing and returns `false`, as does a bus error. |
 
