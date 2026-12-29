@@ -168,8 +168,8 @@ static void readAcrossARestart(std::vector<uint32_t> classes, const Bytes& raw,
     FakeJacdacLine line;
     jacdacFresh(line);
     SleepingJacdacSensor fake("87381adbcb37e695", classes);
-    for (uint8_t i = 1; i <= classes.size(); i++) {
-        fake.reg(0x101, raw, i);
+    for (size_t i = 1; i <= classes.size(); i++) {
+        fake.reg(0x101, raw, static_cast<uint8_t>(i));
     }
     fake.stale = Bytes(raw.size(), 0);
     fake.restarts = 5;

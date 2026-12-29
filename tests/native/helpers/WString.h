@@ -14,8 +14,9 @@ class String {
    public:
     String() = default;
     String(const char* text)
-        : _s(text != nullptr ? text : "") {}       // NOLINT(google-explicit-constructor)
-    String(const std::string& text) : _s(text) {}  // NOLINT(google-explicit-constructor)
+        : _s(text != nullptr ? text : "") {}  // NOLINT(google-explicit-constructor): as on Arduino
+    String(const std::string& text)
+        : _s(text) {}  // NOLINT(google-explicit-constructor): as on Arduino
     explicit String(char c) : _s(1, c) {}
     explicit String(int value) : _s(std::to_string(value)) {}
     explicit String(unsigned int value) : _s(std::to_string(value)) {}

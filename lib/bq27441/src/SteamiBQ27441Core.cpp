@@ -34,7 +34,7 @@ uint16_t SteamiBQ27441Core::setCapacity(uint16_t capacity) {
     // battery, and a write costs a soft reset. In a session of the caller, always write.
     if (!_user_config_control &&
         static_cast<uint16_t>(this->capacity(CapacityMeasureType::DESIGN)) == capacity) {
-        return true;
+        return 1;
     }
 
     // Write to STATE subclass(82) of BQ27441 extended memory.
@@ -43,7 +43,7 @@ uint16_t SteamiBQ27441Core::setCapacity(uint16_t capacity) {
     uint8_t cap_lsb = capacity & 0x00FF;
     uint8_t capacity_data[2] = {cap_msb, cap_lsb};
 
-    return writeExtendedData(BQ27441_ID_STATE, 10, capacity_data, 2);
+    return writeExtendedData(BQ27441_ID_STATE, 10, capacity_data, 2) ? 1 : 0;
 }
 
 int16_t SteamiBQ27441Core::currentAverage() {
@@ -161,11 +161,11 @@ uint16_t SteamiBQ27441Core::readTemperatureDk(TempMeasureType temp_measure_type)
 }
 
 float SteamiBQ27441Core::temperature(TempMeasureType temp_measure_type) {
-    return readTemperatureDk(temp_measure_type) / 10.0 - 273.15;
+    return static_cast<float>(readTemperatureDk(temp_measure_type) / 10.0 - 273.15);
 }
 
 float SteamiBQ27441Core::temperatureK(TempMeasureType temp_measure_type) {
-    return readTemperatureDk(temp_measure_type) / 10.0;
+    return static_cast<float>(readTemperatureDk(temp_measure_type) / 10.0);
 }
 
 uint16_t SteamiBQ27441Core::temperatureDk(TempMeasureType temp_measure_type) {
@@ -216,7 +216,7 @@ bool SteamiBQ27441Core::setGpoutFunction(bool gpout_function) {
     } else {
         new_op_config &= ~(BQ27441_OPCONFIG_BATLOWEN);
     }
-    return writeOpConfig(new_op_config) != 0;
+    return writeOpConfig(new_op_config);
 }
 
 uint16_t SteamiBQ27441Core::soc1SetThreshold() {
@@ -235,7 +235,7 @@ static uint8_t percent(int value) {
 
 bool SteamiBQ27441Core::setSoc1Thresholds(int set_soc, int clear_soc) {
     uint8_t thresholds[2] = {percent(set_soc), percent(clear_soc)};
-    return writeExtendedData(BQ27441_ID_DISCHARGE, 0, thresholds, 2) != 0;
+    return writeExtendedData(BQ27441_ID_DISCHARGE, 0, thresholds, 2);
 }
 
 uint16_t SteamiBQ27441Core::socfSetThreshold() {
@@ -248,7 +248,7 @@ uint16_t SteamiBQ27441Core::socfClearThreshold() {
 
 bool SteamiBQ27441Core::setSocfThresholds(int set_socf, int clear_socf) {
     uint8_t thresholds[2] = {percent(set_socf), percent(clear_socf)};
-    return writeExtendedData(BQ27441_ID_DISCHARGE, 2, thresholds, 2) != 0;
+    return writeExtendedData(BQ27441_ID_DISCHARGE, 2, thresholds, 2);
 }
 
 bool SteamiBQ27441Core::socFlag() {
@@ -265,11 +265,11 @@ uint16_t SteamiBQ27441Core::sociDelta() {
 
 bool SteamiBQ27441Core::setSociDelta(int delta) {
     uint8_t soci = percent(delta);
-    return writeExtendedData(BQ27441_ID_STATE, 26, &soci, 1) != 0;
+    return writeExtendedData(BQ27441_ID_STATE, 26, &soci, 1);
 }
 
 bool SteamiBQ27441Core::pulseGpout() {
-    return executeControlWord(BQ27441_CONTROL_PULSE_SOC_INT) != 0;
+    return executeControlWord(BQ27441_CONTROL_PULSE_SOC_INT);
 }
 
 uint16_t SteamiBQ27441Core::deviceId() {
@@ -379,7 +379,7 @@ uint16_t SteamiBQ27441Core::controlStatus() {
 
 bool SteamiBQ27441Core::sealed() {
     uint16_t stat = controlStatus();
-    return stat & BQ27441_STATUS_SS;
+    return (stat & BQ27441_STATUS_SS) != 0;
 }
 
 bool SteamiBQ27441Core::seal() {
@@ -388,7 +388,7 @@ bool SteamiBQ27441Core::seal() {
     // would always treat the 0 reply as failure. executeControlWord
     // returns the success of the I2C frame itself, which is the right
     // signal here.
-    return executeControlWord(BQ27441_CONTROL_SEALED) != 0;
+    return executeControlWord(BQ27441_CONTROL_SEALED);
 }
 
 bool SteamiBQ27441Core::unseal() {
@@ -398,8 +398,8 @@ bool SteamiBQ27441Core::unseal() {
     // return data here), leaving the gauge sealed. Both keys must
     // always be issued via executeControlWord; the I2C ACK on each
     // frame is what we care about.
-    bool ok = executeControlWord(BQ27441_UNSEAL_KEY) != 0;
-    ok = (executeControlWord(BQ27441_UNSEAL_KEY) != 0) && ok;
+    bool ok = executeControlWord(BQ27441_UNSEAL_KEY);
+    ok = executeControlWord(BQ27441_UNSEAL_KEY) && ok;
     return ok;
 }
 
@@ -417,7 +417,7 @@ bool SteamiBQ27441Core::readOpConfig(uint16_t& value) {
     return true;
 }
 
-uint16_t SteamiBQ27441Core::writeOpConfig(uint16_t value) {
+bool SteamiBQ27441Core::writeOpConfig(uint16_t value) {
     uint8_t op_config_msb = value >> 8;
     uint8_t op_config_lsb = value & 0x00FF;
     uint8_t op_config_data[2] = {op_config_msb, op_config_lsb};
@@ -426,11 +426,11 @@ uint16_t SteamiBQ27441Core::writeOpConfig(uint16_t value) {
 }
 
 bool SteamiBQ27441Core::reset() {
-    return executeControlWord(BQ27441_CONTROL_RESET) != 0;
+    return executeControlWord(BQ27441_CONTROL_RESET);
 }
 
 bool SteamiBQ27441Core::softReset() {
-    return executeControlWord(BQ27441_CONTROL_SOFT_RESET) != 0;
+    return executeControlWord(BQ27441_CONTROL_SOFT_RESET);
 }
 
 int16_t SteamiBQ27441Core::readWord(uint8_t sub_address) {
@@ -459,16 +459,16 @@ uint16_t SteamiBQ27441Core::readControlWord(uint16_t function) {
     return 0;
 }
 
-uint16_t SteamiBQ27441Core::executeControlWord(uint16_t function) {
+bool SteamiBQ27441Core::executeControlWord(uint16_t function) {
     return sendControlWord(function);
 }
 
-uint16_t SteamiBQ27441Core::blockDataControl() {
+bool SteamiBQ27441Core::blockDataControl() {
     uint8_t enable_byte = 0x00;
     return writeReg(BQ27441_EXTENDED_CONTROL, &enable_byte, 1);
 }
 
-uint16_t SteamiBQ27441Core::blockDataClass(uint16_t id) {
+bool SteamiBQ27441Core::blockDataClass(uint16_t id) {
     uint8_t id_buf[1] = {(uint8_t)id};
     return writeReg(BQ27441_EXTENDED_DATACLASS, id_buf, 1);
 }
@@ -491,13 +491,13 @@ uint16_t SteamiBQ27441Core::readBlockData(uint16_t offset) {
     return ret[0];
 }
 
-uint16_t SteamiBQ27441Core::writeBlockData(uint16_t offset, uint16_t data) {
+bool SteamiBQ27441Core::writeBlockData(uint16_t offset, uint16_t data) {
     uint16_t address = offset + BQ27441_EXTENDED_BLOCKDATA;
     uint8_t buf[1] = {(uint8_t)data};
     return writeReg(address, buf, 1);
 }
 
-uint16_t SteamiBQ27441Core::writeBlockChecksum(uint8_t csum) {
+bool SteamiBQ27441Core::writeBlockChecksum(uint8_t csum) {
     return writeReg(BQ27441_EXTENDED_CHECKSUM, &csum, 1);
 }
 
@@ -569,8 +569,8 @@ uint16_t SteamiBQ27441Core::readExtendedData(uint16_t class_id, uint16_t offset)
     return ret_data;
 }
 
-uint16_t SteamiBQ27441Core::writeExtendedData(uint16_t class_id, uint16_t offset,
-                                              const uint8_t* data, uint16_t length) {
+bool SteamiBQ27441Core::writeExtendedData(uint16_t class_id, uint16_t offset, const uint8_t* data,
+                                          uint16_t length) {
     // Reject a write that does not fit in one 32-byte block rather than
     // chunking it: callers are expected to issue one writeExtendedData
     // per page. See bq27441_detail::isExtendedDataWriteInRange().
@@ -589,7 +589,7 @@ uint16_t SteamiBQ27441Core::writeExtendedData(uint16_t class_id, uint16_t offset
     // See readExtendedData() — any failure past enterConfig() has to
     // run exitConfig() before returning so we don't leave the gauge
     // stuck in CFGUPDATE.
-    auto bail = [&](uint16_t result) -> uint16_t {
+    auto bail = [&](bool result) {
         if (entered_config) {
             exitConfig();
         }

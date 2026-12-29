@@ -173,7 +173,7 @@ static void test_hello() {
 
 static void test_malformed_commands_answer_err() {
     Emulator emu;
-    std::string ident = plug(emu, "keycap");
+    plug(emu, "keycap");
     for (const char* line : {"plug lamp", "press zz", "", "   ", "nonsense", "plug", "plug a b c",
                              "state", "state zz", "state 0102"})
         assertErr(emu, line);

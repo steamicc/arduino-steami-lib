@@ -1,0 +1,20 @@
+# The native tests: the checks that find a test that does not test what it says,
+# not the ones about speed or style. The analyzer is left out as well: it takes
+# most of the time and only reports the values out of an enum that the tests pass
+# on purpose.
+InheritParentConfig: true
+
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-not-null-terminated-result,
+  -bugprone-random-generator-seed,
+  -bugprone-suspicious-include,
+  -bugprone-throwing-static-initialization,
+  clang-diagnostic-*,
+  -clang-diagnostic-braced-scalar-init,
+  modernize-use-nullptr,
+  modernize-use-override

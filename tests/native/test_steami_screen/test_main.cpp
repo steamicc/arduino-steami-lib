@@ -657,7 +657,7 @@ static size_t runInk(const char* s, size_t glyphs, Ink ink, uint8_t f, FaceId fa
         const uint8_t first = window ? 2 : 0;
         const uint8_t end = small ? 5 : (window ? 6 : 8);
         for (uint8_t c = first; c < end; c++) {
-            for (uint8_t row = 0; row < (small ? 7 : 8); row++) {
+            for (int row = 0; row < (small ? 7 : 8); row++) {
                 lit += (g[c] >> row) & 1;
             }
         }

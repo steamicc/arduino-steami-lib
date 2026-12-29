@@ -53,16 +53,17 @@ inline std::map<int, int>& gpioPinMode() {
     return mode;
 }
 
-inline void pinMode(int pin, int mode) {
-    gpioPinMode()[pin] = mode;
+// Unsigned pins, as in the STM32duino core.
+inline void pinMode(uint32_t pin, int mode) {
+    gpioPinMode()[static_cast<int>(pin)] = mode;
 }
 
-inline void digitalWrite(int pin, int value) {
-    gpioPinState()[pin] = value;
+inline void digitalWrite(uint32_t pin, int value) {
+    gpioPinState()[static_cast<int>(pin)] = value;
 }
 
-inline int digitalRead(int pin) {
-    return gpioPinState()[pin];
+inline int digitalRead(uint32_t pin) {
+    return gpioPinState()[static_cast<int>(pin)];
 }
 
 // Simulated monotonic clock in milliseconds. delay() advances it so code that
@@ -159,7 +160,7 @@ inline void fireInterrupt(int pin) {
 inline void noInterrupts() {}
 inline void interrupts() {}
 
-inline int digitalPinToInterrupt(int pin) {
+inline uint32_t digitalPinToInterrupt(uint32_t pin) {
     return pin;
 }
 

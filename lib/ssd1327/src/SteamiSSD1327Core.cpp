@@ -213,17 +213,17 @@ void SSD1327::fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t color
 }
 
 void SSD1327::line(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2, uint8_t color) {
-    int16_t dx = abs(x2 - x1);
-    int16_t dy = abs(y2 - y1);
-    int16_t sx = (x1 < x2) ? 1 : -1;
-    int16_t sy = (y1 < y2) ? 1 : -1;
-    int16_t err = dx - dy;
+    const int dx = abs(x2 - x1);
+    const int dy = abs(y2 - y1);
+    const int sx = (x1 < x2) ? 1 : -1;
+    const int sy = (y1 < y2) ? 1 : -1;
+    int err = dx - dy;
 
     while (true) {
         pixel(x1, y1, color);
         if (x1 == x2 && y1 == y2)
             break;
-        int16_t e2 = 2 * err;
+        const int e2 = 2 * err;
         if (e2 > -dy) {
             err -= dy;
             x1 += sx;
@@ -252,13 +252,13 @@ void SSD1327::scroll(int16_t dx, int16_t dy) {
     memset(tmp, 0, _buffSize);
 
     for (int16_t y = 0; y < static_cast<int16_t>(_height); y++) {
-        int16_t srcY = y - dy;
+        int srcY = y - dy;
         if (srcY < 0 || srcY >= static_cast<int16_t>(_height)) {
             continue;
         }
 
         for (int16_t x = 0; x < static_cast<int16_t>(_width); x++) {
-            int16_t srcX = x - dx;
+            int srcX = x - dx;
             if (srcX < 0 || srcX >= static_cast<int16_t>(_width)) {
                 continue;
             }
@@ -283,7 +283,8 @@ void SSD1327::scroll(int16_t dx, int16_t dy) {
 
 void SSD1327::text(const char* str, int16_t x, uint8_t y, uint8_t color) {
     while (*str) {
-        char c = *str++;
+        // Unsigned, as char is on the board: a byte past 127 has no glyph.
+        const uint8_t c = static_cast<uint8_t>(*str++);
 
         if (c < 32 || c > 127) {
             x += 6;

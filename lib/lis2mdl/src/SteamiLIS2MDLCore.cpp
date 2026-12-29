@@ -638,8 +638,8 @@ float SteamiLIS2MDLCore::filterHeading(float angleDeg) {
     if (_hfAlpha <= 0.0f) {
         return angleDeg;
     }
-    float c = cos(radians(angleDeg));
-    float s = sin(radians(angleDeg));
+    float c = static_cast<float>(cos(radians(angleDeg)));
+    float s = static_cast<float>(sin(radians(angleDeg)));
 
     if (_hfCos == 0.0f && _hfSin == 0.0f) {
         _hfCos = c;

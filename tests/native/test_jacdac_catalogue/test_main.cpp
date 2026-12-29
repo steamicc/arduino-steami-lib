@@ -157,6 +157,7 @@ static std::vector<Field> fieldsOf(const char* format) {
         unsigned whole = 0;
         unsigned fraction = 0;
         char sign = 0;
+        // NOLINTNEXTLINE(bugprone-unchecked-string-to-number-conversion): sizes of the catalogue
         const int read = sscanf(token.c_str(), "%c%u.%u", &sign, &whole, &fraction);
         TEST_ASSERT_TRUE_MESSAGE(read >= 2 && (sign == 'u' || sign == 'i'), format);
         fields.push_back({sign == 'i', static_cast<uint8_t>((whole + fraction) / 8),

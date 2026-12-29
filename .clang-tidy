@@ -8,16 +8,39 @@ Checks: >
   -*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
-  -bugprone-narrowing-conversions,
   clang-analyzer-*,
+  clang-diagnostic-*,
   performance-*,
   portability-*,
   -portability-avoid-pragma-once,
   readability-else-after-return,
+  readability-implicit-bool-conversion,
   readability-simplify-boolean-expr,
   modernize-use-nullptr,
   modernize-use-override,
   modernize-use-default-member-init
+
+# Not enabled, after a count on lib/*/src (issue #176):
+#   - cppcoreguidelines-avoid-c-arrays: 415 reports, all of them fixed-size
+#     buffers and tables. -Wvla below reports the arrays of variable length,
+#     the ones that can overflow the stack.
+#   - readability-magic-numbers: 957 reports. It cannot tell a register value
+#     from a shift, a scale factor or a screen coordinate.
+
+# Warnings of clang itself, reported as clang-diagnostic-*: arrays of variable
+# length, comparisons that are always true or always false.
+ExtraArgs:
+  - -Wvla
+  - -Wtautological-compare
+  - -Wtype-limits
+
+CheckOptions:
+  # An integer turned into a float is how every driver computes a reading: only
+  # the conversions that can drop a high part or a sign are reported.
+  bugprone-narrowing-conversions.WarnOnIntegerToFloatingPointNarrowingConversion: false
+  # `if (count)`, `if (flags & MASK)` and `if (pointer)` stay readable.
+  readability-implicit-bool-conversion.AllowIntegerConditions: true
+  readability-implicit-bool-conversion.AllowPointerConditions: true
 
 # Fail on any flagged rule so CI actually bites rather than emitting
 # noise everyone learns to ignore.
