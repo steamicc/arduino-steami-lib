@@ -19,7 +19,6 @@
     },
     {
       "name": "begin clears the low-pass filter of a previous program",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1027"},
       "registers": {"0x10": "7C"},
       "steps": [{"call": "begin"}],
       "after": {"0x10": "02"}
@@ -171,7 +170,6 @@
     },
     {
       "name": "set_continuous refuses an unknown rate",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [
         {"call": "begin"},
         {"call": "set_continuous", "args": {"odr": 9}, "expect": "error"}
@@ -179,7 +177,6 @@
     },
     {
       "name": "set_continuous refuses the rate 0",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [
         {"call": "begin"},
         {"call": "set_continuous", "args": {"odr": 0}, "expect": "error"}
@@ -196,7 +193,6 @@
     },
     {
       "name": "set_continuous in low noise with the strong filter",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [
         {"call": "begin"},
         {"call": "set_continuous", "args": {"odr": 3, "low_noise": true, "low_pass": true, "low_pass_strong": true}}
@@ -205,7 +201,6 @@
     },
     {
       "name": "no low noise at 100 Hz",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [
         {"call": "begin"},
         {"call": "set_continuous", "args": {"odr": 6, "low_noise": true}, "expect": "error"}
@@ -213,7 +208,6 @@
     },
     {
       "name": "one measure in low noise",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [
         {"call": "begin"},
         {"call": "read_one_shot", "args": {"low_noise": true}, "expect": {"pressure": 1013.25, "temperature": 23.45}}
@@ -275,7 +269,6 @@
     },
     {
       "name": "power_on at another rate",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [{"call": "begin"}, {"call": "power_on", "args": {"odr": 4}}],
       "after": {"0x10": "42"}
     },
@@ -299,7 +292,6 @@
     },
     {
       "name": "reboot clears the low-pass filter",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1027"},
       "steps": [
         {"call": "begin"},
         {"call": "enable_low_pass", "args": {"strong": true}},
@@ -309,7 +301,6 @@
     },
     {
       "name": "reboot fails when the chip does not start again",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x24": "80"}},

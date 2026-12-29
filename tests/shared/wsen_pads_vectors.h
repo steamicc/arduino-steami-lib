@@ -267,7 +267,7 @@ inline driver_vectors::Case case23() {
             {"set_continuous", {{"odr", 9.0}}, Expect::ERROR, {}, {}},
         },
         {},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case24() {
     return {"set_continuous_refuses_the_rate_0",
@@ -277,7 +277,7 @@ inline driver_vectors::Case case24() {
             {"set_continuous", {{"odr", 0.0}}, Expect::ERROR, {}, {}},
         },
         {},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case25() {
     return {"set_continuous_clears_the_low_pass_filter",
@@ -298,7 +298,7 @@ inline driver_vectors::Case case26() {
             {"set_continuous", {{"odr", 3.0}, {"low_noise", 1.0}, {"low_pass", 1.0}, {"low_pass_strong", 1.0}}, Expect::SUCCESS, {}, {}},
         },
         {{0x10, {0x3E}}, {0x11, {0x12}}},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case27() {
     return {"no_low_noise_at_100_Hz",
@@ -308,7 +308,7 @@ inline driver_vectors::Case case27() {
             {"set_continuous", {{"odr", 6.0}, {"low_noise", 1.0}}, Expect::ERROR, {}, {}},
         },
         {},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case28() {
     return {"one_measure_in_low_noise",
@@ -318,7 +318,7 @@ inline driver_vectors::Case case28() {
             {"read_one_shot", {{"low_noise", 1.0}}, Expect::VALUES, {{"pressure", 1013.25}, {"temperature", 23.45}}, {}},
         },
         {{0x10, {0x02}}, {0x11, {0x12}}},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case29() {
     return {"the_low_pass_filter_keeps_the_rate",
@@ -397,7 +397,7 @@ inline driver_vectors::Case case35() {
             {"power_on", {{"odr", 4.0}}, Expect::SUCCESS, {}, {}},
         },
         {{0x10, {0x42}}},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case36() {
     return {"soft_reset_goes_back_to_power_down",
@@ -441,7 +441,7 @@ inline driver_vectors::Case case39() {
             {"reboot", {}, Expect::ERROR, {}, {}},
         },
         {},
-        "https://github.com/steamicc/arduino-steami-lib/issues/802"};
+        nullptr};
 }
 inline driver_vectors::Case case40() {
     return {"set_temp_offset",

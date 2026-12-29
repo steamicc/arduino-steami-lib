@@ -21,11 +21,11 @@ inline driver_vectors::Result wsenPadsCall(SteamiWsenPadsCore& sensor,
         return Result::reading({{"pressure", r.pressure}, {"temperature", r.temperature}});
     };
 
-    // The C++ methods do not have these arguments.
-    if (driver_vectors::hasArg(step, "low_noise") ||
-        (call == "power_on" && driver_vectors::hasArg(step, "odr"))) {
-        return Result::unknown();
-    }
+    const auto flag = [&](const char* name) {
+        return driver_vectors::hasArg(step, name) && number(name) == 1.0F;
+    };
+    const uint8_t odr =
+        driver_vectors::hasArg(step, "odr") ? static_cast<uint8_t>(number("odr")) : ODR_1_HZ;
 
     if (call == "begin")
         return Result::ok(sensor.begin());
@@ -34,7 +34,7 @@ inline driver_vectors::Result wsenPadsCall(SteamiWsenPadsCore& sensor,
     if (call == "read")
         return both(sensor.read());
     if (call == "read_one_shot")
-        return both(sensor.readOneShot());
+        return both(sensor.readOneShot(flag("low_noise")));
     if (call == "pressure_hpa")
         return Result::value(sensor.pressureHpa());
     if (call == "pressure_pa")
@@ -49,6 +49,14 @@ inline driver_vectors::Result wsenPadsCall(SteamiWsenPadsCore& sensor,
         return Result::value(sensor.pressureReady());
     if (call == "temperature_ready")
         return Result::value(sensor.temperatureReady());
+    if (call == "set_continuous") {
+        return Result::ok(sensor.setContinuous(odr, flag("low_noise"), flag("low_pass"),
+                                               flag("low_pass_strong")));
+    }
+    if (call == "power_on")
+        return Result::ok(sensor.powerOn(odr));
+    if (call == "reboot")
+        return Result::ok(sensor.reboot());
     if (call == "calibrate_temperature") {
         return Result::ok(sensor.calibrateTemperature(number("ref_low"), number("measured_low"),
                                                       number("ref_high"), number("measured_high")));
@@ -56,22 +64,16 @@ inline driver_vectors::Result wsenPadsCall(SteamiWsenPadsCore& sensor,
 
     if (call == "set_temp_offset") {
         sensor.setTemperatureOffset(number("offset_c"));
-    } else if (call == "set_continuous") {
-        sensor.setContinuous(static_cast<uint8_t>(number("odr")));
     } else if (call == "trigger_one_shot") {
-        sensor.triggerOneShot();
+        sensor.triggerOneShot(flag("low_noise"));
     } else if (call == "enable_low_pass") {
-        sensor.enableLowPass(driver_vectors::hasArg(step, "strong") && number("strong") == 1.0F);
+        sensor.enableLowPass(flag("strong"));
     } else if (call == "disable_low_pass") {
         sensor.disableLowPass();
-    } else if (call == "power_on") {
-        sensor.powerOn();
     } else if (call == "power_off") {
         sensor.powerOff();
     } else if (call == "soft_reset") {
         sensor.softReset();
-    } else if (call == "reboot") {
-        sensor.reboot();
     } else {
         return Result::unknown();
     }

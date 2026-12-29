@@ -34,10 +34,13 @@ void SteamiWsenPadsCore::softReset() {
     configureDefault();
 }
 
-void SteamiWsenPadsCore::reboot() {
+bool SteamiWsenPadsCore::reboot() {
     i2cUpdate(REG_CTRL_2, CTRL2_BOOT, CTRL2_BOOT);
-    waitBoot();
+    if (!waitBoot()) {
+        return false;
+    }
     configureDefault();
+    return true;
 }
 
 void SteamiWsenPadsCore::powerOff() {
@@ -46,8 +49,8 @@ void SteamiWsenPadsCore::powerOff() {
     i2cUpdate(REG_CTRL_1, CTRL1_ODR_MASK, ODR_POWER_DOWN << CTRL1_ODR_SHIFT);
 }
 
-void SteamiWsenPadsCore::powerOn() {
-    setContinuous(ODR_1_HZ);
+bool SteamiWsenPadsCore::powerOn(uint8_t odr) {
+    return setContinuous(odr);
 }
 
 // ---------------------------------------------------------------------
@@ -115,19 +118,32 @@ bool SteamiWsenPadsCore::temperatureReady() {
 // Modes
 // ---------------------------------------------------------------------
 
-void SteamiWsenPadsCore::setContinuous(uint8_t odr) {
-    // Build CTRL_1 with the requested ODR plus BDU. LPF and low-noise
-    // bits live elsewhere (CTRL_2 / CTRL_1.LPFP) and aren't touched here
-    // — callers layer them on with enableLowPass / enableLowNoise.
-    uint8_t ctrl1 = CTRL1_BDU | ((odr << CTRL1_ODR_SHIFT) & CTRL1_ODR_MASK);
-    writeReg(REG_CTRL_1, ctrl1);
+bool SteamiWsenPadsCore::setContinuous(uint8_t odr, bool lowNoise, bool lowPass,
+                                       bool lowPassStrong) {
+    if (odr < ODR_1_HZ || odr > ODR_200_HZ || (lowNoise && odr >= ODR_100_HZ)) {
+        return false;
+    }
+    // LOW_NOISE_EN only changes in power-down.
+    powerOff();
+    if (!i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, lowNoise ? CTRL2_LOW_NOISE_EN : 0)) {
+        return false;
+    }
+    uint8_t ctrl1 = static_cast<uint8_t>(CTRL1_BDU | (odr << CTRL1_ODR_SHIFT));
+    if (lowPass) {
+        ctrl1 |= CTRL1_EN_LPFP | (lowPassStrong ? CTRL1_LPFP_CFG : 0);
+    }
+    return i2cWrite(REG_CTRL_1, &ctrl1, 1);
 }
 
-void SteamiWsenPadsCore::triggerOneShot() {
-    // The ONE_SHOT bit only matters when ODR = 000, so put the part in
-    // power-down first. Non-blocking: callers that need to wait for the
-    // result poll dataReady() (or use readOneShot()).
+void SteamiWsenPadsCore::triggerOneShot(bool lowNoise) {
+    // The ONE_SHOT bit and LOW_NOISE_EN need the power-down.
     powerOff();
+    i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, lowNoise ? CTRL2_LOW_NOISE_EN : 0);
+    startOneShot();
+}
+
+void SteamiWsenPadsCore::startOneShot() {
+    // Non-blocking: callers that need to wait for the result poll dataReady().
     // Read the outputs to clear P_DA and T_DA, as the WSEN-HIDS driver does
     // (to confirm on this chip): a sample left unread must not be taken for
     // the new one.
@@ -135,8 +151,8 @@ void SteamiWsenPadsCore::triggerOneShot() {
     i2cUpdate(REG_CTRL_2, CTRL2_ONE_SHOT, CTRL2_ONE_SHOT);
 }
 
-SteamiWsenPadsCore::ReadResult SteamiWsenPadsCore::readOneShot() {
-    triggerOneShot();
+SteamiWsenPadsCore::ReadResult SteamiWsenPadsCore::readOneShot(bool lowNoise) {
+    triggerOneShot(lowNoise);
     if (!waitForDataReady()) {
         return {NAN, NAN};
     }
@@ -176,15 +192,32 @@ void SteamiWsenPadsCore::disableLowPass() {
     i2cUpdate(REG_CTRL_1, CTRL1_EN_LPFP | CTRL1_LPFP_CFG, 0);
 }
 
-void SteamiWsenPadsCore::enableLowNoise() {
-    // Datasheet: LOW_NOISE_EN must only be modified while in power-down.
-    // Caller is expected to be in power-down (e.g. right after begin())
-    // or to call powerOff() first.
-    i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, CTRL2_LOW_NOISE_EN);
+bool SteamiWsenPadsCore::enableLowNoise() {
+    return setLowNoise(true);
 }
 
-void SteamiWsenPadsCore::disableLowNoise() {
-    i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, 0);
+bool SteamiWsenPadsCore::disableLowNoise() {
+    return setLowNoise(false);
+}
+
+bool SteamiWsenPadsCore::setLowNoise(bool enabled) {
+    uint8_t ctrl1;
+    if (!i2cRead(REG_CTRL_1, &ctrl1, 1)) {
+        return false;
+    }
+    const uint8_t odr = (ctrl1 & CTRL1_ODR_MASK) >> CTRL1_ODR_SHIFT;
+    if (enabled && odr >= ODR_100_HZ) {
+        return false;
+    }
+    // LOW_NOISE_EN only changes in power-down.
+    const uint8_t stopped = ctrl1 & static_cast<uint8_t>(~CTRL1_ODR_MASK);
+    if (odr != ODR_POWER_DOWN && !i2cWrite(REG_CTRL_1, &stopped, 1)) {
+        return false;
+    }
+    const bool changed =
+        i2cUpdate(REG_CTRL_2, CTRL2_LOW_NOISE_EN, enabled ? CTRL2_LOW_NOISE_EN : 0);
+    const bool restarted = odr == ODR_POWER_DOWN || i2cWrite(REG_CTRL_1, &ctrl1, 1);
+    return changed && restarted;
 }
 
 // ---------------------------------------------------------------------
@@ -244,7 +277,7 @@ bool SteamiWsenPadsCore::ensureData() {
     if ((ctrl1 & CTRL1_ODR_MASK) != 0) {
         return true;
     }
-    triggerOneShot();
+    startOneShot();
     return waitForDataReady();
 }
 
