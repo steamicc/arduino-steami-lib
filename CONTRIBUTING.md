@@ -510,7 +510,10 @@ in [`steamicc/DAPLink`](https://github.com/steamicc/DAPLink), branch
 - Check the outcome by reading `ERROR_STATUS` first, then `STATUS`
   (`commandResult()`), since any other command clears the "last command
   failed" bit. For a command with an answer, read the answer first, then
-  `ERROR_STATUS` (`readSector()`).
+  `ERROR_STATUS` (`readSector()`). `WRITE_DATA` runs in several steps, one
+  per 30 ms tick, and may fail at the third: read `ERROR_STATUS` five times
+  (each answer takes one tick) before `STATUS` (`writeDone()` in
+  `SteamiDaplinkFlash`).
 - Retry `readReg()` for a bounded time while the bridge NACKs (it does so
   for about one main-loop tick after a 256-byte answer cut short), but do
   not retry an `ERROR_STATUS` read that the bridge accepted: it has

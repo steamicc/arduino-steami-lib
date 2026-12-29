@@ -149,6 +149,33 @@ void test_write_stops_when_file_is_full(void) {
     TEST_ASSERT_EQUAL_INT(FakeDaplinkBridge::FLASH_SIZE, firmware.file().size());
 }
 
+void test_write_reports_a_flash_failure_at_any_step(void) {
+    // The firmware clears this error at the next command, STATUS included.
+    for (uint32_t steps = 1; steps <= 3; ++steps) {
+        FakeDaplinkBridge& firmware = attachFirmware();
+        firmware.writeDataSteps = steps;
+        firmware.failWrites = true;
+        TEST_ASSERT_EQUAL_INT(0, flash.write("lost"));
+        TEST_ASSERT_EQUAL_INT(0, flash.writeLine("lost"));
+        // One frame per call: nothing after the failed one.
+        TEST_ASSERT_EQUAL_INT(2, firmware.writeFrameLengths.size());
+        firmware.failWrites = false;
+        TEST_ASSERT_EQUAL_INT(5, flash.writeLine("kept"));
+        TEST_ASSERT_EQUAL_STRING("kept\n", fileOf(firmware).c_str());
+    }
+}
+
+void test_an_old_error_does_not_fail_the_next_command(void) {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.error = FakeDaplinkBridge::ERROR_BAD_PARAM;
+    TEST_ASSERT_EQUAL_INT(3, flash.write("abc"));
+    firmware.error = FakeDaplinkBridge::ERROR_FILE_FULL;
+    TEST_ASSERT_EQUAL_INT(4, flash.writeLine("def"));
+    TEST_ASSERT_EQUAL_STRING("abcdef\n", fileOf(firmware).c_str());
+    firmware.error = FakeDaplinkBridge::ERROR_BAD_FILENAME;
+    TEST_ASSERT_TRUE(flash.setFilename("DATA", "CSV"));
+}
+
 // --------------------------------------------------
 // Reading
 // --------------------------------------------------
@@ -286,6 +313,8 @@ int main(void) {
     RUN_TEST(test_write_line_appends_newline);
     RUN_TEST(test_write_stops_before_0xff);
     RUN_TEST(test_write_stops_when_file_is_full);
+    RUN_TEST(test_write_reports_a_flash_failure_at_any_step);
+    RUN_TEST(test_an_old_error_does_not_fail_the_next_command);
     RUN_TEST(test_read_sector_returns_256_bytes);
     RUN_TEST(test_read_sector_rejects_bad_arguments);
     RUN_TEST(test_read_sector_fails_on_device_error);

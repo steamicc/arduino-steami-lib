@@ -46,6 +46,10 @@ class SteamiDaplinkFlashCore {
     bool readFilename(Filename& filename);
     bool loadSector(uint16_t sector, uint8_t* buf);
     size_t append(const uint8_t* data, size_t length);
+    // Clears the errors of past commands. False if the bridge does not answer.
+    bool forgetErrors();
+    // Waits for the end of the WRITE_DATA just sent. False if it failed.
+    bool writeDone();
 
     SteamiDaplinkBridgeCore* _bridge;
 };
