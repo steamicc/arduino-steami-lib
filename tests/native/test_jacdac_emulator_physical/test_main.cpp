@@ -170,6 +170,22 @@ void test_held_frame_times_out_unmeasured() {
     TEST_ASSERT_EQUAL(0, numberOf(answer, "dropped"));
 }
 
+// What the emulator did when its own end pulse came late, after the board had started a frame: a
+// second low pulse in the start gap. The UART reads the frame, the decoder has no shape for it.
+void test_late_end_pulse_in_the_start_gap_leaves_no_shape() {
+    const Bytes f = getFrame();
+    std::vector<Run> runs = synthFrame(f, LineTiming{});
+    // idle, start pulse, start gap (60 us): 10 us high, 12 us low, 38 us high
+    const Run gap = runs[2];
+    TEST_ASSERT_EQUAL_UINT32(60 * SAMPLES_PER_US, gap.ticks);
+    runs[2].ticks = 10 * SAMPLES_PER_US;
+    runs.insert(runs.begin() + 3, {Run{0, 12 * SAMPLES_PER_US}, Run{1, 38 * SAMPLES_PER_US}});
+    LineDecoder decoder;
+    std::vector<FrameShape> list;
+    decoder.feed(runs.data(), runs.size(), list);
+    TEST_ASSERT_EQUAL_UINT32(0, list.size());
+}
+
 void test_own_frames_not_counted() {
     Rig rig;
     rig.emu.execute("physical on", 0);
@@ -500,6 +516,7 @@ int main() {
     RUN_TEST(test_on_dropped_frame_not_answered);
     RUN_TEST(test_frame_before_shape_is_held_then_delivered);
     RUN_TEST(test_held_frame_times_out_unmeasured);
+    RUN_TEST(test_late_end_pulse_in_the_start_gap_leaves_no_shape);
     RUN_TEST(test_own_frames_not_counted);
     RUN_TEST(test_out_of_spec_counts_784_after_column);
     RUN_TEST(test_spec_frame_has_no_deviation_and_a_missing_end_counts_both);

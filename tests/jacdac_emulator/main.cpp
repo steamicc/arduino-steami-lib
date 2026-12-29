@@ -103,7 +103,13 @@ void sendDue(uint32_t now) {
                             p.payload.data(), static_cast<uint8_t>(p.payload.size()));
         if (n > 0) {
             waitLineFree();
+            // Without the interrupt of the sampler, which would delay the end pulse: a board that
+            // finds the line quiet meanwhile starts its own frame, the late pulse falls in its
+            // start gap and the frame is received without a shape (`unmeasured`). The longest
+            // frame takes 2.6 ms, the ring holds 4 ms: measureLine() reads it right after.
+            line.sampler.hold();
             port.send(frame, n);
+            measureLine();
         }
     }
 }

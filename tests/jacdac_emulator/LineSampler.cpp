@@ -146,6 +146,12 @@ void LineSampler::end() {
     active = false;
 }
 
+void LineSampler::hold() {
+    if (active) {
+        HAL_NVIC_DisableIRQ(DMA2_Channel1_IRQn);
+    }
+}
+
 size_t LineSampler::drain(RunExtractor& ex, std::vector<Run>& out) {
     if (!active) {
         return 0;
@@ -196,6 +202,7 @@ bool LineSampler::begin() {
     return false;
 }
 void LineSampler::end() {}
+void LineSampler::hold() {}
 bool LineSampler::running() const {
     return false;
 }

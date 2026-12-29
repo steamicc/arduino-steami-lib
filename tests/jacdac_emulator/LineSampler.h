@@ -25,6 +25,11 @@ class LineSampler {
     // a run is never cut between the interrupt and the drain. The DMA interrupt is masked.
     size_t drain(RunExtractor& ex, std::vector<Run>& out);
 
+    // Masks the DMA interrupt until the next drain(), which reads what the ring got meanwhile:
+    // that drain() has to come before the ring (4 ms) is full. For the time of a send(): the
+    // interrupt reads all the samples since the last drain(), long enough to stretch a frame.
+    void hold();
+
     // Samples expected from the CPU cycle counter since begin() minus samples written (timer
     // requests the DMA did not serve, or ring overrun), at least 0.
     uint64_t lostSamples();
