@@ -67,6 +67,9 @@ class JacdacModule {
     virtual void keepListening() {}
     /// The module is gone and no other one of the kind is free.
     virtual void unbound() {}
+    /// The object gives its module back for good (a new choose()): what it kept to write to it
+    /// again is forgotten, and the bus forgets it too (JacdacBus::dropState()).
+    virtual void forgetWrites() {}
     /// True for a module that needs more current than the connector gives (J05).
     virtual bool needsPower() const { return false; }
     /// Says which module is used when others of the kind are free (J02).

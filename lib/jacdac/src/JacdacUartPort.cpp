@@ -348,15 +348,13 @@ void JacdacUartPort::boardId(uint8_t id[JACDAC_ID_SIZE]) {
 
 void JacdacUartPort::handleDmaInterrupt() {
     HAL_DMA_IRQHandler(&dmaHandle);
-    if (pageListens()) {
-        Jacdac.pollFromIsr();
-    }
-    Jacdac.announceFromIsr();
+    Jacdac.tickFromIsr();  // reads the line too: what a listening page needs
 }
 
 void JacdacUartPort::handleTick() {
-    // Both are done there, at the lowest priority.
-    if (Jacdac.announceDue() || (pageListens() && HAL_GetTick() % BRIDGE_POLL_MS == 0)) {
+    // All done there, at the lowest priority.
+    if (Jacdac.announceDue() || Jacdac.replayDue() ||
+        (pageListens() && HAL_GetTick() % BRIDGE_POLL_MS == 0)) {
         NVIC_SetPendingIRQ(DMA1_Channel2_IRQn);
     }
 }

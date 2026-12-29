@@ -2,7 +2,8 @@
 // Base of the sensors of the KittenBot Jacdac kit B and of the Climate Action Kit. Those of the
 // kit B sleep after a power-up: asleep, a sensor answers zeros or nothing, and tells no event. It
 // is woken before its first use, and again after a restart. A sensor that never sleeps only has to
-// acknowledge the request.
+// acknowledge the request. Once woken by a call, a sensor that restarts is also woken by the bus
+// itself, in the background (JacdacBus::keepState()): its events are heard before the next call.
 #pragma once
 
 #include "JacdacModule.h"
@@ -32,6 +33,7 @@ class JacdacSensorService : public JacdacService {
     /// Asks for a reading without waiting for it: some sensors are never ready before.
     void askFirstReading();
     bool _ready = true;  // as told at the last wake-up
+    JacdacState _state;  // the wake-up, which the bus writes again in the background
 };
 
 class JacdacSensorModule : public JacdacModule {
@@ -45,6 +47,7 @@ class JacdacSensorModule : public JacdacModule {
           _sensorCount(count) {}
 
     bool configure() override;
+    void forgetWrites() override;
 
    private:
     JacdacSensorService& sensor(uint8_t i) const {

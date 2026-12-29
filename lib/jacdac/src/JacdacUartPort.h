@@ -16,10 +16,11 @@
 // that moment. A sketch that wants it back defines DMA1_Channel3_IRQHandler(), calls
 // JacdacUartPort::handleSendInterrupt() from it and enables DMA1_Channel3_IRQn.
 //
-// The interrupt of channel 2 also sends the client announce of the board every 500 ms: the
-// system tick raises it when the announce is due. This file defines HAL_SYSTICK_Callback() for
-// that; define STEAMI_JACDAC_NO_SYSTICK_CALLBACK when the sketch needs its own, and call
-// JacdacUartPort::handleTick() from it.
+// The interrupt of channel 2 also runs the background tick of the bus (Jacdac.tickFromIsr()): it
+// reads the line, sends the client announce of the board every 500 ms and, one frame at a time,
+// what a restarted module is written again. The system tick raises it when one of them is due. This
+// file defines HAL_SYSTICK_Callback() for that; define STEAMI_JACDAC_NO_SYSTICK_CALLBACK when the
+// sketch needs its own, and call JacdacUartPort::handleTick() from it.
 //
 // Each frame of the line also goes to a web page connected by USB, if there is one: the Jacdac
 // tab of the STeaMi Python editor, the dashboard of the wiki (see JacdacBridge.h). The page

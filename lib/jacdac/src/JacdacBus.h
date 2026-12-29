@@ -45,6 +45,57 @@ struct JacdacDevice {
     int index(uint32_t serviceClass) const;
 };
 
+/// Internal, for the drivers of this library. One write of a state: the whole command word
+/// (JACDAC_SET | register, or a command) and its payload, which stays where the driver keeps
+/// it. No length: nothing to send.
+struct JacdacWrite {
+    const uint8_t* payload;
+    uint16_t command;
+    uint8_t len;
+};
+
+class JacdacBus;
+
+/// Internal, for the drivers of this library: not an API for sketches, it may change. What a
+/// driver wrote to one service of a module, given to the bus with JacdacBus::keepState(): the
+/// bus sends it again, without the driver, when that module restarts or is plugged back. The bus
+/// keeps these writes, not the driver object. Destroyed, it is forgotten by the bus.
+class JacdacState {
+   public:
+    JacdacState() = default;
+    ~JacdacState();
+    JacdacState(const JacdacState&) = delete;
+    JacdacState& operator=(const JacdacState&) = delete;
+
+    /// True when the state of another object took its place (the same service of the same
+    /// module), until it is kept again: what this one holds is not what the module was told last.
+    bool displaced() const { return _displaced; }
+    /// True when it was last kept for a service of the device `id`, even if dropped since.
+    bool wasFor(const uint8_t id[JACDAC_ID_SIZE]) const;
+    /// True while the bus keeps it for a service of the device `id`: kept, and not dropped since
+    /// (by its driver, or by the bus when the device was gone or changed at the time of a replay).
+    bool keptFor(const uint8_t id[JACDAC_ID_SIZE]) const;
+
+   private:
+    friend class JacdacBus;
+    JacdacBus* _bus = nullptr;
+    JacdacState* _next = nullptr;  // nullptr too when it is not listed
+    const JacdacWrite* _writes = nullptr;
+    uint32_t _class = 0;
+    uint32_t _notBefore = 0;  // millis() from which the replay wanted may start
+    uint32_t _lastAt = 0;     // millis() of its last frame replayed after a restart (see _spaced)
+    uint8_t _id[JACDAC_ID_SIZE] = {};
+    uint8_t _index = 0;  // 0: never kept
+    uint8_t _count = 0;
+    uint8_t _left = 0;        // writes of the replay going on still to send
+    uint8_t _replays = 0;     // replays in a row, without a write of the sketch in between
+    bool _listed = false;     // in the list of its bus
+    bool _wanted = false;     // a whole replay is to start, at _notBefore
+    bool _spaced = false;     // _lastAt is set: the replay of a restart waits for 2 s after it
+    bool _restart = false;    // the replay wanted or going on follows a restart: it sets _lastAt
+    bool _displaced = false;  // see displaced()
+};
+
 /// Called with the event code and its payload. `ctx` is the subscriber.
 using JacdacHandler = void (*)(void* ctx, uint8_t code, const uint8_t* payload, uint8_t len);
 
@@ -78,6 +129,64 @@ class JacdacBus {
     /// while a public method holds the bus, while a frame is arriving or less than 1 ms after
     /// the end of a frame of the board: the next call will do.
     void announceFromIsr();
+
+    /// Internal, for the port. The background tick, from the lowest priority interrupt:
+    /// pollFromIsr(), then one frame at most, the client announce if it is due, else the next
+    /// write of a replay. Does nothing while a public method holds the bus.
+    void tickFromIsr();
+
+    /// Internal, for the port. True when the bus has to look at its replays: one is wanted or
+    /// going on, and its next frame may leave.
+    bool replayDue() const {
+        return _replaying && static_cast<int32_t>(millis() - _replayNext) >= 0;
+    }
+
+    /// Internal, for the drivers of this library. Keeps the `count` writes of `state`, in the
+    /// order to send them, for the service `index` (of class `serviceClass`) of the device `id`.
+    /// The bus sends them again by itself, one frame per JACDAC_REPLAY_STEP_MS and without
+    /// acknowledgement, when that device announces a restart or comes back:
+    /// - always the whole list from its first write, never the end of it alone: a restart seen
+    ///   during a replay stops it, and the whole list is sent later;
+    /// - the first frame JACDAC_REPLAY_STEP_MS after the announce was read at the earliest, and
+    ///   JACDAC_REPLAY_APART_MS after the last frame replayed to that service: a restart seen
+    ///   before waits for that moment, it is not lost;
+    /// - JACDAC_REPLAY_ROW times in a row at most: after that the bus waits for a keepState()
+    ///   with `written` (a module that restarts because of what it is written must not be
+    ///   written to for ever);
+    /// - before each frame the device must be on the bus and announce the same class at that
+    ///   index: otherwise the state is dropped, as by dropState().
+    /// One state per service: a state kept for the same device and index is taken out of the
+    /// list (displaced()), and this one takes over its count and its time of last replay.
+    /// `written` true: the driver has just written all of it itself, with the acknowledgements.
+    /// A replay wanted or going on is given up, and the count of replays in a row starts again.
+    /// Unless `whole` is false: the driver writes the end of the list right after (the image,
+    /// after the settings) and keeps the state again with the outcome. The count goes on, so
+    /// that settings acknowledged before an image that never is do not start it again.
+    /// `written` false: something was not acknowledged. The bus sends the whole list in the
+    /// background JACDAC_REPLAY_STEP_MS later, whatever it replayed before. It is one of the
+    /// JACDAC_REPLAY_ROW times, but the replay of a restart seen after it does not wait
+    /// JACDAC_REPLAY_APART_MS for these frames. If the replay of a restart was waiting or going
+    /// on, it stays one, and one that waits keeps its time.
+    /// `writes` and the payloads must live as long as the state is kept, and change only while
+    /// a Guard is held.
+    void keepState(JacdacState& state, const uint8_t id[JACDAC_ID_SIZE], uint8_t index,
+                   uint32_t serviceClass, const JacdacWrite* writes, uint8_t count,
+                   bool written = true, bool whole = true);
+    /// Internal, for the drivers. For a driver that changed a payload of the state kept for that
+    /// service without holding it (a setting shared by two objects of one module). False: no
+    /// state is kept for it. `written` false: the change was not acknowledged, the bus sends
+    /// the whole list as keepState() does. True: nothing else changes.
+    bool touchState(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, bool written);
+    /// Internal, for the drivers. Forgets `state`: nothing of it is sent any more.
+    void dropState(JacdacState& state);
+    /// Internal, for the drivers. Forgets the state kept for that service, whose ever it is.
+    void dropState(const uint8_t id[JACDAC_ID_SIZE], uint8_t index);
+
+    /// Internal, for the drivers. Takes the state kept for that service out as a state kept
+    /// after it would: nothing of it is sent any more, and its object sees it displaced().
+    /// `id` nullptr: the state kept for a service of class `serviceClass` of a module that is no
+    /// longer on the bus, if there is only one.
+    void displaceState(const uint8_t* id, uint8_t index, uint32_t serviceClass);
 
     /// Sends the client announce if it is due, from the program. For a method that holds the
     /// bus for long without sending a frame (choose() waiting for a press): announceFromIsr()
@@ -210,6 +319,11 @@ class JacdacBus {
     void write(const uint8_t* frame, size_t n);
     void transmit(const uint8_t* frame, size_t n);
     void announceIfDue();
+    void replayOne();
+    void queueReplays(const uint8_t id[JACDAC_ID_SIZE]);
+    void wantReplay(JacdacState& state, uint32_t now, bool restart, bool spaced);
+    void unlist(JacdacState& state);
+    void settleReplays();
     size_t packClientAnnounce(uint8_t* frame, size_t cap);
     void scan();
     void packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t command,
@@ -255,6 +369,13 @@ class JacdacBus {
 
     // The replies get() reuses for JACDAC_KEEP_MS.
     Kept _kept[JACDAC_MAX_KEPT] = {};
+
+    // What the drivers want written again after a restart (keepState()).
+    JacdacState* _states = nullptr;
+    volatile uint32_t _replayNext = 0;  // millis() before which there is nothing to send
+    uint32_t _replayedAt = 0;           // millis() of the last frame replayed
+    volatile bool _replaying = false;   // a state has a replay wanted or going on
+    bool _replayed = false;             // _replayedAt is set
 
     // The pending get.
     bool _wanted = false;

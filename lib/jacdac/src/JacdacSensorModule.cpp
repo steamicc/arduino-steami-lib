@@ -6,11 +6,16 @@ namespace {
 constexpr uint16_t REG_INTENSITY = 0x001;  // 1: measure, 0: sleep
 constexpr uint16_t REG_STATUS = 0x103;     // 0: ready, 1: initializing, 3: sleeping
 constexpr uint32_t STEP_MS = 20;
+const uint8_t ON = 1;
+const JacdacWrite WAKE = {&ON, JACDAC_SET | REG_INTENSITY, 1};
 }  // namespace
 
 bool JacdacSensorService::wakeUp() {
-    const uint8_t on = 1;
-    return set(REG_INTENSITY, &on, 1);
+    const bool ok = set(REG_INTENSITY, &ON, 1);
+    // The bus writes it again by itself if this module restarts, and now if it did not
+    // acknowledge it.
+    Jacdac.keepState(_state, deviceId(), index(), serviceClass(), &WAKE, 1, ok);
+    return ok;
 }
 
 int JacdacSensorService::status() {
@@ -30,6 +35,12 @@ void JacdacSensorService::askFirstReading() {
 
 bool JacdacSensorService::reading(uint8_t* out, uint8_t& len) {
     return _ready && get(JACDAC_REG_READING, out, len);
+}
+
+void JacdacSensorModule::forgetWrites() {
+    for (uint8_t i = 0; i < _sensorCount; i++) {
+        Jacdac.dropState(sensor(i)._state);
+    }
 }
 
 bool JacdacSensorModule::configure() {

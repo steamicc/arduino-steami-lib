@@ -4,8 +4,12 @@ The scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_har
 micropython-steami-lib), run against `lib/jacdac` of this repository: a STeaMi under test faces
 the Jacdac module emulator of [tests/jacdac_emulator](../jacdac_emulator/README.md), with nobody
 at the bench. Both libraries are held to the same behaviour, and the frames of the Arduino
-library meet the physical layer check of the emulator. Three more scenarios have no
-MicroPython twin:
+library meet the physical layer check of the emulator. Four more scenarios have no MicroPython
+twin:
+
+- `restarted_ring_is_written_again_without_a_call`, a ring filled once that restarts while the
+  sketch calls nothing; its brightness, its current cap and its image must be back 2.5 s later
+  (not run on boards yet);
 
 - `frame_shape_under_interrupts`, 300 reads while a timer interrupt of the sketch holds the
   processor 150 µs about every millisecond; no silence may appear between two bytes or before the

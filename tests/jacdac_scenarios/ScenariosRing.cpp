@@ -36,6 +36,22 @@ void scenarioRestartedRing(const char*, Json& out) {
     delay(300);
 }
 
+// No method of the ring is called between the restart and the check: the bus writes the
+// settings and the image again by itself.
+void scenarioRestartedRingWithoutACall(const char*, Json& out) {
+    JacdacRgbRing ring;
+    ring.fill(255, 0, 0);
+    const int count = ring.numPixels();
+    delay(300);
+    sync("restart");
+    delay(2500);  // the announce is read within 0.5 s, then three frames 50 ms apart
+    sync("check");
+    delay(500);
+    out.integer(count);
+    ring.clear();
+    delay(300);
+}
+
 void scenarioMuteAck(const char* arg, Json& out) {
     uint8_t id[JACDAC_ID_SIZE];
     if (!parseId(arg, id)) {

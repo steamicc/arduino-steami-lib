@@ -290,6 +290,29 @@ def test_restarted_ring_gets_brightness_and_cap_again_hardware(emu, board):
     assert register(seen["state"], 1, 0x007) == "3c00"  # and the current cap
 
 
+def test_restarted_ring_is_written_again_without_a_call_hardware(emu, board):
+    ring_id = emu.plug("ring")
+    plugged_at = time.monotonic()
+    seen = {}
+
+    def check():
+        seen["state"] = emu.state(ring_id)
+
+    count, _ = run(
+        board,
+        "restarted_ring_is_written_again_without_a_call",
+        {
+            "restart": lambda: restart_after_settling(emu, ring_id, plugged_at),
+            "check": check,
+        },
+    )
+    assert count == 8
+    # The sketch called nothing since the restart: the bus wrote these by itself.
+    assert register(seen["state"], 1, 0x001) == "1a"
+    assert register(seen["state"], 1, 0x007) == "3c00"
+    assert register(seen["state"], 1, 0x002) == "ff0000" * 8
+
+
 def test_unplug_then_replug_hardware(emu, board):
     sensor_id = emu.plug("light")
     emu.level(sensor_id, 40)
