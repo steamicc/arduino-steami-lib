@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.8](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.7...v0.108.8) (2026-12-29)
+
+### Bug Fixes
+
+* **jacdac:** Send a stretched background frame once more. ([#781](https://github.com/steamicc/arduino-steami-lib/issues/781)) ([7e86f0a](https://github.com/steamicc/arduino-steami-lib/commit/7e86f0aa67d7b90753ca43a5c28330e21c709425))
+
 ## [0.108.7](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.6...v0.108.7) (2026-12-29)
 
 ### Bug Fixes
