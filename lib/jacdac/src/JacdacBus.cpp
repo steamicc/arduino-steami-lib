@@ -382,6 +382,7 @@ void JacdacBus::replayOne() {
             if (first) {
                 s->_wanted = false;
                 s->_left = s->_count;
+                s->_resent = false;
             }
             while (s->_left > 0) {
                 const JacdacWrite& w = s->_writes[s->_count - s->_left];
@@ -394,6 +395,12 @@ void JacdacBus::replayOne() {
                 if (n) {
                     _port->sendFromIsr(frame, n);
                     _ended = micros();
+                    // Real modules ignore a frame whose start gap was stretched, and nothing is
+                    // acknowledged here: the same one goes again at the next step, once.
+                    s->_resent = !s->_resent && _port->stretched();
+                    if (s->_resent) {
+                        s->_left++;
+                    }
                     _replayedAt = millis();
                     _replayed = true;
                     _replayNext = _replayedAt + JACDAC_REPLAY_STEP_MS;
