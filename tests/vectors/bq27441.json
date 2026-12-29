@@ -39,7 +39,6 @@
     },
     {
       "name": "begin refuses another chip",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
       "registers": {"0xF2": "34 12"},
       "steps": [
         {"call": "begin", "expect": "error"}
@@ -47,7 +46,6 @@
     },
     {
       "name": "begin fails when the gauge does not enter its configuration",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
       "registers": {"0x3C": "3C 05"},
       "effects": {"0013": {}},
       "steps": [
@@ -175,7 +173,6 @@
     },
     {
       "name": "flags with the over-temperature bit",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
       "registers": {"0x06": "09 80"},
       "steps": [
         {"call": "begin"},
@@ -184,7 +181,6 @@
     },
     {
       "name": "the flags of the thresholds",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
       "steps": [
         {"call": "begin"},
         {"call": "soc_flag", "expect": false},
@@ -199,7 +195,6 @@
     },
     {
       "name": "sealed",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
       "steps": [
         {"call": "begin"},
         {"call": "sealed", "expect": false},

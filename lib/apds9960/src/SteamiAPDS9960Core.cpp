@@ -222,8 +222,11 @@ SteamiAPDS9960Core::Gesture SteamiAPDS9960Core::readGesture(uint32_t timeoutMs) 
                 ++_gestureData.total;
             }
 
-            processGestureData();
-            decodeGesture();
+            // A still hand clears the counters: there is nothing to decode, and the direction
+            // of the swipe before it must not stay.
+            if (processGestureData()) {
+                decodeGesture();
+            }
             _gestureData.index = 0;
             _gestureData.total = 0;
         }

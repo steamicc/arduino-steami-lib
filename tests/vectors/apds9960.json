@@ -63,7 +63,6 @@
     },
     {
       "name": "the light without a measure is an error once the sensor is on",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "registers": {"0x93": "00"},
       "steps": [
         {"call": "begin"},
@@ -73,7 +72,6 @@
     },
     {
       "name": "the light keeps the gain of the program",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "steps": [
         {"call": "begin"},
         {"call": "set_ambient_light_gain", "args": {"drive": 3}},
@@ -93,7 +91,6 @@
     },
     {
       "name": "the proximity without a measure is an error once the sensor is on",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "registers": {"0x93": "00"},
       "steps": [
         {"call": "begin"},
@@ -103,7 +100,6 @@
     },
     {
       "name": "the proximity keeps the gain and the LED of the program",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "steps": [
         {"call": "begin"},
         {"call": "set_proximity_gain", "args": {"gain": 3}},
@@ -134,7 +130,6 @@
     },
     {
       "name": "enable_light_sensor has no interrupt by default",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "steps": [{"call": "begin"}, {"call": "enable_light_sensor"}],
       "after": {"0x80": "03"}
     },
@@ -157,7 +152,6 @@
     },
     {
       "name": "enable_proximity_sensor has no interrupt by default",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "steps": [{"call": "begin"}, {"call": "enable_proximity_sensor"}],
       "after": {"0x80": "05"}
     },
@@ -180,7 +174,6 @@
     },
     {
       "name": "enable_gesture_sensor has no interrupt by default",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "steps": [{"call": "begin"}, {"call": "enable_gesture_sensor"}],
       "after": {"0x80": "4D", "0xAB": "01"}
     },
@@ -502,7 +495,6 @@
     },
     {
       "name": "less than one percent of change is a still hand",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "fifo": [
         "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
         "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
@@ -525,7 +517,6 @@
     },
     {
       "name": "a still hand after a gesture cancels it",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/804"},
       "fifo": [
         "96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64",
         "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
@@ -557,7 +548,6 @@
     },
     {
       "name": "no gesture when the gesture sensor is off",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
       "fifo": ["96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64"],
       "steps": [{"call": "begin"}, {"call": "power_on"}, {"call": "gesture", "expect": 0}]
     }
