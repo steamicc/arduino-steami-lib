@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.110.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.109.2...v0.110.0) (2026-12-29)
+
+### Features
+
+* **jacdac:** Support the Breakout Board of the Climate Action Kit. ([#819](https://github.com/steamicc/arduino-steami-lib/issues/819)) ([65787f7](https://github.com/steamicc/arduino-steami-lib/commit/65787f715f572a00e105c1049d6f1798bfc05bb3))
+
 ## [0.109.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.109.1...v0.109.2) (2026-12-29)
 
 ### Bug Fixes
