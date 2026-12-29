@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.5...v0.108.6) (2026-12-29)
+
+### Bug Fixes
+
+* **jacdac:** See a second restart that comes right after one. ([#776](https://github.com/steamicc/arduino-steami-lib/issues/776)) ([9e82b36](https://github.com/steamicc/arduino-steami-lib/commit/9e82b366379b8d307a671d4882dfbed854de8fbd))
+
 ## [0.108.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.4...v0.108.5) (2026-12-29)
 
 ### Bug Fixes
