@@ -72,6 +72,8 @@ constexpr uint8_t BME280_STANDBY_500_MS = 0x04;
 constexpr uint8_t BME280_STANDBY_1000_MS = 0x05;
 constexpr uint8_t BME280_STANDBY_10_MS = 0x06;
 constexpr uint8_t BME280_STANDBY_20_MS = 0x07;
+// Not a register value: setContinuous() keeps the standby time in place.
+constexpr uint8_t BME280_STANDBY_KEEP = 0xFF;
 constexpr uint8_t BME280_STANDBY_MASK = 0x07;
 constexpr uint8_t BME280_STANDBY_SHIFT = 5;
 

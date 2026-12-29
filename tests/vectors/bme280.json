@@ -1,0 +1,501 @@
+{
+  "about": "Shared test cases of the BME280 driver: see tests/vectors/README.md.",
+  "driver": "bme280",
+  "address": "0x76",
+  "one_shot": {"register": "0xF4", "mask": "03", "value": "01"},
+  "tolerance": 0.02,
+  "registers": {
+    "0x88": "70 6B 43 67 18 FC 7D 8E 43 D6 D0 0B 27 0B 8C 00 F9 FF 8C 3C F8 C6 70 17 00 4B",
+    "0xD0": "60",
+    "0xE1": "6A 01 00 13 28 03 1E",
+    "0xF7": "65 5A C0 7E ED 00 75 30"
+  },
+  "cases": [
+    {
+      "name": "begin clears what a previous program left, in sleep mode",
+      "registers": {"0xF2": "05", "0xF4": "B7 B0"},
+      "steps": [{"call": "begin"}],
+      "after": {"0xF2": "01", "0xF4": "24 00"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0xD0": "58"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "begin gives up when the chip never finishes its start",
+      "registers": {"0xF3": "01"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 96}]
+    },
+    {
+      "name": "read from sleep mode goes back to sleep mode",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {
+            "temperature": 25.08,
+            "pressure": 1006.533,
+            "humidity": 55.36
+          }
+        }
+      ],
+      "after": {"0xF4": "24"}
+    },
+    {
+      "name": "each channel alone",
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature", "expect": 25.08},
+        {"call": "pressure_hpa", "expect": 1006.533},
+        {"call": "humidity", "expect": 55.36}
+      ]
+    },
+    {
+      "name": "read_one_shot goes back to sleep mode",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read_one_shot",
+          "expect": {
+            "temperature": 25.08,
+            "pressure": 1006.533,
+            "humidity": 55.36
+          }
+        }
+      ],
+      "after": {"0xF4": "24"}
+    },
+    {
+      "name": "read after trigger_one_shot",
+      "steps": [
+        {"call": "begin"},
+        {"call": "trigger_one_shot"},
+        {
+          "call": "read",
+          "expect": {
+            "temperature": 25.08,
+            "pressure": 1006.533,
+            "humidity": 55.36
+          }
+        }
+      ],
+      "after": {"0xF4": "24"}
+    },
+    {
+      "name": "read in continuous mode keeps the mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"standby": 0}},
+        {
+          "call": "read",
+          "expect": {
+            "temperature": 25.08,
+            "pressure": 1006.533,
+            "humidity": 55.36
+          }
+        }
+      ],
+      "after": {"0xF4": "27"}
+    },
+    {
+      "name": "read without a measure is an error",
+      "registers": {"0xF3": "08"},
+      "steps": [{"call": "begin"}, {"call": "read", "expect": "error"}]
+    },
+    {
+      "name": "read_one_shot without a measure is an error",
+      "registers": {"0xF3": "08"},
+      "steps": [{"call": "begin"}, {"call": "read_one_shot", "expect": "error"}]
+    },
+    {
+      "name": "a negative temperature",
+      "registers": {"0xF7": "65 5A C0 5C C6 00 75 30"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {
+            "temperature": -18.97,
+            "pressure": 939.714,
+            "humidity": 53.39
+          }
+        }
+      ]
+    },
+    {
+      "name": "a high temperature and a low pressure",
+      "registers": {"0xF7": "88 B8 00 97 5E 00 9C 40"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {"temperature": 56.34, "pressure": 793.168, "humidity": 100}
+        }
+      ]
+    },
+    {
+      "name": "humidity is limited to 100 %",
+      "registers": {"0xF7": "65 5A C0 7E ED 00 FD E8"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {"temperature": 25.08, "pressure": 1006.533, "humidity": 100}
+        }
+      ]
+    },
+    {
+      "name": "humidity is limited to 0 %",
+      "registers": {"0xF7": "65 5A C0 7E ED 00 13 88"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {"temperature": 25.08, "pressure": 1006.533, "humidity": 0}
+        }
+      ]
+    },
+    {
+      "name": "a humidity calibration with negative values",
+      "registers": {"0xF7": "65 5A C0 7E ED 00 5D C0", "0xE1": "78 00 05 F9 EC FC E2"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {
+            "temperature": 25.08,
+            "pressure": 1006.533,
+            "humidity": 54.23
+          }
+        }
+      ]
+    },
+    {
+      "name": "a pressure calibration of zero gives a pressure of zero",
+      "registers": {"0x8E": "00 00"},
+      "steps": [{"call": "begin"}, {"call": "pressure_hpa", "expect": 0.0}]
+    },
+    {
+      "name": "a temperature offset replaces the previous one, and leaves the rest",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 5.0}},
+        {"call": "set_temp_offset", "args": {"offset_c": -2.0}},
+        {
+          "call": "read",
+          "expect": {
+            "temperature": 23.08,
+            "pressure": 1006.533,
+            "humidity": 55.36
+          }
+        }
+      ]
+    },
+    {
+      "name": "a two-point calibration replaces an offset, and leaves the rest",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 5.0}},
+        {
+          "call": "calibrate_temperature",
+          "args": {
+            "ref_low": 10.0,
+            "measured_low": 0.0,
+            "ref_high": 110.0,
+            "measured_high": 50.0
+          }
+        },
+        {
+          "call": "read",
+          "expect": {
+            "temperature": 60.16,
+            "pressure": 1006.533,
+            "humidity": 55.36
+          }
+        }
+      ]
+    },
+    {
+      "name": "an offset replaces a two-point calibration",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "calibrate_temperature",
+          "args": {
+            "ref_low": 10.0,
+            "measured_low": 0.0,
+            "ref_high": 110.0,
+            "measured_high": 50.0
+          }
+        },
+        {"call": "set_temp_offset", "args": {"offset_c": 1.5}},
+        {"call": "temperature", "expect": 26.58}
+      ]
+    },
+    {
+      "name": "a two-point calibration on one temperature is refused and changes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 5.0}},
+        {
+          "call": "calibrate_temperature",
+          "args": {
+            "ref_low": 10.0,
+            "measured_low": 20.0,
+            "ref_high": 30.0,
+            "measured_high": 20.0
+          },
+          "expect": "error"
+        },
+        {"call": "temperature", "expect": 30.08}
+      ]
+    },
+    {
+      "name": "power_on, then power_off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_on"},
+        {"call": "data_ready", "expect": true},
+        {"call": "power_off"}
+      ],
+      "after": {"0xF4": "24"}
+    },
+    {
+      "name": "power_on is the continuous mode",
+      "steps": [{"call": "begin"}, {"call": "power_on"}],
+      "after": {"0xF4": "27"}
+    },
+    {
+      "name": "set_continuous with a standby time",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"standby": 5}}],
+      "after": {"0xF4": "27 A0"}
+    },
+    {
+      "name": "set_continuous without a standby time keeps the one in place",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_standby", "args": {"standby": 3}},
+        {"call": "set_continuous"}
+      ],
+      "after": {"0xF4": "27 60"}
+    },
+    {
+      "name": "set_standby keeps the filter",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_iir_filter", "args": {"coefficient": 4}},
+        {"call": "set_standby", "args": {"standby": 2}}
+      ],
+      "after": {"0xF5": "50"}
+    },
+    {
+      "name": "set_iir_filter keeps the standby time and the continuous mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"standby": 5}},
+        {"call": "set_iir_filter", "args": {"coefficient": 2}}
+      ],
+      "after": {"0xF4": "27 A8"}
+    },
+    {
+      "name": "set_oversampling of the three channels",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "set_oversampling",
+          "args": {"temperature": 2, "pressure": 5, "humidity": 3}
+        }
+      ],
+      "after": {"0xF2": "03", "0xF4": "54"}
+    },
+    {
+      "name": "set_oversampling of one channel keeps the others and the mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"standby": 0}},
+        {"call": "set_oversampling", "args": {"pressure": 4}}
+      ],
+      "after": {"0xF2": "01", "0xF4": "33"}
+    },
+    {
+      "name": "measurement_time_ms by default",
+      "steps": [{"call": "begin"}, {"call": "measurement_time_ms", "expect": 10}]
+    },
+    {
+      "name": "measurement_time_ms at the highest oversampling",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "set_oversampling",
+          "args": {"temperature": 5, "pressure": 5, "humidity": 5}
+        },
+        {"call": "measurement_time_ms", "expect": 113}
+      ]
+    },
+    {
+      "name": "measurement_time_ms without any channel",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "set_oversampling",
+          "args": {"temperature": 0, "pressure": 0, "humidity": 0}
+        },
+        {"call": "measurement_time_ms", "expect": 2}
+      ]
+    },
+    {
+      "name": "measurement_time_ms with an oversampling code above x16",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_oversampling", "args": {"temperature": 7}},
+        {"call": "measurement_time_ms", "expect": 44}
+      ]
+    },
+    {
+      "name": "no measure in progress",
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature_ready", "expect": true},
+        {"call": "pressure_ready", "expect": true},
+        {"call": "humidity_ready", "expect": true},
+        {"call": "data_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "a measure in progress",
+      "registers": {"0xF3": "08"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature_ready", "expect": false},
+        {"call": "pressure_ready", "expect": false},
+        {"call": "humidity_ready", "expect": false},
+        {"call": "data_ready", "expect": false}
+      ]
+    },
+    {
+      "name": "a disabled humidity gives no humidity",
+      "registers": {"0xFD": "80 00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_oversampling", "args": {"humidity": 0}},
+        {"call": "temperature", "expect": 25.08},
+        {"call": "pressure_hpa", "expect": 1006.533},
+        {"call": "humidity", "expect": "error"}
+      ]
+    },
+    {
+      "name": "a disabled pressure gives no pressure",
+      "registers": {"0xF7": "80 00 00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_oversampling", "args": {"pressure": 0}},
+        {"call": "temperature", "expect": 25.08},
+        {"call": "pressure_hpa", "expect": "error"}
+      ]
+    },
+    {
+      "name": "a disabled temperature gives nothing",
+      "registers": {"0xFA": "80 00 00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_oversampling", "args": {"temperature": 0}},
+        {"call": "read", "expect": "error"}
+      ]
+    },
+    {
+      "name": "a measure may have the raw values of disabled channels",
+      "registers": {"0xF7": "80 00 00 80 00 00 80 00"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {"temperature": 26.46, "pressure": 820.445, "humidity": 70.811}
+        }
+      ]
+    },
+    {
+      "name": "soft_reset applies the default settings again",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "set_oversampling",
+          "args": {"temperature": 5, "pressure": 5, "humidity": 5}
+        },
+        {"registers": {"0xF2": "00 00 00 00"}},
+        {"call": "soft_reset"}
+      ],
+      "after": {"0xF2": "01", "0xF4": "24 00"}
+    },
+    {
+      "name": "altitude with the standard sea-level pressure",
+      "steps": [{"call": "begin"}, {"call": "altitude", "expect": 56.07}]
+    },
+    {
+      "name": "altitude with a given sea-level pressure",
+      "steps": [
+        {"call": "begin"},
+        {"call": "altitude", "args": {"sea_level_hpa": 1000.0}, "expect": -54.97}
+      ]
+    },
+    {
+      "name": "altitude of a pressure already read",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "altitude",
+          "args": {"sea_level_hpa": 1013.25, "pressure_hpa": 900.0},
+          "expect": 988.67
+        }
+      ]
+    },
+    {
+      "name": "altitude refuses a sea-level pressure of zero",
+      "steps": [
+        {"call": "begin"},
+        {"call": "altitude", "args": {"sea_level_hpa": 0.0}, "expect": "error"}
+      ]
+    },
+    {
+      "name": "dew_point",
+      "steps": [{"call": "begin"}, {"call": "dew_point", "expect": 15.51}]
+    },
+    {
+      "name": "dew_point_from at 25 C and 50 %",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "dew_point_from",
+          "args": {"temperature_c": 25.0, "humidity_pct": 50.0},
+          "expect": 13.86
+        }
+      ]
+    },
+    {
+      "name": "dew_point_from at saturation",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "dew_point_from",
+          "args": {"temperature_c": 20.0, "humidity_pct": 100.0},
+          "expect": 20.0
+        }
+      ]
+    },
+    {
+      "name": "dew_point_from in dry air counts 0.01 %",
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "dew_point_from",
+          "args": {"temperature_c": 20.0, "humidity_pct": 0.0},
+          "expect": -75.03
+        }
+      ]
+    }
+  ]
+}

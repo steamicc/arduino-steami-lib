@@ -565,6 +565,14 @@ void test_set_continuous_writes_standby_then_normal_mode(void) {
     TEST_ASSERT_EQUAL_HEX8(0x27, reg(BME280_REG_CTRL_MEAS));
 }
 
+void test_set_continuous_keeps_the_standby_by_default(void) {
+    sensor.begin();
+    sensor.setStandby(BME280_STANDBY_250_MS);
+    sensor.setContinuous();
+    TEST_ASSERT_EQUAL_HEX8(BME280_STANDBY_250_MS << 5, reg(BME280_REG_CONFIG));
+    TEST_ASSERT_EQUAL_HEX8(0x27, reg(BME280_REG_CTRL_MEAS));
+}
+
 // --- Configuration ---
 
 void test_set_oversampling_writes_all_channels(void) {
@@ -788,6 +796,7 @@ int main(void) {
     RUN_TEST(test_read_one_shot_triggers_waits_and_returns);
     RUN_TEST(test_read_one_shot_returns_nan_on_timeout);
     RUN_TEST(test_set_continuous_writes_standby_then_normal_mode);
+    RUN_TEST(test_set_continuous_keeps_the_standby_by_default);
     RUN_TEST(test_set_oversampling_writes_all_channels);
     RUN_TEST(test_set_oversampling_keep_leaves_channel_unchanged);
     RUN_TEST(test_set_oversampling_rewrites_ctrl_meas_to_latch_humidity);

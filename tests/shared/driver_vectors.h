@@ -54,9 +54,18 @@ struct Case {
     const char* differs;
 };
 
+// The bits of a register that start a single measure when they are `value`. No such bits when the
+// mask is 0.
+struct OneShot {
+    uint8_t reg;
+    uint8_t mask;
+    uint8_t value;
+};
+
 struct Driver {
     uint8_t address;
     uint8_t autoIncrementBit;
+    OneShot oneShot;
     double tolerance;
     std::vector<Block> registers;
     std::vector<Case> cases;
@@ -91,6 +100,15 @@ struct Result {
     static Result value(double v) { return reading({{"", v}}); }
 };
 
+inline bool hasArg(const Step& step, const char* name) {
+    for (const Arg& a : step.args) {
+        if (strcmp(a.name, name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The arguments of a step, under their MicroPython names. One that is missing is NAN: the case
 // then fails.
 inline double arg(const Step& step, const char* name) {
@@ -103,10 +121,12 @@ inline double arg(const Step& step, const char* name) {
 }
 
 // A chip made of registers. As the real one, it gives the same register again when a read of
-// several bytes does not set its auto-increment bit.
+// several bytes does not set its auto-increment bit. A single measure is over at once: the bits
+// that start it go back to 0.
 class RegisterChip : public I2CDevice {
    public:
-    explicit RegisterChip(uint8_t autoIncrementBit) : _bit(autoIncrementBit) {}
+    explicit RegisterChip(const Driver& driver)
+        : _bit(driver.autoIncrementBit), _oneShot(driver.oneShot) {}
 
     void set(const std::vector<Block>& blocks) {
         for (const Block& block : blocks) {
@@ -124,7 +144,13 @@ class RegisterChip : public I2CDevice {
         _step = (_bit == 0 || (frame[0] & _bit) != 0) ? 1 : 0;
         _pointer = static_cast<uint8_t>(frame[0] & ~_bit);
         for (size_t i = 1; i < frame.size(); ++i) {
-            _values[static_cast<uint8_t>(_pointer + i - 1)] = frame[i];
+            const uint8_t reg = static_cast<uint8_t>(_pointer + i - 1);
+            uint8_t value = frame[i];
+            if (_oneShot.mask != 0 && reg == _oneShot.reg &&
+                (value & _oneShot.mask) == _oneShot.value) {
+                value &= static_cast<uint8_t>(~_oneShot.mask);
+            }
+            _values[reg] = value;
         }
         return 0;
     }
@@ -138,6 +164,7 @@ class RegisterChip : public I2CDevice {
 
    private:
     uint8_t _bit;
+    OneShot _oneShot;
     uint8_t _pointer = 0;
     uint8_t _step = 1;
     std::map<uint8_t, uint8_t> _values;
