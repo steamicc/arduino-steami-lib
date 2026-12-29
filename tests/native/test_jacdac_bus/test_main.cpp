@@ -3556,6 +3556,103 @@ static void test_the_logger_can_be_replaced_or_removed() {
     TEST_ASSERT_EQUAL_STRING("[STeaMi] Light Sensor: not found (J01)", logged[1].c_str());
 }
 
+// A module that tells an event just before it answers a frame of the board, or just after.
+struct TellingDevice : FakeJacdacDevice {
+    using FakeJacdacDevice::FakeJacdacDevice;
+    bool before = true;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        std::vector<Bytes> out = FakeJacdacDevice::handle(data);
+        if (!out.empty()) {
+            out.insert(before ? out.begin() : out.end(), event(1, 0x01));
+        }
+        return out;
+    }
+};
+
+struct OnceInHandler {
+    JacdacBus* bus;
+    const JacdacDevice* device;
+    int calls;
+    int value;
+};
+
+static void readAnotherOnce(void* ctx, uint8_t, const uint8_t*, uint8_t) {
+    OnceInHandler* once = static_cast<OnceInHandler*>(ctx);
+    if (once->calls++ == 0) {
+        once->value = got(*once->bus, *once->device, 1, 0x102);
+    }
+}
+
+static void writeAnotherOnce(void* ctx, uint8_t, const uint8_t*, uint8_t) {
+    OnceInHandler* once = static_cast<OnceInHandler*>(ctx);
+    if (once->calls++ == 0) {
+        const uint8_t value = 2;
+        once->value = once->bus->set(*once->device, 1, 0x02, &value, 1) ? 1 : 0;
+    }
+}
+
+// Issue #765: the get in progress gave the value of the other register, and kept it.
+static void test_a_get_in_a_handler_leaves_the_one_in_progress() {
+    for (const bool before : {true, false}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        TellingDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+        fake.before = before;
+        fake.reg(0x101, {0x34}).reg(0x102, {0x77});
+        const JacdacDevice& light = plugged(bus, line, fake);
+        OnceInHandler once = {&bus, &light, 0, -1};
+        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, readAnotherOnce, &once));
+        TEST_ASSERT_EQUAL_INT(0x34, got(bus, light, 1, 0x101));
+        TEST_ASSERT_EQUAL_INT(0x77, once.value);
+        TEST_ASSERT_EQUAL_INT(0x34, got(bus, light, 1, 0x101));  // the value kept
+        TEST_ASSERT_FALSE(light.mute);
+    }
+}
+
+static void test_a_set_in_a_handler_leaves_the_one_in_progress() {
+    for (const bool before : {true, false}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        TellingDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+        fake.before = before;
+        const JacdacDevice& light = plugged(bus, line, fake);
+        OnceInHandler once = {&bus, &light, 0, -1};
+        TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, writeAnotherOnce, &once));
+        const uint8_t value = 1;
+        TEST_ASSERT_TRUE(bus.set(light, 1, 0x01, &value, 1));
+        TEST_ASSERT_EQUAL_INT(1, once.value);
+        TEST_ASSERT_FALSE(light.mute);
+    }
+}
+
+// It acknowledges the writes of the register 0x02 only, and tells an event before.
+struct HalfDeafDevice : TellingDevice {
+    using TellingDevice::TellingDevice;
+
+    std::vector<Bytes> handle(const Bytes& data) override {
+        acks = data[14] == 0x02;
+        std::vector<Bytes> out = TellingDevice::handle(data);
+        return out.empty() ? std::vector<Bytes>{event(1, 0x01)} : out;
+    }
+};
+
+// The acknowledgement of the set of the handler is not the one of the set in progress.
+static void test_a_set_in_a_handler_does_not_acknowledge_the_one_in_progress() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    HalfDeafDevice fake("e031165675cb77ef", {LIGHT_LEVEL});
+    const JacdacDevice& light = plugged(bus, line, fake);
+    OnceInHandler once = {&bus, &light, 0, -1};
+    TEST_ASSERT_TRUE(bus.subscribe(fake.id.data(), 1, writeAnotherOnce, &once));
+    const uint8_t value = 1;
+    TEST_ASSERT_FALSE(bus.set(light, 1, 0x01, &value, 1));
+    TEST_ASSERT_EQUAL_INT(1, once.value);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_send_writes_the_packed_frame);
@@ -3714,5 +3811,8 @@ int main() {
     RUN_TEST(test_a_new_bus_is_all_zeros);
     RUN_TEST(test_messages_go_to_serial_by_default);
     RUN_TEST(test_the_logger_can_be_replaced_or_removed);
+    RUN_TEST(test_a_get_in_a_handler_leaves_the_one_in_progress);
+    RUN_TEST(test_a_set_in_a_handler_leaves_the_one_in_progress);
+    RUN_TEST(test_a_set_in_a_handler_does_not_acknowledge_the_one_in_progress);
     return UNITY_END();
 }

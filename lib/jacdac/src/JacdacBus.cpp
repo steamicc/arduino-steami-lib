@@ -526,6 +526,12 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
     uint8_t frame[JACDAC_HEADER_SIZE + 4];
     const size_t n =
         jacdacPackFrame(frame, sizeof(frame), id, JACDAC_CMD_FLAG, index, command, nullptr, 0);
+    // Called by an event handler, while another get waits: that one goes on afterwards.
+    const bool outer = _wanted;
+    uint8_t outerId[JACDAC_ID_SIZE];
+    memcpy(outerId, _wantedId, sizeof(outerId));
+    const uint8_t outerIndex = _wantedIndex;
+    const uint16_t outerCommand = _wantedCommand;
     memcpy(_wantedId, id, sizeof(id));
     _wantedIndex = index;
     _wantedCommand = command;
@@ -546,7 +552,13 @@ bool JacdacBus::get(const JacdacDevice& d, uint8_t index, uint16_t reg, uint8_t*
             k--;
         }
     }
-    _wanted = false;
+    _wanted = outer;
+    if (outer) {
+        memcpy(_wantedId, outerId, sizeof(outerId));
+        _wantedIndex = outerIndex;
+        _wantedCommand = outerCommand;
+        _replied = false;  // its reply, if it came first, is overwritten: asked again
+    }
     if (!ok) {
         JacdacDevice* device = findMutable(id);
         if (device != nullptr) {
@@ -577,6 +589,12 @@ bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const ui
     if (!n) {
         return false;
     }
+    // As in get(), for a set called by an event handler while another one waits.
+    const bool outer = _ackPending;
+    const bool outerAcked = _acked;
+    uint8_t outerId[JACDAC_ID_SIZE];
+    memcpy(outerId, _ackId, sizeof(outerId));
+    const uint16_t outerCrc = _ackCrc;
     memcpy(_ackId, id, sizeof(id));
     _ackCrc = static_cast<uint16_t>(frame[0] | frame[1] << 8);
     _ackPending = true;
@@ -594,7 +612,12 @@ bool JacdacBus::set(const JacdacDevice& d, uint8_t index, uint16_t reg, const ui
             k--;
         }
     }
-    _ackPending = false;
+    _ackPending = outer;
+    if (outer) {
+        memcpy(_ackId, outerId, sizeof(outerId));
+        _ackCrc = outerCrc;
+        _acked = outerAcked;
+    }
     // The value changes, even without an acknowledgement (it may be the one that got lost).
     // Looked up after the wait: an event handler may have read the register meanwhile.
     Kept* old = kept(device, generation, index, reg);
