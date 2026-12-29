@@ -67,6 +67,11 @@
 // `failWrites` makes every write task fail, CLEAR_CONFIG included.
 // `failConfigWrites` makes only WRITE_CONFIG fail, so CLEAR_CONFIG still
 // erases the zone: a save() that loses the stored settings.
+//
+// Every read lasts until the next 30 ms tick: the chip holds SCL until its main
+// loop sends the answer. WRITE_DATA fails or ends at step `writeDataSteps` of
+// its task, one step per tick: the firmware counts the bytes of the file, then
+// writes one or two flash pages.
 class FakeDaplinkBridge : public I2CDevice {
    public:
     static constexpr uint8_t WHO_AM_I = 0x01;
@@ -217,6 +222,8 @@ class FakeDaplinkBridge : public I2CDevice {
         largestRead = std::max(largestRead, quantity);
         std::vector<uint8_t> out(quantity, 0xFF);
         std::copy_n(tx.begin(), std::min(quantity, tx.size()), out.begin());
+        // The answer leaves at the next tick, before the step of the task.
+        steamiSleepMs(nextTick(steamiMillis()) - steamiMillis());
         return out;
     }
 
@@ -254,6 +261,7 @@ class FakeDaplinkBridge : public I2CDevice {
     bool stuckBusy = false;
     bool failWrites = false;
     bool failConfigWrites = false;
+    uint32_t writeDataSteps = 1;
     bool hung = false;
     size_t nackAfterReadSector = 0;
     size_t readSectorCommands = 0;
@@ -290,6 +298,9 @@ class FakeDaplinkBridge : public I2CDevice {
         taskCmd = cmd;
         taskArgs = args;
         taskDue = nextTick(steamiMillis());
+        if (cmd == WRITE_DATA) {
+            taskDue += (writeDataSteps - 1) * TICK_MS;
+        }
     }
 
     void runDueTasks() {

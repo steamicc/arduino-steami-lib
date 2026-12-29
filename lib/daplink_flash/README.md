@@ -105,7 +105,7 @@ make capture-daplink_flash/flash_info DURATION=30
 
 | Method | Description |
 |--------|-------------|
-| `size_t write(const uint8_t* data, size_t length)` | Append bytes to the file, 30 per bridge command. Stops before a `0xFF` byte, when the file is full or when the bridge reports an error, and returns the number of bytes appended. |
+| `size_t write(const uint8_t* data, size_t length)` | Append bytes to the file, 30 per bridge command. Stops before a `0xFF` byte, when the file is full or when the bridge reports an error (file full, failed flash write), and returns the number of bytes appended: less than `length` means that the rest is not in the file. |
 | `size_t write(const char* text)` | Append a NUL-terminated string. |
 | `size_t writeLine(const char* text)` | Append `text` and `\n`. Returns the bytes appended, newline included. |
 | `bool clearFlash(uint32_t timeoutMs = DAPLINK_FLASH_CLEAR_TIMEOUT_MS)` | Erase the file (the name stays) and check that it is empty. The DAPLink chip erases 64 KB at a time and does nothing else meanwhile: about 0.4 s for a small file, about 20 s for a full flash (typical W25Q64 timings). |
@@ -133,10 +133,10 @@ Reading takes about 0.2 s per 256-byte sector.
 ## Firmware limits
 
 * The DAPLink firmware clears the "last command failed" bit of its error
-  register as soon as it receives another command. A flash failure in
-  the middle of a write is therefore not reported: `write()` only sees
-  the errors that stay set (file full, bad parameter). `setFilename()`
-  and `clearFlash()` check their result by reading back.
+  register as soon as it receives another command, `STATUS` included.
+  After each block, `write()` therefore reads the error register several
+  times before anything else, so that it also sees a failure of the flash.
+  `setFilename()` and `clearFlash()` check their result by reading back.
 * The bridge sends 256-byte blocks. STM32duino 2.x reads at most 255
   bytes at once, so `readSector()` and `read()` need STM32duino 3.x (the
   Arduino IDE default, and the PlatformIO env of this repository).
