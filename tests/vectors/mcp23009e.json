@@ -1,0 +1,377 @@
+{
+  "about": "Shared test cases of the MCP23009E driver: see tests/vectors/README.md. The outputs are open-drain: GPIO reads the pin, OLAT what the program asked.",
+  "driver": "mcp23009e",
+  "address": "0x20",
+  "writes_to": {"0x09": "0x0A"},
+  "tolerance": 0,
+  "registers": {
+    "0x00": "FF",
+    "0x08": "FF FF"
+  },
+  "cases": [
+    {
+      "name": "setup of an input with a pull-up",
+      "registers": {"0x00": "00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "setup", "args": {"gpx": 3, "direction": 1, "pullup": 1}}
+      ],
+      "after": {"0x00": "08 00", "0x06": "08"}
+    },
+    {
+      "name": "setup of an output",
+      "registers": {"0x06": "FF"},
+      "steps": [{"call": "begin"}, {"call": "setup", "args": {"gpx": 3, "direction": 0}}],
+      "after": {"0x00": "F7", "0x06": "F7"}
+    },
+    {
+      "name": "setup of an inverted input",
+      "steps": [
+        {"call": "begin"},
+        {"call": "setup", "args": {"gpx": 7, "direction": 1, "pullup": 0, "polarity": 1}}
+      ],
+      "after": {"0x00": "FF 80", "0x06": "00"}
+    },
+    {
+      "name": "setup keeps the other pins",
+      "registers": {"0x00": "A5 5B", "0x06": "3D"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "setup", "args": {"gpx": 0, "direction": 0, "pullup": 0, "polarity": 0}}
+      ],
+      "after": {"0x00": "A4 5A", "0x06": "3C"}
+    },
+    {
+      "name": "setup refuses a pin that does not exist",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1028"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "setup", "args": {"gpx": 8, "direction": 0}, "expect": "error"}
+      ],
+      "after": {"0x00": "FF"}
+    },
+    {
+      "name": "get_level of the inputs",
+      "registers": {"0x09": "81"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "get_level", "args": {"gpx": 0}, "expect": 1},
+        {"call": "get_level", "args": {"gpx": 1}, "expect": 0},
+        {"call": "get_level", "args": {"gpx": 7}, "expect": 1}
+      ]
+    },
+    {
+      "name": "get_level of a pin that does not exist",
+      "steps": [{"call": "begin"}, {"call": "get_level", "args": {"gpx": 8}, "expect": 0}]
+    },
+    {
+      "name": "get_level of an output is the level asked",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1028"},
+      "registers": {"0x00": "F3", "0x09": "08 04"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "get_level", "args": {"gpx": 2}, "expect": 1},
+        {"call": "get_level", "args": {"gpx": 3}, "expect": 0}
+      ]
+    },
+    {
+      "name": "set_level of an output",
+      "registers": {"0x00": "F3", "0x0A": "08"},
+      "steps": [{"call": "begin"}, {"call": "set_level", "args": {"gpx": 2, "level": 1}}],
+      "after": {"0x0A": "0C"}
+    },
+    {
+      "name": "set_level to 0",
+      "registers": {"0x00": "F3", "0x0A": "0C"},
+      "steps": [{"call": "begin"}, {"call": "set_level", "args": {"gpx": 2, "level": 0}}],
+      "after": {"0x0A": "08"}
+    },
+    {
+      "name": "set_level keeps the outputs held low from outside",
+      "registers": {"0x00": "FC", "0x09": "00 02"},
+      "steps": [{"call": "begin"}, {"call": "set_level", "args": {"gpx": 0, "level": 1}}],
+      "after": {"0x0A": "03"}
+    },
+    {
+      "name": "set_level does nothing on an input",
+      "registers": {"0x00": "FF"},
+      "steps": [{"call": "begin"}, {"call": "set_level", "args": {"gpx": 2, "level": 1}}],
+      "after": {"0x0A": "00"}
+    },
+    {
+      "name": "set_level does nothing on a pin that does not exist",
+      "registers": {"0x00": "00"},
+      "steps": [{"call": "begin"}, {"call": "set_level", "args": {"gpx": 8, "level": 1}}],
+      "after": {"0x0A": "00"}
+    },
+    {
+      "name": "the registers",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_iodir", "args": {"value": 90}},
+        {"call": "get_iodir", "expect": 90},
+        {"call": "set_ipol", "args": {"value": 91}},
+        {"call": "get_ipol", "expect": 91},
+        {"call": "set_gpinten", "args": {"value": 92}},
+        {"call": "get_gpinten", "expect": 92},
+        {"call": "set_defval", "args": {"value": 93}},
+        {"call": "get_defval", "expect": 93},
+        {"call": "set_intcon", "args": {"value": 94}},
+        {"call": "get_intcon", "expect": 94},
+        {"call": "set_gppu", "args": {"value": 96}},
+        {"call": "get_gppu", "expect": 96}
+      ],
+      "after": {"0x00": "5A 5B 5C 5D 5E 00 60"}
+    },
+    {
+      "name": "the registers which are only read",
+      "registers": {"0x07": "12 34 56 78"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "get_intf", "expect": 18},
+        {"call": "get_intcap", "expect": 52},
+        {"call": "get_gpio", "expect": 86},
+        {"call": "get_olat", "expect": 120}
+      ]
+    },
+    {
+      "name": "set_gpio changes the outputs",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpio", "args": {"value": 60}},
+        {"call": "get_olat", "expect": 60},
+        {"call": "get_gpio", "expect": 255}
+      ],
+      "after": {"0x0A": "3C"}
+    },
+    {
+      "name": "set_olat",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_olat", "args": {"value": 195}},
+        {"call": "get_olat", "expect": 195}
+      ],
+      "after": {"0x0A": "C3"}
+    },
+    {
+      "name": "set_iocon",
+      "steps": [{"call": "begin"}, {"call": "set_iocon", "args": {"config": 5}}],
+      "after": {"0x05": "05"}
+    },
+    {
+      "name": "an interrupt compares with the previous level",
+      "registers": {"0x02": "01", "0x04": "FF"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}}
+      ],
+      "after": {"0x02": "11", "0x04": "EF"}
+    },
+    {
+      "name": "an interrupt refuses a pin that does not exist",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1028"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 8, "callback": "change"}, "expect": "error"}
+      ],
+      "after": {"0x02": "00"}
+    },
+    {
+      "name": "a change",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "change 0"},
+        {"registers": {"0x07": "10 FF FF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "change 1"}
+      ]
+    },
+    {
+      "name": "a falling edge",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_falling", "args": {"gpx": 4, "callback": "falling"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "falling"},
+        {"registers": {"0x07": "10 FF FF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""}
+      ]
+    },
+    {
+      "name": "a rising edge",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_rising", "args": {"gpx": 4, "callback": "rising"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""},
+        {"registers": {"0x07": "10 FF FF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "rising"}
+      ]
+    },
+    {
+      "name": "the edge comes before the change",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "interrupt_on_falling", "args": {"gpx": 4, "callback": "falling"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "falling, change 0"}
+      ]
+    },
+    {
+      "name": "a short tap gives the press, then the release",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"registers": {"0x07": "10 EF FF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "change 0, change 1"}
+      ]
+    },
+    {
+      "name": "a change that the chip did not signal",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_falling", "args": {"gpx": 4, "callback": "falling"}},
+        {"call": "interrupt_on_change", "args": {"gpx": 5, "callback": "change"}},
+        {"registers": {"0x07": "10 EF CF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "falling, change 0"}
+      ]
+    },
+    {
+      "name": "the same level is not given twice",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "change 0"}
+      ]
+    },
+    {
+      "name": "a change before the registration is not given",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""}
+      ]
+    },
+    {
+      "name": "a pin without a callback gives nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"registers": {"0x07": "20 DF DF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""}
+      ]
+    },
+    {
+      "name": "a new registration keeps the events of the other pins",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_on_falling", "args": {"gpx": 5, "callback": "falling"}},
+        {"call": "events", "expect": "change 0"}
+      ]
+    },
+    {
+      "name": "disable_interrupt",
+      "registers": {"0x02": "03 FF 03"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "disable_interrupt", "args": {"gpx": 4}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""}
+      ],
+      "after": {"0x02": "03 EF 03"}
+    },
+    {
+      "name": "disable_interrupt forgets the callbacks",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "disable_interrupt", "args": {"gpx": 4}},
+        {"call": "interrupt_on_falling", "args": {"gpx": 4, "callback": "falling"}},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "falling"}
+      ]
+    },
+    {
+      "name": "disable_interrupt of a pin that does not exist",
+      "registers": {"0x02": "FF FF FF"},
+      "steps": [{"call": "begin"}, {"call": "disable_interrupt", "args": {"gpx": 8}}],
+      "after": {"0x02": "FF FF FF"}
+    },
+    {
+      "name": "watch_changes comes after the callbacks of the program",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "watch_changes", "args": {"mask": 48, "callback": "watch"}},
+        {"call": "watched", "expect": 48},
+        {"registers": {"0x07": "10 EF CF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "change 0, watch 4 0, watch 5 0"}
+      ],
+      "after": {"0x02": "30"}
+    },
+    {
+      "name": "disable_interrupt leaves the pin to watch_changes",
+      "steps": [
+        {"call": "begin"},
+        {"call": "watch_changes", "args": {"mask": 16, "callback": "watch"}},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "disable_interrupt", "args": {"gpx": 4}},
+        {"call": "watched", "expect": 16},
+        {"registers": {"0x07": "10 EF EF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": "watch 4 0"}
+      ],
+      "after": {"0x02": "10"}
+    },
+    {
+      "name": "reset ends the interrupts",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "watch_changes", "args": {"mask": 32, "callback": "watch"}},
+        {"call": "reset"},
+        {"call": "watched", "expect": 0},
+        {"registers": {"0x07": "10 CF CF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""}
+      ]
+    },
+    {
+      "name": "power_off ends the interrupts",
+      "steps": [
+        {"call": "begin"},
+        {"call": "interrupt_on_change", "args": {"gpx": 4, "callback": "change"}},
+        {"call": "watch_changes", "args": {"mask": 32, "callback": "watch"}},
+        {"call": "power_off"},
+        {"call": "power_on"},
+        {"call": "watched", "expect": 0},
+        {"registers": {"0x07": "10 CF CF"}},
+        {"call": "interrupt_event"},
+        {"call": "events", "expect": ""}
+      ]
+    }
+  ]
+}

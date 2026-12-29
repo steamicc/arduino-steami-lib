@@ -59,6 +59,42 @@ class DriverVectorsTest(unittest.TestCase):
         item["then"] = "03"
         self.assertEqual(gen.one_shot({"one_shot": item}), "{0x60, 0x03, 0x01, 0x03}")
 
+    def test_the_control_register(self) -> None:
+        item = {
+            "register": "0x00",
+            "answers": {"0001": "0xF2"},
+            "effects": {"0013": {"0x06": "19 00"}},
+        }
+        self.assertEqual(
+            gen.control({"control": item}),
+            "{0x00, {{0x0001, 0xF2}}, {{0x0013, {{0x06, {0x19, 0x00}}}}}}",
+        )
+        self.assertEqual(gen.control({}), "{}")
+
+    def test_a_fifo_and_its_batches(self) -> None:
+        item = {"register": "0xFC", "width": 4, "level": "0xAE", "status": "0xAF"}
+        self.assertEqual(gen.fifo({"fifo": item}), "{0xFC, 4, 0xAE, 0xAF}")
+        self.assertEqual(gen.batches(["01 02", "0A"]), "{{0x01, 0x02}, {0x0A}}")
+
+    def test_a_register_whose_writes_go_to_another(self) -> None:
+        self.assertEqual(gen.writes_to({"writes_to": {"0x09": "0x0A"}}), "{{0x09, 0x0A}}")
+
+    def test_the_last_members_are_left_out_when_empty(self) -> None:
+        self.assertEqual(gen.last_members(["{}", "{1}", "{}"]), ["{}", "{1}"])
+        data = {
+            "driver": "d",
+            "address": "0x29",
+            "tolerance": 0,
+            "registers": {"0x010F": "EA"},
+            "cases": [{"name": "c", "fifo": ["01"], "steps": [{"call": "begin"}]}],
+        }
+        self.assertIn("    0x29, 0, 0xFF,\n", gen.render(data))
+        self.assertIn("nullptr, {}, {{0x01}}};\n}", gen.render(data))
+        self.assertIn("        case0(),\n    },\n};", gen.render(data))
+        data["address_size"] = 2
+        self.assertIn("    0x29, 0, 0xFFFF,\n", gen.render(data))
+        self.assertIn("    },\n    {},\n    {},\n    {},\n    {2},\n};", gen.render(data))
+
     def test_a_name_has_no_space(self) -> None:
         self.assertEqual(gen.test_name("limited to 100 %, at 12.5 Hz"), "limited_to_100_at_12_5_Hz")
 

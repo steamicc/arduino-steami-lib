@@ -1,0 +1,488 @@
+{
+  "about": "The BQ27441 cases shared with arduino-steami-lib: see README.md. Values from the technical reference SLUUAC9. 0xF0 holds the status word and 0xF2 the device type, two answers of Control().",
+  "driver": "bq27441",
+  "address": "0x55",
+  "tolerance": 0.001,
+  "control": {
+    "register": "0x00",
+    "answers": {"0000": "0xF0", "0001": "0xF2"},
+    "effects": {
+      "0013": {"0x06": "19 00"},
+      "0020": {"0xF0": "80 20"},
+      "0042": {"0x06": "09 00"},
+      "0043": {"0x06": "09 00"},
+      "8000": {"0xF0": "80 00"}
+    }
+  },
+  "registers": {
+    "0x06": "09 00",
+    "0x3A": "F8 25",
+    "0x3C": "8A 02",
+    "0xF0": "80 00",
+    "0xF2": "21 04"
+  },
+  "cases": [
+    {
+      "name": "begin leaves the capacity the gauge already has",
+      "steps": [
+        {"call": "begin"}
+      ],
+      "after": {"0x3E": "00 00", "0x60": "00"}
+    },
+    {
+      "name": "begin writes another capacity",
+      "registers": {"0x3C": "3C 05"},
+      "steps": [
+        {"call": "begin"}
+      ],
+      "after": {"0x3E": "52 00", "0x4A": "02 8A", "0x60": "73", "0x61": "00", "0x06": "09 00"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
+      "registers": {"0xF2": "34 12"},
+      "steps": [
+        {"call": "begin", "expect": "error"}
+      ]
+    },
+    {
+      "name": "begin fails when the gauge does not enter its configuration",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
+      "registers": {"0x3C": "3C 05"},
+      "effects": {"0013": {}},
+      "steps": [
+        {"call": "begin", "expect": "error"}
+      ]
+    },
+    {
+      "name": "device_id",
+      "steps": [
+        {"call": "begin"},
+        {"call": "device_id", "expect": 1057}
+      ]
+    },
+    {
+      "name": "voltage_mv",
+      "registers": {"0x04": "74 0E"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "voltage_mv", "expect": 3700}
+      ]
+    },
+    {
+      "name": "the currents are signed",
+      "registers": {"0x10": "88 FF", "0x12": "F1 FF", "0x14": "7C FC"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "current_average", "expect": -120},
+        {"call": "current", "args": {"current_measure_type": 0}, "expect": -120},
+        {"call": "current", "args": {"current_measure_type": 1}, "expect": -15},
+        {"call": "current", "args": {"current_measure_type": 2}, "expect": -900}
+      ]
+    },
+    {
+      "name": "a positive current",
+      "registers": {"0x10": "5E 01"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "current_average", "expect": 350}
+      ]
+    },
+    {
+      "name": "power is signed",
+      "registers": {"0x18": "44 FE"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "power", "expect": -444},
+        {"registers": {"0x18": "B9 00"}},
+        {"call": "power", "expect": 185}
+      ]
+    },
+    {
+      "name": "the nine capacities",
+      "registers": {"0x0C": "59 02", "0x0E": "5A 02", "0x08": "5B 02", "0x0A": "5C 02", "0x2A": "5D 02", "0x28": "5E 02", "0x2E": "5F 02", "0x2C": "60 02"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "capacity_remaining", "expect": 601},
+        {"call": "capacity_full", "expect": 602},
+        {"call": "capacity", "args": {"capacity_measure_type": 0}, "expect": 601},
+        {"call": "capacity", "args": {"capacity_measure_type": 1}, "expect": 602},
+        {"call": "capacity", "args": {"capacity_measure_type": 2}, "expect": 603},
+        {"call": "capacity", "args": {"capacity_measure_type": 3}, "expect": 604},
+        {"call": "capacity", "args": {"capacity_measure_type": 4}, "expect": 605},
+        {"call": "capacity", "args": {"capacity_measure_type": 5}, "expect": 606},
+        {"call": "capacity", "args": {"capacity_measure_type": 6}, "expect": 607},
+        {"call": "capacity", "args": {"capacity_measure_type": 7}, "expect": 608},
+        {"call": "capacity", "args": {"capacity_measure_type": 8}, "expect": 650}
+      ]
+    },
+    {
+      "name": "the states of charge",
+      "registers": {"0x1C": "5C 00", "0x30": "5B 00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "state_of_charge", "expect": 92},
+        {"call": "soc", "expect": 92},
+        {"call": "soc", "args": {"soc_measure_type": 0}, "expect": 92},
+        {"call": "soc", "args": {"soc_measure_type": 1}, "expect": 91}
+      ]
+    },
+    {
+      "name": "the state of health and its status",
+      "registers": {"0x20": "63 03"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "state_of_health", "expect": 99},
+        {"call": "soh", "expect": 99},
+        {"call": "soh", "args": {"soh_measure_type": 0}, "expect": 99},
+        {"call": "soh", "args": {"soh_measure_type": 1}, "expect": 3}
+      ]
+    },
+    {
+      "name": "the temperatures of the battery",
+      "registers": {"0x02": "A5 0B"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature", "expect": 24.95},
+        {"call": "temperature_k", "expect": 298.1},
+        {"call": "temperature_dk", "expect": 2981}
+      ]
+    },
+    {
+      "name": "the temperatures of the gauge",
+      "registers": {"0x02": "A5 0B", "0x1E": "D8 0B"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature", "args": {"temp_measure_type": 1}, "expect": 30.05},
+        {"call": "temperature_k", "args": {"temp_measure_type": 1}, "expect": 303.2},
+        {"call": "temperature_dk", "args": {"temp_measure_type": 1}, "expect": 3032}
+      ]
+    },
+    {
+      "name": "a temperature below zero",
+      "registers": {"0x02": "47 0A"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature", "expect": -10.05}
+      ]
+    },
+    {
+      "name": "flags",
+      "steps": [
+        {"call": "begin"},
+        {"call": "flags", "expect": 9}
+      ]
+    },
+    {
+      "name": "flags with the over-temperature bit",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
+      "registers": {"0x06": "09 80"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "flags", "expect": 32777}
+      ]
+    },
+    {
+      "name": "the flags of the thresholds",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "soc_flag", "expect": false},
+        {"call": "socf_flag", "expect": false},
+        {"registers": {"0x06": "0D 00"}},
+        {"call": "soc_flag", "expect": true},
+        {"call": "socf_flag", "expect": false},
+        {"registers": {"0x06": "0B 00"}},
+        {"call": "soc_flag", "expect": false},
+        {"call": "socf_flag", "expect": true}
+      ]
+    },
+    {
+      "name": "sealed",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1025"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "sealed", "expect": false},
+        {"registers": {"0xF0": "80 20"}},
+        {"call": "sealed", "expect": true}
+      ]
+    },
+    {
+      "name": "seal",
+      "steps": [
+        {"call": "begin"},
+        {"call": "seal"}
+      ],
+      "after": {"0x00": "20 00", "0xF0": "80 20"}
+    },
+    {
+      "name": "unseal",
+      "registers": {"0xF0": "80 20"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "unseal", "expect": true}
+      ],
+      "after": {"0x00": "00 80", "0xF0": "80 00"}
+    },
+    {
+      "name": "set_capacity writes the capacity and the checksum of the block",
+      "registers": {"0x40": "10 20"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_capacity", "args": {"capacity": 1000}, "expect": true}
+      ],
+      "after": {"0x3E": "52 00", "0x40": "10 20", "0x4A": "03 E8", "0x60": "E4", "0x06": "09 00"}
+    },
+    {
+      "name": "set_capacity with the same capacity writes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_capacity", "args": {"capacity": 650}, "expect": true}
+      ],
+      "after": {"0x3E": "00 00", "0x4A": "00 00", "0x60": "00"}
+    },
+    {
+      "name": "set_capacity seals a sealed gauge again",
+      "registers": {"0xF0": "80 20"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_capacity", "args": {"capacity": 1000}, "expect": true}
+      ],
+      "after": {"0x4A": "03 E8", "0x00": "20 00", "0xF0": "80 20"}
+    },
+    {
+      "name": "set_capacity fails on a gauge which refuses the keys",
+      "registers": {"0xF0": "80 20"},
+      "effects": {"8000": {}},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_capacity", "args": {"capacity": 1000}, "expect": false}
+      ],
+      "after": {"0x4A": "00 00", "0x06": "09 00"}
+    },
+    {
+      "name": "set_capacity fails when the gauge does not enter its configuration",
+      "effects": {"0013": {}},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_capacity", "args": {"capacity": 1000}, "expect": false}
+      ],
+      "after": {"0x4A": "00 00"}
+    },
+    {
+      "name": "set_capacity fails when the gauge does not start",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0xF0": "00 00"}},
+        {"call": "set_capacity", "args": {"capacity": 1000}, "expect": false}
+      ],
+      "after": {"0x4A": "00 00"}
+    },
+    {
+      "name": "the thresholds of the first alert",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_soc1_thresholds", "args": {"set_soc": 20, "clear_soc": 25}, "expect": true},
+        {"call": "soc1_set_threshold", "expect": 20},
+        {"call": "soc1_clear_threshold", "expect": 25}
+      ],
+      "after": {"0x3E": "31 00", "0x40": "14 19", "0x60": "D2", "0x06": "09 00"}
+    },
+    {
+      "name": "the thresholds of the last alert",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_socf_thresholds", "args": {"set_socf": 5, "clear_socf": 8}, "expect": true},
+        {"call": "socf_set_threshold", "expect": 5},
+        {"call": "socf_clear_threshold", "expect": 8}
+      ],
+      "after": {"0x3E": "31 00", "0x40": "00 00 05 08", "0x60": "F2"}
+    },
+    {
+      "name": "the thresholds stay between 0 and 100",
+      "registers": {"0x40": "11 22 33 44"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_soc1_thresholds", "args": {"set_soc": -5, "clear_soc": 300}, "expect": true},
+        {"call": "set_socf_thresholds", "args": {"set_socf": 101, "clear_socf": -1}, "expect": true}
+      ],
+      "after": {"0x40": "00 64 64 00", "0x60": "37"}
+    },
+    {
+      "name": "the step of the charge interrupt",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_soci_delta", "args": {"delta": 7}, "expect": true},
+        {"call": "soci_delta", "expect": 7}
+      ],
+      "after": {"0x3E": "52 00", "0x5A": "07", "0x60": "F8"}
+    },
+    {
+      "name": "the step of the charge interrupt stays between 0 and 100",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_soci_delta", "args": {"delta": 150}, "expect": true},
+        {"call": "soci_delta", "expect": 100},
+        {"call": "set_soci_delta", "args": {"delta": -3}, "expect": true},
+        {"call": "soci_delta", "expect": 0}
+      ]
+    },
+    {
+      "name": "gpout_polarity",
+      "steps": [
+        {"call": "begin"},
+        {"call": "gpout_polarity", "expect": 0},
+        {"registers": {"0x3A": "F8 2D"}},
+        {"call": "gpout_polarity", "expect": 2048}
+      ]
+    },
+    {
+      "name": "set_gpout_polarity changes one bit",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpout_polarity", "args": {"active_high": true}, "expect": true}
+      ],
+      "after": {"0x3E": "40 00", "0x40": "2D F8", "0x60": "DA"}
+    },
+    {
+      "name": "set_gpout_polarity clears its bit",
+      "registers": {"0x3A": "F8 2D"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpout_polarity", "args": {"active_high": false}, "expect": true}
+      ],
+      "after": {"0x3E": "40 00", "0x40": "25 F8"}
+    },
+    {
+      "name": "set_gpout_polarity with the same polarity writes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpout_polarity", "args": {"active_high": false}, "expect": true}
+      ],
+      "after": {"0x3E": "00 00", "0x40": "00 00"}
+    },
+    {
+      "name": "gpout_function",
+      "steps": [
+        {"call": "begin"},
+        {"call": "gpout_function", "expect": 0},
+        {"registers": {"0x3A": "FC 25"}},
+        {"call": "gpout_function", "expect": 4}
+      ]
+    },
+    {
+      "name": "set_gpout_function changes one bit",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpout_function", "args": {"gpout_function": true}, "expect": true}
+      ],
+      "after": {"0x3E": "40 00", "0x40": "25 FC", "0x60": "DE"}
+    },
+    {
+      "name": "set_gpout_function clears its bit",
+      "registers": {"0x3A": "FC 25"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpout_function", "args": {"gpout_function": false}, "expect": true}
+      ],
+      "after": {"0x40": "25 F8"}
+    },
+    {
+      "name": "set_gpout_function with the same function writes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gpout_function", "args": {"gpout_function": false}, "expect": true}
+      ],
+      "after": {"0x3E": "00 00", "0x40": "00 00"}
+    },
+    {
+      "name": "pulse_gpout",
+      "steps": [
+        {"call": "begin"},
+        {"call": "pulse_gpout", "expect": true}
+      ],
+      "after": {"0x00": "23 00"}
+    },
+    {
+      "name": "a session of the program stays open",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enter_config", "args": {"user_control": true}, "expect": true},
+        {"call": "set_soci_delta", "args": {"delta": 3}, "expect": true},
+        {"call": "set_capacity", "args": {"capacity": 650}, "expect": true}
+      ],
+      "after": {"0x06": "19 00", "0x4A": "02 8A", "0x5A": "03", "0x00": "13 00"}
+    },
+    {
+      "name": "exit_config ends the session with a soft reset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enter_config", "args": {"user_control": true}, "expect": true},
+        {"call": "exit_config", "expect": true}
+      ],
+      "after": {"0x06": "09 00", "0x00": "42 00"}
+    },
+    {
+      "name": "exit_config without a new estimate",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enter_config", "args": {"user_control": true}, "expect": true},
+        {"call": "exit_config", "args": {"resim": false}, "expect": true}
+      ],
+      "after": {"0x06": "09 00", "0x00": "43 00"}
+    },
+    {
+      "name": "exit_config fails when the gauge stays in its configuration",
+      "effects": {"0042": {}},
+      "steps": [
+        {"call": "begin"},
+        {"call": "enter_config", "args": {"user_control": true}, "expect": true},
+        {"call": "exit_config", "expect": false}
+      ],
+      "after": {"0x06": "19 00"}
+    },
+    {
+      "name": "a session refused leaves the setters on their own",
+      "effects": {"0013": {}},
+      "steps": [
+        {"call": "begin"},
+        {"call": "enter_config", "args": {"user_control": true}, "expect": false},
+        {"call": "set_capacity", "args": {"capacity": 1000}, "expect": false}
+      ],
+      "after": {"0x4A": "00 00"}
+    },
+    {
+      "name": "reset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "reset", "expect": true}
+      ],
+      "after": {"0x00": "41 00"}
+    },
+    {
+      "name": "soft_reset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "soft_reset", "expect": true}
+      ],
+      "after": {"0x00": "42 00"}
+    },
+    {
+      "name": "power_off sends the shutdown command",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"}
+      ],
+      "after": {"0x00": "1C 00"}
+    },
+    {
+      "name": "power_on writes the capacity of the driver again",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x3C": "3C 05"}},
+        {"call": "power_on"}
+      ],
+      "after": {"0x4A": "02 8A", "0x06": "09 00"}
+    }
+  ]
+}

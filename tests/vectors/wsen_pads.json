@@ -1,0 +1,355 @@
+{
+  "about": "Shared test cases of the WSEN-PADS driver: see tests/vectors/README.md.",
+  "driver": "wsen_pads",
+  "address": "0x5D",
+  "one_shot": {"register": "0x11", "mask": "01", "value": "01"},
+  "tolerance": 0.01,
+  "registers": {
+    "0x0F": "B3",
+    "0x27": "03",
+    "0x28": "00 54 3F",
+    "0x2B": "29 09"
+  },
+  "cases": [
+    {
+      "name": "begin sets the auto-increment and the block update, in power-down",
+      "registers": {"0x10": "70", "0x11": "02"},
+      "steps": [{"call": "begin"}],
+      "after": {"0x10": "02", "0x11": "10"}
+    },
+    {
+      "name": "begin clears the low-pass filter of a previous program",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1027"},
+      "registers": {"0x10": "7C"},
+      "steps": [{"call": "begin"}],
+      "after": {"0x10": "02"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0x0F": "B1"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "begin fails when the chip does not end its start",
+      "registers": {"0x24": "80"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 179}]
+    },
+    {
+      "name": "read in continuous mode keeps the mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 2}},
+        {"call": "read", "expect": {"pressure": 1013.25, "temperature": 23.45}},
+        {"call": "pressure_hpa", "expect": 1013.25},
+        {"call": "temperature", "expect": 23.45}
+      ],
+      "after": {"0x10": "22"}
+    },
+    {
+      "name": "the pressure in the three units",
+      "registers": {"0x28": "00 08 00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "pressure_hpa", "expect": 0.5},
+        {"call": "pressure_pa", "expect": 50.0},
+        {"call": "pressure_kpa", "expect": 0.05}
+      ]
+    },
+    {
+      "name": "a negative pressure difference",
+      "registers": {"0x28": "00 F0 FF"},
+      "steps": [{"call": "begin"}, {"call": "pressure_hpa", "expect": -1.0}]
+    },
+    {
+      "name": "a negative temperature",
+      "registers": {"0x2B": "2E FB"},
+      "steps": [{"call": "begin"}, {"call": "temperature", "expect": -12.34}]
+    },
+    {
+      "name": "read in power-down makes one measure",
+      "steps": [
+        {"call": "begin"},
+        {"call": "read", "expect": {"pressure": 1013.25, "temperature": 23.45}}
+      ],
+      "after": {"0x10": "02", "0x11": "10"}
+    },
+    {
+      "name": "read_one_shot stops the continuous mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "read_one_shot", "expect": {"pressure": 1013.25, "temperature": 23.45}}
+      ],
+      "after": {"0x10": "02"}
+    },
+    {
+      "name": "trigger_one_shot stops the continuous mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 7}},
+        {"call": "trigger_one_shot"}
+      ],
+      "after": {"0x10": "02"}
+    },
+    {
+      "name": "read_one_shot without a measure is an error",
+      "registers": {"0x27": "00"},
+      "steps": [{"call": "begin"}, {"call": "read_one_shot", "expect": "error"}]
+    },
+    {
+      "name": "the readings without a measure are errors",
+      "registers": {"0x27": "00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "read", "expect": "error"},
+        {"call": "pressure_hpa", "expect": "error"},
+        {"call": "pressure_pa", "expect": "error"},
+        {"call": "pressure_kpa", "expect": "error"},
+        {"call": "temperature", "expect": "error"}
+      ]
+    },
+    {
+      "name": "the pressure alone is not a whole measure",
+      "registers": {"0x27": "01"},
+      "steps": [{"call": "begin"}, {"call": "read_one_shot", "expect": "error"}]
+    },
+    {
+      "name": "the flags of the measure",
+      "steps": [
+        {"call": "begin"},
+        {"call": "data_ready", "expect": true},
+        {"call": "pressure_ready", "expect": true},
+        {"call": "temperature_ready", "expect": true},
+        {"registers": {"0x27": "01"}},
+        {"call": "data_ready", "expect": false},
+        {"call": "pressure_ready", "expect": true},
+        {"call": "temperature_ready", "expect": false},
+        {"registers": {"0x27": "02"}},
+        {"call": "data_ready", "expect": false},
+        {"call": "pressure_ready", "expect": false},
+        {"call": "temperature_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "set_continuous at the rate 1",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 1}}],
+      "after": {"0x10": "12", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous at the rate 2",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 2}}],
+      "after": {"0x10": "22", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous at the rate 3",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 3}}],
+      "after": {"0x10": "32", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous at the rate 4",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 4}}],
+      "after": {"0x10": "42", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous at the rate 5",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 5}}],
+      "after": {"0x10": "52", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous at the rate 6",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 6}}],
+      "after": {"0x10": "62", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous at the rate 7",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 7}}],
+      "after": {"0x10": "72", "0x11": "10"}
+    },
+    {
+      "name": "set_continuous refuses an unknown rate",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 9}, "expect": "error"}
+      ]
+    },
+    {
+      "name": "set_continuous refuses the rate 0",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 0}, "expect": "error"}
+      ]
+    },
+    {
+      "name": "set_continuous clears the low-pass filter",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_low_pass", "args": {"strong": true}},
+        {"call": "set_continuous", "args": {"odr": 3}}
+      ],
+      "after": {"0x10": "32"}
+    },
+    {
+      "name": "set_continuous in low noise with the strong filter",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 3, "low_noise": true, "low_pass": true, "low_pass_strong": true}}
+      ],
+      "after": {"0x10": "3E", "0x11": "12"}
+    },
+    {
+      "name": "no low noise at 100 Hz",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 6, "low_noise": true}, "expect": "error"}
+      ]
+    },
+    {
+      "name": "one measure in low noise",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "read_one_shot", "args": {"low_noise": true}, "expect": {"pressure": 1013.25, "temperature": 23.45}}
+      ],
+      "after": {"0x10": "02", "0x11": "12"}
+    },
+    {
+      "name": "the low-pass filter keeps the rate",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 4}},
+        {"call": "enable_low_pass"}
+      ],
+      "after": {"0x10": "4A"}
+    },
+    {
+      "name": "the strong low-pass filter, then the other",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 4}},
+        {"call": "enable_low_pass", "args": {"strong": true}},
+        {"call": "enable_low_pass", "args": {"strong": false}}
+      ],
+      "after": {"0x10": "4A"}
+    },
+    {
+      "name": "the strong low-pass filter",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 4}},
+        {"call": "enable_low_pass", "args": {"strong": true}}
+      ],
+      "after": {"0x10": "4E"}
+    },
+    {
+      "name": "disable_low_pass keeps the rate",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 4}},
+        {"call": "enable_low_pass", "args": {"strong": true}},
+        {"call": "disable_low_pass"}
+      ],
+      "after": {"0x10": "42"}
+    },
+    {
+      "name": "power_off keeps the other bits",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 5}},
+        {"call": "enable_low_pass"},
+        {"call": "power_off"}
+      ],
+      "after": {"0x10": "0A"}
+    },
+    {
+      "name": "power_on measures once per second",
+      "steps": [{"call": "begin"}, {"call": "power_off"}, {"call": "power_on"}],
+      "after": {"0x10": "12"}
+    },
+    {
+      "name": "power_on at another rate",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [{"call": "begin"}, {"call": "power_on", "args": {"odr": 4}}],
+      "after": {"0x10": "42"}
+    },
+    {
+      "name": "soft_reset goes back to power-down",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 3}},
+        {"call": "soft_reset"}
+      ],
+      "after": {"0x10": "02"}
+    },
+    {
+      "name": "reboot goes back to power-down",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 3}},
+        {"call": "reboot"}
+      ],
+      "after": {"0x10": "02"}
+    },
+    {
+      "name": "reboot clears the low-pass filter",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1027"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_low_pass", "args": {"strong": true}},
+        {"call": "reboot"}
+      ],
+      "after": {"0x10": "02"}
+    },
+    {
+      "name": "reboot fails when the chip does not start again",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/802"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x24": "80"}},
+        {"call": "reboot", "expect": "error"}
+      ]
+    },
+    {
+      "name": "set_temp_offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": -1.5}},
+        {"call": "temperature", "expect": 21.95},
+        {"call": "read", "expect": {"pressure": 1013.25, "temperature": 21.95}}
+      ]
+    },
+    {
+      "name": "calibrate_temperature on two points",
+      "steps": [
+        {"call": "begin"},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0.0, "measured_low": 1.0, "ref_high": 50.0, "measured_high": 41.0}},
+        {"call": "temperature", "expect": 28.0625}
+      ]
+    },
+    {
+      "name": "calibrate_temperature refuses one point and keeps the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 2.0}},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0.0, "measured_low": 20.0, "ref_high": 50.0, "measured_high": 20.0}, "expect": "error"},
+        {"call": "temperature", "expect": 25.45}
+      ]
+    },
+    {
+      "name": "set_temp_offset replaces the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0.0, "measured_low": 1.0, "ref_high": 50.0, "measured_high": 41.0}},
+        {"call": "set_temp_offset", "args": {"offset_c": 1.0}},
+        {"call": "temperature", "expect": 24.45}
+      ]
+    }
+  ]
+}

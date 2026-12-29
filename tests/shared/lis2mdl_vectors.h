@@ -11,768 +11,1007 @@ namespace lis2mdl_vectors {
 using driver_vectors::Expect;
 
 // clang-format off
+// One function per case: a single list of them all takes minutes to compile.
+inline driver_vectors::Case case0() {
+    return {"begin_sets_the_default_configuration",
+        {{0x61, {0x13, 0x0C}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x80, 0x00, 0x10}}},
+        nullptr};
+}
+inline driver_vectors::Case case1() {
+    return {"begin_refuses_another_chip",
+        {{0x4F, {0x41}}},
+        {
+            {"begin", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case2() {
+    return {"device_id",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"device_id", {}, Expect::VALUES, {{"", 64.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case3() {
+    return {"the_field_in_LSB",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+            {"magnetic_field_raw", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case4() {
+    return {"the_extreme_values_of_the_field",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x68, {0xFF, 0x7F, 0x00, 0x80, 0xFF, 0xFF}}}},
+            {"magnetic_field", {}, Expect::VALUES, {{"x", 32767.0}, {"y", -32768.0}, {"z", -1.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case5() {
+    return {"the_field_in_microteslas",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"magnetic_field_ut", {}, Expect::VALUES, {{"x", 45.0}, {"y", -22.5}, {"z", 67.5}}, {}},
+            {"magnitude_ut", {}, Expect::VALUES, {{"", 84.187}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case6() {
+    return {"the_temperature",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read_temperature_raw", {}, Expect::VALUES, {{"", 16.0}}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 27.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case7() {
+    return {"a_temperature_under_25_C",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x6E, {0x9C, 0xFF}}}},
+            {"read_temperature_raw", {}, Expect::VALUES, {{"", -100.0}}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 12.5}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case8() {
+    return {"set_temp_offset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", -1.5}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 25.5}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case9() {
+    return {"calibrate_temperature",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 31.25}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case10() {
+    return {"calibrate_temperature_replaces_the_offset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 10.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 31.25}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case11() {
+    return {"set_temp_offset_replaces_the_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case12() {
+    return {"calibrate_temperature_with_equal_points_keeps_the_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 20.0}, {"ref_high", 50.0}, {"measured_high", 20.0}}, Expect::ERROR, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case13() {
+    return {"the_field_from_idle_goes_back_to_idle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+            {"is_idle", {}, Expect::VALUES, {{"", 1.0}}, {}},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case14() {
+    return {"the_temperature_from_idle_goes_back_to_idle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 27.0}}, {}},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case15() {
+    return {"the_field_from_idle_without_a_sample_is_an_error",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"magnetic_field", {}, Expect::ERROR, {}, {}},
+            {"magnetic_field_ut", {}, Expect::ERROR, {}, {}},
+            {"calibrated_field", {}, Expect::ERROR, {}, {}},
+            {"magnitude_ut", {}, Expect::ERROR, {}, {}},
+            {"heading_flat_only", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case16() {
+    return {"the_temperature_from_idle_without_a_sample_is_an_error",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case17() {
+    return {"the_raw_temperature_from_idle_without_a_sample_is_an_error",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"read_temperature_raw", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case18() {
+    return {"read_one_shot_goes_to_idle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read_one_shot", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case19() {
+    return {"read_one_shot_keeps_the_other_settings",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
+            {"set_low_power", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"read_one_shot", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {{0x60, {0x9F}}},
+        nullptr};
+}
+inline driver_vectors::Case case20() {
+    return {"read_one_shot_without_a_sample_is_an_error",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
+            {"read_one_shot", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case21() {
+    return {"trigger_one_shot_then_the_field",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"trigger_one_shot", {}, Expect::SUCCESS, {}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case22() {
+    return {"data_ready_follows_its_bit_only",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0xF7}}}},
+            {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x08}}}},
+            {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case23() {
+    return {"read_int_source",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x64, {0xA5}}}},
+            {"read_int_source", {}, Expect::VALUES, {{"", 165.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case24() {
+    return {"set_odr_at_10_Hz",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 10.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case25() {
+    return {"set_odr_at_20_Hz",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 20.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x84}}},
+        nullptr};
+}
+inline driver_vectors::Case case26() {
+    return {"set_odr_at_50_Hz",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 50.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x88}}},
+        nullptr};
+}
+inline driver_vectors::Case case27() {
+    return {"set_odr_at_100_Hz",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x8C}}},
+        nullptr};
+}
+inline driver_vectors::Case case28() {
+    return {"set_odr_replaces_the_rate_and_keeps_the_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 20.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x87}}},
+        nullptr};
+}
+inline driver_vectors::Case case29() {
+    return {"a_rate_that_does_not_exist_is_refused",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 30.0}}, Expect::ERROR, {}, {}},
+            {"set_continuous", {{"hz", 0.0}}, Expect::ERROR, {}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case30() {
+    return {"set_continuous_leaves_idle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {{"hz", 50.0}}, Expect::SUCCESS, {}, {}},
+            {"get_mode", {}, Expect::TEXT, {}, {}, "continuous"},
+        },
+        {{0x60, {0x88}}},
+        nullptr};
+}
+inline driver_vectors::Case case31() {
+    return {"set_continuous_is_at_10_Hz_by_default",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case32() {
+    return {"set_mode_idle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_mode", {{"mode", NAN, "idle"}}, Expect::SUCCESS, {}, {}},
+            {"get_mode", {}, Expect::TEXT, {}, {}, "idle"},
+            {"is_idle", {}, Expect::VALUES, {{"", 1.0}}, {}},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case33() {
+    return {"set_mode_single_makes_one_measure",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_mode", {{"mode", NAN, "single"}}, Expect::SUCCESS, {}, {}},
+            {"get_mode", {}, Expect::TEXT, {}, {}, "idle"},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case34() {
+    return {"set_mode_continuous",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"set_mode", {{"mode", NAN, "continuous"}}, Expect::SUCCESS, {}, {}},
+            {"get_mode", {}, Expect::TEXT, {}, {}, "continuous"},
+            {"is_idle", {}, Expect::VALUES, {{"", 0.0}}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case35() {
+    return {"a_mode_that_does_not_exist_is_refused",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_mode", {{"mode", NAN, "fast"}}, Expect::ERROR, {}, {}},
+            {"power_on", {{"mode", NAN, "idle"}}, Expect::ERROR, {}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case36() {
+    return {"get_mode_knows_the_two_idle_codes",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x60, {0x82}}}},
+            {"get_mode", {}, Expect::TEXT, {}, {}, "idle"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x60, {0x81}}}},
+            {"get_mode", {}, Expect::TEXT, {}, {}, "single"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case37() {
+    return {"power_on_is_the_continuous_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"power_on", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case38() {
+    return {"power_on_for_one_measure",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"power_on", {{"mode", NAN, "single"}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x83}}},
+        nullptr};
+}
+inline driver_vectors::Case case39() {
+    return {"set_low_power",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_low_power", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x90}}},
+        nullptr};
+}
+inline driver_vectors::Case case40() {
+    return {"set_low_power_off",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_low_power", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"set_low_power", {{"enabled", 0.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case41() {
+    return {"set_low_pass",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_low_pass", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x61, {0x01}}},
+        nullptr};
+}
+inline driver_vectors::Case case42() {
+    return {"set_offset_cancellation",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_low_pass", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"set_offset_cancellation", {{"enabled", 1.0}, {"oneshot", 1.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x61, {0x13}}},
+        nullptr};
+}
+inline driver_vectors::Case case43() {
+    return {"set_offset_cancellation_off_keeps_the_low_pass",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_low_pass", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"set_offset_cancellation", {{"enabled", 1.0}, {"oneshot", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"set_offset_cancellation", {{"enabled", 0.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x61, {0x01}}},
+        nullptr};
+}
+inline driver_vectors::Case case44() {
+    return {"set_bdu_off",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_bdu", {{"enable", 0.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x62, {0x00}}},
+        nullptr};
+}
+inline driver_vectors::Case case45() {
+    return {"set_endianness_and_use_spi_4wire",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_endianness", {{"big_endian", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"use_spi_4wire", {{"enable", 1.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x62, {0x1C}}},
+        nullptr};
+}
+inline driver_vectors::Case case46() {
+    return {"set_hw_offsets",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_hw_offsets", {{"x", 300.0}, {"y", -150.0}, {"z", -1.0}}, Expect::SUCCESS, {}, {}},
+            {"read_hw_offsets", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", -1.0}}, {}},
+        },
+        {{0x45, {0x2C, 0x01, 0x6A, 0xFF, 0xFF, 0xFF}}},
+        nullptr};
+}
+inline driver_vectors::Case case47() {
+    return {"soft_reset_asks_for_a_reset_from_idle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"soft_reset", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0xA3}}},
+        nullptr};
+}
+inline driver_vectors::Case case48() {
+    return {"reboot_asks_for_a_reload",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"reboot", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x60, {0xC0}}},
+        nullptr};
+}
+inline driver_vectors::Case case49() {
+    return {"set_calibrate_step",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"read_calibration", {}, Expect::VALUES, {{"x_off", 100.0}, {"y_off", -50.0}, {"z_off", 50.0}, {"x_scale", 200.0}, {"y_scale", 100.0}, {"z_scale", 400.0}}, {}},
+            {"calibrated_field", {}, Expect::VALUES, {{"x", 1.0}, {"y", -1.0}, {"z", 1.0}}, {}},
+            {"calibrate_apply", {{"x", 400.0}, {"y", 150.0}, {"z", -150.0}}, Expect::VALUES, {{"x", 1.5}, {"y", 2.0}, {"z", -0.5}}, {}},
+            {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case50() {
+    return {"calibrate_reset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_reset", {}, Expect::SUCCESS, {}, {}},
+            {"read_calibration", {}, Expect::VALUES, {{"x_off", 0.0}, {"y_off", 0.0}, {"z_off", 0.0}, {"x_scale", 1.0}, {"y_scale", 1.0}, {"z_scale", 1.0}}, {}},
+            {"calibrated_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case51() {
+    return {"calibrate_apply_with_a_scale_of_0_divides_by_1",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 1.0}, {"yoff", 2.0}, {"zoff", 3.0}, {"xscale", 0.0}, {"yscale", 0.0}, {"zscale", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_apply", {{"x", 10.0}, {"y", 20.0}, {"z", 30.0}}, Expect::VALUES, {{"x", 9.0}, {"y", 18.0}, {"z", 27.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case52() {
+    return {"calibrated_field_with_a_scale_of_0_divides_by_1",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 0.0}, {"yscale", 0.0}, {"zscale", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrated_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case53() {
+    return {"calibrate_minmax_3d_on_a_still_board",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"calibrate_minmax_3d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"read_calibration", {}, Expect::VALUES, {{"x_off", 300.0}, {"y_off", -150.0}, {"z_off", 450.0}, {"x_scale", 1.0}, {"y_scale", 1.0}, {"z_scale", 1.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case54() {
+    return {"calibrate_minmax_2d_leaves_Z_unchanged",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_minmax_2d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"read_calibration", {}, Expect::VALUES, {{"x_off", 300.0}, {"y_off", -150.0}, {"z_off", 50.0}, {"x_scale", 1.0}, {"y_scale", 1.0}, {"z_scale", 400.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case55() {
+    return {"a_calibration_without_samples_is_refused",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_minmax_2d", {{"samples", 0.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
+            {"calibrate_minmax_3d", {{"samples", 0.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
+            {"read_calibration", {}, Expect::VALUES, {{"x_off", 100.0}, {"y_off", -50.0}, {"z_off", 50.0}, {"x_scale", 200.0}, {"y_scale", 100.0}, {"z_scale", 400.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case56() {
+    return {"a_calibration_with_a_failed_read_changes_nothing",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"calibrate_minmax_2d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
+            {"calibrate_minmax_3d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
+            {"read_calibration", {}, Expect::VALUES, {{"x_off", 100.0}, {"y_off", -50.0}, {"z_off", 50.0}, {"x_scale", 200.0}, {"y_scale", 100.0}, {"z_scale", 400.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case57() {
+    return {"unturned_axis",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"unturned_axis", {}, Expect::TEXT, {}, {}, "X"},
+            {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 100.0}, {"yscale", 99.0}, {"zscale", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"unturned_axis", {}, Expect::TEXT, {}, {}, "Y"},
+            {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 100.0}, {"yscale", 100.0}, {"zscale", 99.0}}, Expect::SUCCESS, {}, {}},
+            {"unturned_axis", {}, Expect::TEXT, {}, {}, "Z"},
+            {"unturned_axis", {{"flat", 1.0}}, Expect::TEXT, {}, {}, ""},
+            {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 100.0}, {"yscale", 100.0}, {"zscale", 100.0}}, Expect::SUCCESS, {}, {}},
+            {"unturned_axis", {}, Expect::TEXT, {}, {}, ""},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case58() {
+    return {"the_heading_of_the_four_points",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", -100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 180.0}}, {}},
+            {"heading_from_vectors", {{"x", 100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 270.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case59() {
+    return {"the_heading_between_the_points",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", -50.0}, {"y", 120.0}, {"z", 0.0}}, Expect::VALUES, {{"", 22.62}}, {}},
+            {"heading_from_vectors", {{"x", 30.0}, {"y", -70.0}, {"z", 0.0}}, Expect::VALUES, {{"", 203.199}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case60() {
+    return {"the_heading_of_a_null_field_is_north",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case61() {
+    return {"the_heading_uses_the_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 300.0}, {"y", -150.0}, {"z", 0.0}}, Expect::VALUES, {{"", 225.0}}, {}},
+            {"heading_from_vectors", {{"x", 300.0}, {"y", -150.0}, {"z", 0.0}, {"calibrated", 0.0}}, Expect::VALUES, {{"", 243.435}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case62() {
+    return {"the_heading_of_the_sensor",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_flat_only", {}, Expect::VALUES, {{"", 243.435}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case63() {
+    return {"the_heading_of_the_sensor_with_a_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_flat_only", {}, Expect::VALUES, {{"", 225.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case64() {
+    return {"the_heading_offset_and_the_declination",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_offset", {{"deg", 350.0}}, Expect::SUCCESS, {}, {}},
+            {"set_declination", {{"deg", 15.5}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 95.5}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case65() {
+    return {"the_heading_stays_under_360",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_offset", {{"deg", -450.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 270.0}}, {}},
+            {"set_heading_offset", {{"deg", 360.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case66() {
+    return {"the_heading_filter",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_filter", {{"alpha", 0.25}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 18.435}}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 34.399}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case67() {
+    return {"the_heading_filter_crosses_north",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_filter", {{"alpha", 0.5}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 17.365}, {"y", 98.481}, {"z", 0.0}}, Expect::VALUES, {{"", 350.0}}, {}},
+            {"heading_from_vectors", {{"x", -50.0}, {"y", 86.603}, {"z", 0.0}}, Expect::VALUES, {{"", 10.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case68() {
+    return {"set_heading_filter_starts_again",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_filter", {{"alpha", 0.25}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"set_heading_filter", {{"alpha", 0.25}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case69() {
+    return {"the_heading_filter_is_limited_to_1",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_filter", {{"alpha", 3.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case70() {
+    return {"a_negative_heading_filter_does_nothing",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_heading_filter", {{"alpha", -1.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case71() {
+    return {"the_tilted_heading_of_a_flat_board_is_the_flat_one",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", 0.0}, {"ay", 0.0}, {"az", -1.0}}, Expect::VALUES, {{"", 22.62}}, {}},
+            {"heading_from_vectors", {{"x", -50.0}, {"y", 120.0}, {"z", 0.0}}, Expect::VALUES, {{"", 22.62}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case72() {
+    return {"the_tilted_heading",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", -0.5}, {"ay", 0.0}, {"az", -0.866}}, Expect::VALUES, {{"", 11.139}}, {}},
+            {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", 0.0}, {"ay", 0.5}, {"az", -0.866}}, Expect::VALUES, {{"", 58.169}}, {}},
+            {"heading_from_vectors_tilt", {{"x", 200.0}, {"y", -80.0}, {"z", 250.0}, {"ax", 0.3}, {"ay", -0.4}, {"az", -0.866}}, Expect::VALUES, {{"", 247.395}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case73() {
+    return {"the_tilted_heading_does_not_depend_on_the_norm_of_the_acceleration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", -1.0}, {"ay", 0.0}, {"az", -1.732}}, Expect::VALUES, {{"", 11.139}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case74() {
+    return {"the_tilted_heading_uses_the_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors_tilt", {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}, {"ax", -0.5}, {"ay", 0.0}, {"az", -0.866}}, Expect::VALUES, {{"", 249.897}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case75() {
+    return {"no_tilted_heading_without_gravity",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", 0.0}, {"ay", 0.0}, {"az", 0.0}}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case76() {
+    return {"direction_label",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"direction_label", {{"angle", 0.0}}, Expect::TEXT, {}, {}, "N"},
+            {"direction_label", {{"angle", 22.4}}, Expect::TEXT, {}, {}, "N"},
+            {"direction_label", {{"angle", 22.5}}, Expect::TEXT, {}, {}, "NE"},
+            {"direction_label", {{"angle", 90.0}}, Expect::TEXT, {}, {}, "E"},
+            {"direction_label", {{"angle", 135.0}}, Expect::TEXT, {}, {}, "SE"},
+            {"direction_label", {{"angle", 180.0}}, Expect::TEXT, {}, {}, "S"},
+            {"direction_label", {{"angle", 225.0}}, Expect::TEXT, {}, {}, "SW"},
+            {"direction_label", {{"angle", 270.0}}, Expect::TEXT, {}, {}, "W"},
+            {"direction_label", {{"angle", 337.4}}, Expect::TEXT, {}, {}, "NW"},
+            {"direction_label", {{"angle", 337.5}}, Expect::TEXT, {}, {}, "N"},
+            {"direction_label", {{"angle", 360.0}}, Expect::TEXT, {}, {}, "N"},
+            {"direction_label", {{"angle", 450.0}}, Expect::TEXT, {}, {}, "E"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case77() {
+    return {"direction_label_without_an_angle_reads_the_sensor",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"direction_label", {}, Expect::TEXT, {}, {}, "SW"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case78() {
+    return {"direction_label_of_a_negative_angle",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"direction_label", {{"angle", -45.0}}, Expect::TEXT, {}, {}, "NW"},
+        },
+        {},
+        nullptr};
+}
+
 inline const driver_vectors::Driver DRIVER = {
     0x1E, 0, 0x7F,
     {0x60, 0x03, 0x01, 0x03},
     0.02,
     {{0x4F, {0x40}}, {0x60, {0x03, 0x00, 0x00}}, {0x67, {0x08, 0x2C, 0x01, 0x6A, 0xFF, 0xC2, 0x01, 0x10, 0x00}}},
     {
-        {"begin_sets_the_default_configuration",
-         {{0x61, {0x13, 0x0C}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x80, 0x00, 0x10}}},
-         nullptr},
-        {"begin_refuses_another_chip",
-         {{0x4F, {0x41}}},
-         {
-             {"begin", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"device_id",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"device_id", {}, Expect::VALUES, {{"", 64.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_field_in_LSB",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-             {"magnetic_field_raw", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"the_extreme_values_of_the_field",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x68, {0xFF, 0x7F, 0x00, 0x80, 0xFF, 0xFF}}}},
-             {"magnetic_field", {}, Expect::VALUES, {{"x", 32767.0}, {"y", -32768.0}, {"z", -1.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_field_in_microteslas",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"magnetic_field_ut", {}, Expect::VALUES, {{"x", 45.0}, {"y", -22.5}, {"z", 67.5}}, {}},
-             {"magnitude_ut", {}, Expect::VALUES, {{"", 84.187}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_temperature",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read_temperature_raw", {}, Expect::VALUES, {{"", 16.0}}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 27.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_temperature_under_25_C",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x6E, {0x9C, 0xFF}}}},
-             {"read_temperature_raw", {}, Expect::VALUES, {{"", -100.0}}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 12.5}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_temp_offset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", -1.5}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 25.5}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_temperature",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 31.25}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_temperature_replaces_the_offset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 10.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 31.25}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_temp_offset_replaces_the_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_temperature_with_equal_points_keeps_the_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 20.0}, {"ref_high", 50.0}, {"measured_high", 20.0}}, Expect::ERROR, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_field_from_idle_goes_back_to_idle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-             {"is_idle", {}, Expect::VALUES, {{"", 1.0}}, {}},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"the_temperature_from_idle_goes_back_to_idle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 27.0}}, {}},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"the_field_from_idle_without_a_sample_is_an_error",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"magnetic_field", {}, Expect::ERROR, {}, {}},
-             {"magnetic_field_ut", {}, Expect::ERROR, {}, {}},
-             {"calibrated_field", {}, Expect::ERROR, {}, {}},
-             {"magnitude_ut", {}, Expect::ERROR, {}, {}},
-             {"heading_flat_only", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"the_temperature_from_idle_without_a_sample_is_an_error",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"the_raw_temperature_from_idle_without_a_sample_is_an_error",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"read_temperature_raw", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"read_one_shot_goes_to_idle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read_one_shot", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"read_one_shot_keeps_the_other_settings",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
-             {"set_low_power", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"read_one_shot", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {{0x60, {0x9F}}},
-         nullptr},
-        {"read_one_shot_without_a_sample_is_an_error",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
-             {"read_one_shot", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"trigger_one_shot_then_the_field",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"trigger_one_shot", {}, Expect::SUCCESS, {}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"data_ready_follows_its_bit_only",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0xF7}}}},
-             {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x08}}}},
-             {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"read_int_source",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x64, {0xA5}}}},
-             {"read_int_source", {}, Expect::VALUES, {{"", 165.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_odr_at_10_Hz",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 10.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"set_odr_at_20_Hz",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 20.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x84}}},
-         nullptr},
-        {"set_odr_at_50_Hz",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 50.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x88}}},
-         nullptr},
-        {"set_odr_at_100_Hz",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x8C}}},
-         nullptr},
-        {"set_odr_replaces_the_rate_and_keeps_the_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 20.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x87}}},
-         nullptr},
-        {"a_rate_that_does_not_exist_is_refused",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 30.0}}, Expect::ERROR, {}, {}},
-             {"set_continuous", {{"hz", 0.0}}, Expect::ERROR, {}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"set_continuous_leaves_idle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {{"hz", 50.0}}, Expect::SUCCESS, {}, {}},
-             {"get_mode", {}, Expect::TEXT, {}, {}, "continuous"},
-         },
-         {{0x60, {0x88}}},
-         nullptr},
-        {"set_continuous_is_at_10_Hz_by_default",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_odr", {{"hz", 100.0}}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"set_mode_idle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_mode", {{"mode", NAN, "idle"}}, Expect::SUCCESS, {}, {}},
-             {"get_mode", {}, Expect::TEXT, {}, {}, "idle"},
-             {"is_idle", {}, Expect::VALUES, {{"", 1.0}}, {}},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"set_mode_single_makes_one_measure",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_mode", {{"mode", NAN, "single"}}, Expect::SUCCESS, {}, {}},
-             {"get_mode", {}, Expect::TEXT, {}, {}, "idle"},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"set_mode_continuous",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"set_mode", {{"mode", NAN, "continuous"}}, Expect::SUCCESS, {}, {}},
-             {"get_mode", {}, Expect::TEXT, {}, {}, "continuous"},
-             {"is_idle", {}, Expect::VALUES, {{"", 0.0}}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"a_mode_that_does_not_exist_is_refused",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_mode", {{"mode", NAN, "fast"}}, Expect::ERROR, {}, {}},
-             {"power_on", {{"mode", NAN, "idle"}}, Expect::ERROR, {}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"get_mode_knows_the_two_idle_codes",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x60, {0x82}}}},
-             {"get_mode", {}, Expect::TEXT, {}, {}, "idle"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x60, {0x81}}}},
-             {"get_mode", {}, Expect::TEXT, {}, {}, "single"},
-         },
-         {},
-         nullptr},
-        {"power_on_is_the_continuous_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"power_on", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"power_on_for_one_measure",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"power_on", {{"mode", NAN, "single"}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x83}}},
-         nullptr},
-        {"set_low_power",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_low_power", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x90}}},
-         nullptr},
-        {"set_low_power_off",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_low_power", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"set_low_power", {{"enabled", 0.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0x80}}},
-         nullptr},
-        {"set_low_pass",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_low_pass", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x61, {0x01}}},
-         nullptr},
-        {"set_offset_cancellation",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_low_pass", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"set_offset_cancellation", {{"enabled", 1.0}, {"oneshot", 1.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x61, {0x13}}},
-         nullptr},
-        {"set_offset_cancellation_off_keeps_the_low_pass",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_low_pass", {{"enabled", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"set_offset_cancellation", {{"enabled", 1.0}, {"oneshot", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"set_offset_cancellation", {{"enabled", 0.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x61, {0x01}}},
-         nullptr},
-        {"set_bdu_off",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_bdu", {{"enable", 0.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x62, {0x00}}},
-         nullptr},
-        {"set_endianness_and_use_spi_4wire",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_endianness", {{"big_endian", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"use_spi_4wire", {{"enable", 1.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x62, {0x1C}}},
-         nullptr},
-        {"set_hw_offsets",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_hw_offsets", {{"x", 300.0}, {"y", -150.0}, {"z", -1.0}}, Expect::SUCCESS, {}, {}},
-             {"read_hw_offsets", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", -1.0}}, {}},
-         },
-         {{0x45, {0x2C, 0x01, 0x6A, 0xFF, 0xFF, 0xFF}}},
-         nullptr},
-        {"soft_reset_asks_for_a_reset_from_idle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"soft_reset", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0xA3}}},
-         nullptr},
-        {"reboot_asks_for_a_reload",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"reboot", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x60, {0xC0}}},
-         nullptr},
-        {"set_calibrate_step",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"read_calibration", {}, Expect::VALUES, {{"x_off", 100.0}, {"y_off", -50.0}, {"z_off", 50.0}, {"x_scale", 200.0}, {"y_scale", 100.0}, {"z_scale", 400.0}}, {}},
-             {"calibrated_field", {}, Expect::VALUES, {{"x", 1.0}, {"y", -1.0}, {"z", 1.0}}, {}},
-             {"calibrate_apply", {{"x", 400.0}, {"y", 150.0}, {"z", -150.0}}, Expect::VALUES, {{"x", 1.5}, {"y", 2.0}, {"z", -0.5}}, {}},
-             {"magnetic_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_reset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_reset", {}, Expect::SUCCESS, {}, {}},
-             {"read_calibration", {}, Expect::VALUES, {{"x_off", 0.0}, {"y_off", 0.0}, {"z_off", 0.0}, {"x_scale", 1.0}, {"y_scale", 1.0}, {"z_scale", 1.0}}, {}},
-             {"calibrated_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_apply_with_a_scale_of_0_divides_by_1",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 1.0}, {"yoff", 2.0}, {"zoff", 3.0}, {"xscale", 0.0}, {"yscale", 0.0}, {"zscale", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_apply", {{"x", 10.0}, {"y", 20.0}, {"z", 30.0}}, Expect::VALUES, {{"x", 9.0}, {"y", 18.0}, {"z", 27.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrated_field_with_a_scale_of_0_divides_by_1",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 0.0}, {"yscale", 0.0}, {"zscale", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrated_field", {}, Expect::VALUES, {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_minmax_3d_on_a_still_board",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"calibrate_minmax_3d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"read_calibration", {}, Expect::VALUES, {{"x_off", 300.0}, {"y_off", -150.0}, {"z_off", 450.0}, {"x_scale", 1.0}, {"y_scale", 1.0}, {"z_scale", 1.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_minmax_2d_leaves_Z_unchanged",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_minmax_2d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"read_calibration", {}, Expect::VALUES, {{"x_off", 300.0}, {"y_off", -150.0}, {"z_off", 50.0}, {"x_scale", 1.0}, {"y_scale", 1.0}, {"z_scale", 400.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_calibration_without_samples_is_refused",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_minmax_2d", {{"samples", 0.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
-             {"calibrate_minmax_3d", {{"samples", 0.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
-             {"read_calibration", {}, Expect::VALUES, {{"x_off", 100.0}, {"y_off", -50.0}, {"z_off", 50.0}, {"x_scale", 200.0}, {"y_scale", 100.0}, {"z_scale", 400.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_calibration_with_a_failed_read_changes_nothing",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x67, {0x00}}}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"calibrate_minmax_2d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
-             {"calibrate_minmax_3d", {{"samples", 2.0}, {"delay_ms", 0.0}}, Expect::ERROR, {}, {}},
-             {"read_calibration", {}, Expect::VALUES, {{"x_off", 100.0}, {"y_off", -50.0}, {"z_off", 50.0}, {"x_scale", 200.0}, {"y_scale", 100.0}, {"z_scale", 400.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"unturned_axis",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"unturned_axis", {}, Expect::TEXT, {}, {}, "X"},
-             {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 100.0}, {"yscale", 99.0}, {"zscale", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"unturned_axis", {}, Expect::TEXT, {}, {}, "Y"},
-             {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 100.0}, {"yscale", 100.0}, {"zscale", 99.0}}, Expect::SUCCESS, {}, {}},
-             {"unturned_axis", {}, Expect::TEXT, {}, {}, "Z"},
-             {"unturned_axis", {{"flat", 1.0}}, Expect::TEXT, {}, {}, ""},
-             {"set_calibrate_step", {{"xoff", 0.0}, {"yoff", 0.0}, {"zoff", 0.0}, {"xscale", 100.0}, {"yscale", 100.0}, {"zscale", 100.0}}, Expect::SUCCESS, {}, {}},
-             {"unturned_axis", {}, Expect::TEXT, {}, {}, ""},
-         },
-         {},
-         nullptr},
-        {"the_heading_of_the_four_points",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", -100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 180.0}}, {}},
-             {"heading_from_vectors", {{"x", 100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 270.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_between_the_points",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", -50.0}, {"y", 120.0}, {"z", 0.0}}, Expect::VALUES, {{"", 22.62}}, {}},
-             {"heading_from_vectors", {{"x", 30.0}, {"y", -70.0}, {"z", 0.0}}, Expect::VALUES, {{"", 203.199}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_of_a_null_field_is_north",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_uses_the_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 300.0}, {"y", -150.0}, {"z", 0.0}}, Expect::VALUES, {{"", 225.0}}, {}},
-             {"heading_from_vectors", {{"x", 300.0}, {"y", -150.0}, {"z", 0.0}, {"calibrated", 0.0}}, Expect::VALUES, {{"", 243.435}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_of_the_sensor",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_flat_only", {}, Expect::VALUES, {{"", 243.435}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_of_the_sensor_with_a_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_flat_only", {}, Expect::VALUES, {{"", 225.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_offset_and_the_declination",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_offset", {{"deg", 350.0}}, Expect::SUCCESS, {}, {}},
-             {"set_declination", {{"deg", 15.5}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 95.5}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_stays_under_360",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_offset", {{"deg", -450.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 270.0}}, {}},
-             {"set_heading_offset", {{"deg", 360.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_filter",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_filter", {{"alpha", 0.25}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 18.435}}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 34.399}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_filter_crosses_north",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_filter", {{"alpha", 0.5}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 17.365}, {"y", 98.481}, {"z", 0.0}}, Expect::VALUES, {{"", 350.0}}, {}},
-             {"heading_from_vectors", {{"x", -50.0}, {"y", 86.603}, {"z", 0.0}}, Expect::VALUES, {{"", 10.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_heading_filter_starts_again",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_filter", {{"alpha", 0.25}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"set_heading_filter", {{"alpha", 0.25}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_heading_filter_is_limited_to_1",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_filter", {{"alpha", 3.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_negative_heading_filter_does_nothing",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_heading_filter", {{"alpha", -1.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors", {{"x", 0.0}, {"y", 100.0}, {"z", 0.0}}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"heading_from_vectors", {{"x", -100.0}, {"y", 0.0}, {"z", 0.0}}, Expect::VALUES, {{"", 90.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_tilted_heading_of_a_flat_board_is_the_flat_one",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", 0.0}, {"ay", 0.0}, {"az", -1.0}}, Expect::VALUES, {{"", 22.62}}, {}},
-             {"heading_from_vectors", {{"x", -50.0}, {"y", 120.0}, {"z", 0.0}}, Expect::VALUES, {{"", 22.62}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_tilted_heading",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", -0.5}, {"ay", 0.0}, {"az", -0.866}}, Expect::VALUES, {{"", 11.139}}, {}},
-             {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", 0.0}, {"ay", 0.5}, {"az", -0.866}}, Expect::VALUES, {{"", 58.169}}, {}},
-             {"heading_from_vectors_tilt", {{"x", 200.0}, {"y", -80.0}, {"z", 250.0}, {"ax", 0.3}, {"ay", -0.4}, {"az", -0.866}}, Expect::VALUES, {{"", 247.395}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_tilted_heading_does_not_depend_on_the_norm_of_the_acceleration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", -1.0}, {"ay", 0.0}, {"az", -1.732}}, Expect::VALUES, {{"", 11.139}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_tilted_heading_uses_the_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_calibrate_step", {{"xoff", 100.0}, {"yoff", -50.0}, {"zoff", 50.0}, {"xscale", 200.0}, {"yscale", 100.0}, {"zscale", 400.0}}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors_tilt", {{"x", 300.0}, {"y", -150.0}, {"z", 450.0}, {"ax", -0.5}, {"ay", 0.0}, {"az", -0.866}}, Expect::VALUES, {{"", 249.897}}, {}},
-         },
-         {},
-         nullptr},
-        {"no_tilted_heading_without_gravity",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"heading_from_vectors_tilt", {{"x", -50.0}, {"y", 120.0}, {"z", 300.0}, {"ax", 0.0}, {"ay", 0.0}, {"az", 0.0}}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"direction_label",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"direction_label", {{"angle", 0.0}}, Expect::TEXT, {}, {}, "N"},
-             {"direction_label", {{"angle", 22.4}}, Expect::TEXT, {}, {}, "N"},
-             {"direction_label", {{"angle", 22.5}}, Expect::TEXT, {}, {}, "NE"},
-             {"direction_label", {{"angle", 90.0}}, Expect::TEXT, {}, {}, "E"},
-             {"direction_label", {{"angle", 135.0}}, Expect::TEXT, {}, {}, "SE"},
-             {"direction_label", {{"angle", 180.0}}, Expect::TEXT, {}, {}, "S"},
-             {"direction_label", {{"angle", 225.0}}, Expect::TEXT, {}, {}, "SW"},
-             {"direction_label", {{"angle", 270.0}}, Expect::TEXT, {}, {}, "W"},
-             {"direction_label", {{"angle", 337.4}}, Expect::TEXT, {}, {}, "NW"},
-             {"direction_label", {{"angle", 337.5}}, Expect::TEXT, {}, {}, "N"},
-             {"direction_label", {{"angle", 360.0}}, Expect::TEXT, {}, {}, "N"},
-             {"direction_label", {{"angle", 450.0}}, Expect::TEXT, {}, {}, "E"},
-         },
-         {},
-         nullptr},
-        {"direction_label_without_an_angle_reads_the_sensor",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"direction_label", {}, Expect::TEXT, {}, {}, "SW"},
-         },
-         {},
-         nullptr},
-        {"direction_label_of_a_negative_angle",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"direction_label", {{"angle", -45.0}}, Expect::TEXT, {}, {}, "NW"},
-         },
-         {},
-         nullptr},
+        case0(),
+        case1(),
+        case2(),
+        case3(),
+        case4(),
+        case5(),
+        case6(),
+        case7(),
+        case8(),
+        case9(),
+        case10(),
+        case11(),
+        case12(),
+        case13(),
+        case14(),
+        case15(),
+        case16(),
+        case17(),
+        case18(),
+        case19(),
+        case20(),
+        case21(),
+        case22(),
+        case23(),
+        case24(),
+        case25(),
+        case26(),
+        case27(),
+        case28(),
+        case29(),
+        case30(),
+        case31(),
+        case32(),
+        case33(),
+        case34(),
+        case35(),
+        case36(),
+        case37(),
+        case38(),
+        case39(),
+        case40(),
+        case41(),
+        case42(),
+        case43(),
+        case44(),
+        case45(),
+        case46(),
+        case47(),
+        case48(),
+        case49(),
+        case50(),
+        case51(),
+        case52(),
+        case53(),
+        case54(),
+        case55(),
+        case56(),
+        case57(),
+        case58(),
+        case59(),
+        case60(),
+        case61(),
+        case62(),
+        case63(),
+        case64(),
+        case65(),
+        case66(),
+        case67(),
+        case68(),
+        case69(),
+        case70(),
+        case71(),
+        case72(),
+        case73(),
+        case74(),
+        case75(),
+        case76(),
+        case77(),
+        case78(),
     },
 };
 // clang-format on

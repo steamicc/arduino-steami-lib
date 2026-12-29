@@ -1,0 +1,565 @@
+{
+  "about": "Shared test cases of the APDS-9960 driver: see tests/vectors/README.md. The light during a gesture needs a chip that changes by itself: each library tests it alone.",
+  "driver": "apds9960",
+  "address": "0x39",
+  "fifo": {"register": "0xFC", "width": 4, "level": "0xAE", "status": "0xAF"},
+  "tolerance": 0,
+  "registers": {
+    "0x92": "AB 03",
+    "0x94": "10 27 E8 03 D0 07 B8 0B",
+    "0x9C": "7B"
+  },
+  "cases": [
+    {
+      "name": "begin loads the settings, with everything off",
+      "registers": {"0x80": "7F", "0x8F": "CF", "0x9F": "3F", "0xA3": "7F", "0xAB": "02"},
+      "steps": [{"call": "begin"}],
+      "after": {"0x80": "00 DB", "0x83": "F6 FF FF 00 00", "0x89": "00", "0x8B": "32 11 60 87 09 01", "0x9D": "00 00 00 28 1E 40 41 00 00 C9 00", "0xA9": "00 00 00"}
+    },
+    {
+      "name": "begin takes the second identifier",
+      "registers": {"0x92": "9C"},
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 156}]
+    },
+    {
+      "name": "begin takes the third identifier",
+      "registers": {"0x92": "A8"},
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 168}]
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0x92": "12"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 171}]
+    },
+    {
+      "name": "the light switches the sensor on",
+      "steps": [
+        {"call": "begin"},
+        {"call": "ambient_light", "expect": 10000},
+        {"call": "red_light", "expect": 1000},
+        {"call": "green_light", "expect": 2000},
+        {"call": "blue_light", "expect": 3000}
+      ],
+      "after": {"0x80": "03"}
+    },
+    {
+      "name": "the light after power_off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_light_sensor", "args": {"interrupts": false}},
+        {"call": "power_off"},
+        {"call": "ambient_light", "expect": 10000}
+      ],
+      "after": {"0x80": "03"}
+    },
+    {
+      "name": "the light without a measure is an error",
+      "registers": {"0x93": "00"},
+      "steps": [{"call": "begin"}, {"call": "ambient_light", "expect": "error"}]
+    },
+    {
+      "name": "the light without a measure is an error once the sensor is on",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "registers": {"0x93": "00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_light_sensor", "args": {"interrupts": false}},
+        {"call": "ambient_light", "expect": "error"}
+      ]
+    },
+    {
+      "name": "the light keeps the gain of the program",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_ambient_light_gain", "args": {"drive": 3}},
+        {"call": "ambient_light", "expect": 10000}
+      ],
+      "after": {"0x8F": "0B"}
+    },
+    {
+      "name": "the proximity switches the sensor on",
+      "steps": [{"call": "begin"}, {"call": "proximity", "expect": 123}],
+      "after": {"0x80": "05"}
+    },
+    {
+      "name": "the proximity without a measure is an error",
+      "registers": {"0x93": "00"},
+      "steps": [{"call": "begin"}, {"call": "proximity", "expect": "error"}]
+    },
+    {
+      "name": "the proximity without a measure is an error once the sensor is on",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "registers": {"0x93": "00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_proximity_sensor", "args": {"interrupts": false}},
+        {"call": "proximity", "expect": "error"}
+      ]
+    },
+    {
+      "name": "the proximity keeps the gain and the LED of the program",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_proximity_gain", "args": {"gain": 3}},
+        {"call": "set_led_drive", "args": {"drive": 2}},
+        {"call": "proximity", "expect": 123}
+      ],
+      "after": {"0x8F": "8D"}
+    },
+    {
+      "name": "the flags of the measures",
+      "steps": [
+        {"call": "begin"},
+        {"call": "data_ready", "expect": true},
+        {"registers": {"0x93": "01"}},
+        {"call": "data_ready", "expect": false},
+        {"call": "light_ready", "expect": true},
+        {"call": "proximity_ready", "expect": false},
+        {"registers": {"0x93": "02"}},
+        {"call": "data_ready", "expect": false},
+        {"call": "light_ready", "expect": false},
+        {"call": "proximity_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "enable_light_sensor with the interrupt",
+      "steps": [{"call": "begin"}, {"call": "enable_light_sensor", "args": {"interrupts": true}}],
+      "after": {"0x80": "13"}
+    },
+    {
+      "name": "enable_light_sensor has no interrupt by default",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "steps": [{"call": "begin"}, {"call": "enable_light_sensor"}],
+      "after": {"0x80": "03"}
+    },
+    {
+      "name": "disable_light_sensor",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_light_sensor", "args": {"interrupts": true}},
+        {"call": "disable_light_sensor"}
+      ],
+      "after": {"0x80": "01"}
+    },
+    {
+      "name": "enable_proximity_sensor with the interrupt",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_proximity_sensor", "args": {"interrupts": true}}
+      ],
+      "after": {"0x80": "25"}
+    },
+    {
+      "name": "enable_proximity_sensor has no interrupt by default",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "steps": [{"call": "begin"}, {"call": "enable_proximity_sensor"}],
+      "after": {"0x80": "05"}
+    },
+    {
+      "name": "disable_proximity_sensor",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_proximity_sensor", "args": {"interrupts": true}},
+        {"call": "disable_proximity_sensor"}
+      ],
+      "after": {"0x80": "01"}
+    },
+    {
+      "name": "enable_gesture_sensor with the interrupt",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": true}}
+      ],
+      "after": {"0x80": "4D", "0x83": "FF", "0x8E": "89", "0x90": "31", "0xAB": "03"}
+    },
+    {
+      "name": "enable_gesture_sensor has no interrupt by default",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "steps": [{"call": "begin"}, {"call": "enable_gesture_sensor"}],
+      "after": {"0x80": "4D", "0xAB": "01"}
+    },
+    {
+      "name": "disable_gesture_sensor",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": true}},
+        {"call": "disable_gesture_sensor"}
+      ],
+      "after": {"0x80": "0D", "0xAB": "00"}
+    },
+    {
+      "name": "power_on and power_off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_mode", "args": {"mode": 1, "enable": true}},
+        {"call": "power_on"},
+        {"call": "get_mode", "expect": 3},
+        {"call": "power_off"},
+        {"call": "get_mode", "expect": 2}
+      ]
+    },
+    {
+      "name": "set_mode of all the modes",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_mode", "args": {"mode": 7, "enable": true}},
+        {"call": "get_mode", "expect": 127},
+        {"call": "set_mode", "args": {"mode": 7, "enable": false}},
+        {"call": "get_mode", "expect": 0}
+      ]
+    },
+    {
+      "name": "set_mode refuses an unknown mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_mode", "args": {"mode": 8, "enable": true}, "expect": "error"}
+      ],
+      "after": {"0x80": "00"}
+    },
+    {
+      "name": "the settings of CONTROL do not change each other",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_led_drive", "args": {"drive": 1}},
+        {"call": "set_proximity_gain", "args": {"gain": 3}},
+        {"call": "set_ambient_light_gain", "args": {"drive": 2}},
+        {"call": "get_led_drive", "expect": 1},
+        {"call": "get_proximity_gain", "expect": 3},
+        {"call": "get_ambient_light_gain", "expect": 2}
+      ],
+      "after": {"0x8F": "4E"}
+    },
+    {
+      "name": "the LED boost",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_led_boost", "args": {"boost": 2}},
+        {"call": "get_led_boost", "expect": 2}
+      ],
+      "after": {"0x90": "21"}
+    },
+    {
+      "name": "the compensation and the photodiodes of the proximity",
+      "steps": [
+        {"call": "begin"},
+        {"call": "get_prox_gain_comp_enable", "expect": false},
+        {"call": "set_prox_gain_comp_enable", "args": {"enable": true}},
+        {"call": "set_prox_photo_mask", "args": {"mask": 10}},
+        {"call": "get_prox_gain_comp_enable", "expect": true},
+        {"call": "get_prox_photo_mask", "expect": 10}
+      ],
+      "after": {"0x9F": "2A"}
+    },
+    {
+      "name": "the thresholds of the gesture",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gesture_enter_thresh", "args": {"threshold": 60}},
+        {"call": "set_gesture_exit_thresh", "args": {"threshold": 45}},
+        {"call": "get_gesture_enter_thresh", "expect": 60},
+        {"call": "get_gesture_exit_thresh", "expect": 45}
+      ],
+      "after": {"0xA0": "3C 2D"}
+    },
+    {
+      "name": "the settings of GCONF2 do not change each other",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gesture_gain", "args": {"gain": 3}},
+        {"call": "set_gesture_led_drive", "args": {"drive": 2}},
+        {"call": "set_gesture_wait_time", "args": {"time": 5}},
+        {"call": "get_gesture_gain", "expect": 3},
+        {"call": "get_gesture_led_drive", "expect": 2},
+        {"call": "get_gesture_wait_time", "expect": 5}
+      ],
+      "after": {"0xA3": "75"}
+    },
+    {
+      "name": "the thresholds of the light",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_light_int_low_threshold", "args": {"threshold": 4660}},
+        {"call": "set_light_int_high_threshold", "args": {"threshold": 43981}},
+        {"call": "get_light_int_low_threshold", "expect": 4660},
+        {"call": "get_light_int_high_threshold", "expect": 43981}
+      ],
+      "after": {"0x84": "34 12 CD AB"}
+    },
+    {
+      "name": "the thresholds of the proximity",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_proximity_int_low_threshold", "args": {"threshold": 20}},
+        {"call": "set_proximity_int_high_threshold", "args": {"threshold": 200}},
+        {"call": "get_proximity_int_low_threshold", "expect": 20},
+        {"call": "get_proximity_int_high_threshold", "expect": 200}
+      ],
+      "after": {"0x89": "14", "0x8B": "C8"}
+    },
+    {
+      "name": "the interrupts",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_ambient_light_int_enable", "args": {"enable": true}},
+        {"call": "get_ambient_light_int_enable", "expect": true},
+        {"call": "get_proximity_int_enable", "expect": false},
+        {"call": "set_ambient_light_int_enable", "args": {"enable": false}},
+        {"call": "set_proximity_int_enable", "args": {"enable": true}},
+        {"call": "get_ambient_light_int_enable", "expect": false},
+        {"call": "get_proximity_int_enable", "expect": true},
+        {"call": "get_gesture_int_enable", "expect": false},
+        {"call": "set_gesture_int_enable", "args": {"enable": true}},
+        {"call": "get_gesture_int_enable", "expect": true}
+      ],
+      "after": {"0x80": "20", "0xAB": "02"}
+    },
+    {
+      "name": "the clears of the interrupts",
+      "steps": [
+        {"call": "begin"},
+        {"call": "clear_ambient_light_int"},
+        {"call": "clear_proximity_int"}
+      ]
+    },
+    {
+      "name": "the gesture mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_gesture_mode", "args": {"enable": true}},
+        {"call": "get_gesture_mode", "expect": true},
+        {"call": "get_gesture_int_enable", "expect": false},
+        {"call": "set_gesture_mode", "args": {"enable": false}},
+        {"call": "get_gesture_mode", "expect": false}
+      ]
+    },
+    {
+      "name": "is_gesture_available",
+      "fifo": ["64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64"],
+      "steps": [{"call": "begin"}, {"call": "is_gesture_available", "expect": true}]
+    },
+    {
+      "name": "no gesture",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "is_gesture_available", "expect": false},
+        {"call": "gesture", "expect": 0}
+      ]
+    },
+    {
+      "name": "a gesture up",
+      "fifo": ["96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 3}
+      ]
+    },
+    {
+      "name": "a gesture down",
+      "fifo": ["32 96 64 64 32 96 64 64 32 96 64 64 32 96 64 64 32 96 64 64 96 32 64 64"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 4}
+      ]
+    },
+    {
+      "name": "a gesture left",
+      "fifo": ["64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 1}
+      ]
+    },
+    {
+      "name": "a gesture right",
+      "fifo": ["64 64 32 96 64 64 32 96 64 64 32 96 64 64 32 96 64 64 32 96 64 64 96 32"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 2}
+      ]
+    },
+    {
+      "name": "a slanting gesture goes to its longer side",
+      "fifo": ["96 32 46 82 96 32 46 82 96 32 46 82 96 32 46 82 96 32 46 82 32 96 82 46"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 3}
+      ]
+    },
+    {
+      "name": "a slanting gesture goes to its longer side, to the left",
+      "fifo": ["46 82 96 32 46 82 96 32 46 82 96 32 46 82 96 32 46 82 96 32 82 46 32 96"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 1}
+      ]
+    },
+    {
+      "name": "a gesture in two batches",
+      "fifo": [
+        "41 23 64 64 41 23 64 64 41 23 64 64 41 23 64 64 41 23 64 64 64 64 64 64",
+        "41 23 64 64 41 23 64 64 41 23 64 64 41 23 64 64 41 23 64 64 64 64 64 64"
+      ],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 3}
+      ]
+    },
+    {
+      "name": "a gesture too small",
+      "fifo": ["41 23 64 64 41 23 64 64 41 23 64 64 41 23 64 64 41 23 64 64 64 64 64 64"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 0}
+      ]
+    },
+    {
+      "name": "four sets are not enough",
+      "fifo": ["96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 0}
+      ]
+    },
+    {
+      "name": "the sets under the threshold do not count",
+      "fifo": [
+        "0A C8 64 64 0A C8 64 64 0A C8 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64"
+      ],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 3}
+      ]
+    },
+    {
+      "name": "only sets under the threshold",
+      "fifo": ["0A C8 64 64 0A C8 64 64 0A C8 64 64 0A C8 64 64 0A C8 64 64 C8 0A 64 64"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 0}
+      ]
+    },
+    {
+      "name": "a hand that comes near",
+      "fifo": [
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64"
+      ],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 5}
+      ]
+    },
+    {
+      "name": "a hand that goes far",
+      "fifo": [
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64"
+      ],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 6}
+      ]
+    },
+    {
+      "name": "less than one percent of change is a still hand",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "fifo": [
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 6E 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 65 64 64 64"
+      ],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 5}
+      ]
+    },
+    {
+      "name": "a still hand after a gesture cancels it",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/804"},
+      "fifo": [
+        "96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
+        "64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64"
+      ],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 0}
+      ]
+    },
+    {
+      "name": "a gesture does not stay for the next call",
+      "fifo": ["96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64"],
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_gesture_sensor", "args": {"interrupts": false}},
+        {"call": "gesture", "expect": 3},
+        {"call": "gesture", "expect": 0}
+      ]
+    },
+    {
+      "name": "no gesture when the gesture sensor is off",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1029"},
+      "fifo": ["96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 96 32 64 64 32 96 64 64"],
+      "steps": [{"call": "begin"}, {"call": "power_on"}, {"call": "gesture", "expect": 0}]
+    }
+  ]
+}

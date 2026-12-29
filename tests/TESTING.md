@@ -116,10 +116,15 @@ it, with its reason.
 ### Cases shared with micropython-steami-lib
 
 `make test-native/driver_vectors` and `make test-codal` run the cases of
+[`vectors/apds9960.json`](vectors/apds9960.json),
 [`vectors/bme280.json`](vectors/bme280.json),
+[`vectors/bq27441.json`](vectors/bq27441.json),
 [`vectors/ism330dl.json`](vectors/ism330dl.json),
-[`vectors/lis2mdl.json`](vectors/lis2mdl.json) and
-[`vectors/wsen_hids.json`](vectors/wsen_hids.json) on the drivers: registers of the
+[`vectors/lis2mdl.json`](vectors/lis2mdl.json),
+[`vectors/mcp23009e.json`](vectors/mcp23009e.json),
+[`vectors/vl53l1x.json`](vectors/vl53l1x.json),
+[`vectors/wsen_hids.json`](vectors/wsen_hids.json) and
+[`vectors/wsen_pads.json`](vectors/wsen_pads.json) on the drivers: registers of the
 chip, calls, values expected, registers left at the end. The mock tests of
 micropython-steami-lib run the same files on the MicroPython drivers, so a
 difference between the libraries makes a test fail. The format is described in the

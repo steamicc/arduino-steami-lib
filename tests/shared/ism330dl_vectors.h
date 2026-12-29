@@ -11,565 +11,726 @@ namespace ism330dl_vectors {
 using driver_vectors::Expect;
 
 // clang-format off
+// One function per case: a single list of them all takes minutes to compile.
+inline driver_vectors::Case case0() {
+    return {"begin_sets_the_default_configuration",
+        {{0x10, {0x4C, 0x4C, 0x00}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x40, 0x40, 0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case1() {
+    return {"begin_refuses_another_chip",
+        {{0x0F, {0x6B}}},
+        {
+            {"begin", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case2() {
+    return {"device_id",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"device_id", {}, Expect::VALUES, {{"", 106.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case3() {
+    return {"check_device",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"check_device", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x0F, {0x00}}}},
+            {"check_device", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case4() {
+    return {"the_raw_values",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"acceleration_raw", {}, Expect::VALUES, {{"x", 1000.0}, {"y", -2000.0}, {"z", 16384.0}}, {}},
+            {"gyroscope_raw", {}, Expect::VALUES, {{"x", 1000.0}, {"y", -2000.0}, {"z", 3000.0}}, {}},
+            {"temperature_raw", {}, Expect::VALUES, {{"", 512.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case5() {
+    return {"the_extreme_raw_values",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0xFF, 0x7F, 0x00, 0x80, 0xFF, 0xFF}}}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x80, 0xFF, 0x7F, 0xFF, 0xFF}}}},
+            {"acceleration_raw", {}, Expect::VALUES, {{"x", 32767.0}, {"y", -32768.0}, {"z", -1.0}}, {}},
+            {"gyroscope_raw", {}, Expect::VALUES, {{"x", -32768.0}, {"y", 32767.0}, {"z", -1.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case6() {
+    return {"the_acceleration_in_g_and_in_m_s2",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
+            {"acceleration_ms2", {}, Expect::VALUES, {{"x", 0.5982}, {"y", -1.1964}, {"z", 9.801}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case7() {
+    return {"the_rotation_in_degrees_and_in_radians_per_second",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 8.75}, {"y", -17.5}, {"z", 26.25}}, {}},
+            {"gyroscope_rads", {}, Expect::VALUES, {{"x", 0.1527}, {"y", -0.3054}, {"z", 0.4581}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case8() {
+    return {"the_temperature",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 27.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case9() {
+    return {"a_temperature_under_25_C",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x20, {0x80, 0xF3}}}},
+            {"temperature_raw", {}, Expect::VALUES, {{"", -3200.0}}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 12.5}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case10() {
+    return {"the_acceleration_at_2_g",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
+        },
+        {{0x10, {0x40}}},
+        nullptr};
+}
+inline driver_vectors::Case case11() {
+    return {"the_acceleration_at_16_g",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 16.0}}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.488}, {"y", -0.976}, {"z", 7.9954}}, {}},
+        },
+        {{0x10, {0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case12() {
+    return {"the_acceleration_at_4_g",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 4.0}}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.122}, {"y", -0.244}, {"z", 1.9988}}, {}},
+        },
+        {{0x10, {0x48}}},
+        nullptr};
+}
+inline driver_vectors::Case case13() {
+    return {"the_acceleration_at_8_g",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.244}, {"y", -0.488}, {"z", 3.9977}}, {}},
+        },
+        {{0x10, {0x4C}}},
+        nullptr};
+}
+inline driver_vectors::Case case14() {
+    return {"the_rotation_at_250_dps",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 8.75}, {"y", -17.5}, {"z", 26.25}}, {}},
+        },
+        {{0x11, {0x40}}},
+        nullptr};
+}
+inline driver_vectors::Case case15() {
+    return {"the_rotation_at_500_dps",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 500.0}}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 17.5}, {"y", -35.0}, {"z", 52.5}}, {}},
+        },
+        {{0x11, {0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case16() {
+    return {"the_rotation_at_1000_dps",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 1000.0}}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 35.0}, {"y", -70.0}, {"z", 105.0}}, {}},
+        },
+        {{0x11, {0x48}}},
+        nullptr};
+}
+inline driver_vectors::Case case17() {
+    return {"the_rotation_at_2000_dps",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 2000.0}}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 70.0}, {"y", -140.0}, {"z", 210.0}}, {}},
+        },
+        {{0x11, {0x4C}}},
+        nullptr};
+}
+inline driver_vectors::Case case18() {
+    return {"the_rotation_at_125_dps",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 125.0}}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 4.375}, {"y", -8.75}, {"z", 13.125}}, {}},
+        },
+        {{0x11, {0x42}}},
+        nullptr};
+}
+inline driver_vectors::Case case19() {
+    return {"the_rate_code_1",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 1.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 1.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x10, 0x10}}},
+        nullptr};
+}
+inline driver_vectors::Case case20() {
+    return {"the_rate_code_2",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 2.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 2.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x20, 0x20}}},
+        nullptr};
+}
+inline driver_vectors::Case case21() {
+    return {"the_rate_code_3",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 3.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 3.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x30, 0x30}}},
+        nullptr};
+}
+inline driver_vectors::Case case22() {
+    return {"the_rate_code_5",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 5.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 5.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x50, 0x50}}},
+        nullptr};
+}
+inline driver_vectors::Case case23() {
+    return {"the_rate_code_6",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 6.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 6.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x60, 0x60}}},
+        nullptr};
+}
+inline driver_vectors::Case case24() {
+    return {"the_rate_code_7",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 7.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 7.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x70, 0x70}}},
+        nullptr};
+}
+inline driver_vectors::Case case25() {
+    return {"the_rate_code_8",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 8.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 8.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x80, 0x80}}},
+        nullptr};
+}
+inline driver_vectors::Case case26() {
+    return {"a_rate_that_does_not_exist_is_refused",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 500.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 9.0}, {"scale", 2.0}}, Expect::ERROR, {}, {}},
+            {"configure_gyro", {{"odr", 9.0}, {"scale", 250.0}}, Expect::ERROR, {}, {}},
+        },
+        {{0x10, {0x4C, 0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case27() {
+    return {"a_range_that_does_not_exist_is_refused",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 500.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 4.0}, {"scale", 3.0}}, Expect::ERROR, {}, {}},
+            {"configure_gyro", {{"odr", 4.0}, {"scale", 300.0}}, Expect::ERROR, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.244}, {"y", -0.488}, {"z", 3.9977}}, {}},
+            {"gyroscope_dps", {}, Expect::VALUES, {{"x", 17.5}, {"y", -35.0}, {"z", 52.5}}, {}},
+        },
+        {{0x10, {0x4C, 0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case28() {
+    return {"set_accel_offset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_accel_offset", {{"ox", 0.01}, {"oy", -0.02}, {"oz", 0.03}}, Expect::SUCCESS, {}, {}},
+            {"get_accel_offset", {}, Expect::VALUES, {{"x", 0.01}, {"y", -0.02}, {"z", 0.03}}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.051}, {"y", -0.102}, {"z", 0.9694}}, {}},
+            {"acceleration_raw", {}, Expect::VALUES, {{"x", 1000.0}, {"y", -2000.0}, {"z", 16384.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case29() {
+    return {"set_accel_offset_without_a_value_goes_back_to_0",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_accel_offset", {{"ox", 0.1}, {"oy", 0.2}, {"oz", 0.3}}, Expect::SUCCESS, {}, {}},
+            {"set_accel_offset", {}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case30() {
+    return {"the_acceleration_in_m_s2_uses_the_offset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_accel_offset", {{"oz", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"acceleration_ms2", {}, Expect::VALUES, {{"x", 0.5982}, {"y", -1.1964}, {"z", -0.0056}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case31() {
+    return {"set_temp_offset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", -1.5}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 25.5}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case32() {
+    return {"calibrate_temperature",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 10.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 31.25}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case33() {
+    return {"set_temp_offset_replaces_the_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case34() {
+    return {"calibrate_temperature_with_equal_points_keeps_the_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 20.0}, {"ref_high", 50.0}, {"measured_high", 20.0}}, Expect::ERROR, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case35() {
+    return {"each_ready_bit",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x01}}}},
+            {"accel_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"gyro_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"temperature_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x02}}}},
+            {"accel_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"gyro_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x04}}}},
+            {"temperature_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x07}}}},
+            {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case36() {
+    return {"no_ready_bit",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0xF8}}}},
+            {"accel_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"gyro_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"temperature_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case37() {
+    return {"power_off",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x00, 0x00, 0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case38() {
+    return {"power_on_restores_the_configuration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 5.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 3.0}, {"scale", 125.0}}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"power_on", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x5C, 0x32}}},
+        nullptr};
+}
+inline driver_vectors::Case case39() {
+    return {"a_power_down_rate_keeps_the_last_rate_for_power_on",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 5.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 0.0}, {"scale", 4.0}}, Expect::SUCCESS, {}, {}},
+            {"power_on", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x10, {0x58, 0x40}}},
+        nullptr};
+}
+inline driver_vectors::Case case40() {
+    return {"a_read_from_power_down_restores_the_configuration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_accel", {{"odr", 5.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 3.0}, {"scale", 125.0}}, Expect::SUCCESS, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.244}, {"y", -0.488}, {"z", 3.9977}}, {}},
+        },
+        {{0x10, {0x5C, 0x32}}},
+        nullptr};
+}
+inline driver_vectors::Case case41() {
+    return {"a_read_from_power_down_without_a_sample_is_an_error",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x03}}}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::ERROR, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"gyroscope_dps", {}, Expect::ERROR, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::ERROR, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"acceleration_raw", {}, Expect::ERROR, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"orientation", {}, Expect::ERROR, {}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+            {"motion", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case42() {
+    return {"one_sensor_in_power_down_stays_there",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"configure_gyro", {{"odr", 0.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
+            {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
+        },
+        {{0x10, {0x40, 0x00}}},
+        nullptr};
+}
+inline driver_vectors::Case case43() {
+    return {"soft_reset_keeps_the_register_settings_of_the_driver",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"soft_reset", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0x12, {0x44}}},
+        nullptr};
+}
+inline driver_vectors::Case case44() {
+    return {"the_six_orientations",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x00, 0x40}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x00, 0xC0}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_UP"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x40, 0x00, 0x00, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "TOP_EDGE_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0xC0, 0x00, 0x00, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "BOTTOM_EDGE_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x40, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "RIGHT_EDGE_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0xC0, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "LEFT_EDGE_DOWN"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case45() {
+    return {"the_threshold_of_the_orientation",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x08, 0x30}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x07, 0x30}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "MOVING"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0xF8, 0xCF, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "LEFT_EDGE_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0xF9, 0xCF, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "MOVING"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case46() {
+    return {"the_orientation_looks_at_Z_then_X_then_Y",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x40, 0x00, 0x40, 0x00, 0xC0}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_UP"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x40, 0x00, 0xC0, 0x00, 0x00}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "TOP_EDGE_DOWN"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case47() {
+    return {"the_orientation_uses_the_offset",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_accel_offset", {{"oz", 0.5}}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x00, 0x40}}}},
+            {"orientation", {}, Expect::TEXT, {}, {}, "MOVING"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case48() {
+    return {"no_motion",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 0.0}}, {}, "STABLE"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x76, 0x04, 0x8A, 0xFB, 0x76, 0x04}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 0.0}}, {}, "STABLE"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case49() {
+    return {"the_six_motions",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0xA0, 0x0F}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TURNING_RIGHT"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0x60, 0xF0}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TURNING_LEFT"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0x00, 0x00, 0x00, 0x00}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_LEFT"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x60, 0xF0, 0x00, 0x00, 0x00, 0x00}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_RIGHT"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0xA0, 0x0F, 0x00, 0x00}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x60, 0xF0, 0x00, 0x00}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_UP"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case50() {
+    return {"the_threshold_of_the_motion",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0x77, 0x04}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 10.0013}}, {}, "TURNING_RIGHT"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case51() {
+    return {"the_fastest_axis_gives_the_motion",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0xD0, 0x07, 0xB8, 0x0B}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_LEFT"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xB8, 0x0B, 0xD0, 0x07, 0x60, 0xF0}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TURNING_LEFT"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xB8, 0x0B, 0x60, 0xF0, 0xD0, 0x07}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_UP"},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case52() {
+    return {"Y_wins_a_tie",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0xA0, 0x0F, 0xA0, 0x0F}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_DOWN"},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0x60, 0xF0, 0x00, 0x00}}}},
+            {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_UP"},
+        },
+        {},
+        nullptr};
+}
+
 inline const driver_vectors::Driver DRIVER = {
     0x6B, 0, 0xFF,
     {0x12, 0x01, 0x01, 0x00},
     0.002,
     {{0x0F, {0x6A}}, {0x1E, {0x07}}, {0x20, {0x00, 0x02}}, {0x22, {0xE8, 0x03, 0x30, 0xF8, 0xB8, 0x0B}}, {0x28, {0xE8, 0x03, 0x30, 0xF8, 0x00, 0x40}}},
     {
-        {"begin_sets_the_default_configuration",
-         {{0x10, {0x4C, 0x4C, 0x00}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x40, 0x40, 0x44}}},
-         nullptr},
-        {"begin_refuses_another_chip",
-         {{0x0F, {0x6B}}},
-         {
-             {"begin", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"device_id",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"device_id", {}, Expect::VALUES, {{"", 106.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"check_device",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"check_device", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x0F, {0x00}}}},
-             {"check_device", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"the_raw_values",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"acceleration_raw", {}, Expect::VALUES, {{"x", 1000.0}, {"y", -2000.0}, {"z", 16384.0}}, {}},
-             {"gyroscope_raw", {}, Expect::VALUES, {{"x", 1000.0}, {"y", -2000.0}, {"z", 3000.0}}, {}},
-             {"temperature_raw", {}, Expect::VALUES, {{"", 512.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_extreme_raw_values",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0xFF, 0x7F, 0x00, 0x80, 0xFF, 0xFF}}}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x80, 0xFF, 0x7F, 0xFF, 0xFF}}}},
-             {"acceleration_raw", {}, Expect::VALUES, {{"x", 32767.0}, {"y", -32768.0}, {"z", -1.0}}, {}},
-             {"gyroscope_raw", {}, Expect::VALUES, {{"x", -32768.0}, {"y", 32767.0}, {"z", -1.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_acceleration_in_g_and_in_m_s2",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
-             {"acceleration_ms2", {}, Expect::VALUES, {{"x", 0.5982}, {"y", -1.1964}, {"z", 9.801}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_rotation_in_degrees_and_in_radians_per_second",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 8.75}, {"y", -17.5}, {"z", 26.25}}, {}},
-             {"gyroscope_rads", {}, Expect::VALUES, {{"x", 0.1527}, {"y", -0.3054}, {"z", 0.4581}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_temperature",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 27.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_temperature_under_25_C",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x20, {0x80, 0xF3}}}},
-             {"temperature_raw", {}, Expect::VALUES, {{"", -3200.0}}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 12.5}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_acceleration_at_2_g",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
-         },
-         {{0x10, {0x40}}},
-         nullptr},
-        {"the_acceleration_at_16_g",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 16.0}}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.488}, {"y", -0.976}, {"z", 7.9954}}, {}},
-         },
-         {{0x10, {0x44}}},
-         nullptr},
-        {"the_acceleration_at_4_g",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 4.0}}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.122}, {"y", -0.244}, {"z", 1.9988}}, {}},
-         },
-         {{0x10, {0x48}}},
-         nullptr},
-        {"the_acceleration_at_8_g",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.244}, {"y", -0.488}, {"z", 3.9977}}, {}},
-         },
-         {{0x10, {0x4C}}},
-         nullptr},
-        {"the_rotation_at_250_dps",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 8.75}, {"y", -17.5}, {"z", 26.25}}, {}},
-         },
-         {{0x11, {0x40}}},
-         nullptr},
-        {"the_rotation_at_500_dps",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 500.0}}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 17.5}, {"y", -35.0}, {"z", 52.5}}, {}},
-         },
-         {{0x11, {0x44}}},
-         nullptr},
-        {"the_rotation_at_1000_dps",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 1000.0}}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 35.0}, {"y", -70.0}, {"z", 105.0}}, {}},
-         },
-         {{0x11, {0x48}}},
-         nullptr},
-        {"the_rotation_at_2000_dps",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 2000.0}}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 70.0}, {"y", -140.0}, {"z", 210.0}}, {}},
-         },
-         {{0x11, {0x4C}}},
-         nullptr},
-        {"the_rotation_at_125_dps",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 125.0}}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 4.375}, {"y", -8.75}, {"z", 13.125}}, {}},
-         },
-         {{0x11, {0x42}}},
-         nullptr},
-        {"the_rate_code_1",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 1.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 1.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x10, 0x10}}},
-         nullptr},
-        {"the_rate_code_2",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 2.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 2.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x20, 0x20}}},
-         nullptr},
-        {"the_rate_code_3",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 3.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 3.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x30, 0x30}}},
-         nullptr},
-        {"the_rate_code_5",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 5.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 5.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x50, 0x50}}},
-         nullptr},
-        {"the_rate_code_6",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 6.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 6.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x60, 0x60}}},
-         nullptr},
-        {"the_rate_code_7",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 7.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 7.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x70, 0x70}}},
-         nullptr},
-        {"the_rate_code_8",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 8.0}, {"scale", 2.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 8.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x80, 0x80}}},
-         nullptr},
-        {"a_rate_that_does_not_exist_is_refused",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 500.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 9.0}, {"scale", 2.0}}, Expect::ERROR, {}, {}},
-             {"configure_gyro", {{"odr", 9.0}, {"scale", 250.0}}, Expect::ERROR, {}, {}},
-         },
-         {{0x10, {0x4C, 0x44}}},
-         nullptr},
-        {"a_range_that_does_not_exist_is_refused",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 500.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 4.0}, {"scale", 3.0}}, Expect::ERROR, {}, {}},
-             {"configure_gyro", {{"odr", 4.0}, {"scale", 300.0}}, Expect::ERROR, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.244}, {"y", -0.488}, {"z", 3.9977}}, {}},
-             {"gyroscope_dps", {}, Expect::VALUES, {{"x", 17.5}, {"y", -35.0}, {"z", 52.5}}, {}},
-         },
-         {{0x10, {0x4C, 0x44}}},
-         nullptr},
-        {"set_accel_offset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_accel_offset", {{"ox", 0.01}, {"oy", -0.02}, {"oz", 0.03}}, Expect::SUCCESS, {}, {}},
-             {"get_accel_offset", {}, Expect::VALUES, {{"x", 0.01}, {"y", -0.02}, {"z", 0.03}}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.051}, {"y", -0.102}, {"z", 0.9694}}, {}},
-             {"acceleration_raw", {}, Expect::VALUES, {{"x", 1000.0}, {"y", -2000.0}, {"z", 16384.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_accel_offset_without_a_value_goes_back_to_0",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_accel_offset", {{"ox", 0.1}, {"oy", 0.2}, {"oz", 0.3}}, Expect::SUCCESS, {}, {}},
-             {"set_accel_offset", {}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
-         },
-         {},
-         nullptr},
-        {"the_acceleration_in_m_s2_uses_the_offset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_accel_offset", {{"oz", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"acceleration_ms2", {}, Expect::VALUES, {{"x", 0.5982}, {"y", -1.1964}, {"z", -0.0056}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_temp_offset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", -1.5}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 25.5}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_temperature",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 10.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 31.25}}, {}},
-         },
-         {},
-         nullptr},
-        {"set_temp_offset_replaces_the_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 2.0}, {"ref_high", 50.0}, {"measured_high", 42.0}}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"calibrate_temperature_with_equal_points_keeps_the_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 1.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 0.0}, {"measured_low", 20.0}, {"ref_high", 50.0}, {"measured_high", 20.0}}, Expect::ERROR, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 28.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"each_ready_bit",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x01}}}},
-             {"accel_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"gyro_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"temperature_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x02}}}},
-             {"accel_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"gyro_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x04}}}},
-             {"temperature_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x07}}}},
-             {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"no_ready_bit",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0xF8}}}},
-             {"accel_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"gyro_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"temperature_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"power_off",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x00, 0x00, 0x44}}},
-         nullptr},
-        {"power_on_restores_the_configuration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 5.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 3.0}, {"scale", 125.0}}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"power_on", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x5C, 0x32}}},
-         nullptr},
-        {"a_power_down_rate_keeps_the_last_rate_for_power_on",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 5.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 0.0}, {"scale", 4.0}}, Expect::SUCCESS, {}, {}},
-             {"power_on", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x10, {0x58, 0x40}}},
-         nullptr},
-        {"a_read_from_power_down_restores_the_configuration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_accel", {{"odr", 5.0}, {"scale", 8.0}}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 3.0}, {"scale", 125.0}}, Expect::SUCCESS, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.244}, {"y", -0.488}, {"z", 3.9977}}, {}},
-         },
-         {{0x10, {0x5C, 0x32}}},
-         nullptr},
-        {"a_read_from_power_down_without_a_sample_is_an_error",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x1E, {0x03}}}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::ERROR, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"gyroscope_dps", {}, Expect::ERROR, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::ERROR, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"acceleration_raw", {}, Expect::ERROR, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"orientation", {}, Expect::ERROR, {}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-             {"motion", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"one_sensor_in_power_down_stays_there",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"configure_gyro", {{"odr", 0.0}, {"scale", 250.0}}, Expect::SUCCESS, {}, {}},
-             {"acceleration_g", {}, Expect::VALUES, {{"x", 0.061}, {"y", -0.122}, {"z", 0.9994}}, {}},
-         },
-         {{0x10, {0x40, 0x00}}},
-         nullptr},
-        {"soft_reset_keeps_the_register_settings_of_the_driver",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"soft_reset", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0x12, {0x44}}},
-         nullptr},
-        {"the_six_orientations",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x00, 0x40}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x00, 0xC0}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_UP"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x40, 0x00, 0x00, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "TOP_EDGE_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0xC0, 0x00, 0x00, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "BOTTOM_EDGE_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x40, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "RIGHT_EDGE_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0xC0, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "LEFT_EDGE_DOWN"},
-         },
-         {},
-         nullptr},
-        {"the_threshold_of_the_orientation",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x08, 0x30}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x07, 0x30}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "MOVING"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0xF8, 0xCF, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "LEFT_EDGE_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0xF9, 0xCF, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "MOVING"},
-         },
-         {},
-         nullptr},
-        {"the_orientation_looks_at_Z_then_X_then_Y",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x40, 0x00, 0x40, 0x00, 0xC0}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "SCREEN_UP"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x40, 0x00, 0xC0, 0x00, 0x00}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "TOP_EDGE_DOWN"},
-         },
-         {},
-         nullptr},
-        {"the_orientation_uses_the_offset",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_accel_offset", {{"oz", 0.5}}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x28, {0x00, 0x00, 0x00, 0x00, 0x00, 0x40}}}},
-             {"orientation", {}, Expect::TEXT, {}, {}, "MOVING"},
-         },
-         {},
-         nullptr},
-        {"no_motion",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 0.0}}, {}, "STABLE"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x76, 0x04, 0x8A, 0xFB, 0x76, 0x04}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 0.0}}, {}, "STABLE"},
-         },
-         {},
-         nullptr},
-        {"the_six_motions",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0xA0, 0x0F}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TURNING_RIGHT"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0x60, 0xF0}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TURNING_LEFT"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0x00, 0x00, 0x00, 0x00}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_LEFT"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x60, 0xF0, 0x00, 0x00, 0x00, 0x00}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_RIGHT"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0xA0, 0x0F, 0x00, 0x00}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x60, 0xF0, 0x00, 0x00}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_UP"},
-         },
-         {},
-         nullptr},
-        {"the_threshold_of_the_motion",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0x00, 0x00, 0x00, 0x00, 0x77, 0x04}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 10.0013}}, {}, "TURNING_RIGHT"},
-         },
-         {},
-         nullptr},
-        {"the_fastest_axis_gives_the_motion",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0xD0, 0x07, 0xB8, 0x0B}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_LEFT"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xB8, 0x0B, 0xD0, 0x07, 0x60, 0xF0}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TURNING_LEFT"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xB8, 0x0B, 0x60, 0xF0, 0xD0, 0x07}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_UP"},
-         },
-         {},
-         nullptr},
-        {"Y_wins_a_tie",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0xA0, 0x0F, 0xA0, 0x0F}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_DOWN"},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0x22, {0xA0, 0x0F, 0x60, 0xF0, 0x00, 0x00}}}},
-             {"motion", {}, Expect::VALUES, {{"value", 35.0}}, {}, "TILTING_UP"},
-         },
-         {},
-         nullptr},
+        case0(),
+        case1(),
+        case2(),
+        case3(),
+        case4(),
+        case5(),
+        case6(),
+        case7(),
+        case8(),
+        case9(),
+        case10(),
+        case11(),
+        case12(),
+        case13(),
+        case14(),
+        case15(),
+        case16(),
+        case17(),
+        case18(),
+        case19(),
+        case20(),
+        case21(),
+        case22(),
+        case23(),
+        case24(),
+        case25(),
+        case26(),
+        case27(),
+        case28(),
+        case29(),
+        case30(),
+        case31(),
+        case32(),
+        case33(),
+        case34(),
+        case35(),
+        case36(),
+        case37(),
+        case38(),
+        case39(),
+        case40(),
+        case41(),
+        case42(),
+        case43(),
+        case44(),
+        case45(),
+        case46(),
+        case47(),
+        case48(),
+        case49(),
+        case50(),
+        case51(),
+        case52(),
     },
 };
 // clang-format on
