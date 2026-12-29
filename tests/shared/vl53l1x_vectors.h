@@ -229,7 +229,7 @@ inline driver_vectors::Case case18() {
             {"distance_mm", {}, Expect::ERROR, {}, {}},
         },
         {{0x0087, {0x40}}},
-        "https://github.com/steamicc/arduino-steami-lib/issues/803"};
+        nullptr};
 }
 inline driver_vectors::Case case19() {
     return {"data_ready",
@@ -341,7 +341,7 @@ inline driver_vectors::Case case28() {
             {"set_continuous", {}, Expect::SUCCESS, {}, {}},
         },
         {{0x0008, {0x09}}, {0x000B, {0x00}}, {0x004B, {0x0A}}, {0x005E, {0x01, 0xCC, 0x0F, 0x01, 0xEA, 0x0D}}, {0x0069, {0xB8}}, {0x006C, {0x00, 0x01, 0x47, 0x29}}, {0x0078, {0x0F, 0x0D, 0x0E, 0x0E}}, {0x0086, {0x01, 0x40}}},
-        "https://github.com/steamicc/arduino-steami-lib/issues/803"};
+        nullptr};
 }
 
 inline const driver_vectors::Driver DRIVER = {

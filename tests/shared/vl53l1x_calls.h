@@ -19,19 +19,27 @@ inline driver_vectors::Result vl53l1xCall(SteamiVL53L1XCore& sensor,
         return Result::ok(sensor.begin());
     if (call == "device_id")
         return Result::value(sensor.deviceId());
-    if (call == "distance_mm")
-        return Result::value(sensor.distanceMm());
+    if (call == "distance_mm") {
+        uint16_t distance;
+        return sensor.distanceMm(distance) ? Result::value(distance) : Result::ok(false);
+    }
     if (call == "read")
         return Result::value(sensor.read());
     if (call == "range_status")
         return Result::value(sensor.rangeStatus());
     if (call == "data_ready")
         return Result::value(sensor.dataReady());
-    // setFast() is the only continuous mode of the C++ driver.
-    if (call == "set_continuous" && driver_vectors::arg(step, "budget_ms") == 33.0 &&
-        driver_vectors::arg(step, "period_ms") == 38.0 &&
-        std::string(driver_vectors::argText(step, "mode")) == "short") {
-        return Result::ok(sensor.setFast());
+    if (call == "set_continuous") {
+        using Mode = SteamiVL53L1XCore::DistanceMode;
+        const auto number = [&](const char* name, uint16_t byDefault) {
+            return driver_vectors::hasArg(step, name)
+                       ? static_cast<uint16_t>(driver_vectors::arg(step, name))
+                       : byDefault;
+        };
+        const bool isShort = driver_vectors::hasArg(step, "mode") &&
+                             std::string(driver_vectors::argText(step, "mode")) == "short";
+        return Result::ok(sensor.setContinuous(number("budget_ms", 100), number("period_ms", 0),
+                                               isShort ? Mode::SHORT : Mode::LONG));
     }
 
     if (call == "start_ranging") {

@@ -177,7 +177,6 @@
     },
     {
       "name": "distance_mm without a measure is an error",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/803"},
       "steps": [{"call": "begin"}, {"call": "distance_mm", "expect": "error"}],
       "after": {"0x0087": "40"}
     },
@@ -251,7 +250,6 @@
     },
     {
       "name": "set_continuous by default, in long mode, 100 ms every 105 ms",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/803"},
       "steps": [{"call": "begin"}, {"call": "set_continuous"}],
       "after": {"0x0008": "09", "0x000B": "00", "0x004B": "0A", "0x005E": "01 CC 0F 01 EA 0D", "0x0069": "B8", "0x006C": "00 01 47 29", "0x0078": "0F 0D 0E 0E", "0x0086": "01 40"}
     }

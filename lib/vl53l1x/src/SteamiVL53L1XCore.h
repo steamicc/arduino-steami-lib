@@ -17,7 +17,7 @@ class SteamiVL53L1XCore : private SteamiI2cDevice {
     explicit SteamiVL53L1XCore(SteamiI2cBus& bus, uint8_t address = VL53L1X_I2C_DEFAULT_ADDR)
         : SteamiI2cDevice(bus, address) {}
 
-    /// Resets the sensor and loads the default settings; also ends setFast().
+    /// Resets the sensor and loads the default settings; also ends setContinuous().
     bool begin();
     uint16_t deviceId();
     void reset();
@@ -25,14 +25,26 @@ class SteamiVL53L1XCore : private SteamiI2cDevice {
     void powerOn();
     void startRanging();
     void stopRanging();
-    /// Measures about 26 times per second, up to about 1.3 m, for a moving object. Call it after
-    /// begin(). distanceMm() then waits for the next measure, about 40 ms, and never returns the
-    /// same one twice. Lasts until begin(), reset() or powerOff(). False when a transfer failed.
+    /// LONG sees farther; SHORT sees up to about 1.3 m but stands bright light better.
+    enum class DistanceMode : uint8_t { SHORT, LONG };
+    /// Measures without stopping, one distance every `periodMs`. Call it after begin().
+    /// distanceMm() then waits for the next measure and never returns the same one twice.
+    /// `budgetMs` is the time of one measure, longer is steadier and sees farther: 20, 33, 50,
+    /// 100, 200, 500 or, in short mode only, 15. `periodMs` goes from `budgetMs` to 1000; 0 gives
+    /// `budgetMs` + 5. Lasts until begin(), reset() or powerOff(). False when a transfer failed,
+    /// or, changing nothing, for a wrong argument.
+    bool setContinuous(uint16_t budgetMs = 100, uint16_t periodMs = 0,
+                       DistanceMode mode = DistanceMode::LONG);
+    /// setContinuous(33, 38, DistanceMode::SHORT): about 26 times per second, up to about 1.3 m,
+    /// for a moving object.
     bool setFast();
     bool dataReady();
     /// Distance in millimetres; 0 when the measure is not valid (see rangeStatus()) or on a
-    /// timeout (1 s; 2 s after setFast()).
+    /// timeout (1 s; 2 s after setContinuous()).
     uint16_t distanceMm();
+    /// The same in `value`; false when no measure came or a transfer failed. A measure that is not
+    /// valid is true, with 0 in `value`.
+    bool distanceMm(uint16_t& value);
     uint16_t read();
     /// Status of the last distanceMm(), numbered as in ST's driver: 0 valid, 1 sigma failed,
     /// 2 signal failed (no target or weak signal), 7 wrap-around, 255 unknown (no measure yet,
@@ -41,8 +53,8 @@ class SteamiVL53L1XCore : private SteamiI2cDevice {
 
    private:
     uint8_t _rangeStatus = RANGE_STATUS_UNKNOWN;
-    bool _fast = false;     // setFast() is in force
-    bool _running = false;  // measuring without stopping, after setFast()
+    bool _continuous = false;  // setContinuous() is in force
+    bool _running = false;     // measuring without stopping, after setContinuous()
     static const uint8_t DEFAULT_CONFIG[];
 
     // The bool results are false when a transfer failed.

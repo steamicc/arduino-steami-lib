@@ -96,9 +96,11 @@ units where relevant, and minimal redundant prefixes.
 |--------|-------------|
 | `void startRanging()` | Start ranging measurements. |
 | `void stopRanging()` | Stop ranging measurements. |
+| `bool setContinuous(uint16_t budgetMs = 100, uint16_t periodMs = 0, DistanceMode mode = DistanceMode::LONG)` | Measure without stopping, one distance every `periodMs`; see [Continuous mode](#continuous-mode). Returns `false` when a transfer failed, or, changing nothing, for a wrong argument. |
 | `bool setFast()` | Measure about 26 times per second, for a moving object; see [Fast distances](#fast-distances). Returns `false` when a transfer failed. |
 | `bool dataReady()` | Check whether a new measurement is available. |
 | `uint16_t distanceMm()` | Read the measured distance in millimeters; `0` when the measure is not valid (no target, weak signal…) or on a timeout. |
+| `bool distanceMm(uint16_t& value)` | The same in `value`. Returns `false` when no measure came or a transfer failed; a measure that is not valid gives `true` and `0`. |
 | `uint16_t read()` | Alias for `distanceMm()`. |
 | `uint8_t rangeStatus() const` | Status of the last `distanceMm()`, numbered as in ST's driver: `0` valid, `1` sigma failed, `2` signal failed (no target or weak signal), `7` wrap-around, `255` unknown (no measure yet, or a timeout). |
 
@@ -127,6 +129,24 @@ settings, or until `reset()` or `powerOff()`: call `begin()` after either one, b
 
 The settings are those of `set_continuous(33, mode="short")` in the MicroPython driver.
 
+### Continuous mode
+
+`setContinuous()` chooses the settings that `setFast()` fixes, with the arguments of
+`set_continuous()` in the MicroPython driver:
+
+* `budgetMs`: the time of one measure, 20, 33, 50, 100, 200 or 500 ms. Longer is steadier and sees
+  farther. 15 ms exists in short mode only.
+* `periodMs`: the time between two measures, from `budgetMs` to 1000; `0` gives `budgetMs + 5`.
+* `mode`: `DistanceMode::LONG`, or `DistanceMode::SHORT`, up to about 1.3 m, which stands bright
+  light better.
+
+```cpp
+sensor.begin();
+sensor.setContinuous(200, 500);  // a steady distance, twice per second
+```
+
+It lasts as long as `setFast()`.
+
 ### Internal behavior
 
 When `distanceMm()` is called by default and no data is available yet, the driver:
@@ -140,7 +160,7 @@ When `distanceMm()` is called by default and no data is available yet, the drive
 Only the raw status 9 of `RESULT__RANGE_STATUS` (`0x0089`, bits 4:0) is a valid measure; the
 other codes are mapped like `VL53L1X_GetRangeStatus()` in ST's ULD driver.
 
-The polling timeout is approximately 1 second. After `setFast()`, step 1 is skipped, the timeout
+The polling timeout is approximately 1 second. After `setContinuous()` or `setFast()`, step 1 is skipped, the timeout
 is 2 seconds, and a sensor that no longer answers on I2C gives `0` at once.
 
 ### Default configuration
@@ -171,10 +191,10 @@ Applications can directly access low-level registers if needed.
 
 ## Credits
 
-The register values of `setFast()` come from ST's
+The register values of `setContinuous()` come from ST's
 [VL53L1X ULD driver](https://www.st.com/en/embedded-software/stsw-img009.html)
 (Copyright (c) 2017, STMicroelectronics), used under its BSD 3-clause license, whose text is in
-[`SteamiVL53L1X.cpp`](src/SteamiVL53L1X.cpp).
+[`SteamiVL53L1XCore.cpp`](src/SteamiVL53L1XCore.cpp).
 
 ## Testing
 
