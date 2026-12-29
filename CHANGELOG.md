@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.10](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.9...v0.108.10) (2026-12-29)
+
+### Bug Fixes
+
+* **bme280:** Keep the standby time in place in setContinuous(). ([#796](https://github.com/steamicc/arduino-steami-lib/issues/796)) ([6c49d85](https://github.com/steamicc/arduino-steami-lib/commit/6c49d85ff8be9952365129de6799b2b04a25098b))
+
 ## [0.108.9](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.8...v0.108.9) (2026-12-29)
 
 ### Bug Fixes
