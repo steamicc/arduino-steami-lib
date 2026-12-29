@@ -535,6 +535,61 @@ and by `test_write_config_sends_fixed_32_byte_frames`,
 `test_write_config_returns_false_on_device_error` in
 [`tests/native/test_daplink_bridge/test_main.cpp`](tests/native/test_daplink_bridge/test_main.cpp).
 
+## Adding a driver
+
+Everything a new driver ships, in the order it is usually written. Copy the
+shape of [`lib/wsen-hids/`](lib/wsen-hids/), the reference implementation. The
+folder of a test suite is the driver name with underscores (`wsen_hids`).
+
+- [ ] **Driver**: `lib/<driver>/src/`, split into `Steami<Chip>Core.{h,cpp}`,
+      `Steami<Chip>.h` and `Steami<Chip>_const.h` (see
+      [Requirements](#requirements)), with `library.properties` and
+      `keywords.txt`. Reference: [`lib/wsen-hids/`](lib/wsen-hids/).
+- [ ] **Wiring**: a probe of the chip in [`src/main.cpp`](src/main.cpp), then
+      `make umbrella` and commit
+      [`lib/steami/src/STeaMi.h`](lib/steami/src/STeaMi.h).
+- [ ] **Example**: at least one
+      `lib/<driver>/examples/<Example>/<Example>.ino`. Reference:
+      [`DewPointMonitor`](lib/wsen-hids/examples/DewPointMonitor/).
+- [ ] **Native tests** (mock bus):
+      `tests/native/test_<suite>/test_main.cpp`, with the shared checks of
+      [`tests/shared/driver_checks.h`](tests/shared/driver_checks.h) where they
+      apply. Reference: [`test_wsen_hids`](tests/native/test_wsen_hids/).
+- [ ] **Hardware tests** (level 1, one call at a time on a board):
+      `tests/hardware/test_<suite>/test_main.cpp`, with the same shared checks,
+      and [`tests/shared/release_checks.h`](tests/shared/release_checks.h) for a
+      chip that only some releases carry. Reference:
+      [`test_wsen_hids`](tests/hardware/test_wsen_hids/).
+- [ ] **Integration tests** (level 2, continuous use for tens of seconds):
+      `tests/integration/test_<suite>/test_main.cpp`. Reference:
+      [`test_wsen_hids`](tests/integration/test_wsen_hids/).
+- [ ] **Qualification scenario** (level 3, a person acts on the sensor):
+      `tests/qualification/<driver>/`, with `qualify.ino` and `qualify.yaml`.
+      Reference: [`wsen-hids`](tests/qualification/wsen-hids/).
+- [ ] **README**: `lib/<driver>/README.md`, with the nine sections of
+      [Driver README](#driver-readme), and a row in the driver table of the
+      [main README](README.md). Reference:
+      [`lib/wsen-hids/README.md`](lib/wsen-hids/README.md).
+- [ ] **Commit scope**: the driver name, in `scope-enum` of
+      [`commitlint.config.js`](commitlint.config.js).
+
+The targets to work on it. They appear on their own once the folders exist:
+
+| Target | What it does |
+|--------|--------------|
+| `make list-examples` / `make list-tests` | List the targets below. |
+| `make flash-<driver>/<example>` | Flash an example and open the serial monitor. |
+| `make capture-<driver>/<example>` | Flash an example, reset the board and print its first seconds. |
+| `make test-native/<suite>` | Native tests, no board. |
+| `make test-hardware/<suite>` | Level 1. |
+| `make test-integration/<suite>` | Level 2. |
+| `make test/<suite>` | Native tests, then levels 1 and 2. |
+| `make qualify-<driver>` | Level 3; the log goes to `logs/qualification/`. |
+
+Add `VERBOSE=1` to a hardware or integration target to see everything the
+board prints. [`tests/TESTING.md`](tests/TESTING.md) describes each level. The
+pull request template asks for the results of the three levels.
+
 ## Testing
 
 Two complementary environments, both wired into PlatformIO:
