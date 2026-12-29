@@ -4,8 +4,9 @@
  *
  * The DAPLink chip keeps one user file in its 8 MB external flash. At
  * start-up the sketch prints the file, names it LOG.CSV if it has no name
- * yet, then appends "seconds,light" lines. Unplug and replug the board to
- * see the new content in the LOG.CSV file of the STeaMi USB drive.
+ * yet, then appends "seconds,light" lines. Unplug the USB
+ * cable and the battery, then plug the board back in, to see the new
+ * content in the LOG.CSV file of the STeaMi USB drive.
  *
  * The file is never erased here. To start over, call flash.clearFlash().
  */

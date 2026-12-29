@@ -11,8 +11,9 @@
  * written are read back from the flash and compared with the line.
  *
  * Nothing is erased: the sketch only appends what is typed. If the file has
- * no name yet, it is named NOTES.TXT before the first append. Unplug and
- * replug the board to see the new content on the STeaMi USB drive.
+ * no name yet, it is named NOTES.TXT before the first append. Unplug
+ * the USB cable and the battery, then plug the board back in, to see the
+ * new content on the STeaMi USB drive.
  */
 
 #include <STeaMi.h>

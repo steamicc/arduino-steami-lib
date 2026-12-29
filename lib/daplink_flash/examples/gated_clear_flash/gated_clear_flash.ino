@@ -67,7 +67,7 @@ void erase() {
     Serial.print(elapsed);
     Serial.println(" ms).");
     if (ok) {
-        Serial.println("Unplug and replug the board to update the USB drive.");
+        Serial.println("Unplug USB and the battery, then replug, to update the USB drive.");
     }
 }
 

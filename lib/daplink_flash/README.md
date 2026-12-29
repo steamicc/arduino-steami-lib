@@ -14,7 +14,9 @@ computer then reads as a plain file.
   its first `0xFF` byte, so a `0xFF` byte cannot be stored. It holds up
   to 8 384 512 bytes; the last 4 KB of the flash keep its name.
 * The USB drive lists the file as it was when the DAPLink chip started:
-  unplug and replug the board to see what the sketch wrote.
+  unplug the USB cable and the battery, then plug the board back in, to see
+  what the sketch wrote. Remounting the drive on the computer is not enough:
+  the file keeps its old name and size.
 * Reading needs a DAPLink firmware from March 2026 or later (`READ_SECTOR`
   with a 2-byte sector number, steamicc/DAPLink#1). Older firmwares
   answer every read with an error.
