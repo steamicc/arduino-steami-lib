@@ -130,6 +130,22 @@ void testGpioReportsEndTransmissionError(void) {
     TEST_ASSERT_EQUAL_HEX8(0x5A, value);
 }
 
+void testOlatReportsBusErrors(void) {
+    Wire.setRegister(ADDR, MCP23009_OLAT, 0xA5);
+    uint8_t value = 0x12;
+    Wire.failRequestAfter(0);
+    TEST_ASSERT_FALSE(mcp->olat(value));
+    TEST_ASSERT_EQUAL_HEX8(0x12, value);
+    Wire.failRequestAfter(-1);
+    TEST_ASSERT_TRUE(mcp->olat(value));
+    TEST_ASSERT_EQUAL_HEX8(0xA5, value);
+
+    TEST_ASSERT_TRUE(mcp->setOlat(0x0F));
+    TEST_ASSERT_EQUAL_HEX8(0x0F, Wire.getRegister(ADDR, MCP23009_OLAT));
+    Wire.setEndTransmissionResult(2);
+    TEST_ASSERT_FALSE(mcp->setOlat(0xF0));
+}
+
 void testSetGppuWritesCorrectRegister(void) {
     mcp->setGppu(0x0F);
     bool found = false;
@@ -1628,6 +1644,7 @@ void testAFailedReadDoesNotWriteTheLevelOfAnInput(void) {
 
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(testOlatReportsBusErrors);
     RUN_TEST(testBeginConfiguresResetPinAsOutput);
     RUN_TEST(testBeginResetsDevice);
     RUN_TEST(testBeginReturnsTrue);

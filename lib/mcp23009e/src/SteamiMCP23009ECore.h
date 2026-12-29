@@ -47,7 +47,8 @@ class SteamiMCP23009ECore : private SteamiI2cDevice {
     void reset();
     void powerOff();
     void powerOn();
-    void setup(uint8_t gpx, uint8_t direction, uint8_t pullup = MCP23009_NO_PULLUP,
+    // False on a bus error, or for a pin that does not exist.
+    bool setup(uint8_t gpx, uint8_t direction, uint8_t pullup = MCP23009_NO_PULLUP,
                uint8_t polarity = MCP23009_POL_SAME);
     void setLevel(uint8_t gpx, uint8_t level);
     uint8_t getLevel(uint8_t gpx);
@@ -73,8 +74,11 @@ class SteamiMCP23009ECore : private SteamiI2cDevice {
     // Reads the GPIO register in one transaction. Returns false on a bus
     // error and leaves value unchanged.
     bool gpio(uint8_t& value);
-    void setOlat(uint8_t value);
+    // False on a bus error.
+    bool setOlat(uint8_t value);
     uint8_t getOlat();
+    // Same read, but false on a bus error, with `value` left unchanged.
+    bool olat(uint8_t& value);
     // Interrupt callbacks. Registering stores the callback, reads and
     // clears the pending interrupt, then enables the pin: a change made
     // before the call fires no event, and the level read then becomes the

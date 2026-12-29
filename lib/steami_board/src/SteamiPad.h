@@ -28,11 +28,12 @@ class SteamiPad {
     const char* chip() const { return _handle.chip(); }
 
     /// Makes the pad an input, with the pull-up of the expander by default (an open pad reads 1,
-    /// a pad grounded reads 0). False when unavailable or for a pad that is not one of the four.
+    /// a pad grounded reads 0). False when unavailable, for a pad that is not one of the four, or
+    /// on a bus error.
     bool setInput(bool pullup = true);
 
     /// Makes the pad an output, released (its latch is set to 1 first: no pulse to GND). False
-    /// when unavailable or for a pad that is not one of the four.
+    /// when unavailable, for a pad that is not one of the four, or on a bus error.
     bool setOutput();
 
     /// The level on the pad, 0 or 1 (an output written false reads 0, one written true floats
@@ -42,15 +43,17 @@ class SteamiPad {
     int read();
 
     /// Drives the pad: false sinks it to GND, true releases it. A pad that this object has not
-    /// made an output becomes one, after its level is set (no glitch). False when unavailable or
-    /// for a pad that is not one of the four.
+    /// made an output becomes one, after its level is set (no glitch). False when
+    /// unavailable, for a pad that is not one of the four, or on a bus error: the other pads keep
+    /// their level.
     bool write(bool value);
 
    private:
     /// The shared expander, nullptr when unavailable or for a pad that is not one of the four.
     SteamiMCP23009E* expander();
-    /// Sets the output latch of the pad, then makes it an output when this object has not.
-    void drive(SteamiMCP23009E& chip, bool value);
+    /// Sets the output latch of the pad, then makes it an output when this object has not. False
+    /// on a bus error.
+    bool drive(SteamiMCP23009E& chip, bool value);
 
     SteamiHandle _handle;
     uint8_t _pad;

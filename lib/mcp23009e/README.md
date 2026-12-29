@@ -109,7 +109,7 @@ in method names only where they carry ambiguity.
 
 | Method | Description |
 |--------|-------------|
-| `void setup(uint8_t gpx, uint8_t direction, uint8_t pullup = MCP23009_NO_PULLUP, uint8_t polarity = MCP23009_POL_SAME)` | Configure a GPIO pin. `gpx` is 0–7. |
+| `bool setup(uint8_t gpx, uint8_t direction, uint8_t pullup = MCP23009_NO_PULLUP, uint8_t polarity = MCP23009_POL_SAME)` | Configure a GPIO pin. `gpx` is 0–7. Returns `false` on a bus error. |
 | `void setLevel(uint8_t gpx, uint8_t level)` | Set the output level of a GPIO configured as output. |
 | `uint8_t getLevel(uint8_t gpx)` | Read the current level of a GPIO. |
 
@@ -127,7 +127,8 @@ Direct read/write access to every register in the MCP23009E register map.
 | `void setGppu(uint8_t value)` / `uint8_t getGppu()` | Pull-up register. |
 | `void setGpio(uint8_t value)` / `uint8_t getGpio()` | GPIO register. |
 | `bool gpio(uint8_t& value)` | Read the GPIO register in one transaction. Returns `false` on a bus error and leaves `value` unchanged. |
-| `void setOlat(uint8_t value)` / `uint8_t getOlat()` | Output latch register. |
+| `bool setOlat(uint8_t value)` / `uint8_t getOlat()` | Output latch register. `setOlat()` returns `false` on a bus error. |
+| `bool olat(uint8_t& value)` | Read the output latch register. Returns `false` on a bus error and leaves `value` unchanged. |
 | `void setIocon(MCP23009Config config)` / `MCP23009Config getIocon()` | I/O configuration register. |
 | `uint8_t getIntf()` | Interrupt flag register (read-only). |
 | `uint8_t getIntcap()` | Interrupt capture register (read-only). |

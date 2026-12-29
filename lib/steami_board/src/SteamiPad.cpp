@@ -29,9 +29,8 @@ bool SteamiPad::setInput(bool pullup) {
     if (chip == nullptr) {
         return false;
     }
-    chip->setup(_pad, MCP23009_DIR_INPUT, pullup ? MCP23009_PULLUP : MCP23009_NO_PULLUP);
     _output = false;
-    return true;
+    return chip->setup(_pad, MCP23009_DIR_INPUT, pullup ? MCP23009_PULLUP : MCP23009_NO_PULLUP);
 }
 
 bool SteamiPad::setOutput() {
@@ -40,8 +39,7 @@ bool SteamiPad::setOutput() {
         return false;
     }
     _output = false;  // set the direction again, after the latch
-    drive(*chip, true);
-    return true;
+    return drive(*chip, true);
 }
 
 int SteamiPad::read() {
@@ -63,19 +61,24 @@ bool SteamiPad::write(bool value) {
     if (chip == nullptr) {
         return false;
     }
-    drive(*chip, value);
-    return true;
+    return drive(*chip, value);
 }
 
-void SteamiPad::drive(SteamiMCP23009E& chip, bool value) {
+bool SteamiPad::drive(SteamiMCP23009E& chip, bool value) {
     // The latch first, then the direction: the pad starts at the right level. setLevel() would
     // ignore a pad that is still an input.
-    uint8_t olat = chip.getOlat();
+    // A failed read gives no level to write back: the other pads would change.
+    uint8_t olat = 0;
+    if (!chip.olat(olat)) {
+        return false;
+    }
     olat = value ? static_cast<uint8_t>(olat | (1U << _pad))
                  : static_cast<uint8_t>(olat & ~(1U << _pad));
-    chip.setOlat(olat);
-    if (!_output) {
-        chip.setup(_pad, MCP23009_DIR_OUTPUT);
-        _output = true;
+    if (!chip.setOlat(olat)) {
+        return false;
     }
+    if (!_output) {
+        _output = chip.setup(_pad, MCP23009_DIR_OUTPUT);
+    }
+    return _output;
 }
