@@ -239,8 +239,9 @@ it has one) and `deviceId()` (a `String`, empty without the module).
     A brightness asked while the module is unplugged is kept only from the object that showed
     the last image.
   - Known limit: two restarts between two announces of a module (less than 0.5 s apart) are
-    seen as one. If the second one falls in the middle of a replay, the frames left are sent to
-    a module that forgot the first ones.
+    seen as one, and a restart whose first announce is lost may not be seen. If the second one
+    falls in the middle of a replay, the frames left are sent to a module that forgot the first
+    ones.
 - `JacdacRelay::isOn()` reads the module. A relay that restarts opens its contact, and the
   library never closes it again by itself (it would switch a circuit on that nobody asked for at
   that moment): the sketch closes it again if it needs to. KittenBot gives 5 V and 1 A at most

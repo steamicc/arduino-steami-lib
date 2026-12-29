@@ -833,7 +833,9 @@ void JacdacBus::announce(const uint8_t* id, const uint8_t* payload, uint8_t len)
     JacdacDevice* d = findMutable(id);
     const uint8_t restarts = payload[0] & 0x0F;
     bool fresh = false;
-    if (d == nullptr || restarts < d->restarts) {  // new, or reset: configure again
+    // New, or reset: configure again. The counter climbs at every announce: below 15, the same
+    // one again is a second restart.
+    if (d == nullptr || (restarts <= d->restarts && restarts < JACDAC_RESTARTS_MAX)) {
         if (d == nullptr) {
             for (uint8_t k = 0; k < JACDAC_MAX_DEVICES; k++) {
                 if (!_used[k]) {

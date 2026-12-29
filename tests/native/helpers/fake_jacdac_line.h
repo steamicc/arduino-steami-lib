@@ -98,8 +98,12 @@ struct FakeJacdacDevice {
         return reg(0x181, fakeJacdacU32(identifier), 0);
     }
 
-    Bytes announce() const {
+    /// One more announce: its counter climbs each time, as in the modules (jacdac-c).
+    Bytes announce() {
         Bytes payload = {static_cast<uint8_t>(restarts & 0x0F), 0, 0, 0};
+        if (restarts < 15) {
+            restarts++;
+        }
         for (uint32_t c : services) {
             Bytes b = fakeJacdacU32(c);
             payload.insert(payload.end(), b.begin(), b.end());
