@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.109.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.109.0...v0.109.1) (2026-12-29)
+
+### Bug Fixes
+
+* **apds9960:** Forget a gesture cancelled by a still hand. ([#809](https://github.com/steamicc/arduino-steami-lib/issues/809)) ([a5a684d](https://github.com/steamicc/arduino-steami-lib/commit/a5a684d2482343f0ed415773d0f0401ee4ca1a73))
+
 # [0.109.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.13...v0.109.0) (2026-12-29)
 
 ### Features
