@@ -89,8 +89,9 @@ constexpr uint16_t DAPLINK_BRIDGE_CONFIG_SIZE = 1024;
 // Worst-case erase of the 1 KB config zone in the F103 flash.
 constexpr uint32_t DAPLINK_BRIDGE_CLEAR_TIMEOUT_MS = 1000;
 
-// Worst-case write of one chunk into flash.
-constexpr uint32_t DAPLINK_BRIDGE_WRITE_TIMEOUT_MS = 100;
+// Write of one chunk into flash. It takes less than 100 ms, but a bridge whose answer the master
+// gave up on may refuse every transaction for about 500 ms, until it resets its I2C.
+constexpr uint32_t DAPLINK_BRIDGE_WRITE_TIMEOUT_MS = 1000;
 
 // Worst-case read latency.
 constexpr uint32_t DAPLINK_BRIDGE_READ_TIMEOUT_MS = 50;

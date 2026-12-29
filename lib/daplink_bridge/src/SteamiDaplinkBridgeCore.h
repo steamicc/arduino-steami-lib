@@ -87,6 +87,14 @@ class SteamiDaplinkBridgeCore : private SteamiI2cDevice {
     // whether it is known to have succeeded. Send nothing in between: the
     // firmware forgets some failures as soon as it gets another command.
     bool commandSucceeded(uint32_t settleMs, uint32_t timeoutMs);
+    // For the commands that erase or write a flash memory, right after they were sent and their
+    // settle delay: read the error register until `errorReads` answers came, then wait until the
+    // bridge is idle. True if no answer had an error bit. A read that fails, or gives 0xFF (no
+    // answer ready), is done again until `timeoutMs`.
+    bool commandDone(uint8_t errorReads, uint32_t timeoutMs);
+    // Wait until the bridge is idle, then clear its error register: the errors of earlier commands
+    // would pass for those of the next one.
+    bool forgetErrors(uint32_t timeoutMs);
     // Read the error register, which clears it. False if the bridge did
     // not answer.
     bool readError(uint8_t& error);
@@ -119,6 +127,8 @@ class SteamiDaplinkBridgeCore : private SteamiI2cDevice {
     bool writeFrame(const uint8_t* data, size_t len);
 
     // Status / error
-    CommandResult commandResult(uint32_t settleMs, uint32_t timeoutMs, uint8_t errorReads = 1);
+    CommandResult commandResult(uint32_t settleMs, uint32_t timeoutMs);
+    // Add up the error bits of `count` answers. False when they did not come before `timeoutMs`.
+    bool collectErrors(uint8_t count, uint32_t timeoutMs, uint8_t& errors);
     bool waitNotBusy(uint32_t timeoutMs);
 };

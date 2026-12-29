@@ -6,6 +6,12 @@
  * These tests write to the DAPLink persistent configuration zone. The
  * zone content is saved before the first test and written back after the
  * last one, so the board keeps its own configuration.
+ *
+ * After each save() and after the final restore, the suite prints every
+ * exchange with the bridge (TRACE lines) and what the zone then holds
+ * (ZONE lines). LOST is a read that gave no byte. With a firmware that
+ * announces its version, a STATUS without bit 0 (0x00, 0x80) is not a
+ * real status.
  */
 
 #include <Arduino.h>
@@ -14,11 +20,39 @@
 #include <SteamiDaplinkBridge.h>
 #include <unity.h>
 
+#include "TracingWire.h"
 #include "config_zone_backup.h"
 
-SteamiDaplinkBridge bridge(Steami.wire());
+TracingWire tracedWire([]() -> TwoWire& { return Steami.wire(); });
+SteamiDaplinkBridge bridge(tracedWire);
 SteamiConfig config(bridge);
 ConfigZoneBackup backup;
+
+static void printZone(const char* title, const ConfigZoneBackup& zone) {
+    Serial.printf("ZONE %s: %u bytes: ", title, static_cast<unsigned>(zone.length));
+    Serial.write(zone.data, zone.length < 60 ? zone.length : 60);
+    Serial.println();
+}
+
+// What the zone holds, once the bridge had time to finish.
+static ConfigZoneBackup readZone(const char* title) {
+    delay(1000);
+    static ConfigZoneBackup zone;
+    zone.take(bridge);
+    tracedWire.clear();
+    printZone(title, zone);
+    return zone;
+}
+
+static bool saveAndTrace(const char* title) {
+    tracedWire.clear();
+    const bool saved = config.save();
+    tracedWire.print(title);
+    Serial.printf("SAVE %s: %s, lastSaveError %d\n", title, saved ? "true" : "FALSE",
+                  static_cast<int>(config.lastSaveError()));
+    readZone(title);
+    return saved;
+}
 
 void setUp(void) {
     config.clear();
@@ -34,7 +68,7 @@ void test_steami_config_board_info_round_trip(void) {
     config.setBoardRevision(3);
     config.setBoardName("STeaMi-HW");
 
-    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(saveAndTrace("board_info"));
 
     config.clear();
     TEST_ASSERT_TRUE(config.load());
@@ -51,7 +85,7 @@ void test_steami_config_board_info_round_trip(void) {
 
 void test_steami_config_temperature_calibration_round_trip(void) {
     TEST_ASSERT_TRUE(config.setTemperatureCalibration("hts221", 1.01f, -0.5f));
-    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(saveAndTrace("temperature"));
 
     config.clear();
     TEST_ASSERT_TRUE(config.load());
@@ -64,7 +98,7 @@ void test_steami_config_temperature_calibration_round_trip(void) {
 
 void test_steami_config_boot_counter_round_trip(void) {
     config.setBootCount(41);
-    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(saveAndTrace("boot_counter 41"));
 
     config.clear();
     TEST_ASSERT_TRUE(config.load());
@@ -74,7 +108,7 @@ void test_steami_config_boot_counter_round_trip(void) {
     TEST_ASSERT_EQUAL_UINT32(41, count);
 
     TEST_ASSERT_EQUAL_UINT32(42, config.incrementBootCount());
-    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(saveAndTrace("boot_counter 42"));
 
     config.clear();
     TEST_ASSERT_TRUE(config.load());
@@ -88,7 +122,7 @@ void test_steami_config_mixed_small_config_round_trip(void) {
     TEST_ASSERT_TRUE(config.setTemperatureCalibration("hts221", 1.02f, -0.25f));
     config.setBootCount(9);
 
-    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(saveAndTrace("mixed_small"));
 
     config.clear();
     TEST_ASSERT_TRUE(config.load());
@@ -121,7 +155,7 @@ void test_steami_config_long_config_round_trip(void) {
     config.setBoardName(name);
     config.setBootCount(1234);
 
-    TEST_ASSERT_TRUE(config.save());
+    TEST_ASSERT_TRUE(saveAndTrace("long"));
 
     config.clear();
     TEST_ASSERT_TRUE(config.load());
@@ -135,7 +169,15 @@ void test_steami_config_long_config_round_trip(void) {
 }
 
 void test_steami_config_restore_board_config(void) {
-    TEST_ASSERT_TRUE(backup.restore(bridge));
+    tracedWire.clear();
+    const bool restored = backup.restore(bridge);
+    tracedWire.print("restore");
+    Serial.printf("RESTORE: %s\n", restored ? "true" : "FALSE");
+    const ConfigZoneBackup zone = readZone("after restore");
+
+    TEST_ASSERT_TRUE(restored);
+    TEST_ASSERT_EQUAL_UINT32(backup.length, zone.length);
+    TEST_ASSERT_EQUAL_INT(0, memcmp(backup.data, zone.data, backup.length));
 }
 
 void test_daplink_firmware_has_config_zone(void) {
@@ -154,6 +196,10 @@ void setup() {
         return;
     }
     backup.take(bridge);
+    char release[24];
+    bridge.firmwareReleaseName(release, sizeof(release));
+    Serial.printf("DAPLINK %s\n", release);
+    printZone("before the tests", backup);
 
     RUN_TEST(test_steami_config_begin);
     RUN_TEST(test_steami_config_board_info_round_trip);

@@ -41,7 +41,8 @@ constexpr uint32_t DAPLINK_FLASH_RESPONSE_DELAY_MS = 100;
 constexpr uint32_t DAPLINK_FLASH_TIMEOUT_MS = 10000;
 
 // Reads of the error register after each WRITE_DATA: its last step that can
-// fail is the third (count, then one or two flash pages), plus 2.
+// fail is the third (count, then one or two flash pages), plus 2. The firmware
+// answers each read at its next 30 ms tick and runs one step per tick.
 constexpr uint8_t DAPLINK_FLASH_WRITE_ERROR_READS = 5;
 
 // CLEAR_FLASH erases the file 64 KB at a time and blocks the F103 until it

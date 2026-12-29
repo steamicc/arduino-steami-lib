@@ -138,6 +138,85 @@ void test_config_failure_is_seen_however_long_the_task_is(void) {
     }
 }
 
+// Faults of the line seen from the config commands
+
+static FakeDaplinkBridge& attachVersionFirmware() {
+    FakeDaplinkBridge& firmware = attachFirmware();
+    firmware.versionFirmware = true;
+    TEST_ASSERT_TRUE(bridge.hasConfigZone());
+    return firmware;
+}
+
+void test_config_write_survives_error_reads_without_answer(void) {
+    using Answer = FakeDaplinkBridge::Answer;
+    for (const Answer fault : {Answer::LOST, Answer::NOT_READY}) {
+        for (size_t position = 0; position < 4; ++position) {
+            FakeDaplinkBridge& firmware = attachVersionFirmware();
+            // One faulty read in four, for as long as the test lasts.
+            for (size_t i = 0; i < 80; ++i) {
+                firmware.errorAnswers.push_back(i % 4 == position ? fault : Answer::ANSWERED);
+            }
+            uint8_t payload[100];
+            fillPattern(payload, sizeof(payload));
+            TEST_ASSERT_TRUE(bridge.writeConfig(payload, sizeof(payload)));
+            TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, firmware.zone.data(), sizeof(payload));
+            TEST_ASSERT_TRUE(bridge.clearConfig());
+            TEST_ASSERT_EQUAL_HEX8(0xFF, firmware.zone[0]);
+        }
+    }
+}
+
+void test_config_write_fails_when_the_error_register_never_answers(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware();
+    firmware.errorAnswers.assign(5000, FakeDaplinkBridge::Answer::LOST);
+    TEST_ASSERT_FALSE(bridge.writeConfig("x"));
+    TEST_ASSERT_FALSE(bridge.clearConfig());
+}
+
+void test_config_write_survives_reads_the_master_abandons(void) {
+    for (const uint32_t stuckMs : {0, 510}) {
+        FakeDaplinkBridge& firmware = attachVersionFirmware();
+        firmware.configTaskMs = 180;
+        firmware.masterTimeoutMs = 100;
+        firmware.stuckMs = stuckMs;
+        TEST_ASSERT_TRUE(bridge.writeConfig("hello"));
+        TEST_ASSERT_EQUAL_STRING_LEN("hello", reinterpret_cast<const char*>(firmware.zone.data()),
+                                     5);
+        TEST_ASSERT_TRUE(bridge.clearConfig());
+        TEST_ASSERT_EQUAL_HEX8(0xFF, firmware.zone[0]);
+    }
+}
+
+void test_old_error_does_not_fail_a_config_command(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware();
+    firmware.error = DAPLINK_BRIDGE_ERROR_BAD_PARAM;
+    TEST_ASSERT_TRUE(bridge.writeConfig("x"));
+    firmware.error = DAPLINK_BRIDGE_ERROR_BAD_PARAM;
+    TEST_ASSERT_TRUE(bridge.clearConfig());
+}
+
+void test_clear_config_waits_for_a_bridge_whose_status_lies(void) {
+    // A write is still running. A STATUS of 0x00 looks idle, but this firmware always sets bit 0:
+    // the bridge would drop CLEAR_CONFIG without any error bit.
+    FakeDaplinkBridge& firmware = attachVersionFirmware();
+    firmware.configTaskMs = 60;
+    uint8_t args[DAPLINK_BRIDGE_MAX_ARGS] = {0, 0, 28};
+    fillPattern(&args[3], 28);
+    TEST_ASSERT_TRUE(bridge.sendCommand(DAPLINK_BRIDGE_CMD_WRITE_CONFIG, args, sizeof(args)));
+    firmware.zeroStatuses = 1;
+
+    TEST_ASSERT_TRUE(bridge.clearConfig());
+    TEST_ASSERT_EQUAL_INT(0, firmware.droppedCommands);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, firmware.zone[0]);
+}
+
+void test_status_without_the_version_bit_is_not_idle(void) {
+    FakeDaplinkBridge& firmware = attachVersionFirmware();
+    firmware.zeroStatuses = 1;
+    TEST_ASSERT_TRUE(bridge.busy());
+    TEST_ASSERT_FALSE(bridge.busy());
+}
+
 void test_clear_config_erases_zone(void) {
     FakeDaplinkBridge& firmware = attachFirmware();
     bridge.begin();
@@ -600,6 +679,12 @@ int main(void) {
     RUN_TEST(test_write_config_chunks_long_payload);
     RUN_TEST(test_write_config_returns_false_on_device_error);
     RUN_TEST(test_config_failure_is_seen_however_long_the_task_is);
+    RUN_TEST(test_config_write_survives_error_reads_without_answer);
+    RUN_TEST(test_config_write_fails_when_the_error_register_never_answers);
+    RUN_TEST(test_config_write_survives_reads_the_master_abandons);
+    RUN_TEST(test_old_error_does_not_fail_a_config_command);
+    RUN_TEST(test_clear_config_waits_for_a_bridge_whose_status_lies);
+    RUN_TEST(test_status_without_the_version_bit_is_not_idle);
     RUN_TEST(test_clear_config_erases_zone);
     RUN_TEST(test_clear_config_returns_false_on_device_error);
     RUN_TEST(test_has_config_zone_on_current_firmware);
