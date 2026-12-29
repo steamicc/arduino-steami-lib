@@ -104,3 +104,5 @@ constexpr uint8_t JACDAC_COUNTER_WINDOW = 64;
 // The copies of an event leave over 120 ms; the rest is the time a held sketch takes to read the
 // last one. A new event with the counter and the code of the last one is lost in that window.
 constexpr uint32_t JACDAC_COPIES_MS = 400;
+// This long after an event, none of its copies is still to be sent: what is sent later is new.
+constexpr uint32_t JACDAC_SENT_MS = 200;

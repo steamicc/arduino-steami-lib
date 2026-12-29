@@ -355,6 +355,7 @@ class JacdacBus {
     size_t _count = 0;
     uint16_t _generation = 0;
     uint32_t _checked = 0;
+    uint32_t _readAt = 0;              // millis() of the last read that emptied the port
     volatile uint32_t _announced = 0;  // millis() of the last client announce
     volatile uint32_t _ended = 0;      // micros() at the end of the last frame sent
     uint8_t _restarts = 0;

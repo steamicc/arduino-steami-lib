@@ -1664,6 +1664,81 @@ static void test_copies_are_dropped_for_400_ms_after_the_event_heard() {
     TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
 }
 
+// Counted from 1 again, the event looked older than the last one heard (issue #764).
+static void test_event_between_a_restart_and_its_announce_counts() {
+    for (const uint8_t before : {1, 2, 5, 64, 65, 127}) {
+        FakeJacdacLine line;
+        JacdacBus bus;
+        bus.attach(line);
+        FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+        fake.restarts = 5;
+        plugged(bus, line, fake);
+        Seen seen;
+        bus.subscribe(fake.id.data(), 1, record, &seen);
+        fake.counter = static_cast<uint8_t>(before - 1);
+        line.inject(fake.event(1, 0x01));
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+        delay(250);
+        bus.poll();
+        fake.restarts = 1;
+        fake.counter = 0;
+        const Bytes event = fake.event(1, 0x01);
+        for (const uint32_t wait : {0, 20, 100}) {  // its three copies
+            delay(wait);
+            line.inject(event);
+            bus.poll();
+        }
+        TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+        line.announceAll();
+        line.inject(fake.event(1, 0x02));
+        bus.poll();
+        TEST_ASSERT_EQUAL_UINT(3, seen.codes.size());
+    }
+}
+
+// Two events 60 ms apart, then a long call: the last copies, the older event first, wait in the
+// port. The time they are read tells nothing, the read before them does.
+static void test_copies_read_late_by_a_held_sketch_are_dropped() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    plugged(bus, line, fake);
+    Seen seen;
+    bus.subscribe(fake.id.data(), 1, record, &seen);
+    const Bytes down = fake.event(1, 0x01);
+    line.inject(down);
+    bus.poll();
+    delay(60);
+    const Bytes up = fake.event(1, 0x02);
+    line.inject(up);
+    bus.poll();
+    line.inject(down);
+    line.inject(up);
+    delay(5000);
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(2, seen.codes.size());
+}
+
+// choose() gives the counter to the object chosen, which has heard no event yet.
+static void test_event_after_a_restart_counts_with_a_counter_given() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    fake.restarts = 5;
+    plugged(bus, line, fake);
+    Seen seen;
+    bus.subscribe(fake.id.data(), 1, record, &seen);
+    bus.setCounter(fake.id.data(), 1, 4);
+    delay(250);
+    bus.poll();
+    line.inject(fake.event(1, 0x01));  // counter 1, its announce is to come
+    bus.poll();
+    TEST_ASSERT_EQUAL_UINT(1, seen.codes.size());
+}
+
 static void test_same_counter_and_code_long_after_a_restart_counts() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -3764,6 +3839,9 @@ int main() {
     RUN_TEST(test_late_copy_after_a_restart_announce_is_dropped);
     RUN_TEST(test_the_last_copy_read_late_after_a_restart_is_no_new_event);
     RUN_TEST(test_copies_are_dropped_for_400_ms_after_the_event_heard);
+    RUN_TEST(test_event_between_a_restart_and_its_announce_counts);
+    RUN_TEST(test_copies_read_late_by_a_held_sketch_are_dropped);
+    RUN_TEST(test_event_after_a_restart_counts_with_a_counter_given);
     RUN_TEST(test_same_counter_and_code_long_after_a_restart_counts);
     RUN_TEST(test_get_and_set_hold_the_bus);
     RUN_TEST(test_start_announces_the_board_as_a_client);
