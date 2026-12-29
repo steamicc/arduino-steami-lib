@@ -251,6 +251,9 @@ $(foreach k,$(EXAMPLE_KEYS),$(eval $(call CAPTURE_RULE,$(k))))
 ifeq ($(VERBOSE),1)
 	PIO_TEST_FLAGS += -v
 	export PLATFORMIO_BUILD_FLAGS=-DTEST_VERBOSE=1
+	UNITY_SUMMARY :=
+else
+	UNITY_SUMMARY := 2>&1 | $(PYTHON) scripts/unity-summary.py
 endif
 
 NATIVE_TEST_KEYS := $(patsubst tests/native/test_%,%,$(wildcard tests/native/test_*))
@@ -301,7 +304,8 @@ test-hardware: .venv/bin/pio ## Run all on-board hardware-unit tests (skipped if
 		echo "STeaMi not detected — skipping hardware tests."
 		exit 0
 	fi
-	$(PIO) test -e steami $(PIO_TEST_FLAGS) --filter hardware/test_* $(PIO_TEST_EXTRA_OPTS)
+	set -o pipefail
+	$(PIO) test -e steami $(PIO_TEST_FLAGS) --filter hardware/test_* $(PIO_TEST_EXTRA_OPTS) $(UNITY_SUMMARY)
 
 # Per-suite hardware test targets — `make test-hardware/<name>` runs
 # only that suite. Same shape as test-native/<name>, with the added
@@ -315,7 +319,8 @@ test-hardware/$(1): .venv/bin/pio
 		echo "STeaMi not detected — skipping hardware tests."
 		exit 0
 	fi
-	$$(PIO) test -e steami $$(PIO_TEST_FLAGS) --filter hardware/test_$(1) $$(PIO_TEST_EXTRA_OPTS)
+	set -o pipefail
+	$$(PIO) test -e steami $$(PIO_TEST_FLAGS) --filter hardware/test_$(1) $$(PIO_TEST_EXTRA_OPTS) $$(UNITY_SUMMARY)
 endef
 $(foreach k,$(HARDWARE_TEST_KEYS),$(eval $(call HARDWARE_TEST_RULE,$(k))))
 
@@ -327,7 +332,8 @@ test-integration: .venv/bin/pio ## Run all on-board integration tests (skipped i
 		echo "STeaMi not detected — skipping integration tests."
 		exit 0
 	fi
-	$(PIO) test -e steami $(PIO_TEST_FLAGS) --filter integration/test_* $(PIO_TEST_EXTRA_OPTS)
+	set -o pipefail
+	$(PIO) test -e steami $(PIO_TEST_FLAGS) --filter integration/test_* $(PIO_TEST_EXTRA_OPTS) $(UNITY_SUMMARY)
 
 # Per-suite integration test targets — same shape as test-hardware/<name>.
 # Integration suites validate runtime behaviour over time (acquisition
@@ -340,9 +346,16 @@ test-integration/$(1): .venv/bin/pio
 		echo "STeaMi not detected — skipping integration tests."
 		exit 0
 	fi
-	$$(PIO) test -e steami $$(PIO_TEST_FLAGS) --filter integration/test_$(1) $$(PIO_TEST_EXTRA_OPTS)
+	set -o pipefail
+	$$(PIO) test -e steami $$(PIO_TEST_FLAGS) --filter integration/test_$(1) $$(PIO_TEST_EXTRA_OPTS) $$(UNITY_SUMMARY)
 endef
 $(foreach k,$(INTEGRATION_TEST_KEYS),$(eval $(call INTEGRATION_TEST_RULE,$(k))))
+
+# The on-board recipes pipe PlatformIO into scripts/unity-summary.py and keep its
+# exit code: `pipefail` needs bash, /bin/sh may not have it.
+test-hardware test-integration \
+$(addprefix test-hardware/,$(HARDWARE_TEST_KEYS)) \
+$(addprefix test-integration/,$(INTEGRATION_TEST_KEYS)): SHELL := bash
 
 # Composite per-suite targets — `make test/<suite>` runs whichever
 # tiers exist for that suite (native, hardware-unit, integration).
