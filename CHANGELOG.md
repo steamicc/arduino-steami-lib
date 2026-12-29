@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.109.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.109.1...v0.109.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vl53l1x:** Let the previous measure end before new settings. ([#813](https://github.com/steamicc/arduino-steami-lib/issues/813)) ([9a06897](https://github.com/steamicc/arduino-steami-lib/commit/9a06897ddbf42f9f4b53397f941b4312d9eecf81))
+
 ## [0.109.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.109.0...v0.109.1) (2026-12-29)
 
 ### Bug Fixes
