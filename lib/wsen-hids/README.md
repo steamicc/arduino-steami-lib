@@ -99,8 +99,8 @@ redundant `read` / `get` prefixes.
 | `SteamiWsenHids(TwoWire& wire = Wire, uint8_t address = WSEN_HIDS_DEFAULT_ADDRESS)` | Construct. Defaults to the global `Wire` and address `0x5F`. |
 | `bool begin()` | Probe `WHO_AM_I`, reset `AV_CONF`, `CTRL2` and `CTRL1` (power-down, ODR = 00), load factory calibration. The chip is not power-cycled by an MCU reset, so nothing is inherited from the previous sketch, as in MicroPython. Returns `false` if the sensor is not detected. |
 | `uint8_t deviceId()` | Reads `WHO_AM_I` (always `0xBC`). |
-| `void softReset()` / `void reboot()` | Reload factory trimming via `CTRL2.BOOT`. |
-| `void powerOn()` / `void powerOff()` | Toggle `CTRL1.PD`. |
+| `void softReset()` / `void reboot()` | Reload factory trimming via `CTRL2.BOOT`, then read the calibration again. The heater keeps its state. |
+| `void powerOn()` / `void powerOff()` | Toggle `CTRL1.PD`. `powerOn()` also writes the averages and reads the calibration again, in case the chip lost its registers. |
 
 ### Reading
 
@@ -130,7 +130,7 @@ path rather than `CTRL2.ONE_SHOT` because on the STeaMi V1a/V1b the
 
 | Method | Description |
 |--------|-------------|
-| `void setContinuous(uint8_t odr)` | Continuous mode. Pass `WSEN_HIDS_ODR_1_HZ`, `_7_HZ`, or `_12_5_HZ`. |
+| `bool setContinuous(uint8_t odr)` | Continuous mode. Pass `WSEN_HIDS_ODR_1_HZ`, `_7_HZ`, or `_12_5_HZ`. Returns `false` and changes nothing for another rate; `false` too on an I2C error. |
 | `void setOneShotMode()` | Active with ODR = one-shot (`CTRL1` PD = 1, ODR = 00): no conversion runs until `triggerOneShot()`. |
 | `void triggerOneShot()` | Non-blocking: `setOneShotMode()` then `CTRL2.ONE_SHOT` (the heater bit is kept). On the V1a/V1b this conversion does not run: use `readOneShot()` or `setContinuous()`. |
 | `ReadResult readOneShot()` | One measurement: one sample in continuous mode at 12.5 Hz (200 ms at most), then `CTRL1` is put back as it was (power-down after `begin()`), also on timeout. `{NaN, NaN}` on timeout. Works on the V1a/V1b, as the MicroPython `read_one_shot()`. |
