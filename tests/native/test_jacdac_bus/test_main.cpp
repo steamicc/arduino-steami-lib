@@ -2079,6 +2079,33 @@ static void test_nothing_is_replayed_during_a_get() {
     TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
 }
 
+// A sensor method finds its module, then reads it: the interrupt may come between the two.
+static void test_a_get_right_after_a_replayed_frame_has_its_answer() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    fake.reg(0x182, {8, 0});
+    const JacdacDevice& d = plugged(bus, line, fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    delay(100);
+    line.sent.clear();
+    line.sentAt.clear();
+    bus.tickFromIsr();
+    TEST_ASSERT_EQUAL_UINT(1, fake.writes.size());
+    uint8_t out[2] = {0, 0};
+    uint8_t len = sizeof(out);
+    TEST_ASSERT_TRUE(bus.get(d, 1, 0x182, out, len));
+    TEST_ASSERT_EQUAL_UINT8(2, len);
+    TEST_ASSERT_EQUAL_HEX8(8, out[0]);
+    TEST_ASSERT_EQUAL_UINT(2, line.sent.size());  // asked once
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(JACDAC_APART_US, line.sentAt[1] - line.sentAt[0]);
+}
+
 static void test_replay_keeps_1_ms_after_a_frame_of_the_board() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -3753,6 +3780,7 @@ int main() {
     RUN_TEST(test_one_frame_per_tick_the_announce_first);
     RUN_TEST(test_replay_waits_for_a_public_method_and_a_frame);
     RUN_TEST(test_nothing_is_replayed_during_a_get);
+    RUN_TEST(test_a_get_right_after_a_replayed_frame_has_its_answer);
     RUN_TEST(test_replay_keeps_1_ms_after_a_frame_of_the_board);
     RUN_TEST(test_a_state_dropped_before_its_replay_sends_nothing);
     RUN_TEST(test_a_second_restart_within_2_s_is_replayed_2_s_after_the_replay);

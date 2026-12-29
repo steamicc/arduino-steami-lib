@@ -169,8 +169,10 @@ it has one) and `deviceId()` (a `String`, empty without the module).
     Unplugged and plugged back without any call to a ring or strip object in between, it still
     has its share and is written again.
   - One frame every 50 ms, the first one 50 ms at the earliest after the board read the announce
-    of the restart, only while no method of the sketch is running and no frame is arriving: a
-    frame of the background never leaves between two exchanges of a method in progress. The
+    of the restart, never inside a frame nor while an answer is awaited. A method of a ring, a
+    strip or `setAngle()` is never cut either. Between two exchanges of another method (a sensor
+    that looks for its module, then reads it), one of these frames may leave: the exchange that
+    follows waits for 1 ms after it, and its answer is not changed. The
     board reads the announce within 0.5 s when the sketch calls nothing, so the image is back
     about 0.2 to 0.7 s after it.
   - Before each of these frames the board checks that the module is still on the bus and still
