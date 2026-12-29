@@ -6,6 +6,7 @@
 platformio==6.1.19
 clang-format==22.1.8
 clang-tidy==22.1.8
+codespell==2.4.3
 pyserial==3.5
 pytest==9.2.0
 PyYAML==6.0.4

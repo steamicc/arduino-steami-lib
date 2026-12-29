@@ -12,7 +12,7 @@ almost every rule listed below.
 ## Getting started
 
 ```bash
-make setup   # creates .venv/, installs PlatformIO + clang-format + clang-tidy + ruff,
+make setup   # creates .venv/, installs PlatformIO + clang-format + clang-tidy + ruff + codespell,
              # runs npm install for the git hooks
 ```
 
@@ -22,9 +22,10 @@ Run `make help` for the full list of targets. The ones you'll use most:
 |--------|--------------|
 | `make format-check` | Run `clang-format --dry-run` on `lib/ src/ tests/ codal/`. |
 | `make format-fix` | Apply `clang-format -i` in place. |
-| `make lint` | Meta-target: `format-check` + `check-spdx` + `clang-tidy` + `ruff`. |
+| `make lint` | Meta-target: `format-check` + `check-spdx` + `spell` + `clang-tidy` + `ruff`. |
 | `make ruff` | Lint the Python tooling with `ruff check` (settings in `ruff.toml`, version pinned in `requirements.txt`). |
 | `make tidy` | Run `clang-tidy` on every driver source under `lib/*/src/`. Regenerates `compile_commands.json` as needed. |
+| `make spell` | Check the spelling of every tracked file with `codespell` (settings in `.codespellrc`). Add a name or a French word it wrongly reports to `.codespellignore`. |
 | `make check-spdx` | Verify every `.h`/`.cpp`/`.ino` carries the SPDX-License-Identifier header. |
 | `make build` | Build the STeaMi firmware (`pio run`; `steami` is the default env). |
 | `make test-native` | Run host-side unit tests (no board required). |

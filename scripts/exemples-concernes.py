@@ -87,6 +87,8 @@ NO_EFFECT_PATTERNS = (
     ".vscode/*",
     ".clang-format",
     ".clang-tidy",
+    ".codespellignore",
+    ".codespellrc",
     ".editorconfig",
     ".gitattributes",
     ".gitignore",

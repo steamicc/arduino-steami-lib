@@ -44,6 +44,10 @@ node_modules/.package-lock.json: package.json package-lock.json
 	.venv/bin/pip install -c requirements.txt ruff
 	@test -x $@ && touch $@
 
+.venv/bin/codespell: requirements.txt | .venv
+	.venv/bin/pip install -c requirements.txt codespell
+	@test -x $@ && touch $@
+
 .venv/bin/pytest: requirements.txt | .venv
 	.venv/bin/pip install -c requirements.txt pytest pyserial
 	@test -x $@ && touch $@
@@ -52,7 +56,7 @@ node_modules/.package-lock.json: package.json package-lock.json
 install-pio: .venv/bin/pio ## Install PlatformIO in the local venv
 
 .PHONY: install-lint
-install-lint: .venv/bin/clang-format .venv/bin/clang-tidy .venv/bin/ruff ## Install lint tools in the local venv
+install-lint: .venv/bin/clang-format .venv/bin/clang-tidy .venv/bin/ruff .venv/bin/codespell ## Install lint tools in the local venv
 
 .PHONY: prepare
 prepare: node_modules/.package-lock.json ## Install git hooks
@@ -122,11 +126,15 @@ check-spdx: ## Verify every C++ source carries the SPDX license header
 	@scripts/check-spdx.sh
 
 .PHONY: lint
-lint: format-check check-spdx tidy ruff ## Run all static checks (format + SPDX + static analysis + Python)
+lint: format-check check-spdx spell tidy ruff ## Run all static checks (format + SPDX + spelling + static analysis + Python)
 
 .PHONY: ruff
 ruff: .venv/bin/ruff ## Lint the Python tooling with ruff (settings in ruff.toml)
 	.venv/bin/ruff check .
+
+.PHONY: spell
+spell: .venv/bin/codespell ## Check the spelling with codespell (settings in .codespellrc)
+	git ls-files -z | xargs -0 .venv/bin/codespell
 
 # --- Build ---
 
