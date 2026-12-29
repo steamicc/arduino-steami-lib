@@ -234,6 +234,152 @@ static void test_missing_strip() {
                              jacdacLogged().c_str());
 }
 
+// -- what was shown comes back after a restart
+
+/// A strip that tells in which order it got its registers ('r' and the register) and its light
+/// programs ('p').
+struct OrderedStrip : FakeJacdacDevice {
+    using FakeJacdacDevice::FakeJacdacDevice;
+    std::vector<std::pair<char, uint16_t>> order;
+    std::vector<Bytes> handle(const Bytes& data) override {
+        if (Bytes(data.begin() + 4, data.begin() + 12) == id && data[13] == 1) {
+            const uint16_t command = static_cast<uint16_t>(data[14] | data[15] << 8);
+            if ((command & 0xF000) == 0x2000) {
+                order.emplace_back('r', command & 0x0FFF);
+            } else if (command == 0x81) {
+                order.emplace_back('p', 0);
+            }
+        }
+        return FakeJacdacDevice::handle(data);
+    }
+};
+
+struct OrderedBench {
+    FakeJacdacLine line;
+    OrderedStrip fake{"28a27704d2c2c5e9", {STRIP}};
+    FakeJacdacDevice power{"118bb46cb0c1ab67", {0x1FA4C95A}};
+    OrderedBench() {
+        fake.reg(0x81, {3, 0});
+        fake.restarts = 5;
+        jacdacFresh(line);
+        line.plug(power);
+        line.plug(fake);
+    }
+    void restart() {
+        fake.restarts = 5;  // a real restart each time: the counter climbs, then falls
+        line.announceAll();
+        fake.restarts = 1;
+        fake.reg(0x81, {3, 0});
+        fake.order.clear();
+        fake.commands.clear();
+        line.announceAll();
+    }
+};
+
+static void test_a_restart_runs_the_image_again_after_the_cap() {
+    OrderedBench bench;
+    JacdacRgbStrip strip(0, 2);
+    strip.fill(1, 2, 3);
+    bench.restart();
+    strip.numPixels();
+    const std::vector<std::pair<char, uint16_t>> expected = {
+        {'r', 0x81}, {'r', 0x01}, {'r', 0x07}, {'p', 0}};
+    TEST_ASSERT_TRUE(bench.fake.order == expected);
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program({1, 2, 3, 1, 2, 3}));
+    strip.numPixels();  // once
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());
+}
+
+static void test_a_restart_runs_what_was_shown_not_the_buffer() {
+    OrderedBench bench;
+    JacdacRgbStrip strip;
+    strip.fill(1, 2, 3);
+    strip.setPixel(0, 9, 9, 9);  // not shown yet
+    bench.restart();
+    strip.setPixel(1, 8, 8, 8);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());
+    TEST_ASSERT_TRUE(bench.fake.commands[0] == program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
+    strip.show();
+    TEST_ASSERT_TRUE(bench.fake.commands.back() == program({9, 9, 9, 8, 8, 8, 1, 2, 3}));
+}
+
+static void test_a_restart_runs_nothing_before_a_first_image() {
+    OrderedBench bench;
+    JacdacRgbStrip strip;
+    strip.setPixel(0, 9, 9, 9);
+    bench.restart();
+    strip.numPixels();
+    TEST_ASSERT_EQUAL_UINT32(0, bench.fake.commands.size());
+    JacdacRgbStrip().fill(1, 2, 3);
+    bench.restart();
+    JacdacRgbStrip().numPixels();  // a new object knows no image
+    TEST_ASSERT_EQUAL_UINT32(0, bench.fake.commands.size());
+}
+
+static void test_a_new_image_after_a_restart_is_run_alone() {
+    OrderedBench bench;
+    JacdacRgbStrip strip;
+    strip.fill(1, 2, 3);
+    bench.restart();
+    strip.clear();
+    TEST_ASSERT_EQUAL_UINT32(1, bench.fake.commands.size());  // not the old image first
+    TEST_ASSERT_TRUE(bench.fake.commands[0] == program(Bytes(9, 0)));
+}
+
+static void test_an_image_lost_after_a_restart_is_run_again_at_the_next_call() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    LossyStrip fake("28a27704d2c2c5e9", {STRIP});
+    fake.reg(0x81, {3, 0});
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacRgbStrip strip;
+    strip.fill(1, 2, 3);
+    fake.restarts = 1;
+    fake.commands.clear();
+    line.announceAll();
+    fake.lostFrames = 100;  // every attempt of this call
+    strip.numPixels();
+    TEST_ASSERT_EQUAL_UINT32(0, fake.commands.size());
+    fake.lostFrames = 0;
+    strip.numPixels();
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    TEST_ASSERT_TRUE(Packet(1, 0x81, std::get<2>(fake.commands[0])) ==
+                     program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
+}
+
+/// A strip that can lose the writes of its length.
+struct DeafToLength : FakeJacdacDevice {
+    using FakeJacdacDevice::FakeJacdacDevice;
+    bool deaf = false;
+    std::vector<Bytes> handle(const Bytes& data) override {
+        const bool length = Bytes(data.begin() + 4, data.begin() + 12) == id && data[13] == 1 &&
+                            data[14] == 0x81 && data[15] == 0x20;
+        return deaf && length ? std::vector<Bytes>{} : FakeJacdacDevice::handle(data);
+    }
+};
+
+static void test_unacked_length_after_a_restart_is_written_again() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    DeafToLength fake("28a27704d2c2c5e9", {STRIP});
+    fake.reg(0x81, {3, 0});
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacRgbStrip strip(0, 3);
+    strip.fill(1, 2, 3);
+    fake.restarts = 1;
+    fake.reg(0x81, {15, 0});  // back from its restart with its own length
+    fake.deaf = true;
+    line.announceAll();
+    strip.numPixels();
+    fake.deaf = false;
+    fake.commands.clear();
+    TEST_ASSERT_EQUAL_INT(3, strip.numPixels());  // not left configured at 15 without its image
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    TEST_ASSERT_TRUE(fake.commands[0] == program({1, 2, 3, 1, 2, 3, 1, 2, 3}));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_binding_writes_safe_defaults);
@@ -251,5 +397,11 @@ int main() {
     RUN_TEST(test_brightness);
     RUN_TEST(test_hint_without_a_power_module);
     RUN_TEST(test_missing_strip);
+    RUN_TEST(test_a_restart_runs_the_image_again_after_the_cap);
+    RUN_TEST(test_a_restart_runs_what_was_shown_not_the_buffer);
+    RUN_TEST(test_a_restart_runs_nothing_before_a_first_image);
+    RUN_TEST(test_a_new_image_after_a_restart_is_run_alone);
+    RUN_TEST(test_an_image_lost_after_a_restart_is_run_again_at_the_next_call);
+    RUN_TEST(test_unacked_length_after_a_restart_is_written_again);
     return UNITY_END();
 }

@@ -95,6 +95,23 @@ static void test_missing_haptic() {
                              jacdacLogged().c_str());
 }
 
+// A vibration is a moment, not a state: a module that restarts stays still.
+static void test_a_restarted_haptic_does_not_vibrate_again() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    FakeJacdacDevice fake = haptic();
+    fake.restarts = 5;
+    line.plug(fake);
+    JacdacHaptic motor;
+    motor.vibrate(400);
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    fake.restarts = 1;
+    line.announceAll();
+    TEST_ASSERT_TRUE(motor.isConnected());
+    TEST_ASSERT_EQUAL_UINT32(1, fake.commands.size());
+    TEST_ASSERT_EQUAL_UINT32(0, fake.writes.size());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_short_vibration);
@@ -107,5 +124,6 @@ int main() {
     RUN_TEST(test_nan_is_ignored);
     RUN_TEST(test_no_power_hint);
     RUN_TEST(test_missing_haptic);
+    RUN_TEST(test_a_restarted_haptic_does_not_vibrate_again);
     return UNITY_END();
 }
