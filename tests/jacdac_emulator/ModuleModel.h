@@ -60,6 +60,8 @@ struct KindInfo {
 Bytes le32(uint32_t v);
 // The readings of an Env Sensor, by service index.
 std::map<uint8_t, Bytes> climateReadings(double celsius, double percent);
+// The readings of a Moisture or a Line Sensor, one per service.
+std::map<uint8_t, Bytes> ratioReadings(const std::vector<double>& percents);
 // The reading of a Sonar or an Ultrasonic Sensor.
 std::map<uint8_t, Bytes> distanceReading(double cm);
 // The reading of an Accelerometer, for g in the axes of the library.

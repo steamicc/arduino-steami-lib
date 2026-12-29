@@ -56,7 +56,7 @@ static void test_kinds_match_the_micropython_table() {
     TEST_ASSERT_TRUE((Bytes{0, 0}) == make("keycap").registers.at({1, 0x101}));
 }
 
-// From devices/forward-education/*.json of microsoft/jacdac: no module was read.
+// As in devices/forward-education/*.json of microsoft/jacdac.
 static void test_climate_action_kit_kinds_match_the_catalogue() {
     const char* names[] = {"moisture", "solar", "sonar"};
     const uint32_t products[] = {870361737, 1005257879, 926591985};
@@ -78,7 +78,7 @@ static void test_other_forward_education_kinds_match_the_catalogue() {
         int number;  // as in MicroPython; 17 is its ultrasonic
         uint32_t product;
         std::vector<uint32_t> services;
-    } expected[] = {{"dial", 18, 932148851, {button, encoder}},
+    } expected[] = {{"dial", 18, 932148851, {encoder, button}},
                     {"touch", 19, 1064434129, {button}},
                     {"lights", 20, 1054009247, {0x1609D4F0}},
                     {"line", 21, 1000568338, {reflected, reflected, reflected}},
@@ -221,25 +221,43 @@ static void test_registers_are_those_the_kit_modules_answer() {
     assertAnswers("magnet", 1, variant);
     // The variant of the kit Light Sensor was not read.
     assertAnswers("light", 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
-    // Only the registers the specification requires.
-    for (const char* kind : {"moisture", "solar", "ph"})
-        assertAnswers(kind, 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
-    assertAnswers("sonar", 1, {{0x003, none}, {0x004, interval}, {0x101, {0, 0, 0, 0}}});
+    // Not read: only the registers the specification requires.
+    assertAnswers("ph", 1, {{0x003, none}, {0x004, interval}, {0x101, zero}});
+    // Read on the Climate Action Kit, just powered: all but the Solar Sensor sleep.
+    const Bytes four = {4, 0, 0, 0};
+    assertAnswers("solar", 1, variant);
+    assertAnswers("moisture", 1,
+                  {{0x001, none},
+                   {0x003, none},
+                   {0x004, interval},
+                   {0x101, zero},
+                   {0x103, SLEEPING},
+                   {0x107, {0x02}}});
+    assertAnswers("sonar", 1,  // no reading while it sleeps
+                  {{0x001, none},
+                   {0x003, none},
+                   {0x004, interval},
+                   {0x103, SLEEPING},
+                   {0x104, Bytes(4, 0)},
+                   {0x105, four},
+                   {0x106, four}});
     for (uint8_t index : {1, 2, 3})
-        assertAnswers("line", index, {{0x003, none}, {0x004, interval}, {0x101, zero}});
-    // Not read either: those of the kit A.
-    assertAnswers("dial", 1, button);
+        assertAnswers(
+            "line", index,
+            {{0x001, none}, {0x003, none}, {0x004, interval}, {0x101, zero}, {0x103, SLEEPING}});
     assertAnswers(
-        "dial", 2,
+        "dial", 1,
         {{0x003, none}, {0x004, interval}, {0x101, {0, 0, 0, 0}}, {0x180, {20, 0}}, {0x181, one}});
+    assertAnswers("dial", 2, button);
     assertAnswers("touch", 1, button);
-    for (const char* kind : {"ring", "lights"})
-        assertAnswers(kind, 1,
-                      {{0x001, {0x64}},
+    const std::map<const char*, uint8_t> brightness = {{"ring", 0x64}, {"lights", 0x0F}};
+    for (const auto& ring : brightness)
+        assertAnswers(ring.first, 1,
+                      {{0x001, {ring.second}},
                        {0x002, Bytes(24, 0)},
                        {0x007, {0x4B, 0x00}},
                        {0x107, {0x02}},
-                       {0x180, {0x64}},
+                       {0x180, {ring.second}},
                        {0x182, {0x08, 0x00}}});
 }
 

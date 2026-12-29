@@ -818,7 +818,7 @@ bool Emulator::cmdTurn(const Words& args, uint32_t, Json& out, std::string& err)
     return true;
 }
 
-bool Emulator::cmdLevel(const Words& args, uint32_t, Json& out, std::string& err) {
+bool Emulator::cmdLevel(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
     if (!argumentCount(args, 2, 2, err))
         return false;
     Slot* slot = findSlot(args[0], err);
@@ -827,7 +827,14 @@ bool Emulator::cmdLevel(const Words& args, uint32_t, Json& out, std::string& err
     std::string kind = slot->model.kind->name;
     double percent;
     int32_t raw;  // the 16-bit register value, read as unsigned or signed by the kind
-    if (kind == "light" || kind == "moisture" || kind == "solar") {
+    if (kind == "moisture") {
+        if (!parsePercent(args[1], 0, percent, err))
+            return false;
+        setReadings(*slot, ratioReadings({percent}), nowMs);
+        out.beginObject().endObject();
+        return true;
+    }
+    if (kind == "light" || kind == "solar") {
         if (!parsePercent(args[1], 0, percent, err))
             return false;
         raw = static_cast<int32_t>(std::nearbyint(percent * 65535 / 100));
@@ -867,11 +874,7 @@ bool Emulator::cmdDistance(const Words& args, uint32_t nowMs, Json& out, std::st
         err = "distance out of range";
         return false;
     }
-    const std::map<uint8_t, Bytes> reading = distanceReading(cm);
-    if (slot->model.kind->readings.empty())
-        slot->model.registers[{1, READING}] = reading.at(1);  // the sonar measures at once here
-    else
-        setReadings(*slot, reading, nowMs);
+    setReadings(*slot, distanceReading(cm), nowMs);
     out.beginObject().endObject();
     return true;
 }
@@ -901,7 +904,7 @@ bool Emulator::cmdPh(const Words& args, uint32_t, Json& out, std::string& err) {
     return true;
 }
 
-bool Emulator::cmdLine(const Words& args, uint32_t, Json& out, std::string& err) {
+bool Emulator::cmdLine(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
     if (!argumentCount(args, 4, 4, err))
         return false;
     Slot* slot = findSlot(args[0], err);
@@ -912,16 +915,13 @@ bool Emulator::cmdLine(const Words& args, uint32_t, Json& out, std::string& err)
         err = kind + " has no line";
         return false;
     }
-    double percents[3];
-    for (int i = 0; i < 3; i++) {
+    std::vector<double> percents(3);
+    for (size_t i = 0; i < 3; i++) {
         if (!parsePercent(args[i + 1], 0, percents[i], err))
             return false;
+        percents[i] = percents[i] >= 50 ? 100 : 0;  // the module only tells dark or bright
     }
-    for (uint8_t i = 0; i < 3; i++) {
-        const uint32_t raw = static_cast<uint32_t>(std::nearbyint(percents[i] * 65535 / 100));
-        slot->model.registers[{static_cast<uint8_t>(i + 1), READING}] = {
-            static_cast<uint8_t>(raw & 0xFF), static_cast<uint8_t>(raw >> 8)};
-    }
+    setReadings(*slot, ratioReadings(percents), nowMs);
     out.beginObject().endObject();
     return true;
 }

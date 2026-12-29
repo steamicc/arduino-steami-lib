@@ -525,7 +525,7 @@ def test_climate_action_kit_other_modules_hardware(emu, board):
 
     result, _ = run(board, "climate_action_kit_other_modules", {"gestures": gestures})
     assert result[:3] == [0, True, 8]
-    assert result[3] == pytest.approx([90, 5, 80], abs=0.01)
+    assert result[3] == [100, 0, 100]  # the module tells dark or bright only
     assert result[4:] == [-7, 2, 3, [True, False, True]]
     assert register(emu.state(lights), 1, 0x002) == "010203" * 8
 

@@ -378,6 +378,41 @@ static void test_ultrasonic_sleeps_and_keeps_its_distance_after_a_cold_replug() 
     assertAnswer(words({65536}), ask(emu, id, 1, READ, 810));
 }
 
+static void test_moisture_asleep_answers_zero_then_its_level() {
+    Emulator emu;
+    const std::string id = plug(emu, "moisture");
+    run(emu, "level " + id + " 100", 0);
+    assertAnswer(IS_ASLEEP, ask(emu, id, 1, GET_STATUS, 5));
+    assertAnswer({0, 0}, ask(emu, id, 1, READ, 10));  // and this wakes it
+    assertAnswer(IS_WAKING, ask(emu, id, 1, GET_STATUS, 109));
+    assertAnswer({0xFF, 0xFF}, ask(emu, id, 1, READ, 110));
+    run(emu, "level " + id + " 50", 120);
+    assertAnswer({0x00, 0x80}, ask(emu, id, 1, READ, 121));
+}
+
+static void test_sonar_asleep_gives_no_reading_then_centimetres() {
+    Emulator emu;
+    const std::string id = plug(emu, "sonar");
+    run(emu, "distance " + id + " 50", 0);
+    TEST_ASSERT_TRUE(ask(emu, id, 1, READ, 10).empty());
+    assertAnswer(words({32768}), ask(emu, id, 1, READ, 110));  // u16.16 metres
+    run(emu, "distance " + id + " 400", 120);
+    assertAnswer(words({4 * 65536}), ask(emu, id, 1, READ, 121));
+}
+
+// Read on the kit: 0 or 100 %, nothing in between.
+static void test_line_tells_dark_or_bright_only() {
+    Emulator emu;
+    const std::string id = plug(emu, "line");
+    run(emu, "line " + id + " 49 50 100", 0);
+    for (uint8_t spot : {1, 2, 3})
+        assertAnswer({0, 0}, ask(emu, id, spot, READ, 10));
+    const Bytes dark = {0, 0}, bright = {0xFF, 0xFF};
+    assertAnswer(dark, ask(emu, id, 1, READ, 110));
+    assertAnswer(bright, ask(emu, id, 2, READ, 110));
+    assertAnswer(bright, ask(emu, id, 3, READ, 110));
+}
+
 // Asleep again and not announced yet, the Ultrasonic Sensor answers 0 to a reading.
 static void test_restarted_ultrasonic_answers_zero_before_its_delayed_announce() {
     Emulator emu;
@@ -421,6 +456,9 @@ int main() {
     RUN_TEST(test_restarted_strip_is_dark);
     RUN_TEST(test_cold_replug_starts_the_module_again);
     RUN_TEST(test_ultrasonic_sleeps_and_keeps_its_distance_after_a_cold_replug);
+    RUN_TEST(test_moisture_asleep_answers_zero_then_its_level);
+    RUN_TEST(test_sonar_asleep_gives_no_reading_then_centimetres);
+    RUN_TEST(test_line_tells_dark_or_bright_only);
     RUN_TEST(test_restarted_ultrasonic_answers_zero_before_its_delayed_announce);
     return UNITY_END();
 }
