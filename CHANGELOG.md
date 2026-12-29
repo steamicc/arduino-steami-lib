@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.107.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.5...v0.107.6) (2026-12-29)
+
+### Bug Fixes
+
+* Leave the BQ27441 and APDS9960 settings after a failed read. ([#770](https://github.com/steamicc/arduino-steami-lib/issues/770)) ([37c6a8b](https://github.com/steamicc/arduino-steami-lib/commit/37c6a8be6ba0736d9e585c4cad5c3022585b6021))
+
 ## [0.107.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.4...v0.107.5) (2026-12-29)
 
 ### Bug Fixes
