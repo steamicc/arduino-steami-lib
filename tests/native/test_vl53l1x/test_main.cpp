@@ -319,6 +319,22 @@ void test_set_fast_period_uses_ten_bits_of_the_clock(void) {
     TEST_ASSERT_EQUAL_HEX8(0x3D, chip.regs[0x006F]);
 }
 
+// A measure in progress ends in spite of the stop: its time is that of the previous settings.
+void test_set_continuous_lets_the_previous_measure_end(void) {
+    FakeChip chip;
+    beginOn(chip);
+    uint32_t start = millis();
+    TEST_ASSERT_TRUE(sensor.setContinuous(500));
+    TEST_ASSERT_EQUAL_UINT32(110, millis() - start);
+    start = millis();
+    TEST_ASSERT_TRUE(sensor.setFast());
+    TEST_ASSERT_EQUAL_UINT32(510, millis() - start);
+    beginOn(chip);
+    start = millis();
+    TEST_ASSERT_TRUE(sensor.setFast());
+    TEST_ASSERT_EQUAL_UINT32(110, millis() - start);
+}
+
 void test_set_continuous_refuses_wrong_arguments(void) {
     using Mode = SteamiVL53L1X::DistanceMode;
     FakeChip chip;
@@ -530,6 +546,7 @@ int main(void) {
     RUN_TEST(test_range_status_unknown_before_any_measure);
     RUN_TEST(test_set_fast_writes_the_settings_of_micropython);
     RUN_TEST(test_set_fast_period_uses_ten_bits_of_the_clock);
+    RUN_TEST(test_set_continuous_lets_the_previous_measure_end);
     RUN_TEST(test_set_continuous_refuses_wrong_arguments);
     RUN_TEST(test_set_continuous_writes_the_timeouts_of_each_budget);
     RUN_TEST(test_distance_tells_a_timeout_from_a_doubtful_measure);

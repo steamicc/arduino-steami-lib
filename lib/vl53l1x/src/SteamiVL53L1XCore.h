@@ -53,8 +53,9 @@ class SteamiVL53L1XCore : private SteamiI2cDevice {
 
    private:
     uint8_t _rangeStatus = RANGE_STATUS_UNKNOWN;
-    bool _continuous = false;  // setContinuous() is in force
-    bool _running = false;     // measuring without stopping, after setContinuous()
+    bool _continuous = false;                // setContinuous() is in force
+    uint16_t _budgetMs = DEFAULT_BUDGET_MS;  // time of a measure with the current settings
+    bool _running = false;                   // measuring without stopping, after setContinuous()
     static const uint8_t DEFAULT_CONFIG[];
 
     // The bool results are false when a transfer failed.
