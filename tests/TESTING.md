@@ -268,10 +268,21 @@ pio test -e steami --filter integration/test_<driver>
 
 ## Debugging a failing on-board test
 
-By default, on-board test output is intentionally minimal: Unity captures the
-serial channel and only prints test names with a final PASS/FAIL status.
+By default, `make test-hardware` and `make test-integration` (and their
+`/<suite>` forms) pass the output of PlatformIO through
+`scripts/unity-summary.py`. It prints the name of each suite as it starts, then
+a summary short enough to paste in a pull request:
 
-This keeps output clean, but makes debugging harder.
+```text
+PASS: 3  FAIL: 1  IGNORED: 2  (12.4s)
+  FAIL tests/hardware/test_wsen_hids/test_main.cpp:42 test_who_am_i
+       Expected 0xBC Was 0x00
+```
+
+* `IGNORED` counts the tests of a chip the board does not carry.
+* `ERROR` counts the suites that did not build, upload or finish. Their output
+  follows.
+* The target fails when a test failed, on an error, or when no test ran.
 
 ### Verbose mode
 
@@ -288,7 +299,7 @@ This enables:
 
 * full Unity output (`-v`)
 * preservation of debug messages via the `TEST_VERBOSE` build flag
-* raw (non-humanised) output
+* the raw output of PlatformIO, without `scripts/unity-summary.py`
 
 For one-off extra flags to PlatformIO test (e.g. `--without-flashing`, a
 specific test case filter), pass them through `PIO_TEST_EXTRA_OPTS`:

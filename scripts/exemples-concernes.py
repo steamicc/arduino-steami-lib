@@ -104,6 +104,7 @@ NO_EFFECT_PATTERNS = (
     "scripts/mockup-review.py",
     "scripts/project-backfill.py",
     "scripts/qualify.py",
+    "scripts/unity-summary.py",
     "scripts/check-spdx.sh",
 )
 
