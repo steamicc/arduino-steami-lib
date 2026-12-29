@@ -343,6 +343,14 @@ void setup() {
 The connector supply is always on and has no current limiter. Servos, relays, LED strips and
 several rings need kit B's Power module.
 
+When every module goes off at once, look at the chain before the program:
+
+- A Power module in the chain **without its charger** switches off the other modules too. Plug
+  its charger in, or take it out of the chain.
+- The bare pads of two modules that touch can short the supply, and the Power module then cuts
+  the chain. Keep the modules apart, on a surface that does not conduct. After a cut, separate
+  the modules, then switch the Power module on again.
+
 ## Differences from MicroPython
 
 The same classes and the same behaviour, with these changes for C++:
