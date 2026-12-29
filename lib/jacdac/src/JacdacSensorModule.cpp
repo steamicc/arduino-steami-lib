@@ -2,6 +2,8 @@
 
 #include "JacdacSensorModule.h"
 
+#include <string.h>
+
 namespace {
 constexpr uint16_t REG_INTENSITY = 0x001;  // 1: measure, 0: sleep
 constexpr uint16_t REG_STATUS = 0x103;     // 0: ready, 1: initializing, 3: sleeping
@@ -25,7 +27,9 @@ int JacdacSensorService::status() {
 }
 
 bool JacdacSensorService::ready() {
-    _ready = status() <= 0;
+    const int code = status();
+    _told = code >= 0;
+    _ready = code <= 0;
     return _ready;
 }
 
@@ -43,7 +47,34 @@ void JacdacSensorModule::forgetWrites() {
     }
 }
 
+JacdacSensorModule::Zero JacdacSensorModule::zeroOf(JacdacSensorService& service) {
+    const int status = service.status();
+    if (status == 0) {
+        return Zero::MEASURED;
+    }
+    if (status > 0 && isConfigured()) {  // it restarted, its announce is to come
+        reconfigure();
+        if (bind() && isConfigured()) {
+            _wokenAhead = true;
+            memcpy(_wokenId, boundId(), JACDAC_ID_SIZE);
+            return Zero::WOKEN;
+        }
+    }
+    return Zero::NONE;
+}
+
 bool JacdacSensorModule::configure() {
+    const bool ahead = _wokenAhead && memcmp(_wokenId, boundId(), JACDAC_ID_SIZE) == 0;
+    _wokenAhead = false;
+    if (ahead) {  // the announce of the restart: does it already measure?
+        uint8_t i = 0;
+        while (i < _sensorCount && sensor(i).status() == 0) {
+            i++;
+        }
+        if (i == _sensorCount) {
+            return true;
+        }
+    }
     const uint32_t start = millis();
     for (uint8_t i = 0; i < _sensorCount; i++) {
         if (!sensor(i).wakeUp()) {

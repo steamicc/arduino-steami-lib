@@ -178,6 +178,23 @@ static void test_replaced_by_a_module_with_fewer_spots() {
     TEST_ASSERT_TRUE(isnan(got.spot3));
 }
 
+// Issue #763: a sensor that sleeps again answers 0, which is no dark surface.
+static void test_zeros_of_a_restarted_sensor_are_no_measure() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor fake = sensor<SleepingJacdacSensor>({FULL, FULL, FULL});
+    fake.stale = NOTHING;
+    line.plug(fake);
+    JacdacLineSensor s;
+    assertSpots(100, 100, 100, s.read());
+    delay(60);
+    fake.restart();
+    assertSpots(100, 100, 100, s.read());
+    delay(60);
+    fake.restart();
+    TEST_ASSERT_TRUE(s.isBright(2));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_read_gives_the_three_spots_in_order);
@@ -191,5 +208,6 @@ int main() {
     RUN_TEST(test_restarted_module_is_woken_again);
     RUN_TEST(test_unplugged_then_plugged_back);
     RUN_TEST(test_replaced_by_a_module_with_fewer_spots);
+    RUN_TEST(test_zeros_of_a_restarted_sensor_are_no_measure);
     return UNITY_END();
 }

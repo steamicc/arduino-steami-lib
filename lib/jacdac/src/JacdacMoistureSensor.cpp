@@ -19,5 +19,5 @@ float JacdacSoilMoistureService::moisture() {
 // End of the generated part.
 
 float JacdacMoistureSensor::moisture() {
-    return bind() ? _soil.moisture() : NAN;
+    return measure(_soil, &JacdacSoilMoistureService::moisture);
 }

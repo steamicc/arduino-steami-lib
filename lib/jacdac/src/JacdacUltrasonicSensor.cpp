@@ -19,5 +19,5 @@ float JacdacDistanceService::distance() {
 // End of the generated part.
 
 float JacdacUltrasonicSensor::distance() {
-    return bind() ? _distance.distance() : NAN;
+    return measure(_distance, &JacdacDistanceService::distance);
 }
