@@ -177,7 +177,7 @@ it has one) and `deviceId()` (a `String`, empty without the module).
     announces the same service at the same place. If not, what was kept for it is forgotten until
     the next call of the object.
   - These frames are not acknowledged: one lost is not sent again before the next call of the
-    object. A cap or an angle lost while the frame after it arrives leaves the image at the cap of
+    object, but for a frame whose start gap was stretched by an interrupt, sent once more. A cap or an angle lost while the frame after it arrives leaves the image at the cap of
     the module, or the output on at the angle of the module, until that call.
   - Ring, strip and sensors: what a call could not write, because the module did not acknowledge
     it (a module still deaf just after its restart, for example), is written in the background

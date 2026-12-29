@@ -93,6 +93,7 @@ class JacdacState {
     bool _wanted = false;     // a whole replay is to start, at _notBefore
     bool _spaced = false;     // _lastAt is set: the replay of a restart waits for 2 s after it
     bool _restart = false;    // the replay wanted or going on follows a restart: it sets _lastAt
+    bool _resent = false;     // its last frame was sent twice: its start gap was stretched
     bool _displaced = false;  // see displaced()
 };
 

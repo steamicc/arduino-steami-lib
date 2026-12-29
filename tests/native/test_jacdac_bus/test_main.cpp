@@ -1986,6 +1986,47 @@ static void test_a_restart_is_replayed_in_the_background_in_order() {
     TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());  // once
 }
 
+// Issue #772: real modules ignore a frame whose start gap was stretched, and nothing
+// acknowledges a replay.
+static void test_a_replayed_frame_whose_start_gap_was_stretched_goes_once_more() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    bus.keepAnnouncing();
+    line.sent.clear();
+    line.script = {STRETCHED, HEARD, HEARD, STRETCHED, HEARD};
+    sleepTicking(bus, 400);
+    TEST_ASSERT_TRUE(fake.writes == RING_WRITTEN);
+    TEST_ASSERT_EQUAL_UINT(5, framesToModules(line).size());
+    TEST_ASSERT_FALSE(bus.replayDue());
+}
+
+static void test_a_replayed_frame_goes_twice_at_most() {
+    StretchingLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    bus.keepAnnouncing();
+    line.sent.clear();
+    line.script = std::deque<Gap>(20, STRETCHED);
+    sleepTicking(bus, 450);
+    TEST_ASSERT_EQUAL_UINT(6, framesToModules(line).size());
+    TEST_ASSERT_FALSE(bus.replayDue());
+}
+
 static void test_the_tick_reads_the_line() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -3652,6 +3693,8 @@ int main() {
     RUN_TEST(test_busy_sketch_announces_before_its_own_frame);
     RUN_TEST(test_no_client_announce_before_the_bus_is_used);
     RUN_TEST(test_a_restart_is_replayed_in_the_background_in_order);
+    RUN_TEST(test_a_replayed_frame_whose_start_gap_was_stretched_goes_once_more);
+    RUN_TEST(test_a_replayed_frame_goes_twice_at_most);
     RUN_TEST(test_the_tick_reads_the_line);
     RUN_TEST(test_one_frame_per_tick_the_announce_first);
     RUN_TEST(test_replay_waits_for_a_public_method_and_a_frame);
