@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.7](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.6...v0.108.7) (2026-12-29)
+
+### Bug Fixes
+
+* **jacdac:** Give no zero from a sensor that has just restarted. ([#777](https://github.com/steamicc/arduino-steami-lib/issues/777)) ([ecef72f](https://github.com/steamicc/arduino-steami-lib/commit/ecef72f04f64d1b006bffbbf7361d76d65fd6cb3))
+
 ## [0.108.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.5...v0.108.6) (2026-12-29)
 
 ### Bug Fixes
