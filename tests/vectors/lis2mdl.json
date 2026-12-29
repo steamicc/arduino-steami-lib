@@ -16,7 +16,6 @@
     {
       "name": "begin refuses another chip",
       "registers": {"0x4F": "41"},
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
       "steps": [{"call": "begin", "expect": "error"}]
     },
     {
@@ -154,7 +153,6 @@
     },
     {
       "name": "the raw temperature from idle without a sample is an error",
-      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x67": "00"}},
@@ -182,7 +180,6 @@
     },
     {
       "name": "read_one_shot without a sample is an error",
-      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x67": "00"}},
@@ -471,7 +468,6 @@
     },
     {
       "name": "calibrated_field with a scale of 0 divides by 1",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
       "steps": [
         {"call": "begin"},
         {"call": "set_calibrate_step", "args": {"xoff": 0, "yoff": 0, "zoff": 0, "xscale": 0, "yscale": 0, "zscale": 0}},
@@ -712,7 +708,6 @@
     },
     {
       "name": "direction_label of a negative angle",
-      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
       "steps": [
         {"call": "begin"},
         {"call": "direction_label", "args": {"angle": -45}, "expect": "NW"}

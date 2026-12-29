@@ -147,17 +147,15 @@ bool SteamiLIS2MDLCore::startOneShot() {
 }
 
 MagneticField SteamiLIS2MDLCore::readOneShot() {
-    triggerOneShot();
-    for (int i = 0; i < 50; i++) {
-        if (dataReady()) {
-            // Not magneticField(): the sensor is idle again, it would start another conversion.
-            MagneticField value;
-            readField(value);
-            return value;
-        }
-        steamiSleepMs(2);
-    }
-    return {0, 0, 0};
+    MagneticField value;
+    readOneShot(value);
+    return value;
+}
+
+bool SteamiLIS2MDLCore::readOneShot(MagneticField& value) {
+    // Not magneticField() at the end: the sensor is idle again, it would start another conversion.
+    value = {0, 0, 0};
+    return startOneShot() && waitForData() && readField(value);
 }
 
 void SteamiLIS2MDLCore::setLowPower(bool enabled) {
@@ -223,20 +221,19 @@ void SteamiLIS2MDLCore::endMeasurement() {
     }
 }
 
+bool SteamiLIS2MDLCore::waitForData() {
+    for (int i = 0; i < 50; i++) {
+        if (dataReady()) {
+            return true;
+        }
+        steamiSleepMs(2);
+    }
+    return false;
+}
+
 bool SteamiLIS2MDLCore::ensureData() {
     // Trigger a single conversion if the sensor is in idle mode.
-    if (isIdle()) {
-        if (!startOneShot()) {
-            return false;
-        }
-        for (int i = 0; i < 50; i++) {
-            if (dataReady())
-                return true;
-            steamiSleepMs(2);
-        }
-        return false;
-    }
-    return true;
+    return !isIdle() || (startOneShot() && waitForData());
 }
 
 MagneticField SteamiLIS2MDLCore::magneticFieldRaw() {
@@ -332,11 +329,21 @@ bool SteamiLIS2MDLCore::readField(MagneticField& value) {
 }
 
 int16_t SteamiLIS2MDLCore::readTemperatureRaw() {
-    // Reads the raw temperature (LSB), 8 LSB/°C, absolute offset not guaranteed.
-    ensureData();
-    uint16_t lo = readReg(LIS2MDL_TEMP_OUT_L_REG);
-    uint16_t hi = readReg(LIS2MDL_TEMP_OUT_H_REG);
-    return toInt16((hi << 8) | lo);
+    int16_t value;
+    readTemperatureRaw(value);
+    return value;
+}
+
+bool SteamiLIS2MDLCore::readTemperatureRaw(int16_t& value) {
+    // Raw temperature (LSB), 8 LSB/°C, absolute offset not guaranteed. TEMP_OUT_L and TEMP_OUT_H
+    // in one burst.
+    value = 0;
+    uint8_t buf[2];
+    if (!ensureData() || !i2cRead(LIS2MDL_TEMP_OUT_L_REG, buf, sizeof(buf))) {
+        return false;
+    }
+    value = toInt16(buf[0] | ((uint16_t)buf[1] << 8));
+    return true;
 }
 
 float SteamiLIS2MDLCore::temperature() {
@@ -348,14 +355,12 @@ float SteamiLIS2MDLCore::temperature() {
         PR #35912).  Use ``setTemperatureOffset()`` or ``calibrateTemperature()``
         to calibrate against a reference thermometer.
         */
-    // TEMP_OUT_L and TEMP_OUT_H in one burst: a bus error or a data-ready timeout gives NAN, as
-    // the other temperature drivers do, instead of the 25 C base of a register read as 0. The
-    // MicroPython driver raises OSError.
-    uint8_t buf[2];
-    if (!ensureData() || !i2cRead(LIS2MDL_TEMP_OUT_L_REG, buf, sizeof(buf))) {
+    // A bus error or a data-ready timeout gives NAN, as the other temperature drivers do, instead
+    // of the 25 C base of a register read as 0. The MicroPython driver raises OSError.
+    int16_t raw;
+    if (!readTemperatureRaw(raw)) {
         return NAN;
     }
-    const int16_t raw = toInt16(buf[0] | ((uint16_t)buf[1] << 8));
     float factory = _tempBaseOffset + static_cast<float>(raw) / LIS2MDL_TEMP_SENSITIVITY;
     return _tempGain * factory + _tempOffset;
 }
@@ -723,16 +728,17 @@ float SteamiLIS2MDLCore::headingWithTiltCompensation(Vec3f (*readAccel)()) {
     return headingFromVectorsTilt(f.x, f.y, f.z, accel.x, accel.y, accel.z, true);
 }
 
+const char* SteamiLIS2MDLCore::directionLabel() {
+    return directionLabel(headingFlatOnly());
+}
+
 const char* SteamiLIS2MDLCore::directionLabel(float angle) {
-    // Returns N/NE/E/... ; if angle=-1, reads headingFlatOnly(). "" for NAN (failed read).
-    if (angle < 0.0f) {
-        angle = headingFlatOnly();
-    }
-    if (isnan(angle)) {
+    // "" for NAN (failed read) or an infinite angle.
+    if (!isfinite(angle)) {
         return "";
     }
     const char* dirs[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-    return dirs[(int)((angle + 22.5f) / 45.0f) % 8];
+    return dirs[(int)((normalizeDeg(angle) + 22.5f) / 45.0f) % 8];
 }
 
 //--------------------------------------------------------

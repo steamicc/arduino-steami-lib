@@ -114,8 +114,9 @@ and returns the result. The caller does not have to manage modes manually.
 The six output bytes are read in one I2C transaction (`begin()` sets BDU, so
 the low and high bytes always belong to the same sample). A bus error or a
 data-ready timeout is reported, as the MicroPython driver does with `OSError`:
-`magneticField()` returns `{0, 0, 0}`, `bool magneticField(MagneticField&)`
-returns `false`, the float readings (`magneticFieldUt()`, `calibratedField()`,
+`magneticField()` returns `{0, 0, 0}`, the versions which fill a variable
+(`bool magneticField(MagneticField&)`, `bool readOneShot(MagneticField&)`,
+`bool readTemperatureRaw(int16_t&)`) return `false`, the float readings (`magneticFieldUt()`, `calibratedField()`,
 `magnitudeUt()`, `headingFlatOnly()`) return `NAN` and `directionLabel()`
 returns `""`.
 
@@ -144,7 +145,8 @@ correction: `setTemperatureOffset()` resets the gain to 1.0.
 | Method | Description |
 |--------|-------------|
 | `float temperature()` | Silicon temperature in °C (empirical, not ambient). `NAN` on a bus error or a data-ready timeout. |
-| `int16_t readTemperatureRaw()` | Raw temperature LSB (8 LSB/°C). |
+| `int16_t readTemperatureRaw()` | Raw temperature LSB (8 LSB/°C). `0` on failure, which is also the value at 25 °C. |
+| `bool readTemperatureRaw(int16_t& value)` | Same reading into `value`; `false` on a bus error or a data-ready timeout. |
 | `void setTemperatureOffset(float offset)` | Additive offset in °C (resets gain to 1.0). |
 | `void setTempOffset(float offset)` | Deprecated former name of `setTemperatureOffset()`, kept for the whole 1.x series and removed in 2.0.0. |
 | `bool calibrateTemperature(float refLow, float measLow, float refHigh, float measHigh)` | Two-point linear correction. Returns `false` if `measLow == measHigh` and keeps the previous correction. |
@@ -156,6 +158,7 @@ correction: `setTemperatureOffset()` resets the gain to 1.0.
 | `bool setContinuous(int hz = 10)` | Continuous mode at the given ODR (10, 20, 50, or 100 Hz). Any other rate writes nothing, keeps the mode and returns `false`. |
 | `void triggerOneShot()` | Non-blocking: start a single conversion. `dataReady()` is then `false` until the new measurement is there. |
 | `MagneticField readOneShot()` | Trigger + wait + return. Returns `{0, 0, 0}` on timeout. |
+| `bool readOneShot(MagneticField& value)` | Same measure into `value`; `false` on a bus error or a data-ready timeout. |
 | `bool setOdr(int hz)` | Set ODR bits only (10, 20, 50, or 100 Hz), without changing mode. Any other rate writes nothing and returns `false`, as does a bus error. |
 
 ### Calibration
@@ -203,7 +206,8 @@ if (imu.accelerationG(a)) {
 | `void setHeadingOffset(float deg)` | Software heading offset (physical 0° alignment). |
 | `void setDeclination(float deg)` | Magnetic declination correction for true north. |
 | `void setHeadingFilter(float alpha)` | Low-pass filter on heading via cos/sin averaging. `0` = off, `0.1–0.3` = light/medium. |
-| `const char* directionLabel(float angle = -1.0f)` | Returns `"N"`, `"NE"`, `"E"`, … . Pass `angle < 0` to read the sensor automatically. `""` for `NAN` or a failed read. |
+| `const char* directionLabel(float angle)` | Returns `"N"`, `"NE"`, `"E"`, … for an angle in degrees, negative or over 360 too. `""` for `NAN`. |
+| `const char* directionLabel()` | Same for `headingFlatOnly()`: reads the sensor. `""` for a failed read. |
 
 ### Configuration
 

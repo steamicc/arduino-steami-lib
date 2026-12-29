@@ -46,14 +46,18 @@ inline driver_vectors::Result lis2mdlCall(SteamiLIS2MDLCore& sensor,
         return axes(sensor.calibratedField());
     if (call == "magnitude_ut")
         return Result::value(sensor.magnitudeUt());
-    if (call == "read_one_shot")
-        return axes(sensor.readOneShot());
+    if (call == "read_one_shot") {
+        MagneticField field;
+        return sensor.readOneShot(field) ? axes(field) : Result::ok(false);
+    }
     if (call == "read_hw_offsets")
         return axes(sensor.readHwOffsets());
     if (call == "temperature")
         return Result::value(sensor.temperature());
-    if (call == "read_temperature_raw")
-        return Result::value(sensor.readTemperatureRaw());
+    if (call == "read_temperature_raw") {
+        int16_t raw;
+        return sensor.readTemperatureRaw(raw) ? Result::value(raw) : Result::ok(false);
+    }
     if (call == "data_ready")
         return Result::value(sensor.dataReady());
     if (call == "read_int_source")

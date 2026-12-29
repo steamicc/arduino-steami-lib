@@ -205,7 +205,12 @@ void test_read_one_shot_returns_zeros_on_timeout(void) {
     Wire.setRegister(ADDR, LIS2MDL_OUTZ_L_REG, 0xBC);
     Wire.setRegister(ADDR, LIS2MDL_OUTZ_H_REG, 0x9A);
 
-    MagneticField field = sensor.readOneShot();
+    MagneticField field = {1, 2, 3};
+    TEST_ASSERT_FALSE(sensor.readOneShot(field));
+    TEST_ASSERT_EQUAL_INT16(0x0000, field.x);
+    TEST_ASSERT_EQUAL_INT16(0x0000, field.y);
+    TEST_ASSERT_EQUAL_INT16(0x0000, field.z);
+    field = sensor.readOneShot();
     TEST_ASSERT_EQUAL_INT16(0x0000, field.x);
     TEST_ASSERT_EQUAL_INT16(0x0000, field.y);
     TEST_ASSERT_EQUAL_INT16(0x0000, field.z);
@@ -401,6 +406,10 @@ void test_heading_flat_only_is_nan_on_bus_error(void) {
     TEST_ASSERT_TRUE(isnan(sensor.headingFlatOnly()));
     TEST_ASSERT_EQUAL_STRING("", sensor.directionLabel());
     TEST_ASSERT_EQUAL_STRING("", sensor.directionLabel(NAN));
+    TEST_ASSERT_EQUAL_STRING("", sensor.directionLabel(INFINITY));
+    int16_t raw = 5;
+    TEST_ASSERT_FALSE(sensor.readTemperatureRaw(raw));
+    TEST_ASSERT_EQUAL_INT16(0, raw);
 }
 
 static void assertCalibration(float xo, float yo, float zo, float xs, float ys, float zs) {
@@ -1090,6 +1099,8 @@ void test_direction_sectors_are_centred(void) {
     TEST_ASSERT_EQUAL_STRING("S", sensor.directionLabel(200.0f));
     TEST_ASSERT_EQUAL_STRING("NW", sensor.directionLabel(337.4f));
     TEST_ASSERT_EQUAL_STRING("N", sensor.directionLabel(337.6f));
+    TEST_ASSERT_EQUAL_STRING("NW", sensor.directionLabel(-45.0f));
+    TEST_ASSERT_EQUAL_STRING("N", sensor.directionLabel(-1.0f));
 }
 
 void test_direction_label_returns_correct_cardinal(void) {
