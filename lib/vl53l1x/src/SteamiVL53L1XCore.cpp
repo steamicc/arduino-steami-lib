@@ -99,8 +99,8 @@ const uint8_t SteamiVL53L1XCore::DEFAULT_CONFIG[] = {
     0x40,  // 0x87 : start ranging
 };
 
-// The values below and those of setFast() come from VL53L1X_api.c of the VL53L1X ULD driver of
-// STMicroelectronics (VL53L1X_SetTimingBudgetInMs() and VL53L1X_SetDistanceMode()), dual
+// The values below and those of setContinuous() come from VL53L1X_api.c of the VL53L1X ULD driver
+// of STMicroelectronics (VL53L1X_SetTimingBudgetInMs() and VL53L1X_SetDistanceMode()), dual
 // licensed, used here under the BSD license:
 //
 // Copyright (c) 2017, STMicroelectronics - All Rights Reserved
@@ -134,12 +134,30 @@ const uint8_t SteamiVL53L1XCore::DEFAULT_CONFIG[] = {
 
 namespace {
 
-// Short distance mode, 33 ms per measure: timeout A, VCSEL period A, timeout B, VCSEL period B.
-constexpr uint8_t FAST_TIMEOUTS[] = {0x00, 0xD6, 0x07, 0x00, 0x6E, 0x05};
-// Short distance mode: SD windows, then initial phases.
-constexpr uint8_t FAST_SD_CONFIG[] = {0x07, 0x05, 0x06, 0x06};
-constexpr uint32_t FAST_PERIOD_MS = 38;  // 33 ms of measure and 5 ms of margin
-constexpr uint32_t FAST_TIMEOUT_MS = 2000;
+constexpr uint16_t MAX_PERIOD_MS = 1000;
+constexpr uint32_t CONTINUOUS_TIMEOUT_MS = 2000;  // the longest period is 1 s
+
+struct Budget {
+    uint16_t ms;
+    uint16_t longTimeouts[2];  // range timeouts A and B; 0: not in long mode
+    uint16_t shortTimeouts[2];
+};
+constexpr Budget BUDGETS[] = {
+    {15, {0x0000, 0x0000}, {0x001D, 0x0027}},  {20, {0x001E, 0x0022}, {0x0051, 0x006E}},
+    {33, {0x0060, 0x006E}, {0x00D6, 0x006E}},  {50, {0x00AD, 0x00C6}, {0x01AE, 0x01E8}},
+    {100, {0x01CC, 0x01EA}, {0x02E1, 0x0388}}, {200, {0x02D9, 0x02F8}, {0x03E1, 0x0496}},
+    {500, {0x048F, 0x04A4}, {0x0591, 0x05C1}},
+};
+
+struct ModeSettings {
+    uint8_t phasecalTimeout;
+    uint8_t vcselPeriodA;
+    uint8_t vcselPeriodB;
+    uint8_t validPhaseHigh;
+    uint8_t sdConfig[4];  // SD windows, then initial phases
+};
+constexpr ModeSettings LONG_MODE = {0x0A, 0x0F, 0x0D, 0xB8, {0x0F, 0x0D, 0x0E, 0x0E}};
+constexpr ModeSettings SHORT_MODE = {0x14, 0x07, 0x05, 0x38, {0x07, 0x05, 0x06, 0x06}};
 
 }  // namespace
 
@@ -211,14 +229,14 @@ uint16_t SteamiVL53L1XCore::deviceId() {
 }
 
 void SteamiVL53L1XCore::reset() {
-    _fast = _running = false;
+    _continuous = _running = false;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
     steamiSleepMs(100);
     writeReg(REG_SOFT_RESET, SOFT_RESET_RELEASE);
 }
 
 void SteamiVL53L1XCore::powerOff() {
-    _fast = _running = false;
+    _continuous = _running = false;
     writeReg(REG_SOFT_RESET, SOFT_RESET_ASSERT);
 }
 
@@ -229,7 +247,7 @@ void SteamiVL53L1XCore::powerOn() {
 
 void SteamiVL53L1XCore::startRanging() {
     writeReg(REG_SYSTEM_START, RANGING_START);
-    _running = _fast;
+    _running = _continuous;
 }
 
 void SteamiVL53L1XCore::stopRanging() {
@@ -238,21 +256,48 @@ void SteamiVL53L1XCore::stopRanging() {
 }
 
 bool SteamiVL53L1XCore::setFast() {
-    _fast = _running = false;
+    return setContinuous(33, 38, DistanceMode::SHORT);
+}
+
+bool SteamiVL53L1XCore::setContinuous(uint16_t budgetMs, uint16_t periodMs, DistanceMode mode) {
+    const bool isShort = mode == DistanceMode::SHORT;
+    const uint16_t* timeouts = nullptr;
+    for (const Budget& budget : BUDGETS) {
+        if (budget.ms == budgetMs) {
+            timeouts = isShort ? budget.shortTimeouts : budget.longTimeouts;
+        }
+    }
+    if (periodMs == 0) {
+        periodMs = budgetMs + 5;
+    }
+    if (timeouts == nullptr || timeouts[0] == 0 || periodMs < budgetMs ||
+        periodMs > MAX_PERIOD_MS) {
+        return false;
+    }
+    const ModeSettings& settings = isShort ? SHORT_MODE : LONG_MODE;
+    const uint8_t range[] = {static_cast<uint8_t>(timeouts[0] >> 8),
+                             static_cast<uint8_t>(timeouts[0]),
+                             settings.vcselPeriodA,
+                             static_cast<uint8_t>(timeouts[1] >> 8),
+                             static_cast<uint8_t>(timeouts[1]),
+                             settings.vcselPeriodB};
+
+    _continuous = _running = false;
     uint8_t clock[2];
     // The end of VL53L1X_SensorInit() (a shorter voltage calibration, from the previous one), then
-    // the short distance mode.
+    // the distance mode and the timing budget.
     if (!writeReg(REG_SYSTEM_START, RANGING_STOP) || !writeReg(REG_VHV_TIMEOUT_LOOP_BOUND, 0x09) ||
-        !writeReg(REG_VHV_START, 0x00) || !writeReg(REG_PHASECAL_TIMEOUT, 0x14) ||
-        !writeReg(REG_VALID_PHASE_HIGH, 0x38) ||
-        !writeRegBytes(REG_RANGE_TIMEOUT_A, FAST_TIMEOUTS, sizeof(FAST_TIMEOUTS)) ||
-        !writeRegBytes(REG_SD_CONFIG_WOI, FAST_SD_CONFIG, sizeof(FAST_SD_CONFIG)) ||
+        !writeReg(REG_VHV_START, 0x00) ||
+        !writeReg(REG_PHASECAL_TIMEOUT, settings.phasecalTimeout) ||
+        !writeReg(REG_VALID_PHASE_HIGH, settings.validPhaseHigh) ||
+        !writeRegBytes(REG_RANGE_TIMEOUT_A, range, sizeof(range)) ||
+        !writeRegBytes(REG_SD_CONFIG_WOI, settings.sdConfig, sizeof(settings.sdConfig)) ||
         !readRegs(REG_OSC_CALIBRATE_VAL, clock, sizeof(clock))) {
         return false;
     }
     // VL53L1X_SetInterMeasurementInMs(): the clock of the period, + 7.5 %
     const uint32_t ticks = ((clock[0] << 8) | clock[1]) & OSC_CALIBRATE_MASK;
-    const uint32_t period = ticks * FAST_PERIOD_MS * 43 / 40;
+    const uint32_t period = ticks * periodMs * 43 / 40;
     const uint8_t bytes[] = {static_cast<uint8_t>(period >> 24), static_cast<uint8_t>(period >> 16),
                              static_cast<uint8_t>(period >> 8), static_cast<uint8_t>(period)};
     // The interrupt is cleared to forget a measure made with the previous settings.
@@ -260,7 +305,7 @@ bool SteamiVL53L1XCore::setFast() {
         !writeReg(REG_SYSTEM_START, RANGING_START)) {
         return false;
     }
-    _fast = _running = true;
+    _continuous = _running = true;
     return true;
 }
 
@@ -286,7 +331,7 @@ bool SteamiVL53L1XCore::waitForNextMeasure() {
         if ((status & GPIO_TIO_HV_STATUS_DATA_READY) == readyVal) {
             return true;
         }
-        if (steamiMillis() - start >= FAST_TIMEOUT_MS) {
+        if (steamiMillis() - start >= CONTINUOUS_TIMEOUT_MS) {
             return false;
         }
         steamiSleepMs(1);
@@ -313,23 +358,32 @@ bool SteamiVL53L1XCore::ensureData() {
 }
 
 uint16_t SteamiVL53L1XCore::distanceMm() {
+    uint16_t value = 0;
+    distanceMm(value);
+    return value;
+}
+
+bool SteamiVL53L1XCore::distanceMm(uint16_t& value) {
+    value = 0;
     _rangeStatus = RANGE_STATUS_UNKNOWN;
     if (!ensureData()) {
-        return 0;
+        return false;
     }
     uint8_t data[RESULT_BLOCK_SIZE];
-    readRegs(REG_RESULT_RANGE_STATUS, data, sizeof(data));  // zeros give an unknown status
+    const bool ok = readRegs(REG_RESULT_RANGE_STATUS, data, sizeof(data));
+    clearInterrupt();
+    if (!ok) {
+        return false;
+    }
     const uint8_t raw = data[0] & RANGE_STATUS_MASK;
     if (raw < sizeof(RANGE_STATUS_FROM_RAW)) {
         _rangeStatus = RANGE_STATUS_FROM_RAW[raw];
     }
-    uint16_t distance = static_cast<uint16_t>(data[RESULT_DISTANCE_MSB_OFFSET] << 8) +
-                        data[RESULT_DISTANCE_LSB_OFFSET];
-    clearInterrupt();
-    if (_rangeStatus != RANGE_STATUS_VALID) {
-        return 0;
+    if (_rangeStatus == RANGE_STATUS_VALID) {
+        value = static_cast<uint16_t>((data[RESULT_DISTANCE_MSB_OFFSET] << 8) |
+                                      data[RESULT_DISTANCE_LSB_OFFSET]);
     }
-    return distance;
+    return true;
 }
 
 uint8_t SteamiVL53L1XCore::rangeStatus() const {

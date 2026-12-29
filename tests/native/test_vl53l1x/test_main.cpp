@@ -319,6 +319,65 @@ void test_set_fast_period_uses_ten_bits_of_the_clock(void) {
     TEST_ASSERT_EQUAL_HEX8(0x3D, chip.regs[0x006F]);
 }
 
+void test_set_continuous_refuses_wrong_arguments(void) {
+    using Mode = SteamiVL53L1X::DistanceMode;
+    FakeChip chip;
+    beginOn(chip);
+    TEST_ASSERT_FALSE(sensor.setContinuous(15, 0, Mode::LONG));
+    TEST_ASSERT_FALSE(sensor.setContinuous(34));
+    TEST_ASSERT_FALSE(sensor.setContinuous(0));
+    TEST_ASSERT_FALSE(sensor.setContinuous(100, 99));
+    TEST_ASSERT_FALSE(sensor.setContinuous(100, 1001));
+    TEST_ASSERT_EQUAL_UINT32(0, chip.frames.size());
+}
+
+void test_set_continuous_writes_the_timeouts_of_each_budget(void) {
+    using Mode = SteamiVL53L1X::DistanceMode;
+    // _TIMEOUTS of the MicroPython driver, with the VCSEL periods.
+    const struct {
+        uint16_t budget;
+        Mode mode;
+        std::vector<uint8_t> data;
+    } expected[] = {
+        {20, Mode::LONG, {0x00, 0x1E, 0x0F, 0x00, 0x22, 0x0D}},
+        {33, Mode::LONG, {0x00, 0x60, 0x0F, 0x00, 0x6E, 0x0D}},
+        {50, Mode::LONG, {0x00, 0xAD, 0x0F, 0x00, 0xC6, 0x0D}},
+        {100, Mode::LONG, {0x01, 0xCC, 0x0F, 0x01, 0xEA, 0x0D}},
+        {200, Mode::LONG, {0x02, 0xD9, 0x0F, 0x02, 0xF8, 0x0D}},
+        {500, Mode::LONG, {0x04, 0x8F, 0x0F, 0x04, 0xA4, 0x0D}},
+        {15, Mode::SHORT, {0x00, 0x1D, 0x07, 0x00, 0x27, 0x05}},
+        {20, Mode::SHORT, {0x00, 0x51, 0x07, 0x00, 0x6E, 0x05}},
+        {33, Mode::SHORT, {0x00, 0xD6, 0x07, 0x00, 0x6E, 0x05}},
+        {50, Mode::SHORT, {0x01, 0xAE, 0x07, 0x01, 0xE8, 0x05}},
+        {100, Mode::SHORT, {0x02, 0xE1, 0x07, 0x03, 0x88, 0x05}},
+        {200, Mode::SHORT, {0x03, 0xE1, 0x07, 0x04, 0x96, 0x05}},
+        {500, Mode::SHORT, {0x05, 0x91, 0x07, 0x05, 0xC1, 0x05}},
+    };
+    for (const auto& e : expected) {
+        FakeChip chip;
+        beginOn(chip);
+        TEST_ASSERT_TRUE(sensor.setContinuous(e.budget, 1000, e.mode));
+        for (size_t i = 0; i < e.data.size(); i++) {
+            TEST_ASSERT_EQUAL_HEX8(e.data[i], chip.regs[REG_RANGE_TIMEOUT_A + i]);
+        }
+    }
+}
+
+void test_distance_tells_a_timeout_from_a_doubtful_measure(void) {
+    FakeChip chip;
+    beginOn(chip);
+    uint16_t distance = 1;
+    chip.measure(1234, 4);  // signal failed
+    TEST_ASSERT_TRUE(sensor.distanceMm(distance));
+    TEST_ASSERT_EQUAL_UINT16(0, distance);
+    chip.measure(1234);
+    TEST_ASSERT_TRUE(sensor.distanceMm(distance));
+    TEST_ASSERT_EQUAL_UINT16(1234, distance);
+    chip.busyPolls = 1000000;
+    TEST_ASSERT_FALSE(sensor.distanceMm(distance));
+    TEST_ASSERT_EQUAL_UINT16(0, distance);
+}
+
 void test_default_read_that_waits_starts_a_new_measure(void) {
     FakeChip chip;
     beginOn(chip);
@@ -471,6 +530,9 @@ int main(void) {
     RUN_TEST(test_range_status_unknown_before_any_measure);
     RUN_TEST(test_set_fast_writes_the_settings_of_micropython);
     RUN_TEST(test_set_fast_period_uses_ten_bits_of_the_clock);
+    RUN_TEST(test_set_continuous_refuses_wrong_arguments);
+    RUN_TEST(test_set_continuous_writes_the_timeouts_of_each_budget);
+    RUN_TEST(test_distance_tells_a_timeout_from_a_doubtful_measure);
     RUN_TEST(test_default_read_that_waits_starts_a_new_measure);
     RUN_TEST(test_fast_read_waits_without_a_new_start);
     RUN_TEST(test_fast_read_with_inverted_polarity);
