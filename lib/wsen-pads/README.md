@@ -91,8 +91,8 @@ combined struct reading.
 | `SteamiWsenPads(TwoWire& wire = Wire, uint8_t address = WSEN_PADS_I2C_DEFAULT_ADDR)` | Construct. Defaults to the global `Wire` and address `0x5D`. |
 | `bool begin()` | Wait for boot, probe `DEVICE_ID`, apply default config (BDU + auto-increment, ODR=power-down). Returns `false` if the sensor is not detected. |
 | `uint8_t deviceId()` | Reads `DEVICE_ID` (always `0xB3`). |
-| `void softReset()` / `void reboot()` | Software reset or memory reboot via `CTRL2.SWRESET` / `CTRL2.BOOT`. Both re-apply the default config afterwards. |
-| `void powerOn()` / `void powerOff()` | Start or stop continuous measurement. `powerOn()` enters continuous mode at `ODR_1_HZ` — use `setContinuous(...)` for any other rate. |
+| `void softReset()` / `bool reboot()` | Software reset or memory reboot via `CTRL2.SWRESET` / `CTRL2.BOOT`. Both re-apply the default config afterwards. `reboot()` returns `false` when the chip does not start again. |
+| `bool powerOn(uint8_t odr = ODR_1_HZ)` / `void powerOff()` | Start or stop continuous measurement. `powerOn()` is `setContinuous(odr)`. |
 
 ### Reading
 
@@ -115,9 +115,9 @@ check with `isnan()`.
 
 | Method | Description |
 |--------|-------------|
-| `void setContinuous(uint8_t odr)` | Continuous mode. Pass one of the `ODR_*` constants (1 / 10 / 25 / 50 / 75 / 100 / 200 Hz). |
-| `void triggerOneShot()` | Non-blocking: power-down + arm `CTRL2.ONE_SHOT`. A sample left unread before the call is dropped. Pair with `dataReady()` polling, or just call `readOneShot()`. |
-| `ReadResult readOneShot()` | Trigger + wait for `dataReady` + read + return. Returns `{NaN, NaN}` on timeout. |
+| `bool setContinuous(uint8_t odr = ODR_1_HZ, bool lowNoise = false, bool lowPass = false, bool lowPassStrong = false)` | Continuous mode. Pass one of the `ODR_*` constants (1 / 10 / 25 / 50 / 75 / 100 / 200 Hz). The low-noise mode and the low-pass filter are switched off unless asked. Returns `false` and changes nothing for an unknown rate, or for the low-noise mode at 100 / 200 Hz. |
+| `void triggerOneShot(bool lowNoise = false)` | Non-blocking: power-down + arm `CTRL2.ONE_SHOT`. A sample left unread before the call is dropped. Pair with `dataReady()` polling, or just call `readOneShot()`. |
+| `ReadResult readOneShot(bool lowNoise = false)` | Trigger + wait for `dataReady` + read + return. Returns `{NaN, NaN}` on timeout. |
 
 ### Calibration
 
@@ -137,7 +137,7 @@ gain back to 1.
 |--------|-------------|
 | `void enableLowPass(bool strong = false)` | Enable the LPF2 pressure filter. `strong = true` selects ODR/20 bandwidth, otherwise ODR/9. |
 | `void disableLowPass()` | Disable the LPF2 pressure filter. |
-| `void enableLowNoise()` / `void disableLowNoise()` | Toggle `CTRL2.LOW_NOISE_EN`. Per the datasheet, must only be modified while in power-down (call `powerOff()` first if continuous mode is running). Not allowed at 100 Hz / 200 Hz. |
+| `bool enableLowNoise()` / `bool disableLowNoise()` | Toggle `CTRL2.LOW_NOISE_EN` at the current rate: call them after `setContinuous()`. The measures stop for the time of the change, as the datasheet asks. `enableLowNoise()` returns `false` at 100 Hz / 200 Hz, where the mode is not allowed. |
 
 ## Register constants
 

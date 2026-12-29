@@ -20,8 +20,10 @@ class SteamiWsenPadsCore : private SteamiI2cDevice {
     bool begin();
     uint8_t deviceId();
     void softReset();
-    void reboot();
-    void powerOn();
+    // Reloads the factory trimming. Returns false when the chip does not start again.
+    bool reboot();
+    // Continuous mode at this rate: see setContinuous().
+    bool powerOn(uint8_t odr = ODR_1_HZ);
     void powerOff();
 
     // --- Reading ---
@@ -43,11 +45,16 @@ class SteamiWsenPadsCore : private SteamiI2cDevice {
     bool temperatureReady();
 
     // --- Modes ---
-    void setContinuous(uint8_t odr);
+    // `odr`: one of the ODR_* constants, ODR_POWER_DOWN excepted. The low-noise mode and the
+    // low-pass filter are switched off unless asked. Returns false and changes nothing for an
+    // unknown rate, or for the low-noise mode at 100 or 200 Hz, which the datasheet forbids;
+    // returns false too when a transfer failed.
+    bool setContinuous(uint8_t odr = ODR_1_HZ, bool lowNoise = false, bool lowPass = false,
+                       bool lowPassStrong = false);
     // Non-blocking: poll dataReady() before reading. A sample left unread
     // before the call is dropped.
-    void triggerOneShot();
-    ReadResult readOneShot();
+    void triggerOneShot(bool lowNoise = false);
+    ReadResult readOneShot(bool lowNoise = false);
 
     // --- Calibration ---
     // One calibration at a time, gain * factory + offset:
@@ -58,14 +65,17 @@ class SteamiWsenPadsCore : private SteamiI2cDevice {
     bool calibrateTemperature(float refLow, float measLow, float refHigh, float measHigh);
 
     // --- Driver-specific tuning ---
-    // Both LOW_NOISE_EN and the LPF bits are layered on the running CTRL
-    // registers, so callers can flip them without losing the current ODR.
-    // LOW_NOISE_EN is only valid when ODR is 1, 10, 25, 50 or 75 Hz —
-    // see the WSEN-PADS datasheet (rev. 1.5) §6.1.
+    // These methods keep the current rate: call them after setContinuous(),
+    // which has its own arguments for both settings.
+    // LOW_NOISE_EN is only valid when ODR is 1, 10, 25, 50 or 75 Hz, and only
+    // changes in power-down — see the WSEN-PADS datasheet (rev. 1.5) §6.1.
+    // enableLowNoise() returns false and changes nothing at 100 or 200 Hz.
+    // Both stop the measures for the time of the change, and return false when
+    // a transfer failed.
     void enableLowPass(bool strong = false);
     void disableLowPass();
-    void enableLowNoise();
-    void disableLowNoise();
+    bool enableLowNoise();
+    bool disableLowNoise();
 
    private:
     float _tempGain = 1.0f;    // user calibration gain
@@ -80,6 +90,9 @@ class SteamiWsenPadsCore : private SteamiI2cDevice {
     // Boot helpers
     bool waitBoot(uint32_t timeoutMs = 20);
     void configureDefault();
+
+    bool setLowNoise(bool enabled);
+    void startOneShot();
 
     // Data path
     bool ensureData();

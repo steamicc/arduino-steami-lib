@@ -75,6 +75,45 @@ void test_set_continuous_writes_expected_ctrl1(void) {
     TEST_ASSERT_EQUAL_HEX8(expected, ctrl1);
 }
 
+void test_low_noise_changes_in_power_down_and_keeps_the_rate(void) {
+    sensor.begin();
+    TEST_ASSERT_TRUE(sensor.setContinuous(ODR_25_HZ, false, true));
+    const uint8_t ctrl1 = Wire.getRegister(ADDR, REG_CTRL_1);
+    Wire.clearWrites();
+    TEST_ASSERT_TRUE(sensor.enableLowNoise());
+    const auto& writes = Wire.getWrites();
+    TEST_ASSERT_EQUAL_UINT32(3, writes.size());
+    TEST_ASSERT_EQUAL_HEX8(REG_CTRL_1, writes[0].reg);
+    TEST_ASSERT_EQUAL_HEX8(0, writes[0].value & CTRL1_ODR_MASK);
+    TEST_ASSERT_EQUAL_HEX8(REG_CTRL_2, writes[1].reg);
+    TEST_ASSERT_BITS_HIGH(CTRL2_LOW_NOISE_EN, writes[1].value);
+    TEST_ASSERT_EQUAL_HEX8(ctrl1, Wire.getRegister(ADDR, REG_CTRL_1));
+
+    TEST_ASSERT_TRUE(sensor.disableLowNoise());
+    TEST_ASSERT_BITS_LOW(CTRL2_LOW_NOISE_EN, Wire.getRegister(ADDR, REG_CTRL_2));
+    TEST_ASSERT_EQUAL_HEX8(ctrl1, Wire.getRegister(ADDR, REG_CTRL_1));
+}
+
+void test_low_noise_is_refused_at_100_and_200_hz(void) {
+    sensor.begin();
+    for (uint8_t odr : {ODR_100_HZ, ODR_200_HZ}) {
+        TEST_ASSERT_TRUE(sensor.setContinuous(odr));
+        TEST_ASSERT_FALSE(sensor.enableLowNoise());
+        TEST_ASSERT_FALSE(sensor.setContinuous(odr, true));
+        TEST_ASSERT_BITS_LOW(CTRL2_LOW_NOISE_EN, Wire.getRegister(ADDR, REG_CTRL_2));
+        TEST_ASSERT_EQUAL_HEX8(CTRL1_BDU | (odr << CTRL1_ODR_SHIFT),
+                               Wire.getRegister(ADDR, REG_CTRL_1));
+    }
+}
+
+void test_a_read_in_power_down_keeps_the_low_noise(void) {
+    sensor.begin();
+    TEST_ASSERT_TRUE(sensor.enableLowNoise());
+    preloadMeasurement(23.0f, 1013.0f);
+    sensor.read();
+    TEST_ASSERT_BITS_HIGH(CTRL2_LOW_NOISE_EN, Wire.getRegister(ADDR, REG_CTRL_2));
+}
+
 void test_trigger_one_shot_sets_ctrl2_one_shot(void) {
     sensor.begin();
     sensor.triggerOneShot();
@@ -459,7 +498,7 @@ void test_a_failed_read_keeps_the_settings(void) {
     checkFailures([] { sensor.enableLowPass(false); });
     checkFailures([] { sensor.disableLowPass(); });
     checkFailures([] { sensor.disableLowNoise(); });
-    checkFailures([] { sensor.triggerOneShot(); });
+    checkFailures([] { sensor.triggerOneShot(true); });
 }
 
 // A failed read of CTRL_1 reads as "power-down": the continuous mode must not be stopped.
@@ -477,6 +516,9 @@ int main(void) {
     RUN_TEST(test_power_on_sets_ctrl1);
     RUN_TEST(test_power_off_clears_ctrl1_odr);
     RUN_TEST(test_set_continuous_writes_expected_ctrl1);
+    RUN_TEST(test_low_noise_changes_in_power_down_and_keeps_the_rate);
+    RUN_TEST(test_low_noise_is_refused_at_100_and_200_hz);
+    RUN_TEST(test_a_read_in_power_down_keeps_the_low_noise);
     RUN_TEST(test_trigger_one_shot_sets_ctrl2_one_shot);
     RUN_TEST(test_trigger_one_shot_powers_down_first);
     RUN_TEST(test_data_ready_reflects_status_register);
