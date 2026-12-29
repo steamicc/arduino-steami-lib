@@ -137,14 +137,24 @@ bool SteamiLIS2MDLCore::setContinuous(int hz) {
 }
 
 void SteamiLIS2MDLCore::triggerOneShot() {
-    setMode("single");
+    startOneShot();
+}
+
+bool SteamiLIS2MDLCore::startOneShot() {
+    // Read the last values, or dataReady() stays true for them.
+    MagneticField last;
+    return readField(last) && setMode("single");
 }
 
 MagneticField SteamiLIS2MDLCore::readOneShot() {
     triggerOneShot();
     for (int i = 0; i < 50; i++) {
-        if (dataReady())
-            return magneticField();
+        if (dataReady()) {
+            // Not magneticField(): the sensor is idle again, it would start another conversion.
+            MagneticField value;
+            readField(value);
+            return value;
+        }
         steamiSleepMs(2);
     }
     return {0, 0, 0};
@@ -216,7 +226,7 @@ void SteamiLIS2MDLCore::endMeasurement() {
 bool SteamiLIS2MDLCore::ensureData() {
     // Trigger a single conversion if the sensor is in idle mode.
     if (isIdle()) {
-        if (!setMode("single")) {
+        if (!startOneShot()) {
             return false;
         }
         for (int i = 0; i < 50; i++) {
@@ -305,8 +315,14 @@ bool SteamiLIS2MDLCore::magneticField(MagneticField& value) {
     // begin(): one transaction on the shared bus, and a bus error or a data-ready timeout is
     // reported instead of being read as a plausible field.
     value = {0, 0, 0};
+    return ensureData() && readField(value);
+}
+
+bool SteamiLIS2MDLCore::readField(MagneticField& value) {
+    // The output registers as they are; reading them clears dataReady().
+    value = {0, 0, 0};
     uint8_t buf[6];
-    if (!ensureData() || !i2cRead(LIS2MDL_OUTX_L_REG, buf, sizeof(buf))) {
+    if (!i2cRead(LIS2MDL_OUTX_L_REG, buf, sizeof(buf))) {
         return false;
     }
     value.x = toInt16(buf[0] | ((uint16_t)buf[1] << 8));

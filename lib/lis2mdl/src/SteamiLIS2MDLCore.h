@@ -178,6 +178,8 @@ class SteamiLIS2MDLCore : private SteamiI2cDevice {
     int16_t read16(uint8_t reg);
     void endMeasurement();
     bool ensureData();
+    bool startOneShot();
+    bool readField(MagneticField& value);
     int16_t toInt16(uint16_t v);
     float normalizeDeg(float a);
     bool sampleMinmax(uint16_t samples, uint16_t delayMs, float& xmin, float& xmax, float& ymin,
