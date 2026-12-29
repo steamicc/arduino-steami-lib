@@ -1564,6 +1564,26 @@ static void test_event_counter_wraps() {
     TEST_ASSERT_EQUAL_UINT(4, seen.codes.size());
 }
 
+// The counter climbs at every announce, up to 15: below, the same one twice is a second restart.
+static void test_a_restart_is_a_counter_that_does_not_climb() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake("5bed83affb0c5dae", {BUTTON});
+    fake.restarts = 13;
+    plugged(bus, line, fake);
+    uint16_t generation = bus.device(0).generation;
+    const uint8_t counters[] = {14, 15, 15, 1, 1, 2};
+    const bool restarted[] = {false, false, false, true, true, false};
+    for (size_t k = 0; k < sizeof(counters); k++) {
+        fake.restarts = counters[k];
+        line.inject(fake.announce());
+        bus.poll();
+        TEST_ASSERT_EQUAL(restarted[k], generation != bus.device(0).generation);
+        generation = bus.device(0).generation;
+    }
+}
+
 static void test_restart_forgets_the_event_counters() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -2387,6 +2407,28 @@ static void test_a_state_kept_after_the_restart_is_not_replayed() {
     TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
 }
 
+// The module restarts again before its second announce: it announces 1 twice (issue #767).
+static void test_a_second_restart_that_announces_the_same_counter_is_replayed() {
+    FakeJacdacLine line;
+    JacdacBus bus;
+    bus.attach(line);
+    FakeJacdacDevice fake = oldRing();
+    line.plug(fake);
+    bus.start();
+    JacdacState state;
+    bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
+    restartNow(line, fake);
+    bus.poll();
+    sleepTicking(bus, 400);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+    fake.restarts = 1;
+    fake.writes.clear();
+    line.announceAll();
+    bus.poll();
+    sleepTicking(bus, 2500);
+    TEST_ASSERT_EQUAL_UINT(3, fake.writes.size());
+}
+
 static void test_replay_goes_to_the_same_device_and_service_only() {
     FakeJacdacLine line;
     JacdacBus bus;
@@ -2399,7 +2441,6 @@ static void test_replay_goes_to_the_same_device_and_service_only() {
     JacdacState state;
     bus.keepState(state, fake.id.data(), 1, LED, RING_WRITES, 3);
     restartNow(line, other);
-    fake.restarts = 5;
     sleepTicking(bus, 1200);
     TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
     TEST_ASSERT_EQUAL_UINT(0, other.writes.size());
@@ -3635,6 +3676,7 @@ int main() {
     RUN_TEST(test_restart_gives_a_new_device);
     RUN_TEST(test_late_repeat_of_an_older_event_is_dropped);
     RUN_TEST(test_event_counter_wraps);
+    RUN_TEST(test_a_restart_is_a_counter_that_does_not_climb);
     RUN_TEST(test_restart_forgets_the_event_counters);
     RUN_TEST(test_poll_from_isr_waits_while_busy);
     RUN_TEST(test_late_copy_after_a_restart_announce_is_dropped);
@@ -3668,6 +3710,7 @@ int main() {
     RUN_TEST(test_the_first_replayed_frame_waits_50_ms_after_the_announce);
     RUN_TEST(test_a_frame_of_the_sketch_stays_1_ms_after_a_replayed_frame);
     RUN_TEST(test_a_state_kept_after_the_restart_is_not_replayed);
+    RUN_TEST(test_a_second_restart_that_announces_the_same_counter_is_replayed);
     RUN_TEST(test_replay_goes_to_the_same_device_and_service_only);
     RUN_TEST(test_a_service_that_changes_during_a_replay_gets_no_more_frame);
     RUN_TEST(test_a_module_plugged_back_is_replayed);
