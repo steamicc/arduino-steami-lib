@@ -510,20 +510,15 @@ void test_begin_clears_ctrl2(void) {
     TEST_ASSERT_EQUAL_HEX8(0x00, Wire.getRegister(ADDR, WSEN_HIDS_REG_CTRL2));
 }
 
-// Following the stm32duino / Würth reference-driver pattern, the
-// auto-bring-up inside read() routes through continuous mode. After
-// read() returns, the chip must remain in continuous mode at the chosen
-// ODR so the next read short-circuits to a plain OUT-register read
-// instead of paying the bring-up cost again.
-void test_read_auto_bringup_leaves_chip_in_continuous(void) {
+// read() wakes the chip up in continuous mode for one sample, then puts it
+// back as it was, as the MicroPython driver and the other sensors do.
+void test_read_from_power_down_goes_back_to_power_down(void) {
     sensor.begin();
     preloadMeasurement(20.0f, 50.0f);
 
     sensor.read();
 
-    uint8_t ctrl1 = Wire.getRegister(ADDR, WSEN_HIDS_REG_CTRL1);
-    uint8_t expected = WSEN_HIDS_CTRL1_PD | WSEN_HIDS_CTRL1_BDU | WSEN_HIDS_ODR_12_5_HZ;
-    TEST_ASSERT_EQUAL_HEX8(expected, ctrl1);
+    TEST_ASSERT_EQUAL_HEX8(WSEN_HIDS_CTRL1_BDU, Wire.getRegister(ADDR, WSEN_HIDS_REG_CTRL1));
 }
 
 // readOneShot() takes its sample in continuous mode, as MicroPython
@@ -846,7 +841,7 @@ int main(void) {
     RUN_TEST(test_set_averaging_writes_av_conf);
     RUN_TEST(test_begin_resets_av_conf_to_default);
     RUN_TEST(test_begin_clears_ctrl2);
-    RUN_TEST(test_read_auto_bringup_leaves_chip_in_continuous);
+    RUN_TEST(test_read_from_power_down_goes_back_to_power_down);
     RUN_TEST(test_read_one_shot_on_latched_chip_returns_sample);
     RUN_TEST(test_read_one_shot_goes_back_to_power_down);
     RUN_TEST(test_read_one_shot_restores_continuous_mode);

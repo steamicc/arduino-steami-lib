@@ -363,7 +363,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"read", {}, Expect::SUCCESS, {}, {}},
          },
          {{0x20, {0x04}}},
-         "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+         nullptr},
         {"reboot_asks_for_a_reload_and_keeps_the_heater",
          {},
          {

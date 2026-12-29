@@ -106,16 +106,16 @@ redundant `read` / `get` prefixes.
 
 If the part is not in continuous mode when a read is requested (powered
 down, or active with ODR = one-shot after `powerOn()` or
-`setOneShotMode()`), the driver switches it to continuous mode at
-12.5 Hz, polls `dataReady()` for 200 ms at most, and returns the first
-sample (`NaN` on timeout). The output registers are read once before the
-bring-up, so a sample left unread earlier is not returned as new. The caller doesn't have to manage modes
-manually — but be aware that the chip stays powered on in continuous
-mode afterwards (call `powerOff()` if you want it back in low-power
-sleep, or use `readOneShot()`). The MicroPython `read()` puts the chip
-back in the mode it was in instead. The bring-up uses the continuous
-path rather than `CTRL2.ONE_SHOT` because on the STeaMi V1a/V1b the
-`ONE_SHOT` bit stays at 1 and no conversion runs
+`setOneShotMode()`), the driver does the same thing as `readOneShot()`: it
+switches the chip to continuous mode at 12.5 Hz, polls `dataReady()` for
+200 ms at most, returns the first sample (`NaN` on timeout), then puts the
+chip back in the mode it was in, as the MicroPython `read()`. The output
+registers are read once before the bring-up, so a sample left unread earlier
+is not returned as new. The caller doesn't have to manage modes manually.
+Each of these reads takes about 80 ms: `read()` gives both channels for the
+price of one, and in a loop `setContinuous()` makes the reads immediate. The
+bring-up uses the continuous path rather than `CTRL2.ONE_SHOT` because on the
+STeaMi V1a/V1b the `ONE_SHOT` bit stays at 1 and no conversion runs
 ([micropython-steami-lib#425](https://github.com/steamicc/micropython-steami-lib/issues/425)).
 
 | Method | Description |

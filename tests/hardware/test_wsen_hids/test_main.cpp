@@ -137,7 +137,8 @@ void test_wsen_hids_powerOff_then_read_recovers() {
     TEST_ASSERT_FALSE_MESSAGE(isnan(r2.temperature),
                               "post-powerOff read should recover (temperature)");
     TEST_ASSERT_FALSE_MESSAGE(isnan(r2.humidity), "post-powerOff read should recover (humidity)");
-    TEST_ASSERT_BITS_HIGH(WSEN_HIDS_CTRL1_PD, readRawRegister(WSEN_HIDS_REG_CTRL1));
+    // The chip is back in power-down after the read.
+    TEST_ASSERT_BITS_LOW(WSEN_HIDS_CTRL1_PD, readRawRegister(WSEN_HIDS_REG_CTRL1));
 }
 
 // setTemperatureOffset() must shift subsequent readings by the configured

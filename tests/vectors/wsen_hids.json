@@ -339,7 +339,6 @@
     },
     {
       "name": "read from power-down goes back to power-down",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
       "steps": [{"call": "begin"}, {"call": "read"}],
       "after": {"0x20": "04"}
     },

@@ -57,10 +57,9 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
     bool humidityReady();
 
     // Single-channel reads. If the device is not in continuous mode
-    // (power-down, or ODR = one-shot), the method brings it up in
-    // continuous mode at 12.5 Hz, waits for dataReady() (200 ms at most)
-    // and returns the first sample; the chip then stays in continuous
-    // mode. NaN when no sample arrives or on an I2C error.
+    // (power-down, or ODR = one-shot), they take one sample as
+    // readOneShot(): the chip is then put back in the mode it was in. NaN
+    // when no sample arrives (200 ms at most) or on an I2C error.
     float temperature();
     float humidity();
 

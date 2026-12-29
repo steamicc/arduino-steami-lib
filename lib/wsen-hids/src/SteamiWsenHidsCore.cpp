@@ -87,21 +87,9 @@ SteamiWsenHidsCore::ReadResult SteamiWsenHidsCore::read() {
     if (!isContinuous(ctrl1)) {
         // Power-down, or PD = 1 with ODR = 00 (after powerOn() on a fresh
         // chip): no conversion is running, so the output registers are
-        // stale. Bring the chip up in continuous mode at 12.5 Hz rather
-        // than through CTRL2.ONE_SHOT, which latches at 1 and converts
-        // nothing on the STeaMi V1a/V1b (steamicc/micropython-steami-lib#425).
-        // 12.5 Hz keeps the first-sample latency under ~80 ms, and the
-        // chip stays awake so the next reads are immediate.
-        // Reading the outputs first clears H_DA and T_DA: a sample left
-        // unread (continuous mode, then powerOff()) is not taken as new.
-        readOutputs();
-        setContinuous(WSEN_HIDS_ODR_12_5_HZ);
-        if (!waitForDataReady()) {
-            // Device never reported fresh data — bus issue or missing
-            // sensor. Surface the failure as NaN so silent stale
-            // readings can't propagate; callers can check with isnan().
-            return {NAN, NAN};
-        }
+        // stale. Take one sample and put the chip back as it was, as
+        // read() in the MicroPython driver.
+        return readOneShot();
     }
     return readOutputs();
 }
