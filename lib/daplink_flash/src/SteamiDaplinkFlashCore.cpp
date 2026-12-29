@@ -69,7 +69,7 @@ bool SteamiDaplinkFlashCore::setFilename(const char* name, const char* ext) {
     }
 
     Exchange exchange(*_bridge);
-    if (!forgetErrors() ||
+    if (!_bridge->forgetErrors(DAPLINK_FLASH_TIMEOUT_MS) ||
         !_bridge->sendCommand(DAPLINK_FLASH_CMD_SET_FILENAME, packed, sizeof(packed)) ||
         !_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS)) {
         return false;
@@ -142,35 +142,7 @@ size_t SteamiDaplinkFlashCore::write(const uint8_t* data, size_t length) {
         return 0;
     }
     Exchange exchange(*_bridge);
-    return forgetErrors() ? append(data, length) : 0;
-}
-
-bool SteamiDaplinkFlashCore::forgetErrors() {
-    // Reading the error register clears it.
-    uint8_t stale = 0;
-    return _bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) && _bridge->readError(stale);
-}
-
-bool SteamiDaplinkFlashCore::writeDone() {
-    // Not waitReady() first: the firmware forgets a failed flash write as soon as it gets another
-    // command, STATUS included. It answers each read at its next 30 ms tick and runs one step of
-    // the write per tick, so a fixed count of answers covers every step, however slow the chip is.
-    const uint32_t start = steamiMillis();
-    uint8_t errors = 0;
-    uint8_t answers = 0;
-    while (answers < DAPLINK_FLASH_WRITE_ERROR_READS) {
-        uint8_t err = 0;
-        // 0xFF: the firmware had no answer ready.
-        if (_bridge->readError(err) && err != 0xFF) {
-            errors |= err;
-            answers++;
-        } else if ((steamiMillis() - start) > DAPLINK_FLASH_TIMEOUT_MS) {
-            return false;
-        } else {
-            steamiSleepMs(2);
-        }
-    }
-    return _bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) && errors == 0;
+    return _bridge->forgetErrors(DAPLINK_FLASH_TIMEOUT_MS) ? append(data, length) : 0;
 }
 
 size_t SteamiDaplinkFlashCore::append(const uint8_t* data, size_t length) {
@@ -195,7 +167,7 @@ size_t SteamiDaplinkFlashCore::append(const uint8_t* data, size_t length) {
 
         if (!_bridge->waitReady(DAPLINK_FLASH_TIMEOUT_MS) ||
             !_bridge->sendCommand(DAPLINK_FLASH_CMD_WRITE_DATA, args, sizeof(args)) ||
-            !writeDone()) {
+            !_bridge->commandDone(DAPLINK_FLASH_WRITE_ERROR_READS, DAPLINK_FLASH_TIMEOUT_MS)) {
             break;
         }
         written += chunk;
@@ -218,7 +190,7 @@ size_t SteamiDaplinkFlashCore::writeLine(const char* text) {
     const uint8_t* line = reinterpret_cast<const uint8_t*>(text);
     const uint8_t newline = '\n';
     Exchange exchange(*_bridge);
-    if (!forgetErrors()) {
+    if (!_bridge->forgetErrors(DAPLINK_FLASH_TIMEOUT_MS)) {
         return 0;
     }
     const size_t written = append(line, len);

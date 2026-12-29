@@ -87,7 +87,7 @@ make capture-daplink_bridge/bridge_info DURATION=30
 
 | Method | Description |
 |--------|-------------|
-| `bool busy()` | Read `STATUS.BUSY`. The bridge is busy while erasing or writing flash. Also `true` when the bridge does not answer, as it does for a short while after sending a block. |
+| `bool busy()` | Read `STATUS.BUSY`. The bridge is busy while erasing or writing flash. Also `true` when the bridge does not answer, as it does for a short while after sending a block, and when the firmware announces its version but `STATUS` lacks bit 0. |
 
 ### Firmware version
 
@@ -143,6 +143,8 @@ For drivers built on the bridge, such as
 | `bool waitReady(uint32_t timeoutMs)` | Wait until the bridge is idle. `false` after `timeoutMs`. |
 | `bool sendCommand(uint8_t cmd, const uint8_t* args = nullptr, size_t argLen = 0)` | Send `[cmd | args...]`. The firmware runs a command only once it has received all its argument bytes: pass exactly the count it expects (at most `DAPLINK_BRIDGE_MAX_ARGS`, 31). |
 | `bool commandSucceeded(uint32_t settleMs, uint32_t timeoutMs)` | Wait `settleMs` for the command just sent to run, then return `true` only if it is known to have succeeded. Send nothing in between: the firmware clears the "last command failed" error bit as soon as it receives another command, `STATUS` polls included. |
+| `bool commandDone(uint8_t errorReads, uint32_t timeoutMs)` | For the commands that erase or write a flash memory, after they were sent and their settle delay: read the error register until `errorReads` answers came, then wait until the bridge is idle. `true` if no answer had an error bit. A read that fails or gives `0xFF` is done again until `timeoutMs`; the error bit it may have carried is lost. |
+| `bool forgetErrors(uint32_t timeoutMs)` | Wait until the bridge is idle, then clear its error register, so that an old error does not pass for one of the next command. |
 | `bool readError(uint8_t& error)` | Read the error register, which clears it. `false` if the bridge did not answer. |
 | `size_t readResponse(uint8_t* buf, size_t length)` | Read `length` bytes of the answer the last command left in the bridge TX buffer, from its first byte. Reading `STATUS` or `ERROR` replaces that answer: wait with `delay()`, not `waitReady()`, before calling it. Blocks of 256 bytes need STM32duino 3.x. |
 

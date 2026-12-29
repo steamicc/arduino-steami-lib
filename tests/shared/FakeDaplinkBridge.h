@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <vector>
 
 #include "I2CDevice.h"
@@ -71,7 +72,17 @@
 // Every read lasts until the next 30 ms tick: the chip holds SCL until its main
 // loop sends the answer. WRITE_DATA fails or ends at step `writeDataSteps` of
 // its task, one step per tick: the firmware counts the bytes of the file, then
-// writes one or two flash pages.
+// writes one or two flash pages. WRITE_CONFIG and CLEAR_CONFIG take
+// `configTaskMs` from their tick, and only fail or end after it: the F103 erases
+// a page of its own flash (20 to 40 ms), then writes it back.
+//
+// Faults of the line, off by default:
+// - `errorAnswers` is the fate of the next reads of the error register, in order: ANSWERED, LOST
+//   (the master gets no byte) or NOT_READY (0xFF). The register is cleared all the same;
+// - the next `zeroStatuses` reads of STATUS give 0x00, whatever the bridge does;
+// - `masterTimeoutMs` makes the master give up a read held for longer, as Wire does after 100 ms.
+//   The bridge refuses every transaction for `stuckMs` afterwards;
+// - `lateAnswers` makes each read give the answer of the read before.
 class FakeDaplinkBridge : public I2CDevice {
    public:
     static constexpr uint8_t WHO_AM_I = 0x01;
@@ -103,6 +114,8 @@ class FakeDaplinkBridge : public I2CDevice {
     static constexpr size_t FLASH_SIZE = 4096;
     static constexpr uint32_t TICK_MS = 30;
 
+    enum class Answer : uint8_t { ANSWERED, LOST, NOT_READY };
+
     FakeDaplinkBridge() : zone(ZONE_SIZE, 0xFF), flash(FLASH_SIZE, 0xFF), filename(11, 0xFF) {}
 
     uint8_t onWrite(const std::vector<uint8_t>& frame) override {
@@ -112,7 +125,7 @@ class FakeDaplinkBridge : public I2CDevice {
         if (muteAnswers) {
             return 0;
         }
-        if (hung) {
+        if (hung || steamiMillis() < stuckUntil) {
             return 2;  // NACK: the F103 no longer answers
         }
         runDueTasks();
@@ -127,6 +140,7 @@ class FakeDaplinkBridge : public I2CDevice {
             return 0;  // address probe
         }
         const uint8_t cmd = frame[0];
+        lastCommand = cmd;
         const std::vector<uint8_t> args(frame.begin() + 1, frame.end());
 
         if (legacyFirmware && (cmd == WRITE_CONFIG || cmd == READ_CONFIG || cmd == CLEAR_CONFIG)) {
@@ -215,15 +229,41 @@ class FakeDaplinkBridge : public I2CDevice {
         if (muteAnswers) {
             return std::vector<uint8_t>(quantity, 0xFF);
         }
-        if (hung || silent) {
+        if (hung || silent || steamiMillis() < stuckUntil) {
             return {};  // the master gets no byte at all
         }
         runDueTasks();
         largestRead = std::max(largestRead, quantity);
+        std::vector<uint8_t> answer = tx;
+        if (lateAnswers) {
+            std::swap(answer, lastAnswer);
+        }
+        if (lastCommand == STATUS && zeroStatuses > 0) {
+            zeroStatuses--;
+            return std::vector<uint8_t>(quantity, 0x00);
+        }
+        if (lastCommand == ERROR_STATUS && !errorAnswers.empty()) {
+            const Answer fate = errorAnswers.front();
+            errorAnswers.pop_front();
+            if (fate == Answer::LOST) {
+                return {};
+            }
+            if (fate == Answer::NOT_READY) {
+                answer.clear();
+            }
+        }
         std::vector<uint8_t> out(quantity, 0xFF);
-        std::copy_n(tx.begin(), std::min(quantity, tx.size()), out.begin());
+        std::copy_n(answer.begin(), std::min(quantity, answer.size()), out.begin());
         // The answer leaves at the next tick, before the step of the task.
-        steamiSleepMs(nextTick(steamiMillis()) - steamiMillis());
+        // During a task, the main loop answers nothing: the read lasts until its end.
+        const bool blocked = taskPending && steamiMillis() >= taskStart;
+        const uint32_t held = nextTick(blocked ? taskDue : steamiMillis()) - steamiMillis();
+        if (held > masterTimeoutMs) {
+            steamiSleepMs(masterTimeoutMs);
+            stuckUntil = steamiMillis() + stuckMs;
+            return {};
+        }
+        steamiSleepMs(held);
         return out;
     }
 
@@ -262,6 +302,13 @@ class FakeDaplinkBridge : public I2CDevice {
     bool failWrites = false;
     bool failConfigWrites = false;
     uint32_t writeDataSteps = 1;
+    uint32_t configTaskMs = 0;
+    std::deque<Answer> errorAnswers;
+    size_t zeroStatuses = 0;
+    uint32_t masterTimeoutMs = UINT32_MAX;
+    uint32_t stuckMs = 0;
+    bool lateAnswers = false;
+    size_t droppedCommands = 0;  // commands received while busy
     bool hung = false;
     size_t nackAfterReadSector = 0;
     size_t readSectorCommands = 0;
@@ -292,6 +339,7 @@ class FakeDaplinkBridge : public I2CDevice {
 
     void schedule(uint8_t cmd, const std::vector<uint8_t>& args) {
         if (busy()) {
+            droppedCommands++;
             return;  // "ERROR I2C busy.": the firmware drops the command
         }
         taskPending = true;
@@ -300,6 +348,10 @@ class FakeDaplinkBridge : public I2CDevice {
         taskDue = nextTick(steamiMillis());
         if (cmd == WRITE_DATA) {
             taskDue += (writeDataSteps - 1) * TICK_MS;
+        }
+        taskStart = taskDue;
+        if (cmd == WRITE_CONFIG || cmd == CLEAR_CONFIG) {
+            taskDue += configTaskMs;
         }
     }
 
@@ -441,11 +493,15 @@ class FakeDaplinkBridge : public I2CDevice {
     }
 
     std::vector<uint8_t> tx;
+    std::vector<uint8_t> lastAnswer;
+    uint8_t lastCommand = 0;
+    uint32_t stuckUntil = 0;
     size_t nackPending = 0;
     bool silent = false;
     bool taskPending = false;
     uint8_t taskCmd = 0;
     std::vector<uint8_t> taskArgs;
+    uint32_t taskStart = 0;
     uint32_t taskDue = 0;
     bool waitPending = false;
     uint32_t waitDue = 0;
