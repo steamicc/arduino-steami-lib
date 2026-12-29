@@ -21,8 +21,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "tests" / "vectors"
 TARGETS = ROOT / "tests" / "shared"
-DRIVERS = ("wsen_hids",)
+DRIVERS = ("bme280", "wsen_hids")
 
+DATA_KEYS = {
+    "about",
+    "driver",
+    "address",
+    "auto_increment_bit",
+    "one_shot",
+    "tolerance",
+    "registers",
+    "cases",
+}
 CASE_KEYS = {"name", "registers", "steps", "after", "differs"}
 STEP_KEYS = {"call", "args", "expect", "registers"}
 
@@ -72,7 +82,13 @@ def step(item: dict) -> str:
     return f"{{{text(item['call'])}, {{{args}}}, Expect::{kind}, {{{values}}}, {{}}}}"
 
 
+def one_shot(data: dict) -> str:
+    item = data.get("one_shot", {"register": "0x00", "mask": "00", "value": "00"})
+    return f"{{{item['register']}, 0x{item['mask']}, 0x{item['value']}}}"
+
+
 def render(data: dict) -> str:
+    check_keys(data, DATA_KEYS)
     name = data["driver"]
     lines = [
         "// SPDX-License-Identifier: GPL-3.0-or-later",
@@ -90,6 +106,7 @@ def render(data: dict) -> str:
         "// clang-format off",
         "inline const driver_vectors::Driver DRIVER = {",
         f"    {data['address']}, {data.get('auto_increment_bit', '0')},",
+        f"    {one_shot(data)},",
         f"    {number(data['tolerance'])},",
         f"    {blocks(data['registers'])},",
         "    {",

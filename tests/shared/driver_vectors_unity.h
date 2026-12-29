@@ -30,7 +30,7 @@ template <class Sensor, class Bus, class Call>
 void runAll(const Driver& driver, Call call) {
     for (const Case& c : driver.cases) {
         Bus bus;
-        RegisterChip chip(driver.autoIncrementBit);
+        RegisterChip chip(driver);
         bus.attachDevice(driver.address, &chip);
         Sensor sensor(bus);
         currentMessage = run(driver, c, chip, [&](const Step& s) { return call(sensor, s); });

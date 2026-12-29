@@ -116,13 +116,14 @@ it, with its reason.
 ### Cases shared with micropython-steami-lib
 
 `make test-native/driver_vectors` and `make test-codal` run the cases of
-[`vectors/wsen_hids.json`](vectors/wsen_hids.json) on the driver: registers of the
+[`vectors/bme280.json`](vectors/bme280.json) and
+[`vectors/wsen_hids.json`](vectors/wsen_hids.json) on the drivers: registers of the
 chip, calls, values expected, registers left at the end. The mock tests of
-micropython-steami-lib run the same file on the MicroPython driver, so a
+micropython-steami-lib run the same files on the MicroPython drivers, so a
 difference between the libraries makes a test fail. The format is described in the
 [`README` of its `tests/vectors`](https://github.com/steamicc/micropython-steami-lib/blob/main/tests/vectors/README.md).
 
-The file is a copy: change it in micropython-steami-lib first. After a new copy,
+The files are copies: change them in micropython-steami-lib first. After a new copy,
 rewrite the headers of the suites (`make test-tooling` fails on a stale one):
 
 ```bash
