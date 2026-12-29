@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.109.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.13...v0.109.0) (2026-12-29)
+
+### Features
+
+* **vl53l1x:** Add setContinuous() and tell a missing measure. ([#808](https://github.com/steamicc/arduino-steami-lib/issues/808)) ([ba2ddad](https://github.com/steamicc/arduino-steami-lib/commit/ba2ddaddb9708f6f94df571a3861f2212288121c))
+
 ## [0.108.13](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.12...v0.108.13) (2026-12-29)
 
 ### Bug Fixes
