@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.3...v0.108.4) (2026-12-29)
+
+### Bug Fixes
+
+* **jacdac:** Keep the presses of an unplugged module to itself. ([#780](https://github.com/steamicc/arduino-steami-lib/issues/780)) ([3c0056a](https://github.com/steamicc/arduino-steami-lib/commit/3c0056a0ec90f4eebc1029057796f5dd5c94b2d4))
+
 ## [0.108.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.2...v0.108.3) (2026-12-29)
 
 ### Bug Fixes
