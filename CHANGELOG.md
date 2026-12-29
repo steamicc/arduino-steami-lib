@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.0...v0.108.1) (2026-12-29)
+
+### Bug Fixes
+
+* **lis2mdl:** Return the new measurement in one-shot mode. ([#769](https://github.com/steamicc/arduino-steami-lib/issues/769)) ([944c1e8](https://github.com/steamicc/arduino-steami-lib/commit/944c1e87454e95c7450e77f116636337f5ad3beb))
+
 # [0.108.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.6...v0.108.0) (2026-12-29)
 
 ### Features
