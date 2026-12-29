@@ -11,428 +11,574 @@ namespace bme280_vectors {
 using driver_vectors::Expect;
 
 // clang-format off
+// One function per case: a single list of them all takes minutes to compile.
+inline driver_vectors::Case case0() {
+    return {"begin_clears_what_a_previous_program_left_in_sleep_mode",
+        {{0xF2, {0x05}}, {0xF4, {0xB7, 0xB0}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF2, {0x01}}, {0xF4, {0x24, 0x00}}},
+        nullptr};
+}
+inline driver_vectors::Case case1() {
+    return {"begin_refuses_another_chip",
+        {{0xD0, {0x58}}},
+        {
+            {"begin", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case2() {
+    return {"begin_gives_up_when_the_chip_never_finishes_its_start",
+        {{0xF3, {0x01}}},
+        {
+            {"begin", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case3() {
+    return {"device_id",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"device_id", {}, Expect::VALUES, {{"", 96.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case4() {
+    return {"read_from_sleep_mode_goes_back_to_sleep_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
+        },
+        {{0xF4, {0x24}}},
+        nullptr};
+}
+inline driver_vectors::Case case5() {
+    return {"each_channel_alone",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 25.08}}, {}},
+            {"pressure_hpa", {}, Expect::VALUES, {{"", 1006.533}}, {}},
+            {"humidity", {}, Expect::VALUES, {{"", 55.36}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case6() {
+    return {"read_one_shot_goes_back_to_sleep_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read_one_shot", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
+        },
+        {{0xF4, {0x24}}},
+        nullptr};
+}
+inline driver_vectors::Case case7() {
+    return {"read_after_trigger_one_shot",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"trigger_one_shot", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
+        },
+        {{0xF4, {0x24}}},
+        nullptr};
+}
+inline driver_vectors::Case case8() {
+    return {"read_in_continuous_mode_keeps_the_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {{"standby", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
+        },
+        {{0xF4, {0x27}}},
+        nullptr};
+}
+inline driver_vectors::Case case9() {
+    return {"read_without_a_measure_is_an_error",
+        {{0xF3, {0x08}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case10() {
+    return {"read_one_shot_without_a_measure_is_an_error",
+        {{0xF3, {0x08}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read_one_shot", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case11() {
+    return {"a_negative_temperature",
+        {{0xF7, {0x65, 0x5A, 0xC0, 0x5C, 0xC6, 0x00, 0x75, 0x30}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", -18.97}, {"pressure", 939.714}, {"humidity", 53.39}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case12() {
+    return {"a_high_temperature_and_a_low_pressure",
+        {{0xF7, {0x88, 0xB8, 0x00, 0x97, 0x5E, 0x00, 0x9C, 0x40}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 56.34}, {"pressure", 793.168}, {"humidity", 100.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case13() {
+    return {"humidity_is_limited_to_100",
+        {{0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0xFD, 0xE8}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 100.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case14() {
+    return {"humidity_is_limited_to_0",
+        {{0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0x13, 0x88}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 0.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case15() {
+    return {"a_humidity_calibration_with_negative_values",
+        {{0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0x5D, 0xC0}}, {0xE1, {0x78, 0x00, 0x05, 0xF9, 0xEC, 0xFC, 0xE2}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 54.23}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case16() {
+    return {"a_pressure_calibration_of_zero_gives_a_pressure_of_zero",
+        {{0x8E, {0x00, 0x00}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"pressure_hpa", {}, Expect::VALUES, {{"", 0.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case17() {
+    return {"a_temperature_offset_replaces_the_previous_one_and_leaves_the_rest",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 5.0}}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", -2.0}}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 23.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case18() {
+    return {"a_two_point_calibration_replaces_an_offset_and_leaves_the_rest",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 5.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 10.0}, {"measured_low", 0.0}, {"ref_high", 110.0}, {"measured_high", 50.0}}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 60.16}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case19() {
+    return {"an_offset_replaces_a_two_point_calibration",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 10.0}, {"measured_low", 0.0}, {"ref_high", 110.0}, {"measured_high", 50.0}}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 1.5}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 26.58}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case20() {
+    return {"a_two_point_calibration_on_one_temperature_is_refused_and_changes_nothing",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_temp_offset", {{"offset_c", 5.0}}, Expect::SUCCESS, {}, {}},
+            {"calibrate_temperature", {{"ref_low", 10.0}, {"measured_low", 20.0}, {"ref_high", 30.0}, {"measured_high", 20.0}}, Expect::ERROR, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 30.08}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case21() {
+    return {"power_on_then_power_off",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_on", {}, Expect::SUCCESS, {}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"power_off", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF4, {0x24}}},
+        nullptr};
+}
+inline driver_vectors::Case case22() {
+    return {"power_on_is_the_continuous_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"power_on", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF4, {0x27}}},
+        nullptr};
+}
+inline driver_vectors::Case case23() {
+    return {"set_continuous_with_a_standby_time",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {{"standby", 5.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF4, {0x27, 0xA0}}},
+        nullptr};
+}
+inline driver_vectors::Case case24() {
+    return {"set_continuous_without_a_standby_time_keeps_the_one_in_place",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_standby", {{"standby", 3.0}}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF4, {0x27, 0x60}}},
+        nullptr};
+}
+inline driver_vectors::Case case25() {
+    return {"set_standby_keeps_the_filter",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_iir_filter", {{"coefficient", 4.0}}, Expect::SUCCESS, {}, {}},
+            {"set_standby", {{"standby", 2.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF5, {0x50}}},
+        nullptr};
+}
+inline driver_vectors::Case case26() {
+    return {"set_iir_filter_keeps_the_standby_time_and_the_continuous_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {{"standby", 5.0}}, Expect::SUCCESS, {}, {}},
+            {"set_iir_filter", {{"coefficient", 2.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF4, {0x27, 0xA8}}},
+        nullptr};
+}
+inline driver_vectors::Case case27() {
+    return {"set_oversampling_of_the_three_channels",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"temperature", 2.0}, {"pressure", 5.0}, {"humidity", 3.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF2, {0x03}}, {0xF4, {0x54}}},
+        nullptr};
+}
+inline driver_vectors::Case case28() {
+    return {"set_oversampling_of_one_channel_keeps_the_others_and_the_mode",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_continuous", {{"standby", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"pressure", 4.0}}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF2, {0x01}}, {0xF4, {0x33}}},
+        nullptr};
+}
+inline driver_vectors::Case case29() {
+    return {"measurement_time_ms_by_default",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"measurement_time_ms", {}, Expect::VALUES, {{"", 10.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case30() {
+    return {"measurement_time_ms_at_the_highest_oversampling",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"temperature", 5.0}, {"pressure", 5.0}, {"humidity", 5.0}}, Expect::SUCCESS, {}, {}},
+            {"measurement_time_ms", {}, Expect::VALUES, {{"", 113.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case31() {
+    return {"measurement_time_ms_without_any_channel",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"temperature", 0.0}, {"pressure", 0.0}, {"humidity", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"measurement_time_ms", {}, Expect::VALUES, {{"", 2.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case32() {
+    return {"measurement_time_ms_with_an_oversampling_code_above_x16",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"temperature", 7.0}}, Expect::SUCCESS, {}, {}},
+            {"measurement_time_ms", {}, Expect::VALUES, {{"", 44.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case33() {
+    return {"no_measure_in_progress",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"temperature_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"pressure_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"humidity_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case34() {
+    return {"a_measure_in_progress",
+        {{0xF3, {0x08}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"temperature_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"pressure_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"humidity_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+            {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case35() {
+    return {"a_disabled_humidity_gives_no_humidity",
+        {{0xFD, {0x80, 0x00}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"humidity", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 25.08}}, {}},
+            {"pressure_hpa", {}, Expect::VALUES, {{"", 1006.533}}, {}},
+            {"humidity", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case36() {
+    return {"a_disabled_pressure_gives_no_pressure",
+        {{0xF7, {0x80, 0x00, 0x00}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"pressure", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"temperature", {}, Expect::VALUES, {{"", 25.08}}, {}},
+            {"pressure_hpa", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case37() {
+    return {"a_disabled_temperature_gives_nothing",
+        {{0xFA, {0x80, 0x00, 0x00}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"temperature", 0.0}}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case38() {
+    return {"a_measure_may_have_the_raw_values_of_disabled_channels",
+        {{0xF7, {0x80, 0x00, 0x00, 0x80, 0x00, 0x00, 0x80, 0x00}}},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"read", {}, Expect::VALUES, {{"temperature", 26.46}, {"pressure", 820.445}, {"humidity", 70.811}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case39() {
+    return {"soft_reset_applies_the_default_settings_again",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"set_oversampling", {{"temperature", 5.0}, {"pressure", 5.0}, {"humidity", 5.0}}, Expect::SUCCESS, {}, {}},
+            {nullptr, {}, Expect::SUCCESS, {}, {{0xF2, {0x00, 0x00, 0x00, 0x00}}}},
+            {"soft_reset", {}, Expect::SUCCESS, {}, {}},
+        },
+        {{0xF2, {0x01}}, {0xF4, {0x24, 0x00}}},
+        nullptr};
+}
+inline driver_vectors::Case case40() {
+    return {"altitude_with_the_standard_sea_level_pressure",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"altitude", {}, Expect::VALUES, {{"", 56.07}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case41() {
+    return {"altitude_with_a_given_sea_level_pressure",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"altitude", {{"sea_level_hpa", 1000.0}}, Expect::VALUES, {{"", -54.97}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case42() {
+    return {"altitude_of_a_pressure_already_read",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"altitude", {{"sea_level_hpa", 1013.25}, {"pressure_hpa", 900.0}}, Expect::VALUES, {{"", 988.67}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case43() {
+    return {"altitude_refuses_a_sea_level_pressure_of_zero",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"altitude", {{"sea_level_hpa", 0.0}}, Expect::ERROR, {}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case44() {
+    return {"dew_point",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"dew_point", {}, Expect::VALUES, {{"", 15.51}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case45() {
+    return {"dew_point_from_at_25_C_and_50",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"dew_point_from", {{"temperature_c", 25.0}, {"humidity_pct", 50.0}}, Expect::VALUES, {{"", 13.86}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case46() {
+    return {"dew_point_from_at_saturation",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"dew_point_from", {{"temperature_c", 20.0}, {"humidity_pct", 100.0}}, Expect::VALUES, {{"", 20.0}}, {}},
+        },
+        {},
+        nullptr};
+}
+inline driver_vectors::Case case47() {
+    return {"dew_point_from_in_dry_air_counts_0_01",
+        {},
+        {
+            {"begin", {}, Expect::SUCCESS, {}, {}},
+            {"dew_point_from", {{"temperature_c", 20.0}, {"humidity_pct", 0.0}}, Expect::VALUES, {{"", -75.03}}, {}},
+        },
+        {},
+        nullptr};
+}
+
 inline const driver_vectors::Driver DRIVER = {
     0x76, 0, 0xFF,
     {0xF4, 0x03, 0x01, 0x00},
     0.02,
     {{0x88, {0x70, 0x6B, 0x43, 0x67, 0x18, 0xFC, 0x7D, 0x8E, 0x43, 0xD6, 0xD0, 0x0B, 0x27, 0x0B, 0x8C, 0x00, 0xF9, 0xFF, 0x8C, 0x3C, 0xF8, 0xC6, 0x70, 0x17, 0x00, 0x4B}}, {0xD0, {0x60}}, {0xE1, {0x6A, 0x01, 0x00, 0x13, 0x28, 0x03, 0x1E}}, {0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0x75, 0x30}}},
     {
-        {"begin_clears_what_a_previous_program_left_in_sleep_mode",
-         {{0xF2, {0x05}}, {0xF4, {0xB7, 0xB0}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF2, {0x01}}, {0xF4, {0x24, 0x00}}},
-         nullptr},
-        {"begin_refuses_another_chip",
-         {{0xD0, {0x58}}},
-         {
-             {"begin", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"begin_gives_up_when_the_chip_never_finishes_its_start",
-         {{0xF3, {0x01}}},
-         {
-             {"begin", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"device_id",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"device_id", {}, Expect::VALUES, {{"", 96.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"read_from_sleep_mode_goes_back_to_sleep_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
-         },
-         {{0xF4, {0x24}}},
-         nullptr},
-        {"each_channel_alone",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 25.08}}, {}},
-             {"pressure_hpa", {}, Expect::VALUES, {{"", 1006.533}}, {}},
-             {"humidity", {}, Expect::VALUES, {{"", 55.36}}, {}},
-         },
-         {},
-         nullptr},
-        {"read_one_shot_goes_back_to_sleep_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read_one_shot", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
-         },
-         {{0xF4, {0x24}}},
-         nullptr},
-        {"read_after_trigger_one_shot",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"trigger_one_shot", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
-         },
-         {{0xF4, {0x24}}},
-         nullptr},
-        {"read_in_continuous_mode_keeps_the_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {{"standby", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
-         },
-         {{0xF4, {0x27}}},
-         nullptr},
-        {"read_without_a_measure_is_an_error",
-         {{0xF3, {0x08}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"read_one_shot_without_a_measure_is_an_error",
-         {{0xF3, {0x08}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read_one_shot", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"a_negative_temperature",
-         {{0xF7, {0x65, 0x5A, 0xC0, 0x5C, 0xC6, 0x00, 0x75, 0x30}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", -18.97}, {"pressure", 939.714}, {"humidity", 53.39}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_high_temperature_and_a_low_pressure",
-         {{0xF7, {0x88, 0xB8, 0x00, 0x97, 0x5E, 0x00, 0x9C, 0x40}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 56.34}, {"pressure", 793.168}, {"humidity", 100.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"humidity_is_limited_to_100",
-         {{0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0xFD, 0xE8}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 100.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"humidity_is_limited_to_0",
-         {{0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0x13, 0x88}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 0.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_humidity_calibration_with_negative_values",
-         {{0xF7, {0x65, 0x5A, 0xC0, 0x7E, 0xED, 0x00, 0x5D, 0xC0}}, {0xE1, {0x78, 0x00, 0x05, 0xF9, 0xEC, 0xFC, 0xE2}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 25.08}, {"pressure", 1006.533}, {"humidity", 54.23}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_pressure_calibration_of_zero_gives_a_pressure_of_zero",
-         {{0x8E, {0x00, 0x00}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"pressure_hpa", {}, Expect::VALUES, {{"", 0.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_temperature_offset_replaces_the_previous_one_and_leaves_the_rest",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 5.0}}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", -2.0}}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 23.08}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_two_point_calibration_replaces_an_offset_and_leaves_the_rest",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 5.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 10.0}, {"measured_low", 0.0}, {"ref_high", 110.0}, {"measured_high", 50.0}}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 60.16}, {"pressure", 1006.533}, {"humidity", 55.36}}, {}},
-         },
-         {},
-         nullptr},
-        {"an_offset_replaces_a_two_point_calibration",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 10.0}, {"measured_low", 0.0}, {"ref_high", 110.0}, {"measured_high", 50.0}}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 1.5}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 26.58}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_two_point_calibration_on_one_temperature_is_refused_and_changes_nothing",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_temp_offset", {{"offset_c", 5.0}}, Expect::SUCCESS, {}, {}},
-             {"calibrate_temperature", {{"ref_low", 10.0}, {"measured_low", 20.0}, {"ref_high", 30.0}, {"measured_high", 20.0}}, Expect::ERROR, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 30.08}}, {}},
-         },
-         {},
-         nullptr},
-        {"power_on_then_power_off",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_on", {}, Expect::SUCCESS, {}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"power_off", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF4, {0x24}}},
-         nullptr},
-        {"power_on_is_the_continuous_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"power_on", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF4, {0x27}}},
-         nullptr},
-        {"set_continuous_with_a_standby_time",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {{"standby", 5.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF4, {0x27, 0xA0}}},
-         nullptr},
-        {"set_continuous_without_a_standby_time_keeps_the_one_in_place",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_standby", {{"standby", 3.0}}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF4, {0x27, 0x60}}},
-         nullptr},
-        {"set_standby_keeps_the_filter",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_iir_filter", {{"coefficient", 4.0}}, Expect::SUCCESS, {}, {}},
-             {"set_standby", {{"standby", 2.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF5, {0x50}}},
-         nullptr},
-        {"set_iir_filter_keeps_the_standby_time_and_the_continuous_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {{"standby", 5.0}}, Expect::SUCCESS, {}, {}},
-             {"set_iir_filter", {{"coefficient", 2.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF4, {0x27, 0xA8}}},
-         nullptr},
-        {"set_oversampling_of_the_three_channels",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"temperature", 2.0}, {"pressure", 5.0}, {"humidity", 3.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF2, {0x03}}, {0xF4, {0x54}}},
-         nullptr},
-        {"set_oversampling_of_one_channel_keeps_the_others_and_the_mode",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_continuous", {{"standby", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"pressure", 4.0}}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF2, {0x01}}, {0xF4, {0x33}}},
-         nullptr},
-        {"measurement_time_ms_by_default",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"measurement_time_ms", {}, Expect::VALUES, {{"", 10.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"measurement_time_ms_at_the_highest_oversampling",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"temperature", 5.0}, {"pressure", 5.0}, {"humidity", 5.0}}, Expect::SUCCESS, {}, {}},
-             {"measurement_time_ms", {}, Expect::VALUES, {{"", 113.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"measurement_time_ms_without_any_channel",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"temperature", 0.0}, {"pressure", 0.0}, {"humidity", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"measurement_time_ms", {}, Expect::VALUES, {{"", 2.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"measurement_time_ms_with_an_oversampling_code_above_x16",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"temperature", 7.0}}, Expect::SUCCESS, {}, {}},
-             {"measurement_time_ms", {}, Expect::VALUES, {{"", 44.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"no_measure_in_progress",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"temperature_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"pressure_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"humidity_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 1.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_measure_in_progress",
-         {{0xF3, {0x08}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"temperature_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"pressure_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"humidity_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-             {"data_ready", {}, Expect::VALUES, {{"", 0.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"a_disabled_humidity_gives_no_humidity",
-         {{0xFD, {0x80, 0x00}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"humidity", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 25.08}}, {}},
-             {"pressure_hpa", {}, Expect::VALUES, {{"", 1006.533}}, {}},
-             {"humidity", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"a_disabled_pressure_gives_no_pressure",
-         {{0xF7, {0x80, 0x00, 0x00}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"pressure", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"temperature", {}, Expect::VALUES, {{"", 25.08}}, {}},
-             {"pressure_hpa", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"a_disabled_temperature_gives_nothing",
-         {{0xFA, {0x80, 0x00, 0x00}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"temperature", 0.0}}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"a_measure_may_have_the_raw_values_of_disabled_channels",
-         {{0xF7, {0x80, 0x00, 0x00, 0x80, 0x00, 0x00, 0x80, 0x00}}},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"read", {}, Expect::VALUES, {{"temperature", 26.46}, {"pressure", 820.445}, {"humidity", 70.811}}, {}},
-         },
-         {},
-         nullptr},
-        {"soft_reset_applies_the_default_settings_again",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"set_oversampling", {{"temperature", 5.0}, {"pressure", 5.0}, {"humidity", 5.0}}, Expect::SUCCESS, {}, {}},
-             {nullptr, {}, Expect::SUCCESS, {}, {{0xF2, {0x00, 0x00, 0x00, 0x00}}}},
-             {"soft_reset", {}, Expect::SUCCESS, {}, {}},
-         },
-         {{0xF2, {0x01}}, {0xF4, {0x24, 0x00}}},
-         nullptr},
-        {"altitude_with_the_standard_sea_level_pressure",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"altitude", {}, Expect::VALUES, {{"", 56.07}}, {}},
-         },
-         {},
-         nullptr},
-        {"altitude_with_a_given_sea_level_pressure",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"altitude", {{"sea_level_hpa", 1000.0}}, Expect::VALUES, {{"", -54.97}}, {}},
-         },
-         {},
-         nullptr},
-        {"altitude_of_a_pressure_already_read",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"altitude", {{"sea_level_hpa", 1013.25}, {"pressure_hpa", 900.0}}, Expect::VALUES, {{"", 988.67}}, {}},
-         },
-         {},
-         nullptr},
-        {"altitude_refuses_a_sea_level_pressure_of_zero",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"altitude", {{"sea_level_hpa", 0.0}}, Expect::ERROR, {}, {}},
-         },
-         {},
-         nullptr},
-        {"dew_point",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"dew_point", {}, Expect::VALUES, {{"", 15.51}}, {}},
-         },
-         {},
-         nullptr},
-        {"dew_point_from_at_25_C_and_50",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"dew_point_from", {{"temperature_c", 25.0}, {"humidity_pct", 50.0}}, Expect::VALUES, {{"", 13.86}}, {}},
-         },
-         {},
-         nullptr},
-        {"dew_point_from_at_saturation",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"dew_point_from", {{"temperature_c", 20.0}, {"humidity_pct", 100.0}}, Expect::VALUES, {{"", 20.0}}, {}},
-         },
-         {},
-         nullptr},
-        {"dew_point_from_in_dry_air_counts_0_01",
-         {},
-         {
-             {"begin", {}, Expect::SUCCESS, {}, {}},
-             {"dew_point_from", {{"temperature_c", 20.0}, {"humidity_pct", 0.0}}, Expect::VALUES, {{"", -75.03}}, {}},
-         },
-         {},
-         nullptr},
+        case0(),
+        case1(),
+        case2(),
+        case3(),
+        case4(),
+        case5(),
+        case6(),
+        case7(),
+        case8(),
+        case9(),
+        case10(),
+        case11(),
+        case12(),
+        case13(),
+        case14(),
+        case15(),
+        case16(),
+        case17(),
+        case18(),
+        case19(),
+        case20(),
+        case21(),
+        case22(),
+        case23(),
+        case24(),
+        case25(),
+        case26(),
+        case27(),
+        case28(),
+        case29(),
+        case30(),
+        case31(),
+        case32(),
+        case33(),
+        case34(),
+        case35(),
+        case36(),
+        case37(),
+        case38(),
+        case39(),
+        case40(),
+        case41(),
+        case42(),
+        case43(),
+        case44(),
+        case45(),
+        case46(),
+        case47(),
     },
 };
 // clang-format on

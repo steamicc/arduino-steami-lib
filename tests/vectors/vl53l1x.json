@@ -1,0 +1,259 @@
+{
+  "about": "Shared test cases of the VL53L1X driver: see tests/vectors/README.md. The settings and the numbers of the status are those of ST's VL53L1X ULD driver.",
+  "driver": "vl53l1x",
+  "address": "0x29",
+  "address_size": 2,
+  "tolerance": 0.001,
+  "registers": {
+    "0x0022": "01 02",
+    "0x0089": "09",
+    "0x0096": "04 D2",
+    "0x00DE": "82 E6",
+    "0x010F": "EA CC"
+  },
+  "cases": [
+    {
+      "name": "begin loads the settings and starts to measure",
+      "steps": [{"call": "begin"}],
+      "after": {"0x0000": "01", "0x001E": "04 08", "0x002D": "00 00 00 01 02 00 02 08 00 08 10 01 01", "0x0046": "20 0B", "0x005E": "01 DB 0F 01 F1 0D 01 68 00 80 08 B8", "0x007F": "C7 FF 9B 00 00 00 01 01 40"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0x010F": "EA AA"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 60108}]
+    },
+    {
+      "name": "distance_mm",
+      "steps": [
+        {"call": "begin"},
+        {"call": "range_status", "expect": 255},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 1234},
+        {"call": "range_status", "expect": 0}
+      ]
+    },
+    {
+      "name": "read is distance_mm",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "read", "expect": 1234}
+      ]
+    },
+    {
+      "name": "a distance of two full bytes",
+      "registers": {"0x0096": "0F A0"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 4000}
+      ]
+    },
+    {
+      "name": "a reading clears the interrupt and does not start again",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03", "0x0086": "00 00"}},
+        {"call": "distance_mm", "expect": 1234}
+      ],
+      "after": {"0x0086": "01 00"}
+    },
+    {
+      "name": "the high bits of the status are not part of it",
+      "registers": {"0x0089": "E9"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 1234},
+        {"call": "range_status", "expect": 0}
+      ]
+    },
+    {
+      "name": "a measure whose status is sigma failed",
+      "registers": {"0x0089": "06"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 1}
+      ]
+    },
+    {
+      "name": "a measure whose status is signal failed",
+      "registers": {"0x0089": "04"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 2}
+      ]
+    },
+    {
+      "name": "a measure whose status is out of bounds",
+      "registers": {"0x0089": "05"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 4}
+      ]
+    },
+    {
+      "name": "a measure whose status is below the minimum distance",
+      "registers": {"0x0089": "08"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 3}
+      ]
+    },
+    {
+      "name": "a measure whose status is a hardware failure",
+      "registers": {"0x0089": "03"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 5}
+      ]
+    },
+    {
+      "name": "a measure whose status is a wrap-around",
+      "registers": {"0x0089": "07"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 7}
+      ]
+    },
+    {
+      "name": "a measure whose status is without a wrap-around check",
+      "registers": {"0x0089": "13"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 6}
+      ]
+    },
+    {
+      "name": "a measure whose status is unknown",
+      "registers": {"0x0089": "00"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 255}
+      ]
+    },
+    {
+      "name": "a measure whose status is out of the table",
+      "registers": {"0x0089": "1F"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 255}
+      ]
+    },
+    {
+      "name": "a valid measure after a wrong one",
+      "registers": {"0x0089": "04"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0031": "03"}},
+        {"call": "distance_mm", "expect": 0},
+        {"call": "range_status", "expect": 2},
+        {"registers": {"0x0089": "09"}},
+        {"call": "distance_mm", "expect": 1234},
+        {"call": "range_status", "expect": 0}
+      ]
+    },
+    {
+      "name": "distance_mm without a measure is an error",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/803"},
+      "steps": [{"call": "begin"}, {"call": "distance_mm", "expect": "error"}],
+      "after": {"0x0087": "40"}
+    },
+    {
+      "name": "data_ready",
+      "steps": [
+        {"call": "begin"},
+        {"call": "data_ready", "expect": false},
+        {"registers": {"0x0031": "03"}},
+        {"call": "data_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "data_ready with an interrupt active low",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0030": "11"}},
+        {"call": "data_ready", "expect": true},
+        {"registers": {"0x0031": "03"}},
+        {"call": "data_ready", "expect": false}
+      ]
+    },
+    {
+      "name": "start_ranging and stop_ranging",
+      "steps": [
+        {"call": "begin"},
+        {"call": "stop_ranging"},
+        {"registers": {"0x00F0": "00"}},
+        {"call": "start_ranging"}
+      ],
+      "after": {"0x0087": "40"}
+    },
+    {
+      "name": "stop_ranging",
+      "steps": [{"call": "begin"}, {"call": "stop_ranging"}],
+      "after": {"0x0087": "00"}
+    },
+    {
+      "name": "power_off holds the chip in reset",
+      "steps": [{"call": "begin"}, {"call": "power_off"}],
+      "after": {"0x0000": "00"}
+    },
+    {
+      "name": "power_on ends the reset",
+      "steps": [{"call": "begin"}, {"call": "power_off"}, {"call": "power_on"}],
+      "after": {"0x0000": "01"}
+    },
+    {
+      "name": "reset",
+      "steps": [{"call": "begin"}, {"call": "power_off"}, {"call": "reset"}],
+      "after": {"0x0000": "01"}
+    },
+    {
+      "name": "set_continuous in short mode, 33 ms every 38 ms",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x0086": "00"}},
+        {"call": "set_continuous", "args": {"budget_ms": 33, "period_ms": 38, "mode": "short"}}
+      ],
+      "after": {"0x0008": "09", "0x000B": "00", "0x004B": "14", "0x005E": "00 D6 07 00 6E 05", "0x0069": "38", "0x006C": "00 00 76 66", "0x0078": "07 05 06 06", "0x0086": "01 40"}
+    },
+    {
+      "name": "a reading in continuous mode does not start again",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"budget_ms": 33, "period_ms": 38, "mode": "short"}},
+        {"registers": {"0x0031": "03", "0x0086": "00 00"}},
+        {"call": "distance_mm", "expect": 1234}
+      ],
+      "after": {"0x0086": "01 00"}
+    },
+    {
+      "name": "set_continuous by default, in long mode, 100 ms every 105 ms",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/803"},
+      "steps": [{"call": "begin"}, {"call": "set_continuous"}],
+      "after": {"0x0008": "09", "0x000B": "00", "0x004B": "0A", "0x005E": "01 CC 0F 01 EA 0D", "0x0069": "B8", "0x006C": "00 01 47 29", "0x0078": "0F 0D 0E 0E", "0x0086": "01 40"}
+    }
+  ]
+}
