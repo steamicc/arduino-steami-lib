@@ -100,6 +100,11 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   events, and the module stays held until the last of them is gone.
 - Events (presses, gestures, a magnet coming) reach 4 objects per module service at most. A fifth
   one hears nothing until one of the four is destroyed.
+- A module sends each event several times, and the library drops the copies by the count of the
+  event. A module that restarts counts from 1 again: an event sent more than 200 ms after the last
+  one heard is no copy and is taken whatever its count, so a press made between the restart of a
+  module and its announce is not lost. To know when an event was sent, the library uses its last
+  read of the bus.
 - The Magnet Sensor tells when a magnet comes and goes: `wasDetected()` is true once per arrival
   since the last call, even during a `delay()`.
 - The Env Sensor and the Accelerometer sleep after a power-up. The library wakes them at the first

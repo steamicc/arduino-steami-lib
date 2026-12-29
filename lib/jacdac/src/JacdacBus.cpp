@@ -69,6 +69,7 @@ void JacdacBus::attach(JacdacPort& port) {
     _wanted = false;
     _ackPending = false;
     _checked = millis();
+    _readAt = _checked;
     _restarts = 0;
     _attaches++;
     while (_states != nullptr) {  // listed again by the next keepState() of their drivers
@@ -698,6 +699,9 @@ void JacdacBus::poll() {
         }
     } while (got && _rxLen < sizeof(_rx));
     const uint32_t now = millis();
+    if (got == 0) {  // not a full buffer: the port is empty
+        _readAt = now;
+    }
     if (now - _checked >= JACDAC_CHECK_MS) {  // after reading: fresh announces
         _checked = now;
         forget(now);
@@ -762,6 +766,13 @@ void JacdacBus::packet(uint8_t flags, const uint8_t* id, uint8_t index, uint16_t
         const uint8_t counter = (command >> 8) & JACDAC_COUNTER_MASK;
         if (s == nullptr) {
             return;
+        }
+        // Sent since the read before, too late for a copy: new, whatever its counter. A module
+        // that restarted counts from 1 again before its announce.
+        if (s->heard &&
+            static_cast<int32_t>(_readAt - s->heardAt) > static_cast<int32_t>(JACDAC_SENT_MS)) {
+            s->heard = false;
+            s->counterKnown = false;
         }
         const uint8_t ahead = (counter - s->counter) & JACDAC_COUNTER_MASK;
         // A late copy of the last event, even across the announce of a restart, which makes
@@ -1032,6 +1043,9 @@ void JacdacBus::setCounter(const uint8_t id[JACDAC_ID_SIZE], uint8_t index, uint
     if (s != nullptr) {
         s->counterKnown = true;
         s->counter = value;
+        s->heard = true;  // now at the latest, and which event is not known
+        s->code = 0;
+        s->heardAt = millis();
     }
 }
 
