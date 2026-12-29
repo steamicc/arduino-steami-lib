@@ -228,7 +228,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"set_continuous", {}, Expect::SUCCESS, {}, {}},
          },
          {{0xF4, {0x27, 0x60}}},
-         "https://github.com/steamicc/micropython-steami-lib/issues/1010"},
+         nullptr},
         {"set_standby_keeps_the_filter",
          {},
          {
@@ -348,6 +348,14 @@ inline const driver_vectors::Driver DRIVER = {
              {"begin", {}, Expect::SUCCESS, {}, {}},
              {"set_oversampling", {{"temperature", 0.0}}, Expect::SUCCESS, {}, {}},
              {"read", {}, Expect::ERROR, {}, {}},
+         },
+         {},
+         nullptr},
+        {"a_measure_may_have_the_raw_values_of_disabled_channels",
+         {{0xF7, {0x80, 0x00, 0x00, 0x80, 0x00, 0x00, 0x80, 0x00}}},
+         {
+             {"begin", {}, Expect::SUCCESS, {}, {}},
+             {"read", {}, Expect::VALUES, {{"temperature", 26.46}, {"pressure", 820.445}, {"humidity", 70.811}}, {}},
          },
          {},
          nullptr},

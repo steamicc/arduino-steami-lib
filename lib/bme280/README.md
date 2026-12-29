@@ -133,7 +133,7 @@ measure: wait for `measurementTimeMs()` before it.
 
 | Method | Description |
 |--------|-------------|
-| `void setContinuous(uint8_t standby = BME280_STANDBY_1000_MS)` | Normal mode with the given standby time between conversions (`BME280_STANDBY_0_5_MS` ... `BME280_STANDBY_20_MS`). |
+| `void setContinuous(uint8_t standby = BME280_STANDBY_KEEP)` | Normal mode with the given standby time between conversions (`BME280_STANDBY_0_5_MS` ... `BME280_STANDBY_20_MS`). Without an argument, the standby time in place is kept, as in MicroPython: 0.5 ms after `begin()`, or the one of `setStandby()`. |
 | `void triggerOneShot()` | Non-blocking: start a forced conversion. Poll `dataReady()`, then call `read()`: it uses this conversion instead of starting another one, and waits for it if it is not over yet. |
 | `ReadResult readOneShot()` | Trigger + wait + return. |
 

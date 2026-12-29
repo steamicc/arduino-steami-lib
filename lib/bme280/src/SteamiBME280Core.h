@@ -70,8 +70,9 @@ class SteamiBME280Core : private SteamiI2cDevice {
     ReadResult read();
 
     // Normal mode with the given standby time between conversions
-    // (BME280_STANDBY_0_5_MS .. BME280_STANDBY_20_MS).
-    void setContinuous(uint8_t standby = BME280_STANDBY_1000_MS);
+    // (BME280_STANDBY_0_5_MS .. BME280_STANDBY_20_MS). By default, the one
+    // in place is kept: 0.5 ms after begin(), or the one of setStandby().
+    void setContinuous(uint8_t standby = BME280_STANDBY_KEEP);
 
     // Start a forced conversion without blocking. Poll dataReady(), then call
     // read() / temperature() / ... — the next read uses that conversion

@@ -277,7 +277,6 @@
     },
     {
       "name": "set_continuous without a standby time keeps the one in place",
-      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1010"},
       "steps": [
         {"call": "begin"},
         {"call": "set_standby", "args": {"standby": 3}},
@@ -351,9 +350,6 @@
     },
     {
       "name": "measurement_time_ms with an oversampling code above x16",
-      "differs": {
-        "python": "https://github.com/steamicc/micropython-steami-lib/issues/1010"
-      },
       "steps": [
         {"call": "begin"},
         {"call": "set_oversampling", "args": {"temperature": 7}},
@@ -383,9 +379,6 @@
     },
     {
       "name": "a disabled humidity gives no humidity",
-      "differs": {
-        "python": "https://github.com/steamicc/micropython-steami-lib/issues/1010"
-      },
       "registers": {"0xFD": "80 00"},
       "steps": [
         {"call": "begin"},
@@ -397,9 +390,6 @@
     },
     {
       "name": "a disabled pressure gives no pressure",
-      "differs": {
-        "python": "https://github.com/steamicc/micropython-steami-lib/issues/1010"
-      },
       "registers": {"0xF7": "80 00 00"},
       "steps": [
         {"call": "begin"},
@@ -410,9 +400,6 @@
     },
     {
       "name": "a disabled temperature gives nothing",
-      "differs": {
-        "python": "https://github.com/steamicc/micropython-steami-lib/issues/1010"
-      },
       "registers": {"0xFA": "80 00 00"},
       "steps": [
         {"call": "begin"},
@@ -421,10 +408,18 @@
       ]
     },
     {
+      "name": "a measure may have the raw values of disabled channels",
+      "registers": {"0xF7": "80 00 00 80 00 00 80 00"},
+      "steps": [
+        {"call": "begin"},
+        {
+          "call": "read",
+          "expect": {"temperature": 26.46, "pressure": 820.445, "humidity": 70.811}
+        }
+      ]
+    },
+    {
       "name": "soft_reset applies the default settings again",
-      "differs": {
-        "python": "https://github.com/steamicc/micropython-steami-lib/issues/1010"
-      },
       "steps": [
         {"call": "begin"},
         {

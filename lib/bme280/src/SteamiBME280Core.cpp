@@ -84,7 +84,9 @@ SteamiBME280Core::ReadResult SteamiBME280Core::read() {
 }
 
 void SteamiBME280Core::setContinuous(uint8_t standby) {
-    setStandby(standby);
+    if (standby != BME280_STANDBY_KEEP) {
+        setStandby(standby);
+    }
     powerOn();
 }
 
