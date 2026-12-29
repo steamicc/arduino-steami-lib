@@ -433,6 +433,7 @@ static void test_fold_codes(void) {
     TEST_ASSERT_EQUAL_UINT8(255, steamiFoldCode(255));
     // The strings of the three UTF-8 tests above.
     const char* const strings[] = {
+        // NOLINTNEXTLINE(bugprone-suspicious-missing-comma): cut, or "C" would be a hex digit
         "\xC2\xB0"
         "C",
         "\xC3\xA9",

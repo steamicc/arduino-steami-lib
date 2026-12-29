@@ -117,9 +117,38 @@ compile_commands.json: .venv/bin/pio platformio.ini boards/steami.json $(DRIVER_
 # even though the include declaration is correct.
 LIB_INCLUDES := $(addprefix --extra-arg-before=-I,$(wildcard lib/*/src))
 
+# One clang-tidy per file, on every core. The longest files start first, so that none
+# of them is left to run alone at the end.
+TIDY_JOBS := $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+
 .PHONY: tidy
-tidy: .venv/bin/clang-tidy compile_commands.json ## Run clang-tidy on every driver source under lib/*/src/
-	@find lib -type f -path '*/src/*.cpp' -exec .venv/bin/clang-tidy -p . --quiet $(LIB_INCLUDES) {} +
+tidy: tidy-lib tidy-native ## Run clang-tidy on the drivers and on the native tests
+
+.PHONY: tidy-lib
+tidy-lib: .venv/bin/clang-tidy compile_commands.json ## Run clang-tidy on every driver source under lib/*/src/
+	@find lib -type f -path '*/src/*.cpp' -exec ls -S {} + \
+	  | xargs -P $(TIDY_JOBS) -n 1 .venv/bin/clang-tidy -p . --quiet $(LIB_INCLUDES)
+
+# PlatformIO writes no compile database for the tests: the flags below are those of
+# [env:native] in platformio.ini. Unity comes from the version pinned here, in its own
+# directory, because `pio run` does not install it. The settings are in
+# tests/native/.clang-tidy.
+#
+# The sketches of lib/*/examples are not analysed: a third of them do not compile with
+# the host Arduino.h, and `make test-examples` compiles them all for the board.
+UNITY_VERSION := 2.6.1
+TIDY_UNITY := .pio/tidy/unity-$(UNITY_VERSION)
+
+$(TIDY_UNITY)/Unity/src/unity.h: | .venv/bin/pio
+	mkdir -p $(TIDY_UNITY)
+	$(PIO) pkg install --storage-dir $(TIDY_UNITY) --library "throwtheswitch/Unity@$(UNITY_VERSION)"
+
+.PHONY: tidy-native
+tidy-native: .venv/bin/clang-tidy $(TIDY_UNITY)/Unity/src/unity.h ## Run clang-tidy on the native tests
+	@find tests/native -name '*.cpp' -exec ls -S {} + \
+	  | xargs -P $(TIDY_JOBS) -I{} sh -c '.venv/bin/clang-tidy --quiet "$$0" -- "$$@" -I"$$(dirname "$$0")"' {} \
+	    -std=c++17 -DUNIT_TEST -Itests/native/helpers -Itests/shared -isystem $(TIDY_UNITY)/Unity/src \
+	    $(addprefix -I,$(wildcard lib/*/src))
 
 .PHONY: check-spdx
 check-spdx: ## Verify every C++ source carries the SPDX license header

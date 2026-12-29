@@ -6,6 +6,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+// 1 or -1 once the delta of an axis reaches the threshold, 0 below it.
+static int8_t gestureSign(int16_t delta) {
+    if (delta >= APDS9960_GESTURE_SENSITIVITY_1) {
+        return 1;
+    }
+    return delta <= -APDS9960_GESTURE_SENSITIVITY_1 ? -1 : 0;
+}
+
 bool SteamiAPDS9960Core::begin() {
     uint8_t id = deviceId();
     if (!validDeviceId(id)) {
@@ -632,7 +640,7 @@ bool SteamiAPDS9960Core::processGestureData() {
         return false;
     }
 
-    for (int16_t i = _gestureData.total - 1; i >= 0; --i) {
+    for (int i = _gestureData.total - 1; i >= 0; --i) {
         if (_gestureData.up[i] > APDS9960_GESTURE_THRESHOLD_OUT &&
             _gestureData.down[i] > APDS9960_GESTURE_THRESHOLD_OUT &&
             _gestureData.left[i] > APDS9960_GESTURE_THRESHOLD_OUT &&
@@ -663,17 +671,13 @@ bool SteamiAPDS9960Core::processGestureData() {
     int16_t udRatioLast = static_cast<int16_t>(((uLast - dLast) * 100L) / udDenLast);
     int16_t lrRatioLast = static_cast<int16_t>(((lLast - rLast) * 100L) / lrDenLast);
 
-    int16_t udDelta = udRatioLast - udRatioFirst;
-    int16_t lrDelta = lrRatioLast - lrRatioFirst;
-    _gestureUdDelta += udDelta;
-    _gestureLrDelta += lrDelta;
+    int16_t udDelta = static_cast<int16_t>(udRatioLast - udRatioFirst);
+    int16_t lrDelta = static_cast<int16_t>(lrRatioLast - lrRatioFirst);
+    _gestureUdDelta = static_cast<int16_t>(_gestureUdDelta + udDelta);
+    _gestureLrDelta = static_cast<int16_t>(_gestureLrDelta + lrDelta);
 
-    _gestureUdCount = _gestureUdDelta >= APDS9960_GESTURE_SENSITIVITY_1
-                          ? 1
-                          : (_gestureUdDelta <= -APDS9960_GESTURE_SENSITIVITY_1 ? -1 : 0);
-    _gestureLrCount = _gestureLrDelta >= APDS9960_GESTURE_SENSITIVITY_1
-                          ? 1
-                          : (_gestureLrDelta <= -APDS9960_GESTURE_SENSITIVITY_1 ? -1 : 0);
+    _gestureUdCount = gestureSign(_gestureUdDelta);
+    _gestureLrCount = gestureSign(_gestureLrDelta);
 
     if (_gestureUdCount == 0 && _gestureLrCount == 0 &&
         abs(udDelta) < APDS9960_GESTURE_SENSITIVITY_2 &&

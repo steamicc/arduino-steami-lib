@@ -168,22 +168,22 @@ class SteamiBQ27441Core : private SteamiI2cDevice {
     bool openSeal();
     uint16_t opConfig();
     bool readOpConfig(uint16_t& value);
-    uint16_t writeOpConfig(uint16_t value);
+    bool writeOpConfig(uint16_t value);
     int16_t readWord(uint8_t sub_address);
     uint16_t readControlWord(uint16_t function);
     bool sendControlWord(uint16_t function);
-    uint16_t executeControlWord(uint16_t function);
-    uint16_t blockDataControl();
-    uint16_t blockDataClass(uint16_t id);
+    bool executeControlWord(uint16_t function);
+    bool blockDataControl();
+    bool blockDataClass(uint16_t id);
     bool blockDataOffset(uint16_t offset);
     bool blockDataChecksum(uint8_t& out);
     uint16_t readBlockData(uint16_t offset);
-    uint16_t writeBlockData(uint16_t offset, uint16_t data);
-    uint16_t writeBlockChecksum(uint8_t csum);
+    bool writeBlockData(uint16_t offset, uint16_t data);
+    bool writeBlockChecksum(uint8_t csum);
     bool computeBlockChecksum(uint8_t& out);
     uint16_t readExtendedData(uint16_t class_id, uint16_t offset);
-    uint16_t writeExtendedData(uint16_t class_id, uint16_t offset, const uint8_t* data,
-                               uint16_t length);
+    bool writeExtendedData(uint16_t class_id, uint16_t offset, const uint8_t* data,
+                           uint16_t length);
     bool readReg(uint8_t sub_address, uint8_t* buf, uint16_t count);
     bool writeReg(uint8_t sub_address, const uint8_t* buf, uint16_t count);
     uint16_t status();

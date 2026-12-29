@@ -187,4 +187,5 @@ class FakeBLELocalDevice {
     std::deque<BLEDevice> _queue;
 };
 
-inline FakeBLELocalDevice BLE;  // NOLINT(bugprone-throwing-static-initialization)
+inline FakeBLELocalDevice
+    BLE;  // NOLINT(bugprone-throwing-static-initialization): global in the library

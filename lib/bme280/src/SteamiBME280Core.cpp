@@ -262,8 +262,8 @@ bool SteamiBME280Core::loadCalibration() {
     // H4 and H5 are 12-bit signed values that share register 0xE5.
     int16_t h4 = static_cast<int16_t>((hum[3] << 4) | (hum[4] & 0x0F));
     int16_t h5 = static_cast<int16_t>((hum[4] >> 4) | (hum[5] << 4));
-    _digH4 = h4 > 2047 ? h4 - 4096 : h4;
-    _digH5 = h5 > 2047 ? h5 - 4096 : h5;
+    _digH4 = static_cast<int16_t>(h4 > 2047 ? h4 - 4096 : h4);
+    _digH5 = static_cast<int16_t>(h5 > 2047 ? h5 - 4096 : h5);
     _digH6 = static_cast<int8_t>(hum[6]);
 
     _tFine = 0;
