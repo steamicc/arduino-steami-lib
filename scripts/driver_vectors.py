@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "tests" / "vectors"
 TARGETS = ROOT / "tests" / "shared"
-DRIVERS = ("bme280", "lis2mdl", "wsen_hids")
+DRIVERS = ("bme280", "ism330dl", "lis2mdl", "wsen_hids")
 
 DATA_KEYS = {
     "about",
@@ -86,7 +86,12 @@ def step(item: dict) -> str:
     elif isinstance(expected, str):
         kind, tail = "TEXT", f", {text(expected)}"
     elif isinstance(expected, dict):
-        values = ", ".join(f"{{{text(k)}, {number(v)}}}" for k, v in expected.items())
+        numbers = {k: v for k, v in expected.items() if not isinstance(v, str)}
+        texts = [v for v in expected.values() if isinstance(v, str)]
+        if len(texts) > 1:
+            raise ValueError(f"more than one text in {item}")
+        values = ", ".join(f"{{{text(k)}, {number(v)}}}" for k, v in numbers.items())
+        tail = f", {text(texts[0])}" if texts else ""
     else:
         values = f'{{"", {number(expected)}}}'
     return f"{{{text(item['call'])}, {{{args}}}, Expect::{kind}, {{{values}}}, {{}}{tail}}}"

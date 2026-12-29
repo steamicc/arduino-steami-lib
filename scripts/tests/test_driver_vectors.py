@@ -45,6 +45,14 @@ class DriverVectorsTest(unittest.TestCase):
             '{"f", {{"mode", NAN, "idle"}}, Expect::TEXT, {}, {}, "NE"}',
         )
 
+    def test_a_text_among_the_values(self) -> None:
+        self.assertEqual(
+            gen.step({"call": "f", "expect": {"type": "STABLE", "value": 0}}),
+            '{"f", {}, Expect::VALUES, {{"value", 0.0}}, {}, "STABLE"}',
+        )
+        with self.assertRaises(ValueError):
+            gen.step({"call": "f", "expect": {"a": "x", "b": "y"}})
+
     def test_the_end_of_a_single_measure(self) -> None:
         item = {"register": "0x60", "mask": "03", "value": "01"}
         self.assertEqual(gen.one_shot({"one_shot": item}), "{0x60, 0x03, 0x01, 0x00}")

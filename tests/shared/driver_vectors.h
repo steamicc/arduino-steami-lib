@@ -39,7 +39,7 @@ struct Value {
 enum class Expect { SUCCESS, ERROR, VALUES, TEXT };
 
 // call is nullptr for a step that changes the registers of the chip. text is what Expect::TEXT
-// expects.
+// expects, or the text among the values; nullptr without a text.
 struct Step {
     const char* call;
     std::vector<Arg> args;
@@ -205,7 +205,7 @@ inline std::string checkStep(const Step& step, const Result& got, double toleran
     if (got.error) {
         return call + ": unexpected error";
     }
-    if (step.expect == Expect::TEXT && got.text != step.text) {
+    if (step.text != nullptr && got.text != step.text) {
         return call + ": expected \"" + step.text + "\", was \"" + got.text + "\"";
     }
     for (const Value& expected : step.values) {

@@ -1,0 +1,537 @@
+{
+  "about": "Test cases of the ISM330DL driver, shared by micropython-steami-lib and arduino-steami-lib: see README.md. Rates are the codes of the registers, ranges are in g and in dps.",
+  "driver": "ism330dl",
+  "address": "0x6B",
+  "one_shot": {"register": "0x12", "mask": "01", "value": "01"},
+  "tolerance": 0.002,
+  "registers": {"0x0F": "6A", "0x1E": "07", "0x20": "00 02", "0x22": "E8 03 30 F8 B8 0B", "0x28": "E8 03 30 F8 00 40"},
+  "cases": [
+    {
+      "name": "begin sets the default configuration",
+      "registers": {"0x10": "4C 4C 00"},
+      "steps": [{"call": "begin"}],
+      "after": {"0x10": "40 40 44"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0x0F": "6B"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [
+        {"call": "begin"},
+        {"call": "device_id", "expect": 106}
+      ]
+    },
+    {
+      "name": "check_device",
+      "steps": [
+        {"call": "begin"},
+        {"call": "check_device"},
+        {"registers": {"0x0F": "00"}},
+        {"call": "check_device", "expect": "error"}
+      ]
+    },
+    {
+      "name": "the raw values",
+      "steps": [
+        {"call": "begin"},
+        {"call": "acceleration_raw", "expect": {"x": 1000, "y": -2000, "z": 16384}},
+        {"call": "gyroscope_raw", "expect": {"x": 1000, "y": -2000, "z": 3000}},
+        {"call": "temperature_raw", "expect": 512}
+      ]
+    },
+    {
+      "name": "the extreme raw values",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x28": "FF 7F 00 80 FF FF"}},
+        {"registers": {"0x22": "00 80 FF 7F FF FF"}},
+        {"call": "acceleration_raw", "expect": {"x": 32767, "y": -32768, "z": -1}},
+        {"call": "gyroscope_raw", "expect": {"x": -32768, "y": 32767, "z": -1}}
+      ]
+    },
+    {
+      "name": "the acceleration in g and in m/s2",
+      "steps": [
+        {"call": "begin"},
+        {"call": "acceleration_g", "expect": {"x": 0.061, "y": -0.122, "z": 0.9994}},
+        {"call": "acceleration_ms2", "expect": {"x": 0.5982, "y": -1.1964, "z": 9.801}}
+      ]
+    },
+    {
+      "name": "the rotation in degrees and in radians per second",
+      "steps": [
+        {"call": "begin"},
+        {"call": "gyroscope_dps", "expect": {"x": 8.75, "y": -17.5, "z": 26.25}},
+        {"call": "gyroscope_rads", "expect": {"x": 0.1527, "y": -0.3054, "z": 0.4581}}
+      ]
+    },
+    {
+      "name": "the temperature",
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature", "expect": 27.0}
+      ]
+    },
+    {
+      "name": "a temperature under 25 C",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x20": "80 F3"}},
+        {"call": "temperature_raw", "expect": -3200},
+        {"call": "temperature", "expect": 12.5}
+      ]
+    },
+    {
+      "name": "the acceleration at 2 g",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 2}},
+        {"call": "acceleration_g", "expect": {"x": 0.061, "y": -0.122, "z": 0.9994}}
+      ],
+      "after": {"0x10": "40"}
+    },
+    {
+      "name": "the acceleration at 16 g",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 16}},
+        {"call": "acceleration_g", "expect": {"x": 0.488, "y": -0.976, "z": 7.9954}}
+      ],
+      "after": {"0x10": "44"}
+    },
+    {
+      "name": "the acceleration at 4 g",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 4}},
+        {"call": "acceleration_g", "expect": {"x": 0.122, "y": -0.244, "z": 1.9988}}
+      ],
+      "after": {"0x10": "48"}
+    },
+    {
+      "name": "the acceleration at 8 g",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 8}},
+        {"call": "acceleration_g", "expect": {"x": 0.244, "y": -0.488, "z": 3.9977}}
+      ],
+      "after": {"0x10": "4C"}
+    },
+    {
+      "name": "the rotation at 250 dps",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 250}},
+        {"call": "gyroscope_dps", "expect": {"x": 8.75, "y": -17.5, "z": 26.25}}
+      ],
+      "after": {"0x11": "40"}
+    },
+    {
+      "name": "the rotation at 500 dps",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 500}},
+        {"call": "gyroscope_dps", "expect": {"x": 17.5, "y": -35.0, "z": 52.5}}
+      ],
+      "after": {"0x11": "44"}
+    },
+    {
+      "name": "the rotation at 1000 dps",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 1000}},
+        {"call": "gyroscope_dps", "expect": {"x": 35.0, "y": -70.0, "z": 105.0}}
+      ],
+      "after": {"0x11": "48"}
+    },
+    {
+      "name": "the rotation at 2000 dps",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 2000}},
+        {"call": "gyroscope_dps", "expect": {"x": 70.0, "y": -140.0, "z": 210.0}}
+      ],
+      "after": {"0x11": "4C"}
+    },
+    {
+      "name": "the rotation at 125 dps",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 125}},
+        {"call": "gyroscope_dps", "expect": {"x": 4.375, "y": -8.75, "z": 13.125}}
+      ],
+      "after": {"0x11": "42"}
+    },
+    {
+      "name": "the rate code 1",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 1, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 1, "scale": 250}}
+      ],
+      "after": {"0x10": "10 10"}
+    },
+    {
+      "name": "the rate code 2",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 2, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 2, "scale": 250}}
+      ],
+      "after": {"0x10": "20 20"}
+    },
+    {
+      "name": "the rate code 3",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 3, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 3, "scale": 250}}
+      ],
+      "after": {"0x10": "30 30"}
+    },
+    {
+      "name": "the rate code 5",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 5, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 5, "scale": 250}}
+      ],
+      "after": {"0x10": "50 50"}
+    },
+    {
+      "name": "the rate code 6",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 6, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 6, "scale": 250}}
+      ],
+      "after": {"0x10": "60 60"}
+    },
+    {
+      "name": "the rate code 7",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 7, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 7, "scale": 250}}
+      ],
+      "after": {"0x10": "70 70"}
+    },
+    {
+      "name": "the rate code 8",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 8, "scale": 2}},
+        {"call": "configure_gyro", "args": {"odr": 8, "scale": 250}}
+      ],
+      "after": {"0x10": "80 80"}
+    },
+    {
+      "name": "a rate that does not exist is refused",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 8}},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 500}},
+        {"call": "configure_accel", "args": {"odr": 9, "scale": 2}, "expect": "error"},
+        {"call": "configure_gyro", "args": {"odr": 9, "scale": 250}, "expect": "error"}
+      ],
+      "after": {"0x10": "4C 44"}
+    },
+    {
+      "name": "a range that does not exist is refused",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 8}},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 500}},
+        {"call": "configure_accel", "args": {"odr": 4, "scale": 3}, "expect": "error"},
+        {"call": "configure_gyro", "args": {"odr": 4, "scale": 300}, "expect": "error"},
+        {"call": "acceleration_g", "expect": {"x": 0.244, "y": -0.488, "z": 3.9977}},
+        {"call": "gyroscope_dps", "expect": {"x": 17.5, "y": -35.0, "z": 52.5}}
+      ],
+      "after": {"0x10": "4C 44"}
+    },
+    {
+      "name": "set_accel_offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_accel_offset", "args": {"ox": 0.01, "oy": -0.02, "oz": 0.03}},
+        {"call": "get_accel_offset", "expect": {"x": 0.01, "y": -0.02, "z": 0.03}},
+        {"call": "acceleration_g", "expect": {"x": 0.051, "y": -0.102, "z": 0.9694}},
+        {"call": "acceleration_raw", "expect": {"x": 1000, "y": -2000, "z": 16384}}
+      ]
+    },
+    {
+      "name": "set_accel_offset without a value goes back to 0",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_accel_offset", "args": {"ox": 0.1, "oy": 0.2, "oz": 0.3}},
+        {"call": "set_accel_offset"},
+        {"call": "acceleration_g", "expect": {"x": 0.061, "y": -0.122, "z": 0.9994}}
+      ]
+    },
+    {
+      "name": "the acceleration in m/s2 uses the offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_accel_offset", "args": {"oz": 1}},
+        {"call": "acceleration_ms2", "expect": {"x": 0.5982, "y": -1.1964, "z": -0.0056}}
+      ]
+    },
+    {
+      "name": "set_temp_offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": -1.5}},
+        {"call": "temperature", "expect": 25.5}
+      ]
+    },
+    {
+      "name": "calibrate_temperature",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 10}},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 2, "ref_high": 50, "measured_high": 42}},
+        {"call": "temperature", "expect": 31.25}
+      ]
+    },
+    {
+      "name": "set_temp_offset replaces the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 2, "ref_high": 50, "measured_high": 42}},
+        {"call": "set_temp_offset", "args": {"offset_c": 1}},
+        {"call": "temperature", "expect": 28.0}
+      ]
+    },
+    {
+      "name": "calibrate_temperature with equal points keeps the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 1}},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 20, "ref_high": 50, "measured_high": 20}, "expect": "error"},
+        {"call": "temperature", "expect": 28.0}
+      ]
+    },
+    {
+      "name": "each ready bit",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x1E": "01"}},
+        {"call": "accel_ready", "expect": true},
+        {"call": "gyro_ready", "expect": false},
+        {"call": "temperature_ready", "expect": false},
+        {"call": "data_ready", "expect": false},
+        {"registers": {"0x1E": "02"}},
+        {"call": "accel_ready", "expect": false},
+        {"call": "gyro_ready", "expect": true},
+        {"registers": {"0x1E": "04"}},
+        {"call": "temperature_ready", "expect": true},
+        {"call": "data_ready", "expect": false},
+        {"registers": {"0x1E": "07"}},
+        {"call": "data_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "no ready bit",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x1E": "F8"}},
+        {"call": "accel_ready", "expect": false},
+        {"call": "gyro_ready", "expect": false},
+        {"call": "temperature_ready", "expect": false},
+        {"call": "data_ready", "expect": false}
+      ]
+    },
+    {
+      "name": "power_off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"}
+      ],
+      "after": {"0x10": "00 00 44"}
+    },
+    {
+      "name": "power_on restores the configuration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 5, "scale": 8}},
+        {"call": "configure_gyro", "args": {"odr": 3, "scale": 125}},
+        {"call": "power_off"},
+        {"call": "power_on"}
+      ],
+      "after": {"0x10": "5C 32"}
+    },
+    {
+      "name": "a power-down rate keeps the last rate for power_on",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 5, "scale": 8}},
+        {"call": "configure_accel", "args": {"odr": 0, "scale": 4}},
+        {"call": "power_on"}
+      ],
+      "after": {"0x10": "58 40"}
+    },
+    {
+      "name": "a read from power-down restores the configuration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_accel", "args": {"odr": 5, "scale": 8}},
+        {"call": "configure_gyro", "args": {"odr": 3, "scale": 125}},
+        {"call": "power_off"},
+        {"call": "acceleration_g", "expect": {"x": 0.244, "y": -0.488, "z": 3.9977}}
+      ],
+      "after": {"0x10": "5C 32"}
+    },
+    {
+      "name": "a read from power-down without a sample is an error",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x1E": "03"}},
+        {"call": "power_off"},
+        {"call": "acceleration_g", "expect": "error"},
+        {"call": "power_off"},
+        {"call": "gyroscope_dps", "expect": "error"},
+        {"call": "power_off"},
+        {"call": "temperature", "expect": "error"},
+        {"call": "power_off"},
+        {"call": "acceleration_raw", "expect": "error"},
+        {"call": "power_off"},
+        {"call": "orientation", "expect": "error"},
+        {"call": "power_off"},
+        {"call": "motion", "expect": "error"}
+      ]
+    },
+    {
+      "name": "one sensor in power-down stays there",
+      "steps": [
+        {"call": "begin"},
+        {"call": "configure_gyro", "args": {"odr": 0, "scale": 250}},
+        {"call": "acceleration_g", "expect": {"x": 0.061, "y": -0.122, "z": 0.9994}}
+      ],
+      "after": {"0x10": "40 00"}
+    },
+    {
+      "name": "soft_reset keeps the register settings of the driver",
+      "steps": [
+        {"call": "begin"},
+        {"call": "soft_reset"}
+      ],
+      "after": {"0x12": "44"}
+    },
+    {
+      "name": "the six orientations",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x28": "00 00 00 00 00 40"}},
+        {"call": "orientation", "expect": "SCREEN_DOWN"},
+        {"registers": {"0x28": "00 00 00 00 00 C0"}},
+        {"call": "orientation", "expect": "SCREEN_UP"},
+        {"registers": {"0x28": "00 40 00 00 00 00"}},
+        {"call": "orientation", "expect": "TOP_EDGE_DOWN"},
+        {"registers": {"0x28": "00 C0 00 00 00 00"}},
+        {"call": "orientation", "expect": "BOTTOM_EDGE_DOWN"},
+        {"registers": {"0x28": "00 00 00 40 00 00"}},
+        {"call": "orientation", "expect": "RIGHT_EDGE_DOWN"},
+        {"registers": {"0x28": "00 00 00 C0 00 00"}},
+        {"call": "orientation", "expect": "LEFT_EDGE_DOWN"}
+      ]
+    },
+    {
+      "name": "the threshold of the orientation",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x28": "00 00 00 00 08 30"}},
+        {"call": "orientation", "expect": "SCREEN_DOWN"},
+        {"registers": {"0x28": "00 00 00 00 07 30"}},
+        {"call": "orientation", "expect": "MOVING"},
+        {"registers": {"0x28": "00 00 F8 CF 00 00"}},
+        {"call": "orientation", "expect": "LEFT_EDGE_DOWN"},
+        {"registers": {"0x28": "00 00 F9 CF 00 00"}},
+        {"call": "orientation", "expect": "MOVING"}
+      ]
+    },
+    {
+      "name": "the orientation looks at Z then X then Y",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x28": "00 40 00 40 00 C0"}},
+        {"call": "orientation", "expect": "SCREEN_UP"},
+        {"registers": {"0x28": "00 40 00 C0 00 00"}},
+        {"call": "orientation", "expect": "TOP_EDGE_DOWN"}
+      ]
+    },
+    {
+      "name": "the orientation uses the offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_accel_offset", "args": {"oz": 0.5}},
+        {"registers": {"0x28": "00 00 00 00 00 40"}},
+        {"call": "orientation", "expect": "MOVING"}
+      ]
+    },
+    {
+      "name": "no motion",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x22": "00 00 00 00 00 00"}},
+        {"call": "motion", "expect": {"type": "STABLE", "value": 0}},
+        {"registers": {"0x22": "76 04 8A FB 76 04"}},
+        {"call": "motion", "expect": {"type": "STABLE", "value": 0}}
+      ]
+    },
+    {
+      "name": "the six motions",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x22": "00 00 00 00 A0 0F"}},
+        {"call": "motion", "expect": {"type": "TURNING_RIGHT", "value": 35.0}},
+        {"registers": {"0x22": "00 00 00 00 60 F0"}},
+        {"call": "motion", "expect": {"type": "TURNING_LEFT", "value": 35.0}},
+        {"registers": {"0x22": "A0 0F 00 00 00 00"}},
+        {"call": "motion", "expect": {"type": "TILTING_LEFT", "value": 35.0}},
+        {"registers": {"0x22": "60 F0 00 00 00 00"}},
+        {"call": "motion", "expect": {"type": "TILTING_RIGHT", "value": 35.0}},
+        {"registers": {"0x22": "00 00 A0 0F 00 00"}},
+        {"call": "motion", "expect": {"type": "TILTING_DOWN", "value": 35.0}},
+        {"registers": {"0x22": "00 00 60 F0 00 00"}},
+        {"call": "motion", "expect": {"type": "TILTING_UP", "value": 35.0}}
+      ]
+    },
+    {
+      "name": "the threshold of the motion",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x22": "00 00 00 00 77 04"}},
+        {"call": "motion", "expect": {"type": "TURNING_RIGHT", "value": 10.0013}}
+      ]
+    },
+    {
+      "name": "the fastest axis gives the motion",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x22": "A0 0F D0 07 B8 0B"}},
+        {"call": "motion", "expect": {"type": "TILTING_LEFT", "value": 35.0}},
+        {"registers": {"0x22": "B8 0B D0 07 60 F0"}},
+        {"call": "motion", "expect": {"type": "TURNING_LEFT", "value": 35.0}},
+        {"registers": {"0x22": "B8 0B 60 F0 D0 07"}},
+        {"call": "motion", "expect": {"type": "TILTING_UP", "value": 35.0}}
+      ]
+    },
+    {
+      "name": "Y wins a tie",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x22": "A0 0F A0 0F A0 0F"}},
+        {"call": "motion", "expect": {"type": "TILTING_DOWN", "value": 35.0}},
+        {"registers": {"0x22": "A0 0F 60 F0 00 00"}},
+        {"call": "motion", "expect": {"type": "TILTING_UP", "value": 35.0}}
+      ]
+    }
+  ]
+}
