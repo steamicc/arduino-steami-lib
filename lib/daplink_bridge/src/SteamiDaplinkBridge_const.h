@@ -116,3 +116,8 @@ constexpr uint32_t DAPLINK_BRIDGE_PROBE_SETTLE_MS = 150;
 constexpr uint32_t DAPLINK_BRIDGE_READ_CONFIG_DELAY_MS = 100;
 constexpr uint32_t DAPLINK_BRIDGE_WRITE_CONFIG_DELAY_MS = 50;
 constexpr uint32_t DAPLINK_BRIDGE_CLEAR_CONFIG_DELAY_MS = 100;
+
+// Reads of the error register after WRITE_CONFIG and CLEAR_CONFIG: the F103
+// erases and writes a page of its own flash, which may last longer than the
+// delays above.
+constexpr uint8_t DAPLINK_BRIDGE_CONFIG_ERROR_READS = 3;

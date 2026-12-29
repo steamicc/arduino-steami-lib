@@ -119,6 +119,6 @@ class SteamiDaplinkBridgeCore : private SteamiI2cDevice {
     bool writeFrame(const uint8_t* data, size_t len);
 
     // Status / error
-    CommandResult commandResult(uint32_t settleMs, uint32_t timeoutMs);
+    CommandResult commandResult(uint32_t settleMs, uint32_t timeoutMs, uint8_t errorReads = 1);
     bool waitNotBusy(uint32_t timeoutMs);
 };

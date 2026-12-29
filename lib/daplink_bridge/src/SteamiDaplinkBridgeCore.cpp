@@ -208,8 +208,8 @@ bool SteamiDaplinkBridgeCore::clearConfig() {
     if (!writeFrame(&cmd, 1)) {
         return false;
     }
-    return commandResult(DAPLINK_BRIDGE_CLEAR_CONFIG_DELAY_MS, DAPLINK_BRIDGE_CLEAR_TIMEOUT_MS) ==
-           CommandResult::Ok;
+    return commandResult(DAPLINK_BRIDGE_CLEAR_CONFIG_DELAY_MS, DAPLINK_BRIDGE_CLEAR_TIMEOUT_MS,
+                         DAPLINK_BRIDGE_CONFIG_ERROR_READS) == CommandResult::Ok;
 }
 
 bool SteamiDaplinkBridgeCore::writeConfig(const uint8_t* data, size_t length, uint16_t offset) {
@@ -256,8 +256,8 @@ bool SteamiDaplinkBridgeCore::writeConfig(const uint8_t* data, size_t length, ui
         // Check every chunk: a failure is only visible until the next
         // command reaches the bridge.
         if (!writeFrame(buf, sizeof(buf)) ||
-            commandResult(DAPLINK_BRIDGE_WRITE_CONFIG_DELAY_MS, DAPLINK_BRIDGE_WRITE_TIMEOUT_MS) !=
-                CommandResult::Ok) {
+            commandResult(DAPLINK_BRIDGE_WRITE_CONFIG_DELAY_MS, DAPLINK_BRIDGE_WRITE_TIMEOUT_MS,
+                          DAPLINK_BRIDGE_CONFIG_ERROR_READS) != CommandResult::Ok) {
             return false;
         }
 
@@ -405,7 +405,8 @@ bool SteamiDaplinkBridgeCore::writeFrame(const uint8_t* data, size_t len) {
 // ---------------------------------------------------------------------
 
 SteamiDaplinkBridgeCore::CommandResult SteamiDaplinkBridgeCore::commandResult(uint32_t settleMs,
-                                                                              uint32_t timeoutMs) {
+                                                                              uint32_t timeoutMs,
+                                                                              uint8_t errorReads) {
     // The firmware reports some failures only through the "last command
     // failed" bit of the error register, and clears that bit when it
     // receives the next command, a STATUS poll included. So send nothing
@@ -414,9 +415,19 @@ SteamiDaplinkBridgeCore::CommandResult SteamiDaplinkBridgeCore::commandResult(ui
     // until it has run, so an idle bridge proves the error register was
     // read after the command finished.
     steamiSleepMs(settleMs);
+    // One read is enough when the settle time covers the command. Otherwise, it may have been
+    // taken while the command ran: the firmware answers it once the command has ended, so the
+    // next ones see the failure.
     uint8_t err = 0;
+    for (uint8_t i = 0; i < errorReads; ++i) {
+        uint8_t bits = 0;
+        if (!readReg(DAPLINK_BRIDGE_REG_ERROR, bits)) {
+            return CommandResult::Unknown;
+        }
+        err |= bits;
+    }
     uint8_t status = 0;
-    if (!readReg(DAPLINK_BRIDGE_REG_ERROR, err) || !readReg(DAPLINK_BRIDGE_REG_STATUS, status)) {
+    if (!readReg(DAPLINK_BRIDGE_REG_STATUS, status)) {
         return CommandResult::Unknown;
     }
     if ((status & DAPLINK_BRIDGE_STATUS_BUSY) != 0) {

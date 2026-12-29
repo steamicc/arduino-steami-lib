@@ -124,6 +124,20 @@ void test_write_config_returns_false_on_device_error(void) {
     TEST_ASSERT_FALSE(bridge.writeConfig("x", 0));
 }
 
+void test_config_failure_is_seen_however_long_the_task_is(void) {
+    for (uint32_t ms = 0; ms <= 80; ms += 5) {
+        FakeDaplinkBridge& firmware = attachFirmware();
+        TEST_ASSERT_TRUE(bridge.hasConfigZone());
+        firmware.configTaskMs = ms;
+        firmware.failWrites = true;
+        TEST_ASSERT_FALSE(bridge.writeConfig("x", 0));
+        TEST_ASSERT_FALSE(bridge.clearConfig());
+        firmware.failWrites = false;
+        TEST_ASSERT_TRUE(bridge.writeConfig("x", 0));
+        TEST_ASSERT_TRUE(bridge.clearConfig());
+    }
+}
+
 void test_clear_config_erases_zone(void) {
     FakeDaplinkBridge& firmware = attachFirmware();
     bridge.begin();
@@ -585,6 +599,7 @@ int main(void) {
     RUN_TEST(test_write_config_sends_fixed_32_byte_frames);
     RUN_TEST(test_write_config_chunks_long_payload);
     RUN_TEST(test_write_config_returns_false_on_device_error);
+    RUN_TEST(test_config_failure_is_seen_however_long_the_task_is);
     RUN_TEST(test_clear_config_erases_zone);
     RUN_TEST(test_clear_config_returns_false_on_device_error);
     RUN_TEST(test_has_config_zone_on_current_firmware);

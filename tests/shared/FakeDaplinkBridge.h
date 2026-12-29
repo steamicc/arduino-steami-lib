@@ -71,7 +71,9 @@
 // Every read lasts until the next 30 ms tick: the chip holds SCL until its main
 // loop sends the answer. WRITE_DATA fails or ends at step `writeDataSteps` of
 // its task, one step per tick: the firmware counts the bytes of the file, then
-// writes one or two flash pages.
+// writes one or two flash pages. WRITE_CONFIG and CLEAR_CONFIG take
+// `configTaskMs` from their tick, and only fail or end after it: the F103 erases
+// a page of its own flash (20 to 40 ms), then writes it back.
 class FakeDaplinkBridge : public I2CDevice {
    public:
     static constexpr uint8_t WHO_AM_I = 0x01;
@@ -223,7 +225,9 @@ class FakeDaplinkBridge : public I2CDevice {
         std::vector<uint8_t> out(quantity, 0xFF);
         std::copy_n(tx.begin(), std::min(quantity, tx.size()), out.begin());
         // The answer leaves at the next tick, before the step of the task.
-        steamiSleepMs(nextTick(steamiMillis()) - steamiMillis());
+        // During a task, the main loop answers nothing: the read lasts until its end.
+        const bool blocked = taskPending && steamiMillis() >= taskStart;
+        steamiSleepMs(nextTick(blocked ? taskDue : steamiMillis()) - steamiMillis());
         return out;
     }
 
@@ -262,6 +266,7 @@ class FakeDaplinkBridge : public I2CDevice {
     bool failWrites = false;
     bool failConfigWrites = false;
     uint32_t writeDataSteps = 1;
+    uint32_t configTaskMs = 0;
     bool hung = false;
     size_t nackAfterReadSector = 0;
     size_t readSectorCommands = 0;
@@ -300,6 +305,10 @@ class FakeDaplinkBridge : public I2CDevice {
         taskDue = nextTick(steamiMillis());
         if (cmd == WRITE_DATA) {
             taskDue += (writeDataSteps - 1) * TICK_MS;
+        }
+        taskStart = taskDue;
+        if (cmd == WRITE_CONFIG || cmd == CLEAR_CONFIG) {
+            taskDue += configTaskMs;
         }
     }
 
@@ -446,6 +455,7 @@ class FakeDaplinkBridge : public I2CDevice {
     bool taskPending = false;
     uint8_t taskCmd = 0;
     std::vector<uint8_t> taskArgs;
+    uint32_t taskStart = 0;
     uint32_t taskDue = 0;
     bool waitPending = false;
     uint32_t waitDue = 0;
