@@ -1,0 +1,722 @@
+{
+  "about": "Test cases of the LIS2MDL driver, shared by micropython-steami-lib and arduino-steami-lib: see README.md. The LIS2MDL ignores the high bit of the register address.",
+  "driver": "lis2mdl",
+  "address": "0x1E",
+  "address_mask": "7F",
+  "one_shot": {"register": "0x60", "mask": "03", "value": "01", "then": "03"},
+  "tolerance": 0.02,
+  "registers": {"0x4F": "40", "0x60": "03 00 00", "0x67": "08 2C 01 6A FF C2 01 10 00"},
+  "cases": [
+    {
+      "name": "begin sets the default configuration",
+      "registers": {"0x61": "13 0C"},
+      "steps": [{"call": "begin"}],
+      "after": {"0x60": "80 00 10"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0x4F": "41"},
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [
+        {"call": "begin"},
+        {"call": "device_id", "expect": 64}
+      ]
+    },
+    {
+      "name": "the field in LSB",
+      "steps": [
+        {"call": "begin"},
+        {"call": "magnetic_field", "expect": {"x": 300, "y": -150, "z": 450}},
+        {"call": "magnetic_field_raw", "expect": {"x": 300, "y": -150, "z": 450}}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "the extreme values of the field",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x68": "FF 7F 00 80 FF FF"}},
+        {"call": "magnetic_field", "expect": {"x": 32767, "y": -32768, "z": -1}}
+      ]
+    },
+    {
+      "name": "the field in microteslas",
+      "steps": [
+        {"call": "begin"},
+        {"call": "magnetic_field_ut", "expect": {"x": 45.0, "y": -22.5, "z": 67.5}},
+        {"call": "magnitude_ut", "expect": 84.187}
+      ]
+    },
+    {
+      "name": "the temperature",
+      "steps": [
+        {"call": "begin"},
+        {"call": "read_temperature_raw", "expect": 16},
+        {"call": "temperature", "expect": 27.0}
+      ]
+    },
+    {
+      "name": "a temperature under 25 C",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x6E": "9C FF"}},
+        {"call": "read_temperature_raw", "expect": -100},
+        {"call": "temperature", "expect": 12.5}
+      ]
+    },
+    {
+      "name": "set_temp_offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": -1.5}},
+        {"call": "temperature", "expect": 25.5}
+      ]
+    },
+    {
+      "name": "calibrate_temperature",
+      "steps": [
+        {"call": "begin"},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 2, "ref_high": 50, "measured_high": 42}},
+        {"call": "temperature", "expect": 31.25}
+      ]
+    },
+    {
+      "name": "calibrate_temperature replaces the offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 10}},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 2, "ref_high": 50, "measured_high": 42}},
+        {"call": "temperature", "expect": 31.25}
+      ]
+    },
+    {
+      "name": "set_temp_offset replaces the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 2, "ref_high": 50, "measured_high": 42}},
+        {"call": "set_temp_offset", "args": {"offset_c": 1}},
+        {"call": "temperature", "expect": 28.0}
+      ]
+    },
+    {
+      "name": "calibrate_temperature with equal points keeps the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_temp_offset", "args": {"offset_c": 1}},
+        {"call": "calibrate_temperature", "args": {"ref_low": 0, "measured_low": 20, "ref_high": 50, "measured_high": 20}, "expect": "error"},
+        {"call": "temperature", "expect": 28.0}
+      ]
+    },
+    {
+      "name": "the field from idle goes back to idle",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"},
+        {"call": "magnetic_field", "expect": {"x": 300, "y": -150, "z": 450}},
+        {"call": "is_idle", "expect": true}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "the temperature from idle goes back to idle",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"},
+        {"call": "temperature", "expect": 27.0}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "the field from idle without a sample is an error",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x67": "00"}},
+        {"call": "power_off"},
+        {"call": "magnetic_field", "expect": "error"},
+        {"call": "magnetic_field_ut", "expect": "error"},
+        {"call": "calibrated_field", "expect": "error"},
+        {"call": "magnitude_ut", "expect": "error"},
+        {"call": "heading_flat_only", "expect": "error"}
+      ]
+    },
+    {
+      "name": "the temperature from idle without a sample is an error",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x67": "00"}},
+        {"call": "power_off"},
+        {"call": "temperature", "expect": "error"}
+      ]
+    },
+    {
+      "name": "the raw temperature from idle without a sample is an error",
+      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x67": "00"}},
+        {"call": "power_off"},
+        {"call": "read_temperature_raw", "expect": "error"}
+      ]
+    },
+    {
+      "name": "read_one_shot goes to idle",
+      "steps": [
+        {"call": "begin"},
+        {"call": "read_one_shot", "expect": {"x": 300, "y": -150, "z": 450}}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "read_one_shot keeps the other settings",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 100}},
+        {"call": "set_low_power", "args": {"enabled": true}},
+        {"call": "read_one_shot", "expect": {"x": 300, "y": -150, "z": 450}}
+      ],
+      "after": {"0x60": "9F"}
+    },
+    {
+      "name": "read_one_shot without a sample is an error",
+      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x67": "00"}},
+        {"call": "read_one_shot", "expect": "error"}
+      ]
+    },
+    {
+      "name": "trigger_one_shot then the field",
+      "steps": [
+        {"call": "begin"},
+        {"call": "trigger_one_shot"},
+        {"call": "data_ready", "expect": true},
+        {"call": "magnetic_field", "expect": {"x": 300, "y": -150, "z": 450}}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "data_ready follows its bit only",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x67": "F7"}},
+        {"call": "data_ready", "expect": false},
+        {"registers": {"0x67": "08"}},
+        {"call": "data_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "read_int_source",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x64": "A5"}},
+        {"call": "read_int_source", "expect": 165}
+      ]
+    },
+    {
+      "name": "set_odr at 10 Hz",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 10}}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "set_odr at 20 Hz",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 20}}
+      ],
+      "after": {"0x60": "84"}
+    },
+    {
+      "name": "set_odr at 50 Hz",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 50}}
+      ],
+      "after": {"0x60": "88"}
+    },
+    {
+      "name": "set_odr at 100 Hz",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 100}}
+      ],
+      "after": {"0x60": "8C"}
+    },
+    {
+      "name": "set_odr replaces the rate and keeps the mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 100}},
+        {"call": "power_off"},
+        {"call": "set_odr", "args": {"hz": 20}}
+      ],
+      "after": {"0x60": "87"}
+    },
+    {
+      "name": "a rate that does not exist is refused",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 30}, "expect": "error"},
+        {"call": "set_continuous", "args": {"hz": 0}, "expect": "error"}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "set_continuous leaves idle",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"},
+        {"call": "set_continuous", "args": {"hz": 50}},
+        {"call": "get_mode", "expect": "continuous"}
+      ],
+      "after": {"0x60": "88"}
+    },
+    {
+      "name": "set_continuous is at 10 Hz by default",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_odr", "args": {"hz": 100}},
+        {"call": "set_continuous"}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "set_mode idle",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_mode", "args": {"mode": "idle"}},
+        {"call": "get_mode", "expect": "idle"},
+        {"call": "is_idle", "expect": true}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "set_mode single makes one measure",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_mode", "args": {"mode": "single"}},
+        {"call": "get_mode", "expect": "idle"}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "set_mode continuous",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"},
+        {"call": "set_mode", "args": {"mode": "continuous"}},
+        {"call": "get_mode", "expect": "continuous"},
+        {"call": "is_idle", "expect": false}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "a mode that does not exist is refused",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_mode", "args": {"mode": "fast"}, "expect": "error"},
+        {"call": "power_on", "args": {"mode": "idle"}, "expect": "error"}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "get_mode knows the two idle codes",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x60": "82"}},
+        {"call": "get_mode", "expect": "idle"},
+        {"registers": {"0x60": "81"}},
+        {"call": "get_mode", "expect": "single"}
+      ]
+    },
+    {
+      "name": "power_on is the continuous mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"},
+        {"call": "power_on"}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "power_on for one measure",
+      "steps": [
+        {"call": "begin"},
+        {"call": "power_off"},
+        {"call": "power_on", "args": {"mode": "single"}}
+      ],
+      "after": {"0x60": "83"}
+    },
+    {
+      "name": "set_low_power",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_low_power", "args": {"enabled": true}}
+      ],
+      "after": {"0x60": "90"}
+    },
+    {
+      "name": "set_low_power off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_low_power", "args": {"enabled": true}},
+        {"call": "set_low_power", "args": {"enabled": false}}
+      ],
+      "after": {"0x60": "80"}
+    },
+    {
+      "name": "set_low_pass",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_low_pass", "args": {"enabled": true}}
+      ],
+      "after": {"0x61": "01"}
+    },
+    {
+      "name": "set_offset_cancellation",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_low_pass", "args": {"enabled": true}},
+        {"call": "set_offset_cancellation", "args": {"enabled": true, "oneshot": true}}
+      ],
+      "after": {"0x61": "13"}
+    },
+    {
+      "name": "set_offset_cancellation off keeps the low pass",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_low_pass", "args": {"enabled": true}},
+        {"call": "set_offset_cancellation", "args": {"enabled": true, "oneshot": true}},
+        {"call": "set_offset_cancellation", "args": {"enabled": false}}
+      ],
+      "after": {"0x61": "01"}
+    },
+    {
+      "name": "set_bdu off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_bdu", "args": {"enable": false}}
+      ],
+      "after": {"0x62": "00"}
+    },
+    {
+      "name": "set_endianness and use_spi_4wire",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_endianness", "args": {"big_endian": true}},
+        {"call": "use_spi_4wire", "args": {"enable": true}}
+      ],
+      "after": {"0x62": "1C"}
+    },
+    {
+      "name": "set_hw_offsets",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_hw_offsets", "args": {"x": 300, "y": -150, "z": -1}},
+        {"call": "read_hw_offsets", "expect": {"x": 300, "y": -150, "z": -1}}
+      ],
+      "after": {"0x45": "2C 01 6A FF FF FF"}
+    },
+    {
+      "name": "soft_reset asks for a reset from idle",
+      "steps": [
+        {"call": "begin"},
+        {"call": "soft_reset"}
+      ],
+      "after": {"0x60": "A3"}
+    },
+    {
+      "name": "reboot asks for a reload",
+      "steps": [
+        {"call": "begin"},
+        {"call": "reboot"}
+      ],
+      "after": {"0x60": "C0"}
+    },
+    {
+      "name": "set_calibrate_step",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "read_calibration", "expect": {"x_off": 100, "y_off": -50, "z_off": 50, "x_scale": 200, "y_scale": 100, "z_scale": 400}},
+        {"call": "calibrated_field", "expect": {"x": 1.0, "y": -1.0, "z": 1.0}},
+        {"call": "calibrate_apply", "args": {"x": 400, "y": 150, "z": -150}, "expect": {"x": 1.5, "y": 2, "z": -0.5}},
+        {"call": "magnetic_field", "expect": {"x": 300, "y": -150, "z": 450}}
+      ]
+    },
+    {
+      "name": "calibrate_reset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "calibrate_reset"},
+        {"call": "read_calibration", "expect": {"x_off": 0, "y_off": 0, "z_off": 0, "x_scale": 1, "y_scale": 1, "z_scale": 1}},
+        {"call": "calibrated_field", "expect": {"x": 300, "y": -150, "z": 450}}
+      ]
+    },
+    {
+      "name": "calibrate_apply with a scale of 0 divides by 1",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 1, "yoff": 2, "zoff": 3, "xscale": 0, "yscale": 0, "zscale": 0}},
+        {"call": "calibrate_apply", "args": {"x": 10, "y": 20, "z": 30}, "expect": {"x": 9, "y": 18, "z": 27}}
+      ]
+    },
+    {
+      "name": "calibrated_field with a scale of 0 divides by 1",
+      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 0, "yoff": 0, "zoff": 0, "xscale": 0, "yscale": 0, "zscale": 0}},
+        {"call": "calibrated_field", "expect": {"x": 300, "y": -150, "z": 450}}
+      ]
+    },
+    {
+      "name": "calibrate_minmax_3d on a still board",
+      "steps": [
+        {"call": "begin"},
+        {"call": "calibrate_minmax_3d", "args": {"samples": 2, "delay_ms": 0}},
+        {"call": "read_calibration", "expect": {"x_off": 300, "y_off": -150, "z_off": 450, "x_scale": 1, "y_scale": 1, "z_scale": 1}}
+      ]
+    },
+    {
+      "name": "calibrate_minmax_2d leaves Z unchanged",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "calibrate_minmax_2d", "args": {"samples": 2, "delay_ms": 0}},
+        {"call": "read_calibration", "expect": {"x_off": 300, "y_off": -150, "z_off": 50, "x_scale": 1, "y_scale": 1, "z_scale": 400}}
+      ]
+    },
+    {
+      "name": "a calibration without samples is refused",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "calibrate_minmax_2d", "args": {"samples": 0, "delay_ms": 0}, "expect": "error"},
+        {"call": "calibrate_minmax_3d", "args": {"samples": 0, "delay_ms": 0}, "expect": "error"},
+        {"call": "read_calibration", "expect": {"x_off": 100, "y_off": -50, "z_off": 50, "x_scale": 200, "y_scale": 100, "z_scale": 400}}
+      ]
+    },
+    {
+      "name": "a calibration with a failed read changes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"registers": {"0x67": "00"}},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "power_off"},
+        {"call": "calibrate_minmax_2d", "args": {"samples": 2, "delay_ms": 0}, "expect": "error"},
+        {"call": "calibrate_minmax_3d", "args": {"samples": 2, "delay_ms": 0}, "expect": "error"},
+        {"call": "read_calibration", "expect": {"x_off": 100, "y_off": -50, "z_off": 50, "x_scale": 200, "y_scale": 100, "z_scale": 400}}
+      ]
+    },
+    {
+      "name": "unturned_axis",
+      "steps": [
+        {"call": "begin"},
+        {"call": "unturned_axis", "expect": "X"},
+        {"call": "set_calibrate_step", "args": {"xoff": 0, "yoff": 0, "zoff": 0, "xscale": 100, "yscale": 99, "zscale": 1}},
+        {"call": "unturned_axis", "expect": "Y"},
+        {"call": "set_calibrate_step", "args": {"xoff": 0, "yoff": 0, "zoff": 0, "xscale": 100, "yscale": 100, "zscale": 99}},
+        {"call": "unturned_axis", "expect": "Z"},
+        {"call": "unturned_axis", "args": {"flat": true}, "expect": ""},
+        {"call": "set_calibrate_step", "args": {"xoff": 0, "yoff": 0, "zoff": 0, "xscale": 100, "yscale": 100, "zscale": 100}},
+        {"call": "unturned_axis", "expect": ""}
+      ]
+    },
+    {
+      "name": "the heading of the four points",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 0.0},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 90.0},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": -100, "z": 0}, "expect": 180.0},
+        {"call": "heading_from_vectors", "args": {"x": 100, "y": 0, "z": 0}, "expect": 270.0}
+      ]
+    },
+    {
+      "name": "the heading between the points",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors", "args": {"x": -50, "y": 120, "z": 0}, "expect": 22.62},
+        {"call": "heading_from_vectors", "args": {"x": 30, "y": -70, "z": 0}, "expect": 203.199}
+      ]
+    },
+    {
+      "name": "the heading of a null field is north",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 0, "z": 0}, "expect": 0}
+      ]
+    },
+    {
+      "name": "the heading uses the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "heading_from_vectors", "args": {"x": 300, "y": -150, "z": 0}, "expect": 225.0},
+        {"call": "heading_from_vectors", "args": {"x": 300, "y": -150, "z": 0, "calibrated": false}, "expect": 243.435}
+      ]
+    },
+    {
+      "name": "the heading of the sensor",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_flat_only", "expect": 243.435}
+      ]
+    },
+    {
+      "name": "the heading of the sensor with a calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "heading_flat_only", "expect": 225.0}
+      ]
+    },
+    {
+      "name": "the heading offset and the declination",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_offset", "args": {"deg": 350}},
+        {"call": "set_declination", "args": {"deg": 15.5}},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 95.5}
+      ]
+    },
+    {
+      "name": "the heading stays under 360",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_offset", "args": {"deg": -450}},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 270},
+        {"call": "set_heading_offset", "args": {"deg": 360}},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 0}
+      ]
+    },
+    {
+      "name": "the heading filter",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_filter", "args": {"alpha": 0.25}},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 0.0},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 18.435},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 34.399}
+      ]
+    },
+    {
+      "name": "the heading filter crosses north",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_filter", "args": {"alpha": 0.5}},
+        {"call": "heading_from_vectors", "args": {"x": 17.365, "y": 98.481, "z": 0}, "expect": 350.0},
+        {"call": "heading_from_vectors", "args": {"x": -50, "y": 86.603, "z": 0}, "expect": 10.0}
+      ]
+    },
+    {
+      "name": "set_heading_filter starts again",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_filter", "args": {"alpha": 0.25}},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 0.0},
+        {"call": "set_heading_filter", "args": {"alpha": 0.25}},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 90.0}
+      ]
+    },
+    {
+      "name": "the heading filter is limited to 1",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_filter", "args": {"alpha": 3}},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 0.0},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 90.0}
+      ]
+    },
+    {
+      "name": "a negative heading filter does nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_heading_filter", "args": {"alpha": -1}},
+        {"call": "heading_from_vectors", "args": {"x": 0, "y": 100, "z": 0}, "expect": 0.0},
+        {"call": "heading_from_vectors", "args": {"x": -100, "y": 0, "z": 0}, "expect": 90.0}
+      ]
+    },
+    {
+      "name": "the tilted heading of a flat board is the flat one",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors_tilt", "args": {"x": -50, "y": 120, "z": 300, "ax": 0, "ay": 0, "az": -1}, "expect": 22.62},
+        {"call": "heading_from_vectors", "args": {"x": -50, "y": 120, "z": 0}, "expect": 22.62}
+      ]
+    },
+    {
+      "name": "the tilted heading",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors_tilt", "args": {"x": -50, "y": 120, "z": 300, "ax": -0.5, "ay": 0, "az": -0.866}, "expect": 11.139},
+        {"call": "heading_from_vectors_tilt", "args": {"x": -50, "y": 120, "z": 300, "ax": 0, "ay": 0.5, "az": -0.866}, "expect": 58.169},
+        {"call": "heading_from_vectors_tilt", "args": {"x": 200, "y": -80, "z": 250, "ax": 0.3, "ay": -0.4, "az": -0.866}, "expect": 247.395}
+      ]
+    },
+    {
+      "name": "the tilted heading does not depend on the norm of the acceleration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors_tilt", "args": {"x": -50, "y": 120, "z": 300, "ax": -1, "ay": 0, "az": -1.732}, "expect": 11.139}
+      ]
+    },
+    {
+      "name": "the tilted heading uses the calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_calibrate_step", "args": {"xoff": 100, "yoff": -50, "zoff": 50, "xscale": 200, "yscale": 100, "zscale": 400}},
+        {"call": "heading_from_vectors_tilt", "args": {"x": 300, "y": -150, "z": 450, "ax": -0.5, "ay": 0, "az": -0.866}, "expect": 249.897}
+      ]
+    },
+    {
+      "name": "no tilted heading without gravity",
+      "steps": [
+        {"call": "begin"},
+        {"call": "heading_from_vectors_tilt", "args": {"x": -50, "y": 120, "z": 300, "ax": 0, "ay": 0, "az": 0}, "expect": "error"}
+      ]
+    },
+    {
+      "name": "direction_label",
+      "steps": [
+        {"call": "begin"},
+        {"call": "direction_label", "args": {"angle": 0}, "expect": "N"},
+        {"call": "direction_label", "args": {"angle": 22.4}, "expect": "N"},
+        {"call": "direction_label", "args": {"angle": 22.5}, "expect": "NE"},
+        {"call": "direction_label", "args": {"angle": 90}, "expect": "E"},
+        {"call": "direction_label", "args": {"angle": 135}, "expect": "SE"},
+        {"call": "direction_label", "args": {"angle": 180}, "expect": "S"},
+        {"call": "direction_label", "args": {"angle": 225}, "expect": "SW"},
+        {"call": "direction_label", "args": {"angle": 270}, "expect": "W"},
+        {"call": "direction_label", "args": {"angle": 337.4}, "expect": "NW"},
+        {"call": "direction_label", "args": {"angle": 337.5}, "expect": "N"},
+        {"call": "direction_label", "args": {"angle": 360}, "expect": "N"},
+        {"call": "direction_label", "args": {"angle": 450}, "expect": "E"}
+      ]
+    },
+    {
+      "name": "direction_label without an angle reads the sensor",
+      "steps": [
+        {"call": "begin"},
+        {"call": "direction_label", "expect": "SW"}
+      ]
+    },
+    {
+      "name": "direction_label of a negative angle",
+      "differs": {"cpp": "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "direction_label", "args": {"angle": -45}, "expect": "NW"}
+      ]
+    }
+  ]
+}

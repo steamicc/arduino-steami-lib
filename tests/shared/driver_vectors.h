@@ -23,9 +23,11 @@ struct Block {
     std::vector<uint8_t> bytes;
 };
 
+// text is nullptr for a number.
 struct Arg {
     const char* name;
     double value;
+    const char* text = nullptr;
 };
 
 // field is "" for a method that returns one value.
@@ -34,15 +36,17 @@ struct Value {
     double value;
 };
 
-enum class Expect { SUCCESS, ERROR, VALUES };
+enum class Expect { SUCCESS, ERROR, VALUES, TEXT };
 
-// call is nullptr for a step that changes the registers of the chip.
+// call is nullptr for a step that changes the registers of the chip. text is what Expect::TEXT
+// expects.
 struct Step {
     const char* call;
     std::vector<Arg> args;
     Expect expect;
     std::vector<Value> values;
     std::vector<Block> registers;
+    const char* text = nullptr;
 };
 
 // differs is the issue that follows a known difference of this library, or nullptr.
@@ -54,17 +58,19 @@ struct Case {
     const char* differs;
 };
 
-// The bits of a register that start a single measure when they are `value`. No such bits when the
-// mask is 0.
+// The bits of a register that start a single measure when they are `value`, and become `then` once
+// it is over. No such bits when the mask is 0.
 struct OneShot {
     uint8_t reg;
     uint8_t mask;
     uint8_t value;
+    uint8_t then;
 };
 
 struct Driver {
     uint8_t address;
     uint8_t autoIncrementBit;
+    uint8_t addressMask;  // the bits of the register address that the chip uses
     OneShot oneShot;
     double tolerance;
     std::vector<Block> registers;
@@ -76,6 +82,7 @@ struct Result {
     bool known = true;
     bool error = false;
     std::vector<Value> values;
+    std::string text;
 
     static Result success() { return {}; }
     static Result unknown() {
@@ -98,6 +105,11 @@ struct Result {
         return r;
     }
     static Result value(double v) { return reading({{"", v}}); }
+    static Result label(const std::string& text) {
+        Result r;
+        r.text = text;
+        return r;
+    }
 };
 
 inline bool hasArg(const Step& step, const char* name) {
@@ -120,13 +132,24 @@ inline double arg(const Step& step, const char* name) {
     return NAN;
 }
 
+inline const char* argText(const Step& step, const char* name) {
+    for (const Arg& a : step.args) {
+        if (strcmp(a.name, name) == 0) {
+            return a.text;
+        }
+    }
+    return nullptr;
+}
+
 // A chip made of registers. As the real one, it gives the same register again when a read of
 // several bytes does not set its auto-increment bit. A single measure is over at once: the bits
-// that start it go back to 0.
+// that start it take the value of its end.
 class RegisterChip : public I2CDevice {
    public:
     explicit RegisterChip(const Driver& driver)
-        : _bit(driver.autoIncrementBit), _oneShot(driver.oneShot) {}
+        : _bit(driver.autoIncrementBit),
+          _mask(static_cast<uint8_t>(driver.addressMask & ~driver.autoIncrementBit)),
+          _oneShot(driver.oneShot) {}
 
     void set(const std::vector<Block>& blocks) {
         for (const Block& block : blocks) {
@@ -142,13 +165,13 @@ class RegisterChip : public I2CDevice {
             return 0;
         }
         _step = (_bit == 0 || (frame[0] & _bit) != 0) ? 1 : 0;
-        _pointer = static_cast<uint8_t>(frame[0] & ~_bit);
+        _pointer = static_cast<uint8_t>(frame[0] & _mask);
         for (size_t i = 1; i < frame.size(); ++i) {
             const uint8_t reg = static_cast<uint8_t>(_pointer + i - 1);
             uint8_t value = frame[i];
             if (_oneShot.mask != 0 && reg == _oneShot.reg &&
                 (value & _oneShot.mask) == _oneShot.value) {
-                value &= static_cast<uint8_t>(~_oneShot.mask);
+                value = static_cast<uint8_t>((value & ~_oneShot.mask) | _oneShot.then);
             }
             _values[reg] = value;
         }
@@ -164,6 +187,7 @@ class RegisterChip : public I2CDevice {
 
    private:
     uint8_t _bit;
+    uint8_t _mask;
     OneShot _oneShot;
     uint8_t _pointer = 0;
     uint8_t _step = 1;
@@ -180,6 +204,9 @@ inline std::string checkStep(const Step& step, const Result& got, double toleran
     }
     if (got.error) {
         return call + ": unexpected error";
+    }
+    if (step.expect == Expect::TEXT && got.text != step.text) {
+        return call + ": expected \"" + step.text + "\", was \"" + got.text + "\"";
     }
     for (const Value& expected : step.values) {
         bool found = false;
