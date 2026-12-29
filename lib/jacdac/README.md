@@ -266,13 +266,19 @@ it has one) and `deviceId()` (a `String`, empty without the module).
 - The Ultrasonic Sensor of the kit B does not stay on the bus of the STeaMi yet: it goes silent
   after a moment, and `distance()` gives `NAN`. See
   [issue 866](https://github.com/steamicc/micropython-steami-lib/issues/866).
-- The four classes of the Climate Action Kit follow the Jacdac specification and the
-  [catalogue of modules](https://github.com/microsoft/jacdac/tree/main/devices/forward-education);
-  they have not been tried on the real modules yet. The library wakes them as it does the Env
+- The seven modules of the Climate Action Kit were tried on a V1c board. See
+  [issue 608](https://github.com/steamicc/arduino-steami-lib/issues/608) for the measures. The
+  library wakes the Moisture, Solar, Sonar and Line Sensors as it does the Env
   Sensor: the first call takes at least 0.2 s. A sensor that tells that it is not ready after
   0.5 s gives `NAN`, and is asked again at the next call.
-- `JacdacMoistureSensor::moisture()` gives the scale of the sensor, not a share of water in the
-  soil. `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres.
+- `JacdacMoistureSensor::moisture()` follows the height of the probe that is wet, and not in a
+  linear way. In water it gave 0 % at a quarter of the probe, about 59 % at half and 70 % up to the
+  mark. It is not a share of water: push the probe in up to the mark, and compare with values read
+  in the same soil.
+- `JacdacSonarSensor::distance()` is in centimetres, where MakeCode gives metres. It jumps from one
+  reading to the next: from 42 to 54 cm for a box at 50 cm. Read it several times and keep the
+  middle value. Without an echo, and just after the module is plugged in, it can give several
+  metres.
 - `JacdacPhSensor` follows the Jacdac specification and catalogue too, and has not been tried on the
   real module yet. The library does not calibrate the probe: check `ph()` in a buffer solution of
   known pH before trusting it.
@@ -281,15 +287,22 @@ it has one) and `deviceId()` (a `String`, empty without the module).
   `JacdacUltrasonicSensor`, and for the Dial Button, the Touch Sensor and the LED Lights with the
   Rotary Button, the Keycap Button and the RGB Ring. With both modules on the bus, each object takes the first free one, in
   the order of the device identifiers: check which with `deviceId()` and `Jacdac.printDevices()`.
-- `JacdacLineSensor` numbers its spots 1, 2 and 3 in the order of the module. `isBright(spot)` is
-  true from 50 % of light sent back: a bright surface, not a black line. Without the module,
-  `read()` gives three `NAN` and `isBright()` is false.
+- `JacdacLineSensor` numbers its spots 1, 2 and 3 from left to right, seen from above with the
+  spots at the front. The board of the module names them differently: `IR2`, `IR1` and `IR3`. The
+  module only answers 0 or 100 %: 100 over a bright surface, 0 over a black line **or with nothing
+  in front**. A lifted sensor therefore sees black everywhere. Without the module, `read()` gives
+  three `NAN` and `isBright()` is false.
 - By their services, three modules of the Climate Action Kit use a class of the kit A:
   `JacdacRotaryButton` for the Dial Button, `JacdacKeycapButton` for the Touch Sensor,
-  `JacdacRgbRing` for the LED Lights. The real ones were not tried. On the real Dial, check the
-  direction: the MakeCode extension of the kit takes a falling position as clockwise.
-- Do not plug the Breakout Board of the Climate Action Kit: it has its own battery, and nothing
-  says yet that its supply can be joined to that of the STeaMi.
+  `JacdacRgbRing` for the LED Lights. One full turn of the Dial clockwise adds 20 to `position()`.
+- The Breakout Board of the Climate Action Kit has its own battery. Join it to the STeaMi with a
+  Jacdac cable **without the 5 V wire** only, each board on its own supply, and never insert the
+  STeaMi into its edge connector: the 3.3 V supplies of the two boards would be joined, and the
+  Jacdac pin of that connector is not the one of the STeaMi. Joined with that cable,
+  it shows three servo outputs and a relay for the pump. This was tried in MicroPython only.
+- Do not plug the servos of the Climate Action Kit into the Jacdac chain either. Their plug fits,
+  but they are plain servos made for the motor ports of the Breakout Board. On the chain, one of
+  them moved wildly although no sketch drove it, and the library cannot see it.
 - Two buttons or two sliders: `choose(text)` binds an object to the module the student touches.
   It prints the text, then waits for a press (a press or a turn on the Rotary Button, a move on
   the Slider) on a module no other object holds, even when only one is plugged in:
