@@ -185,7 +185,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"read_temperature_raw", {}, Expect::ERROR, {}, {}},
          },
          {},
-         "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+         nullptr},
         {"read_one_shot_goes_to_idle",
          {},
          {
@@ -212,7 +212,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"read_one_shot", {}, Expect::ERROR, {}, {}},
          },
          {},
-         "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+         nullptr},
         {"trigger_one_shot_then_the_field",
          {},
          {
@@ -772,7 +772,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"direction_label", {{"angle", -45.0}}, Expect::TEXT, {}, {}, "NW"},
          },
          {},
-         "https://github.com/steamicc/micropython-steami-lib/issues/1014"},
+         nullptr},
     },
 };
 // clang-format on

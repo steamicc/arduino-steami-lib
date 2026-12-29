@@ -69,7 +69,10 @@ class SteamiLIS2MDLCore : private SteamiI2cDevice {
     bool setOdr(int hz);
     bool setContinuous(int hz = 10);
     void triggerOneShot();
+    // {0, 0, 0} on a bus error or a data-ready timeout.
     MagneticField readOneShot();
+    // Same measure; false on a bus error or a data-ready timeout (value is then {0, 0, 0}).
+    bool readOneShot(MagneticField& value);
     void setLowPower(bool enabled);
     void setLowPass(bool enabled);
     void setOffsetCancellation(bool enabled, bool oneShot = false);
@@ -91,7 +94,10 @@ class SteamiLIS2MDLCore : private SteamiI2cDevice {
     uint8_t status();
     bool dataReady();
     uint8_t readIntSource();
+    // 0 on a bus error or a data-ready timeout, which is also the value at 25 °C.
     int16_t readTemperatureRaw();
+    // Same reading; false on a bus error or a data-ready timeout (value is then 0).
+    bool readTemperatureRaw(int16_t& value);
     // Temperature in °C; NAN on a bus error or a data-ready timeout.
     float temperature();
     void setTemperatureOffset(float offset);
@@ -140,7 +146,10 @@ class SteamiLIS2MDLCore : private SteamiI2cDevice {
     // Reads the field, then the heading as headingFromVectorsTilt(); NAN on a bus error.
     float headingWithTiltCompensation(const Vec3f& accel);
     float headingWithTiltCompensation(Vec3f (*readAccel)());
-    const char* directionLabel(float angle = -1.0f);
+    // "N", "NE", "E"... for an angle in degrees, negative or over 360 too; "" for NAN. Without an
+    // angle, the one of headingFlatOnly().
+    const char* directionLabel();
+    const char* directionLabel(float angle);
     const char* getMode();
     void powerOff();
     // "continuous" or "single".
@@ -177,6 +186,7 @@ class SteamiLIS2MDLCore : private SteamiI2cDevice {
     uint8_t readReg(uint8_t reg);
     int16_t read16(uint8_t reg);
     void endMeasurement();
+    bool waitForData();
     bool ensureData();
     bool startOneShot();
     bool readField(MagneticField& value);
