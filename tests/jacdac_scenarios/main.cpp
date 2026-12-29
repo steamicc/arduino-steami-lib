@@ -39,6 +39,10 @@ const Scenario SCENARIOS[] = {
     {"frame_shape_of_a_reading_loop", scenarioFrameShape},
     {"frame_shape_under_interrupts", scenarioFrameShapeUnderInterrupts},
     {"frames_in_a_row_stay_apart", scenarioFramesInARow},
+    {"press_before_the_announce_of_a_restart", scenarioPressBeforeAnnounce},
+    {"ring_written_again_after_a_second_restart_with_the_same_counter", scenarioRingSameCounter},
+    {"servo_written_again_after_a_second_restart_with_the_same_counter", scenarioServoSameCounter},
+    {"ultrasonic_gives_no_zero_before_the_announce_of_a_restart", scenarioUltrasonicBeforeAnnounce},
     {"line_scan", scenarioLineScan},
 };
 const size_t SCENARIO_COUNT = sizeof(SCENARIOS) / sizeof(SCENARIOS[0]);

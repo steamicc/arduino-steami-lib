@@ -4,8 +4,8 @@ The scenarios of the MicroPython emulated suite (`tests/test_jacdac_emulated_har
 micropython-steami-lib), run against `lib/jacdac` of this repository: a STeaMi under test faces
 the Jacdac module emulator of [tests/jacdac_emulator](../jacdac_emulator/README.md), with nobody
 at the bench. Both libraries are held to the same behaviour, and the frames of the Arduino
-library meet the physical layer check of the emulator. Four more scenarios have no MicroPython
-twin:
+library meet the physical layer check of the emulator. The firmware holds 30 scenarios: the 29
+tests and `line_scan`, the check of the line. Four of them have no MicroPython twin:
 
 - `restarted_ring_is_written_again_without_a_call`, a ring filled once that restarts while the
   sketch calls nothing; its brightness, its current cap and its image must be back 2.5 s later
@@ -17,6 +17,30 @@ twin:
 - `frames_in_a_row_stay_apart`, 100 times two commands in a row; the second frame may not start
   less than 1 ms after the first (https://github.com/steamicc/arduino-steami-lib/issues/656);
 - `servo_angles`, the two limits of the Servo of the kit B.
+
+Four more play a restart as a real module makes it, announced some time after the start or twice
+in a row with the same counter (https://github.com/steamicc/arduino-steami-lib/issues/783). Each
+one failed on the library before the fix it names. They were written here, not ported from the
+MicroPython file:
+
+- `press_before_the_announce_of_a_restart`, a button clicked between its restart and its announce,
+  held back 300 ms; the press and the release count
+  (https://github.com/steamicc/arduino-steami-lib/pull/775);
+- `ring_written_again_after_a_second_restart_with_the_same_counter` and
+  `servo_written_again_after_a_second_restart_with_the_same_counter`, a module restarted twice
+  350 ms apart, which announces the counter 1 twice; its settings and its image or its angle are
+  written again after the second restart too
+  (https://github.com/steamicc/arduino-steami-lib/pull/776);
+- `ultrasonic_gives_no_zero_before_the_announce_of_a_restart`, the distance read every 100 ms
+  while the sensor restarts four times and announces 400 ms later; no reading is 0
+  (https://github.com/steamicc/arduino-steami-lib/pull/777).
+
+These four need an emulator firmware that answers `protocol` 6 or more to `hello`
+(`restart <id> <ms>`); with an older one they are skipped, with the reason. Their timing rests on
+the PC between two commands: when it was too slow for the sequence to happen (the announce left
+before the click, the second restart came after the counter 2, no reading was asked before an
+announce), the test fails with "scenario not played", which says nothing of the library: run it
+again. Each prints the raw numbers it asserts on in a line that starts with `RAW` (`-s`).
 
 Design: [docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md](../../docs/superpowers/specs/2026-12-21-jacdac-emulated-scenarios-design.md)
 (issue [arduino-steami-lib#575](https://github.com/steamicc/arduino-steami-lib/issues/575)).
@@ -77,7 +101,9 @@ already runs:
 ```
 
 A scenario missing from `READY` fails with "rebuild and flash": the board runs an older
-firmware. `make test-jacdac-host` runs the host tests of the PC side, with no board (`make ci`
+firmware. The emulator board is never flashed by the suite: after a change of
+`tests/jacdac_emulator`, build it (`make jacdac-emulator`) and copy it onto its board first
+([Flash](../jacdac_emulator/README.md#flash)). `make test-jacdac-host` runs the host tests of the PC side, with no board (`make ci`
 includes them).
 
 ## When a scenario fails
@@ -92,3 +118,6 @@ to get a green run.
 
 Those of the MicroPython suite: the emulator follows the Jacdac specification, not the KittenBot
 firmware, and a run on real modules stays required before each release of `lib/jacdac`.
+The delay before the announce of a restart is the one the test gives (300 and 400 ms), not one
+measured on a module, and only the Ultrasonic Sensor shows the zero of a sensor asleep again: the
+emulated Env Sensor does not answer while it sleeps.

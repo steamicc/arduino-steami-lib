@@ -188,8 +188,9 @@ class JacdacEmulator:
         """Plug a module back; `cold`: its supply was cut too, so it starts again."""
         self.command(f"replug {device_id}{' cold' if cold else ''}")
 
-    def restart(self, device_id):
-        self.command(f"restart {device_id}")
+    def restart(self, device_id, delay_ms=None):
+        """Start a module again; `delay_ms`: its first announce leaves that much later."""
+        self.command(f"restart {device_id}" + ("" if delay_ms is None else f" {delay_ms}"))
 
     def press(self, device_id):
         self.command(f"press {device_id}")
