@@ -43,7 +43,6 @@
     },
     {
       "name": "setup refuses a pin that does not exist",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1028"},
       "steps": [
         {"call": "begin"},
         {"call": "setup", "args": {"gpx": 8, "direction": 0}, "expect": "error"}
@@ -66,7 +65,6 @@
     },
     {
       "name": "get_level of an output is the level asked",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1028"},
       "registers": {"0x00": "F3", "0x09": "08 04"},
       "steps": [
         {"call": "begin"},
@@ -169,7 +167,6 @@
     },
     {
       "name": "an interrupt refuses a pin that does not exist",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1028"},
       "steps": [
         {"call": "begin"},
         {"call": "interrupt_on_change", "args": {"gpx": 8, "callback": "change"}, "expect": "error"}
