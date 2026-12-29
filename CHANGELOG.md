@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.107.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.4...v0.107.5) (2026-12-29)
+
+### Bug Fixes
+
+* **board:** Keep the other pads when an I2C read fails. ([#768](https://github.com/steamicc/arduino-steami-lib/issues/768)) ([b1a2afc](https://github.com/steamicc/arduino-steami-lib/commit/b1a2afc6c12fa4ee3aeeb65528224d3eae20d4e7))
+
 ## [0.107.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.3...v0.107.4) (2026-12-29)
 
 ### Bug Fixes
