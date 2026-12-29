@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.107.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.3...v0.107.4) (2026-12-29)
+
+### Bug Fixes
+
+* **jacdac:** Show the image and set the angle again after a restart. ([#712](https://github.com/steamicc/arduino-steami-lib/issues/712)) ([9d47e76](https://github.com/steamicc/arduino-steami-lib/commit/9d47e7697697ad44d970b4e2c2956d58ffe3acf8)), closes [#704](https://github.com/steamicc/arduino-steami-lib/issues/704)
+
 ## [0.107.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.2...v0.107.3) (2026-12-28)
 
 ### Bug Fixes
