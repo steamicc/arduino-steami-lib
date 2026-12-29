@@ -113,6 +113,27 @@ Where a driver differs from the catalogue on purpose (percent, centimetres, the
 axes of the accelerometer), the difference is written in the test that needs
 it, with its reason.
 
+### Cases shared with micropython-steami-lib
+
+`make test-native/driver_vectors` and `make test-codal` run the cases of
+[`vectors/wsen_hids.json`](vectors/wsen_hids.json) on the driver: registers of the
+chip, calls, values expected, registers left at the end. The mock tests of
+micropython-steami-lib run the same file on the MicroPython driver, so a
+difference between the libraries makes a test fail. The format is described in the
+[`README` of its `tests/vectors`](https://github.com/steamicc/micropython-steami-lib/blob/main/tests/vectors/README.md).
+
+The file is a copy: change it in micropython-steami-lib first. After a new copy,
+rewrite the headers of the suites (`make test-tooling` fails on a stale one):
+
+```bash
+python3 scripts/driver_vectors.py
+```
+
+A case with `differs` for `cpp` is a known difference, followed by an issue: it is
+reported as ignored, and fails once the difference is gone. To add a driver, copy
+its file, add it to `DRIVERS` in the script, write its calls as in
+`shared/wsen_hids_calls.h`, and add it to the two suites `test_driver_vectors`.
+
 ### Simulator target (host-side)
 
 ```bash

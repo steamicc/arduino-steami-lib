@@ -1,0 +1,362 @@
+{
+  "about": "Shared test cases of the WSEN-HIDS driver: see tests/vectors/README.md.",
+  "driver": "wsen_hids",
+  "address": "0x5F",
+  "auto_increment_bit": "0x80",
+  "tolerance": 0.01,
+  "registers": {
+    "0x0F": "BC",
+    "0x27": "03",
+    "0x28": "58 1B B8 0B",
+    "0x30": "3C 78 A0 18 00 04",
+    "0x36": "B8 0B",
+    "0x3A": "28 23",
+    "0x3C": "D0 07 88 13"
+  },
+  "cases": [
+    {
+      "name": "begin clears what a previous program left, in power-down",
+      "registers": {"0x10": "3F", "0x20": "83 03"},
+      "steps": [{"call": "begin"}],
+      "after": {"0x10": "1B", "0x20": "04 00"}
+    },
+    {
+      "name": "begin refuses another chip",
+      "registers": {"0x0F": "B1"},
+      "steps": [{"call": "begin", "expect": "error"}]
+    },
+    {
+      "name": "device_id",
+      "steps": [{"call": "begin"}, {"call": "device_id", "expect": 188}]
+    },
+    {
+      "name": "read in continuous mode keeps the mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "read", "expect": {"humidity": 50.0, "temperature": 25.0}},
+        {"call": "humidity", "expect": 50.0},
+        {"call": "temperature", "expect": 25.0}
+      ],
+      "after": {"0x20": "85"}
+    },
+    {
+      "name": "a negative temperature",
+      "registers": {"0x2A": "90 E8"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "temperature", "expect": -20.0}
+      ]
+    },
+    {
+      "name": "humidity is limited to 100 %",
+      "registers": {"0x28": "20 4E"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "humidity", "expect": 100.0}
+      ]
+    },
+    {
+      "name": "humidity is limited to 0 %",
+      "registers": {"0x28": "60 F0"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "humidity", "expect": 0.0}
+      ]
+    },
+    {
+      "name": "a factory calibration whose humidity output decreases",
+      "registers": {"0x28": "70 17", "0x36": "28 23", "0x3A": "B8 0B"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "humidity", "expect": 45.0}
+      ]
+    },
+    {
+      "name": "the high bits of the calibration temperatures, without the reserved ones",
+      "registers": {"0x2A": "AC 0D", "0x32": "40 80 00 F9"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "temperature", "expect": 60.0}
+      ]
+    },
+    {
+      "name": "a factory calibration without a temperature span gives no temperature",
+      "registers": {"0x3C": "D0 07 D0 07"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "temperature", "expect": "error"}
+      ]
+    },
+    {
+      "name": "a factory calibration without a humidity span gives no humidity",
+      "registers": {"0x36": "B8 0B", "0x3A": "B8 0B"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "humidity", "expect": "error"}
+      ]
+    },
+    {
+      "name": "a temperature offset replaces the previous one, and leaves the humidity",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "set_temp_offset", "args": {"offset_c": 5.0}},
+        {"call": "set_temp_offset", "args": {"offset_c": -2.0}},
+        {"call": "read", "expect": {"humidity": 50.0, "temperature": 23.0}}
+      ]
+    },
+    {
+      "name": "a two-point calibration replaces an offset",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "set_temp_offset", "args": {"offset_c": 5.0}},
+        {
+          "call": "calibrate_temperature",
+          "args": {"ref_low": 10.0, "measured_low": 0.0, "ref_high": 110.0, "measured_high": 50.0}
+        },
+        {"call": "temperature", "expect": 60.0}
+      ]
+    },
+    {
+      "name": "an offset replaces a two-point calibration",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {
+          "call": "calibrate_temperature",
+          "args": {"ref_low": 10.0, "measured_low": 0.0, "ref_high": 110.0, "measured_high": 50.0}
+        },
+        {"call": "set_temp_offset", "args": {"offset_c": 1.5}},
+        {"call": "temperature", "expect": 26.5}
+      ]
+    },
+    {
+      "name": "a two-point calibration on one temperature is refused and changes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "set_temp_offset", "args": {"offset_c": 5.0}},
+        {
+          "call": "calibrate_temperature",
+          "args": {"ref_low": 10.0, "measured_low": 20.0, "ref_high": 30.0, "measured_high": 20.0},
+          "expect": "error"
+        },
+        {"call": "temperature", "expect": 30.0}
+      ]
+    },
+    {
+      "name": "set_continuous at 1 Hz",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 1}}],
+      "after": {"0x20": "85"}
+    },
+    {
+      "name": "set_continuous at 7 Hz after 12.5 Hz",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 3}},
+        {"call": "set_continuous", "args": {"odr": 2}}
+      ],
+      "after": {"0x20": "86"}
+    },
+    {
+      "name": "set_continuous at 12.5 Hz",
+      "steps": [{"call": "begin"}, {"call": "set_continuous", "args": {"odr": 3}}],
+      "after": {"0x20": "87"}
+    },
+    {
+      "name": "set_one_shot_mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 3}},
+        {"call": "set_one_shot_mode"}
+      ],
+      "after": {"0x20": "84"}
+    },
+    {
+      "name": "trigger_one_shot keeps the heater",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_heater", "args": {"enabled": true}},
+        {"call": "trigger_one_shot"}
+      ],
+      "after": {"0x20": "84 03"}
+    },
+    {
+      "name": "the heater goes on, then off",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_heater", "args": {"enabled": true}},
+        {"registers": {"0x21": "03"}},
+        {"call": "enable_heater", "args": {"enabled": false}}
+      ],
+      "after": {"0x21": "01"}
+    },
+    {
+      "name": "a disabled BDU stays off after the changes of mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_bdu", "args": {"enabled": false}},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "power_off"},
+        {"call": "power_on"}
+      ],
+      "after": {"0x20": "81"}
+    },
+    {
+      "name": "enable_bdu changes nothing else",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 2}},
+        {"call": "enable_bdu", "args": {"enabled": false}},
+        {"call": "enable_bdu", "args": {"enabled": true}}
+      ],
+      "after": {"0x20": "86"}
+    },
+    {
+      "name": "power_off keeps the rate",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 2}},
+        {"call": "power_off"}
+      ],
+      "after": {"0x20": "06"}
+    },
+    {
+      "name": "power_on goes back to the rate",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 2}},
+        {"call": "power_off"},
+        {"call": "power_on"}
+      ],
+      "after": {"0x20": "86"}
+    },
+    {
+      "name": "the averages of the temperature and of the humidity",
+      "steps": [{"call": "begin"}, {"call": "set_average", "args": {"avg_t": 5, "avg_h": 4}}],
+      "after": {"0x10": "2C"}
+    },
+    {
+      "name": "no new data",
+      "registers": {"0x27": "00"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature_ready", "expect": false},
+        {"call": "humidity_ready", "expect": false},
+        {"call": "data_ready", "expect": false}
+      ]
+    },
+    {
+      "name": "a new temperature only",
+      "registers": {"0x27": "01"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature_ready", "expect": true},
+        {"call": "humidity_ready", "expect": false},
+        {"call": "data_ready", "expect": false}
+      ]
+    },
+    {
+      "name": "a new humidity only",
+      "registers": {"0x27": "02"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature_ready", "expect": false},
+        {"call": "humidity_ready", "expect": true},
+        {"call": "data_ready", "expect": false}
+      ]
+    },
+    {
+      "name": "both new",
+      "steps": [
+        {"call": "begin"},
+        {"call": "temperature_ready", "expect": true},
+        {"call": "humidity_ready", "expect": true},
+        {"call": "data_ready", "expect": true}
+      ]
+    },
+    {
+      "name": "read_one_shot goes back to power-down",
+      "steps": [
+        {"call": "begin"},
+        {"call": "read_one_shot", "expect": {"humidity": 50.0, "temperature": 25.0}}
+      ],
+      "after": {"0x20": "04 00"}
+    },
+    {
+      "name": "read_one_shot goes back to the continuous mode",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"call": "read_one_shot", "expect": {"humidity": 50.0, "temperature": 25.0}}
+      ],
+      "after": {"0x20": "85 00"}
+    },
+    {
+      "name": "read_one_shot without a sample is an error, and goes back to power-down",
+      "registers": {"0x27": "00"},
+      "steps": [{"call": "begin"}, {"call": "read_one_shot", "expect": "error"}],
+      "after": {"0x20": "04 00"}
+    },
+    {
+      "name": "read from power-down takes a sample",
+      "steps": [
+        {"call": "begin"},
+        {"call": "read", "expect": {"humidity": 50.0, "temperature": 25.0}}
+      ]
+    },
+    {
+      "name": "read from power-down without a sample is an error",
+      "registers": {"0x27": "00"},
+      "steps": [{"call": "begin"}, {"call": "read", "expect": "error"}]
+    },
+    {
+      "name": "read from power-down goes back to power-down",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+      "steps": [{"call": "begin"}, {"call": "read"}],
+      "after": {"0x20": "04"}
+    },
+    {
+      "name": "reboot asks for a reload and keeps the heater",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "enable_heater", "args": {"enabled": true}},
+        {"call": "reboot"}
+      ],
+      "after": {"0x21": "82"}
+    },
+    {
+      "name": "reboot reads the factory calibration again",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 1}},
+        {"registers": {"0x32": "40 80 00 09"}},
+        {"call": "reboot"},
+        {"call": "temperature", "expect": 53.333}
+      ]
+    },
+    {
+      "name": "power_on writes the averages again after the chip lost them",
+      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_average", "args": {"avg_t": 5, "avg_h": 4}},
+        {"call": "power_off"},
+        {"registers": {"0x10": "00"}},
+        {"call": "power_on"}
+      ],
+      "after": {"0x10": "2C"}
+    }
+  ]
+}
