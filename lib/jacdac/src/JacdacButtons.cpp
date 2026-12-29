@@ -40,9 +40,12 @@ JacdacPresses::~JacdacPresses() {
 
 bool JacdacPresses::configure() {
     // Kept for the same service: the bus knows the last event heard on it.
-    if (_listening && (memcmp(_heardId, _button.deviceId(), JACDAC_ID_SIZE) != 0 ||
-                       _heardIndex != _button.index())) {
-        stopListening();
+    if (memcmp(_heardId, _button.deviceId(), JACDAC_ID_SIZE) != 0 ||
+        _heardIndex != _button.index()) {
+        stopListening();  // what another module told is not for this one
+        _pressed = false;
+        _released = false;
+        _presses = 0;
     }
     memcpy(_heardId, _button.deviceId(), JACDAC_ID_SIZE);
     _heardIndex = _button.index();

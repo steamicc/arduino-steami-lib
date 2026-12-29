@@ -478,6 +478,22 @@ static void test_an_object_that_chooses_again_does_not_wake_its_old_module() {
     TEST_ASSERT_EQUAL_UINT(0, fake.writes.size());
 }
 
+static void test_a_gesture_of_a_module_unplugged_does_not_pass_to_the_next_one() {
+    FakeJacdacLine line;
+    jacdacFresh(line);
+    SleepingJacdacSensor first = sensor();
+    SleepingJacdacSensor second = sensor();
+    second.id = fakeJacdacHex("aabbccdd00112233");
+    line.plug(first);
+    JacdacAccelerometer accelerometer;
+    TEST_ASSERT_TRUE(accelerometer.isConnected());
+    line.emit(first, 1, 0x8B);
+    line.unplug(first);
+    delay(2001);
+    line.plug(second);
+    TEST_ASSERT_FALSE(accelerometer.wasGesture(JacdacGesture::SHAKE));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_forces_and_gesture_agree);
@@ -504,5 +520,6 @@ int main() {
     RUN_TEST(test_a_wake_up_not_acknowledged_is_written_in_the_background);
     RUN_TEST(test_two_objects_of_one_module_wake_it_once);
     RUN_TEST(test_an_object_that_chooses_again_does_not_wake_its_old_module);
+    RUN_TEST(test_a_gesture_of_a_module_unplugged_does_not_pass_to_the_next_one);
     return UNITY_END();
 }
