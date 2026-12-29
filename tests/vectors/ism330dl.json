@@ -483,7 +483,6 @@
     },
     {
       "name": "the six motions",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x22": "00 00 00 00 A0 0F"}},
@@ -502,7 +501,6 @@
     },
     {
       "name": "the threshold of the motion",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x22": "00 00 00 00 77 04"}},
@@ -511,7 +509,6 @@
     },
     {
       "name": "the fastest axis gives the motion",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x22": "A0 0F D0 07 B8 0B"}},
@@ -524,7 +521,6 @@
     },
     {
       "name": "Y wins a tie",
-      "differs": {"python": "https://github.com/steamicc/micropython-steami-lib/issues/1019"},
       "steps": [
         {"call": "begin"},
         {"registers": {"0x22": "A0 0F A0 0F A0 0F"}},
