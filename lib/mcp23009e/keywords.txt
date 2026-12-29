@@ -43,6 +43,7 @@ getGpio	KEYWORD2
 gpio	KEYWORD2
 setOlat	KEYWORD2
 getOlat	KEYWORD2
+olat	KEYWORD2
 interruptOnChange	KEYWORD2
 interruptOnFalling	KEYWORD2
 interruptOnRising	KEYWORD2

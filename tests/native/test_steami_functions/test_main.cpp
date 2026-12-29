@@ -3101,6 +3101,42 @@ static void test_pad_read_bus_error_gives_zero(void) {
     TEST_ASSERT_EQUAL_INT(1, pad.read());
 }
 
+// A failed read must not be written back as 0: the other outputs would sink to GND.
+static void test_pad_write_bus_error_leaves_the_other_pads(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad p24(STEAMI_PAD_P24, board);
+    SteamiPad p25(STEAMI_PAD_P25, board);
+    TEST_ASSERT_TRUE(p24.setOutput());
+    TEST_ASSERT_TRUE(p25.setOutput());
+    const uint8_t released = expanderChip.regs[MCP23009_OLAT];
+    expanderChip.failReads = true;
+    TEST_ASSERT_FALSE(p24.write(false));
+    TEST_ASSERT_FALSE(p24.write(true));
+    TEST_ASSERT_FALSE(p24.setOutput());
+    TEST_ASSERT_EQUAL_HEX8(released, expanderChip.regs[MCP23009_OLAT]);
+    expanderChip.failReads = false;
+    TEST_ASSERT_TRUE(p24.write(false));
+    TEST_ASSERT_EQUAL_HEX8(released & ~(1U << STEAMI_PAD_P24), expanderChip.regs[MCP23009_OLAT]);
+}
+
+// The pad stays an input when the direction cannot be set: write() says so, and the next call sets
+// the direction again.
+static void test_pad_direction_bus_error_is_reported_and_retried(void) {
+    steamiFakeBme280(Wire);
+    attachExpander();
+    SteamiPad pad(STEAMI_PAD_P28, board);
+    TEST_ASSERT_TRUE(pad.begin());
+    expanderChip.failReadRegs = 1U << MCP23009_IODIR;
+    TEST_ASSERT_FALSE(pad.write(false));
+    TEST_ASSERT_FALSE(pad.setInput());
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P28)) != 0);
+    expanderChip.failReadRegs = 0;
+    TEST_ASSERT_TRUE(pad.write(false));
+    TEST_ASSERT_TRUE((expanderChip.regs[MCP23009_IODIR] & (1U << STEAMI_PAD_P28)) == 0);
+    TEST_ASSERT_TRUE(pad.setInput());
+}
+
 static void test_pad_read_keeps_a_dpad_tap_for_the_buttons(void) {
     steamiFakeBme280(Wire);
     attachExpander();
@@ -3728,6 +3764,8 @@ int main(void) {
     RUN_TEST(test_pad_unknown_number_makes_no_traffic);
     RUN_TEST(test_pad_absent_expander);
     RUN_TEST(test_pad_read_bus_error_gives_zero);
+    RUN_TEST(test_pad_write_bus_error_leaves_the_other_pads);
+    RUN_TEST(test_pad_direction_bus_error_is_reported_and_retried);
     RUN_TEST(test_pad_read_keeps_a_dpad_tap_for_the_buttons);
     RUN_TEST(test_pads_follow_the_release);
     RUN_TEST(test_usb_file_names_writes_and_clears);

@@ -138,7 +138,7 @@ void SteamiMCP23009ECore::softReset() {
     writeReg(MCP23009_GPINTEN, 0x00);
 }
 
-void SteamiMCP23009ECore::setup(uint8_t gpx, uint8_t direction, uint8_t pullup, uint8_t polarity) {
+bool SteamiMCP23009ECore::setup(uint8_t gpx, uint8_t direction, uint8_t pullup, uint8_t polarity) {
     /*Configure un GPIO
 
     Args:
@@ -148,7 +148,7 @@ void SteamiMCP23009ECore::setup(uint8_t gpx, uint8_t direction, uint8_t pullup, 
     polarity: MCP_POL_SAME ou MCP_POL_INVERTED (défaut: MCP_POL_SAME)*/
 
     if (gpx > 7) {
-        return;
+        return false;
     }
 
     // Une lecture en échec donnerait 0 : l'écrire changerait les autres broches.
@@ -157,16 +157,15 @@ void SteamiMCP23009ECore::setup(uint8_t gpx, uint8_t direction, uint8_t pullup, 
     uint8_t ipol;
     if (!readReg(MCP23009_IODIR, iodir) || !readReg(MCP23009_GPPU, gppu) ||
         !readReg(MCP23009_IPOL, ipol)) {
-        return;
+        return false;
     }
 
     iodir = setBit(iodir, gpx, direction);
     gppu = setBit(gppu, gpx, pullup);
     ipol = setBit(ipol, gpx, polarity);
 
-    writeReg(MCP23009_IODIR, iodir);
-    writeReg(MCP23009_GPPU, gppu);
-    writeReg(MCP23009_IPOL, ipol);
+    const bool written = i2cWrite(MCP23009_IODIR, &iodir, 1);
+    return i2cWrite(MCP23009_GPPU, &gppu, 1) && i2cWrite(MCP23009_IPOL, &ipol, 1) && written;
 }
 
 void SteamiMCP23009ECore::setLevel(uint8_t gpx, uint8_t level) {
@@ -335,9 +334,14 @@ bool SteamiMCP23009ECore::readReg(uint8_t reg, uint8_t& value) {
     return true;
 }
 
-void SteamiMCP23009ECore::setOlat(uint8_t value) {
+bool SteamiMCP23009ECore::setOlat(uint8_t value) {
     // Définit le registre OLAT (Output Latch)
-    writeReg(MCP23009_OLAT, value);
+    return i2cWrite(MCP23009_OLAT, &value, 1);
+}
+
+bool SteamiMCP23009ECore::olat(uint8_t& value) {
+    // Lit le registre OLAT et signale les erreurs de bus.
+    return readReg(MCP23009_OLAT, value);
 }
 
 uint8_t SteamiMCP23009ECore::getOlat() {
