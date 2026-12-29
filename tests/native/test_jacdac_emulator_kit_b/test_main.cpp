@@ -378,6 +378,27 @@ static void test_ultrasonic_sleeps_and_keeps_its_distance_after_a_cold_replug() 
     assertAnswer(words({65536}), ask(emu, id, 1, READ, 810));
 }
 
+// Asleep again and not announced yet, the Ultrasonic Sensor answers 0 to a reading.
+static void test_restarted_ultrasonic_answers_zero_before_its_delayed_announce() {
+    Emulator emu;
+    const std::string id = plug(emu, "ultrasonic");
+    run(emu, "distance " + id + " 87.5", 0);
+    emu.due(0);
+    ask(emu, id, 1, WAKE, 10, {1});
+    assertAnswer(words({57344}), ask(emu, id, 1, READ, 200));
+    emu.due(523);
+    run(emu, "restart " + id + " 400", 600);
+    assertAnswer(IS_ASLEEP, ask(emu, id, 1, GET_STATUS, 650));
+    assertAnswer(words({0}), ask(emu, id, 1, READ, 651));
+    assertAnswer(words({57344}), ask(emu, id, 1, READ, 800));  // the reading woke it
+    for (const DuePacket& p : emu.due(999))
+        TEST_ASSERT_NOT_EQUAL_HEX16(0, p.command);
+    const std::vector<DuePacket>& out = emu.due(1000);
+    TEST_ASSERT_EQUAL_UINT(1, out.size());
+    TEST_ASSERT_EQUAL_HEX16(0, out[0].command);
+    TEST_ASSERT_EQUAL_UINT(1, out[0].payload[0] & 0x0F);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_services_and_product_read_on_the_kit);
@@ -400,5 +421,6 @@ int main() {
     RUN_TEST(test_restarted_strip_is_dark);
     RUN_TEST(test_cold_replug_starts_the_module_again);
     RUN_TEST(test_ultrasonic_sleeps_and_keeps_its_distance_after_a_cold_replug);
+    RUN_TEST(test_restarted_ultrasonic_answers_zero_before_its_delayed_announce);
     return UNITY_END();
 }

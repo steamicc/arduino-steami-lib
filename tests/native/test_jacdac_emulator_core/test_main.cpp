@@ -165,7 +165,7 @@ static void test_json_writer() {
 
 static void test_hello() {
     Emulator emu;
-    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 5, \"impl\": \"arduino\"}",
+    TEST_ASSERT_EQUAL_STRING("OK {\"protocol\": 6, \"impl\": \"arduino\"}",
                              emu.execute("hello", 0).c_str());
     Emulator other("micropython");
     TEST_ASSERT_TRUE(contains(other.execute("hello", 0), "\"impl\": \"micropython\""));
@@ -1110,19 +1110,20 @@ static void test_mute_get_ack_none() {
                              emu.execute("mute " + ident + " loud", 0).c_str());
 }
 
-static void test_restart_refused_until_a_counter_above_1_was_announced() {
+// Two starts with no announce in between are one start for the board.
+static void test_restart_refused_until_the_module_announced_since_its_start() {
     Emulator emu;
     std::string ident = plug(emu, "ring");
     run(emu, "plug light");
     TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
                              emu.execute("restart " + ident, 0).c_str());
     emu.due(0);
-    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
-                             emu.execute("restart " + ident, 10).c_str());
     emu.due(523);
     recv(emu, 0x03, ident, 1, 0x2001, Bytes{9, 0}, 1, 530);
     emu.due(530);
     TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("restart " + ident, 540).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
+                             emu.execute("restart " + ident, 540).c_str());
     Packets packets = emu.due(540);
     TEST_ASSERT_EQUAL_UINT(1, packets.size());
     TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
@@ -1130,8 +1131,81 @@ static void test_restart_refused_until_a_counter_above_1_was_announced() {
     std::string state = run(emu, "state " + ident);
     TEST_ASSERT_TRUE(contains(state, "\"1:001\": \"64\""));
     TEST_ASSERT_TRUE(contains(state, "\"restarts\": 1"));
-    TEST_ASSERT_EQUAL_STRING("ERR restart not visible yet",
-                             emu.execute("restart " + ident, 550).c_str());
+}
+
+// The counter 1 twice in a row: the second restart comes before the announce of the counter 2.
+static void test_a_second_restart_announces_the_same_counter() {
+    Emulator emu;
+    std::string ident = plug(emu, "ring");
+    TEST_ASSERT_EQUAL_UINT8(1, emu.due(0)[0].payload[0] & 0x0F);
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("restart " + ident, 100).c_str());
+    TEST_ASSERT_EQUAL_UINT8(1, emu.due(100)[0].payload[0] & 0x0F);
+    run(emu, "after 350 restart " + ident, 100);
+    TEST_ASSERT_TRUE(emu.due(449).empty());
+    Packets packets = emu.due(450);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT8(1, packets[0].payload[0] & 0x0F);
+    TEST_ASSERT_EQUAL_UINT8(2, emu.due(973)[0].payload[0] & 0x0F);
+}
+
+static void test_restart_with_a_delay_announces_that_much_later() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    emu.due(523);
+    TEST_ASSERT_EQUAL_STRING("OK {}", emu.execute("restart " + ident + " 300", 600).c_str());
+    for (uint32_t t = 600; t < 900; t++)
+        TEST_ASSERT_TRUE(emu.due(t).empty());
+    TEST_ASSERT_TRUE(contains(run(emu, "state " + ident, 899), "\"restarts\": 0"));
+    Packets packets = emu.due(900);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0, packets[0].command);
+    TEST_ASSERT_EQUAL_UINT8(1, packets[0].payload[0] & 0x0F);
+    TEST_ASSERT_TRUE(emu.due(1422).empty());
+    TEST_ASSERT_EQUAL_UINT8(2, emu.due(1423)[0].payload[0] & 0x0F);
+    // Without a delay, or with 0, the announce leaves at once.
+    run(emu, "restart " + ident + " 0", 1500);
+    TEST_ASSERT_EQUAL_UINT8(1, emu.due(1500)[0].payload[0] & 0x0F);
+}
+
+// What a real module does between its start and its first announce.
+static void test_events_and_answers_leave_before_a_delayed_announce() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    emu.due(523);
+    run(emu, "press " + ident, 550);
+    emu.due(550);
+    run(emu, "restart " + ident + " 300", 600);
+    run(emu, "click " + ident, 650);
+    Packets packets = events(emu, 650, 900);
+    TEST_ASSERT_EQUAL_UINT(5, packets.size());  // the release replaces the last copy of the press
+    TEST_ASSERT_EQUAL_UINT16(0x8101, packets[0].command);  // counted from 1 again
+    TEST_ASSERT_EQUAL_UINT16(0x8202, packets[2].command);
+    get(emu, ident, 1, 0x101, 700);
+    packets = emu.due(700);
+    TEST_ASSERT_EQUAL_UINT(1, packets.size());
+    TEST_ASSERT_EQUAL_UINT16(0x1101, packets[0].command);
+    TEST_ASSERT_EQUAL_UINT16(0, emu.due(900)[0].command);
+}
+
+static void test_restart_rejects_a_bad_delay() {
+    Emulator emu;
+    std::string ident = plug(emu, "keycap");
+    emu.due(0);
+    TEST_ASSERT_EQUAL_STRING("ERR delay must not be negative",
+                             emu.execute("restart " + ident + " -1", 10).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR invalid number soon",
+                             emu.execute("restart " + ident + " soon", 10).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR delay too large",
+                             emu.execute("restart " + ident + " 2147483648", 10).c_str());
+    TEST_ASSERT_EQUAL_STRING("ERR wrong number of arguments",
+                             emu.execute("restart " + ident + " 1 2", 10).c_str());
+    // The arguments are counted first: a suite finds out that way whether an emulator takes
+    // the delay, with the id of no module.
+    TEST_ASSERT_EQUAL_STRING("ERR unknown module 0000000000000000",
+                             emu.execute("restart 0000000000000000 0", 10).c_str());
+    TEST_ASSERT_EQUAL_UINT8(2, emu.due(523)[0].payload[0] & 0x0F);  // nothing restarted
 }
 
 static void test_restart_resets_the_event_counter() {
@@ -1374,7 +1448,11 @@ int main() {
     RUN_TEST(test_bad_numbers_are_errors);
     RUN_TEST(test_magnet_in_out);
     RUN_TEST(test_mute_get_ack_none);
-    RUN_TEST(test_restart_refused_until_a_counter_above_1_was_announced);
+    RUN_TEST(test_restart_refused_until_the_module_announced_since_its_start);
+    RUN_TEST(test_a_second_restart_announces_the_same_counter);
+    RUN_TEST(test_restart_with_a_delay_announces_that_much_later);
+    RUN_TEST(test_events_and_answers_leave_before_a_delayed_announce);
+    RUN_TEST(test_restart_rejects_a_bad_delay);
     RUN_TEST(test_restart_resets_the_event_counter);
     RUN_TEST(test_restart_of_an_unplugged_module_is_an_error);
     RUN_TEST(test_announce_wakes_up_after_plug_replug_and_restart);

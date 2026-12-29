@@ -18,8 +18,9 @@
 #include "ModuleModel.h"
 
 // The numbers of the MicroPython emulator. 1: the kit A, 2: the kit B, 3: three sensors of the
-// Climate Action Kit, 4: its other modules, 5: the pH Sensor.
-static const int PROTOCOL = 5;
+// Climate Action Kit, 4: its other modules, 5: the pH Sensor, 6: `restart <id> <ms>` and a
+// restart taken as soon as the module has announced once.
+static const int PROTOCOL = 6;
 static const size_t MAX_LINE = 256;  // a longer command line is dropped without an answer
 static const size_t MAX_LOG = 32;
 static const size_t OUTPUT_PIECE = 32;    // characters written in one turn of the loop
@@ -182,6 +183,8 @@ class Emulator {
     bool press(Slot& slot, bool down, uint32_t nowMs, std::string& err);
     void later(uint32_t when, const std::string& line, uint32_t nowMs);
     static bool parseInt(const std::string& text, int64_t& value, std::string& err);
+    // Milliseconds from 0 to INT32_MAX.
+    static bool parseDelay(const std::string& text, int64_t& value, std::string& err);
     static bool parseDecimal(const std::string& text, double& value, std::string& err);
     static bool parseBetween(const std::string& text, double low, double high, double& value,
                              std::string& err);

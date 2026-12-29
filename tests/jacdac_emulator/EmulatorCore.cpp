@@ -425,6 +425,20 @@ bool Emulator::parseInt(const std::string& text, int64_t& value, std::string& er
     return true;
 }
 
+bool Emulator::parseDelay(const std::string& text, int64_t& value, std::string& err) {
+    if (!parseInt(text, value, err))
+        return false;
+    if (value < 0) {
+        err = "delay must not be negative";
+        return false;
+    }
+    if (value > INT32_MAX) {
+        err = "delay too large";
+        return false;
+    }
+    return true;
+}
+
 bool Emulator::parseDecimal(const std::string& text, double& value, std::string& err) {
     char* end = nullptr;
     double parsed = strtod(text.c_str(), &end);
@@ -679,13 +693,19 @@ bool Emulator::cmdStats(const Words&, uint32_t, Json& out, std::string&) {
     return true;
 }
 
+// `restart <id> <ms>`: the first announce leaves `ms` later, as on a real module. Meanwhile the
+// module answers, asleep if it is a sensor, and tells its events, counted from 1 again.
 bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::string& err) {
-    if (!argumentCount(args, 1, 1, err))
+    if (!argumentCount(args, 1, 2, err))
         return false;
     Slot* slot = findSlot(args[0], err);
     if (slot == nullptr)
         return false;
-    if (slot->announced <= 1) {
+    int64_t delay = 0;
+    if (args.size() == 2 && !parseDelay(args[1], delay, err))
+        return false;
+    // Two starts with no announce in between are one start for the board.
+    if (slot->announced == 0) {
         err = NOT_VISIBLE;
         return false;
     }
@@ -694,6 +714,7 @@ bool Emulator::cmdRestart(const Words& args, uint32_t nowMs, Json& out, std::str
         return false;
     }
     powerUp(*slot, nowMs);
+    slot->nextAnnounce = nowMs + static_cast<uint32_t>(delay);
     out.beginObject().endObject();
     return true;
 }
@@ -1032,16 +1053,8 @@ bool Emulator::cmdAfter(const Words& args, uint32_t nowMs, Json& out, std::strin
         return false;
     }
     int64_t delay;
-    if (!parseInt(args[0], delay, err))
+    if (!parseDelay(args[0], delay, err))
         return false;
-    if (delay < 0) {
-        err = "delay must not be negative";
-        return false;
-    }
-    if (delay > INT32_MAX) {
-        err = "delay too large";
-        return false;
-    }
     if (delayed_.size() >= MAX_DELAYED) {
         err = "too many delayed actions";
         return false;
