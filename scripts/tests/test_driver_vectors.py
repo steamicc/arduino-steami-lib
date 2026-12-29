@@ -39,6 +39,18 @@ class DriverVectorsTest(unittest.TestCase):
             "{nullptr, {}, Expect::SUCCESS, {}, {{0x10, {0x00}}}}",
         )
 
+    def test_texts(self) -> None:
+        self.assertEqual(
+            gen.step({"call": "f", "args": {"mode": "idle"}, "expect": "NE"}),
+            '{"f", {{"mode", NAN, "idle"}}, Expect::TEXT, {}, {}, "NE"}',
+        )
+
+    def test_the_end_of_a_single_measure(self) -> None:
+        item = {"register": "0x60", "mask": "03", "value": "01"}
+        self.assertEqual(gen.one_shot({"one_shot": item}), "{0x60, 0x03, 0x01, 0x00}")
+        item["then"] = "03"
+        self.assertEqual(gen.one_shot({"one_shot": item}), "{0x60, 0x03, 0x01, 0x03}")
+
     def test_a_name_has_no_space(self) -> None:
         self.assertEqual(gen.test_name("limited to 100 %, at 12.5 Hz"), "limited_to_100_at_12_5_Hz")
 

@@ -116,7 +116,8 @@ it, with its reason.
 ### Cases shared with micropython-steami-lib
 
 `make test-native/driver_vectors` and `make test-codal` run the cases of
-[`vectors/bme280.json`](vectors/bme280.json) and
+[`vectors/bme280.json`](vectors/bme280.json),
+[`vectors/lis2mdl.json`](vectors/lis2mdl.json) and
 [`vectors/wsen_hids.json`](vectors/wsen_hids.json) on the drivers: registers of the
 chip, calls, values expected, registers left at the end. The mock tests of
 micropython-steami-lib run the same files on the MicroPython drivers, so a

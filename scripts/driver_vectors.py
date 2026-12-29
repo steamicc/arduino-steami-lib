@@ -21,12 +21,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "tests" / "vectors"
 TARGETS = ROOT / "tests" / "shared"
-DRIVERS = ("bme280", "wsen_hids")
+DRIVERS = ("bme280", "lis2mdl", "wsen_hids")
 
 DATA_KEYS = {
     "about",
     "driver",
     "address",
+    "address_mask",
     "auto_increment_bit",
     "one_shot",
     "tolerance",
@@ -34,6 +35,7 @@ DATA_KEYS = {
     "cases",
 }
 CASE_KEYS = {"name", "registers", "steps", "after", "differs"}
+ONE_SHOT_KEYS = {"register", "mask", "value", "then"}
 STEP_KEYS = {"call", "args", "expect", "registers"}
 
 
@@ -64,27 +66,37 @@ def blocks(registers: dict) -> str:
     return "{" + ", ".join(items) + "}"
 
 
+def argument(name: str, value: float | str) -> str:
+    if isinstance(value, str):
+        return f"{{{text(name)}, NAN, {text(value)}}}"
+    return f"{{{text(name)}, {number(value)}}}"
+
+
 def step(item: dict) -> str:
     check_keys(item, STEP_KEYS)
     if "call" not in item:
         return f"{{nullptr, {{}}, Expect::SUCCESS, {{}}, {blocks(item['registers'])}}}"
-    args = ", ".join(f"{{{text(k)}, {number(v)}}}" for k, v in item.get("args", {}).items())
+    args = ", ".join(argument(k, v) for k, v in item.get("args", {}).items())
     expected = item.get("expect")
-    kind, values = "VALUES", ""
+    kind, values, tail = "VALUES", "", ""
     if expected is None:
         kind = "SUCCESS"
     elif expected == "error":
         kind = "ERROR"
+    elif isinstance(expected, str):
+        kind, tail = "TEXT", f", {text(expected)}"
     elif isinstance(expected, dict):
         values = ", ".join(f"{{{text(k)}, {number(v)}}}" for k, v in expected.items())
     else:
         values = f'{{"", {number(expected)}}}'
-    return f"{{{text(item['call'])}, {{{args}}}, Expect::{kind}, {{{values}}}, {{}}}}"
+    return f"{{{text(item['call'])}, {{{args}}}, Expect::{kind}, {{{values}}}, {{}}{tail}}}"
 
 
 def one_shot(data: dict) -> str:
     item = data.get("one_shot", {"register": "0x00", "mask": "00", "value": "00"})
-    return f"{{{item['register']}, 0x{item['mask']}, 0x{item['value']}}}"
+    check_keys(item, ONE_SHOT_KEYS)
+    then = item.get("then", "00")
+    return f"{{{item['register']}, 0x{item['mask']}, 0x{item['value']}, 0x{then}}}"
 
 
 def render(data: dict) -> str:
@@ -105,7 +117,8 @@ def render(data: dict) -> str:
         "",
         "// clang-format off",
         "inline const driver_vectors::Driver DRIVER = {",
-        f"    {data['address']}, {data.get('auto_increment_bit', '0')},",
+        f"    {data['address']}, {data.get('auto_increment_bit', '0')}, "
+        f"0x{data.get('address_mask', 'FF')},",
         f"    {one_shot(data)},",
         f"    {number(data['tolerance'])},",
         f"    {blocks(data['registers'])},",
