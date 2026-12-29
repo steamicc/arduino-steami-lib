@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.9](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.8...v0.108.9) (2026-12-29)
+
+### Bug Fixes
+
+* **wsen-hids:** Align power-down, reboot and rates with MicroPython. ([#795](https://github.com/steamicc/arduino-steami-lib/issues/795)) ([030ad83](https://github.com/steamicc/arduino-steami-lib/commit/030ad834931a531de7a7ab39b069b8729df6d3c9))
+
 ## [0.108.8](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.7...v0.108.8) (2026-12-29)
 
 ### Bug Fixes
