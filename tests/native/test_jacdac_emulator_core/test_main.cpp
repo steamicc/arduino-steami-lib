@@ -956,26 +956,17 @@ static void test_level_rejects_bad_values_and_kinds() {
 
 static void test_level_of_the_climate_action_kit() {
     Emulator emu;
-    for (const char* kind : {"moisture", "solar"}) {
-        std::string ident = plug(emu, kind);
-        run(emu, "level " + ident + " 50");
-        TEST_ASSERT_EQUAL_STRING("0080", reg(emu, ident, "1:101").c_str());
-        run(emu, "level " + ident + " 100");
-        TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, ident, "1:101").c_str());
-    }
+    std::string solar = plug(emu, "solar"), moisture = plug(emu, "moisture");
+    run(emu, "level " + solar + " 50");
+    TEST_ASSERT_EQUAL_STRING("0080", reg(emu, solar, "1:101").c_str());
+    run(emu, "level " + solar + " 100");
+    TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, solar, "1:101").c_str());
+    run(emu, "level " + moisture + " 100");
+    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, moisture, "1:101").c_str());  // still asleep
+    TEST_ASSERT_EQUAL_STRING("ERR percent out of range",
+                             emu.execute("level " + moisture + " 101", 0).c_str());
     TEST_ASSERT_EQUAL_STRING("ERR sonar has no level",
                              emu.execute("level " + plug(emu, "sonar") + " 5", 0).c_str());
-}
-
-static void test_distance_in_centimetres() {
-    Emulator emu;
-    std::string sonar = plug(emu, "sonar");
-    run(emu, "distance " + sonar + " 50");
-    TEST_ASSERT_EQUAL_STRING("00800000", reg(emu, sonar, "1:101").c_str());
-    run(emu, "distance " + sonar + " 400");
-    TEST_ASSERT_EQUAL_STRING("00000400", reg(emu, sonar, "1:101").c_str());
-    run(emu, "distance " + sonar + " 0");
-    TEST_ASSERT_EQUAL_STRING("00000000", reg(emu, sonar, "1:101").c_str());
 }
 
 static void test_distance_rejects_bad_values_and_kinds() {
@@ -1014,13 +1005,14 @@ static void test_dial_and_touch_answer_the_gestures() {
     Emulator emu;
     std::string dial = plug(emu, "dial"), touch = plug(emu, "touch");
     TEST_ASSERT_EQUAL_STRING("{\"position\": -7}", run(emu, "turn " + dial + " -7").c_str());
-    TEST_ASSERT_EQUAL_STRING("f9ffffff", reg(emu, dial, "2:101").c_str());
-    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, dial, "1:101").c_str());  // its button comes first
-    for (const std::string& ident : {dial, touch}) {
-        run(emu, "press " + ident);
-        TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, ident, "1:101").c_str());
-        run(emu, "release " + ident);
-        TEST_ASSERT_EQUAL_STRING("0000", reg(emu, ident, "1:101").c_str());
+    TEST_ASSERT_EQUAL_STRING("f9ffffff", reg(emu, dial, "1:101").c_str());
+    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, dial, "2:101").c_str());  // its button comes second
+    const std::map<std::string, const char*> buttons = {{dial, "2:101"}, {touch, "1:101"}};
+    for (const auto& button : buttons) {
+        run(emu, "press " + button.first);
+        TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, button.first, button.second).c_str());
+        run(emu, "release " + button.first);
+        TEST_ASSERT_EQUAL_STRING("0000", reg(emu, button.first, button.second).c_str());
     }
     TEST_ASSERT_EQUAL_STRING("ERR lights has no button",
                              emu.execute("press " + plug(emu, "lights"), 0).c_str());
@@ -1028,22 +1020,11 @@ static void test_dial_and_touch_answer_the_gestures() {
                              emu.execute("turn " + touch + " 1", 0).c_str());
 }
 
-static void test_line_sets_each_spot() {
-    Emulator emu;
-    std::string line = plug(emu, "line");
-    run(emu, "line " + line + " 0 50 100");
-    TEST_ASSERT_EQUAL_STRING("0000", reg(emu, line, "1:101").c_str());
-    TEST_ASSERT_EQUAL_STRING("0080", reg(emu, line, "2:101").c_str());
-    TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, line, "3:101").c_str());
-}
-
 static void test_line_rejects_bad_values_and_kinds() {
     Emulator emu;
     std::string line = plug(emu, "line");
-    run(emu, "line " + line + " 10 20 100");
     for (const char* bad : {" 0 50", " 0 50 100 0", " 0 50 101", " 0 -1 10", " 0 nan 10", " x 0 0"})
         assertErr(emu, "line " + line + bad);
-    TEST_ASSERT_EQUAL_STRING("ffff", reg(emu, line, "3:101").c_str());  // nothing was changed
     TEST_ASSERT_EQUAL_STRING("ERR light has no line",
                              emu.execute("line " + plug(emu, "light") + " 0 50 100", 0).c_str());
     TEST_ASSERT_EQUAL_STRING("ERR line has no level",
@@ -1463,11 +1444,9 @@ int main() {
     RUN_TEST(test_level_rounds_ties_to_even);
     RUN_TEST(test_level_rejects_bad_values_and_kinds);
     RUN_TEST(test_level_of_the_climate_action_kit);
-    RUN_TEST(test_distance_in_centimetres);
     RUN_TEST(test_distance_rejects_bad_values_and_kinds);
     RUN_TEST(test_ph_sets_the_reading);
     RUN_TEST(test_dial_and_touch_answer_the_gestures);
-    RUN_TEST(test_line_sets_each_spot);
     RUN_TEST(test_line_rejects_bad_values_and_kinds);
     RUN_TEST(test_bad_numbers_are_errors);
     RUN_TEST(test_magnet_in_out);

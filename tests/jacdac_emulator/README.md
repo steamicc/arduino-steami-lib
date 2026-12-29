@@ -143,16 +143,18 @@ The kit B follows the MicroPython emulator, where its modules were read:
 The delay of `restart <id> <ms>` is the one the test gives, not one read on a module, and nothing
 else of a real start is played: no glitch on the line, and a module that answers from the first
 millisecond. While it waits to announce, a restarted module is the one of a power-up: the Env
-Sensor asleep has no reading at all (the library gets no answer, not a zero), the Accelerometer and
-the Ultrasonic Sensor answer zeros. A delay of 2 s or more is longer than the time after which the
+Sensor and the Sonar Sensor asleep have no reading at all (the library gets no answer, not a zero),
+the other sensors that sleep answer zeros. A delay of 2 s or more is longer than the time after which the
 library forgets a silent module.
 
-No module of the Climate Action Kit was read. Its three kinds take their service and product id from
-the catalogue of microsoft/jacdac, and only answer the registers the specification requires. That
-they never sleep, tell no status nor variant, and start at 0 is an assumption. The MicroPython
-emulator takes the opposite one on purpose, so that the library meets both: its modules are asleep
-after a power-up, answer zeros until 100 ms after they are woken, and then give 50 % or 50 cm. A
-test sets the readings before it compares them.
+The Climate Action Kit has the services, the sleep and the first registers read on the real modules
+(https://github.com/steamicc/micropython-steami-lib/issues/883). The Moisture Sensor and the Line
+Sensor asleep answer zeros, the Sonar Sensor no reading; the Solar Sensor does not sleep. The Line
+Sensor only tells dark or bright: `line` takes any percentage, and gives 100 from 50, else 0. The
+100 ms these sensors take to wake are made up. Not played: the jumps of the Sonar Sensor, and the
+16.5 m it gave for about half a second after it was plugged in. The pH Sensor was not tried: here it
+does not sleep and starts at 0, while the MicroPython emulator makes it sleep, so that the library
+meets both.
 
 The copies of an event were read on the Rotary Button and are the same for every module here. Not
 measured on the kit: the variant of the Light Sensor (no answer here), and what a module does with

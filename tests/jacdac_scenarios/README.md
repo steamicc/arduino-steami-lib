@@ -119,5 +119,5 @@ to get a green run.
 Those of the MicroPython suite: the emulator follows the Jacdac specification, not the KittenBot
 firmware, and a run on real modules stays required before each release of `lib/jacdac`.
 The delay before the announce of a restart is the one the test gives (300 and 400 ms), not one
-measured on a module, and only the Ultrasonic Sensor shows the zero of a sensor asleep again: the
+measured on a module, and only the Ultrasonic Sensor plays the zero of a sensor asleep again: the
 emulated Env Sensor does not answer while it sleeps.

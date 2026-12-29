@@ -30,8 +30,11 @@ std::map<RegKey, Bytes> sensor(uint8_t index, const Bytes& reading,
 
 // The registers of a sensor that sleeps after a power-up. `asleep`: its reading then, empty if it
 // does not answer.
-std::map<RegKey, Bytes> sleeper(uint8_t index, const Bytes& asleep) {
-    std::map<RegKey, Bytes> out = sensor(index, asleep, {{INTENSITY, {0x00}}, {STATUS, SLEEPING}});
+std::map<RegKey, Bytes> sleeper(uint8_t index, const Bytes& asleep,
+                                std::map<uint16_t, Bytes> extra = {}) {
+    extra[INTENSITY] = {0x00};
+    extra[STATUS] = SLEEPING;
+    std::map<RegKey, Bytes> out = sensor(index, asleep, extra);
     if (asleep.empty())
         out.erase({index, READING});
     return out;
@@ -61,17 +64,17 @@ std::map<RegKey, Bytes> rotary(uint8_t encoder, uint8_t button) {
     return out;
 }
 
-std::map<RegKey, Bytes> ring() {
-    return {{{1, 0x182}, {0x08, 0x00}}, {{1, 0x001}, {0x64}},        // brightness, u0.8
+std::map<RegKey, Bytes> ring(uint8_t brightness) {
+    return {{{1, 0x182}, {0x08, 0x00}}, {{1, 0x001}, {brightness}},  // u0.8
             {{1, 0x002}, Bytes(24, 0)}, {{1, 0x007}, {0x4B, 0x00}},  // max_power, 75 mA
             {{1, 0x107}, {0x02}},                                    // variant
-            {{1, 0x180}, {0x64}}};                                   // actual brightness
+            {{1, 0x180}, {brightness}}};                             // actual brightness
 }
 
 std::map<RegKey, Bytes> line() {
     std::map<RegKey, Bytes> out;
     for (uint8_t index : {1, 2, 3}) {
-        for (const auto& r : sensor(index, {0, 0}))
+        for (const auto& r : sleeper(index, {0, 0}))
             out.insert(r);
     }
     return out;
@@ -95,13 +98,12 @@ int32_t getLe32(const Bytes& in) {
 }
 
 // The values read on the kit A. The variant of the Light Sensor was not read: it has none here.
-// moisture, solar and sonar (Climate Action Kit): the services and product ids of the catalogue of
-// microsoft/jacdac, and the registers the specification requires. No module was read. 7 to 13 are
-// the kit B, with the values, the sleep and the ms to wake read on the modules; one Power module is
-// two devices, one per channel. 17 is its ultrasonic: product id of the catalogue, and a
-// sleep assumed from the other sensors of the kit. dial, touch, lights and line are of the
-// Climate Action Kit too; the first three have the registers of the kit A, and lights the eight
-// LEDs its MakeCode extension names. ph is the pH Sensor of Forward Education, from the catalogue.
+// 7 to 13 are the kit B, with the values, the sleep and the ms to wake read on the modules; one
+// Power module is two devices, one per channel. 17 is its ultrasonic: product id of the catalogue,
+// and a sleep assumed from the other sensors of the kit. moisture, solar, sonar, dial, touch,
+// lights and line are the Climate Action Kit: services, sleep and first registers as read on the
+// modules, but the 100 ms to wake are made up. The Sonar Sensor gives its range and its error as 4,
+// without the scale of the service. ph is the pH Sensor of Forward Education, from the catalogue.
 const std::vector<KindInfo>& kinds() {
     static const std::vector<KindInfo> table = {
         {"keycap", 1, {BUTTON}, 926152985, sensor(1, {0, 0}, {{0x180, {0x00}}})},
@@ -109,7 +111,7 @@ const std::vector<KindInfo>& kinds() {
         {"slider", 3, {0x1F274746}, 1054684252, sensor(1, {0, 0}, {{0x107, {0x01}}})},
         {"light", 4, {0x17DC9A1C}, 1017391393, sensor(1, {0, 0})},
         {"magnet", 5, {0x12FE180F}, 1018441315, sensor(1, {0, 0}, {{0x107, {0x01}}})},
-        {"ring", 6, {LED}, 924243657, ring()},
+        {"ring", 6, {LED}, 924243657, ring(0x64)},
         {"env",
          7,
          {0x1421BAC7, 0x16C810B8},
@@ -130,9 +132,21 @@ const std::vector<KindInfo>& kinds() {
         {"servo", 11, {SERVO, SERVO}, 0x36BE6512, servo()},
         {"strip", 12, {STRIP}, 0x3D9D8AE4, strip()},
         {"power", 13, {0x1FA4C95A}, 0x3C8BAEF1, {{{1, POWER_STATUS}, {0x01}}}},
-        {"moisture", 14, {0x1D4AA3B3}, 870361737, sensor(1, {0, 0})},
-        {"solar", 15, {0x17DC9A1C}, 1005257879, sensor(1, {0, 0})},
-        {"sonar", 16, {0x141A6B8A}, 926591985, sensor(1, {0, 0, 0, 0})},
+        {"moisture",
+         14,
+         {0x1D4AA3B3},
+         870361737,
+         sleeper(1, {0, 0}, {{0x107, {0x02}}}),
+         ratioReadings({50}),
+         {{1, 100}}},
+        {"solar", 15, {0x17DC9A1C}, 1005257879, sensor(1, {0, 0}, {{0x107, {0x01}}})},
+        {"sonar",
+         16,
+         {0x141A6B8A},
+         926591985,
+         sleeper(1, Bytes(), {{0x104, Bytes(4, 0)}, {0x105, {4, 0, 0, 0}}, {0x106, {4, 0, 0, 0}}}),
+         distanceReading(50),
+         {{1, 100}}},
         {"ultrasonic",
          17,
          {0x141A6B8A},
@@ -140,10 +154,16 @@ const std::vector<KindInfo>& kinds() {
          sleeper(1, Bytes(4, 0)),
          distanceReading(50),
          {{1, 100}}},
-        {"dial", 18, {BUTTON, ENCODER}, 932148851, rotary(2, 1)},
+        {"dial", 18, {ENCODER, BUTTON}, 932148851, rotary(1, 2)},
         {"touch", 19, {BUTTON}, 1064434129, sensor(1, {0, 0}, {{0x180, {0x00}}})},
-        {"lights", 20, {LED}, 1054009247, ring()},
-        {"line", 21, {REFLECTED, REFLECTED, REFLECTED}, 1000568338, line()},
+        {"lights", 20, {LED}, 1054009247, ring(0x0F)},
+        {"line",
+         21,
+         {REFLECTED, REFLECTED, REFLECTED},
+         1000568338,
+         line(),
+         ratioReadings({100, 100, 100}),
+         {{1, 100}, {2, 100}, {3, 100}}},
         {"ph", 22, {0x1E9778C5}, 931094303, sensor(1, {0, 0})},
     };
     return table;
@@ -166,6 +186,16 @@ std::map<uint8_t, Bytes> climateReadings(double celsius, double percent) {
     const int32_t temperature = static_cast<int32_t>(nearbyint(celsius * 1024));  // i22.10
     return {{1, le32(static_cast<uint32_t>(temperature))},
             {2, le32(static_cast<uint32_t>(nearbyint(percent * 1024)))}};  // u22.10
+}
+
+std::map<uint8_t, Bytes> ratioReadings(const std::vector<double>& percents) {
+    std::map<uint8_t, Bytes> out;
+    for (double percent : percents) {
+        const uint32_t raw = static_cast<uint32_t>(nearbyint(percent * 65535 / 100));  // u0.16
+        out[static_cast<uint8_t>(out.size() + 1)] = {static_cast<uint8_t>(raw & 0xFF),
+                                                     static_cast<uint8_t>(raw >> 8)};
+    }
+    return out;
 }
 
 std::map<uint8_t, Bytes> distanceReading(double cm) {
