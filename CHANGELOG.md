@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.108.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.6...v0.108.0) (2026-12-29)
+
+### Features
+
+* **jacdac:** Write a kept state again in the background after a restart. ([#725](https://github.com/steamicc/arduino-steami-lib/issues/725)) ([6791eb1](https://github.com/steamicc/arduino-steami-lib/commit/6791eb15a0ad76032b73d3f975370e88caa1bbce)), closes [#739](https://github.com/steamicc/arduino-steami-lib/issues/739) [#754](https://github.com/steamicc/arduino-steami-lib/issues/754)
+
 ## [0.107.6](https://github.com/steamicc/arduino-steami-lib/compare/v0.107.5...v0.107.6) (2026-12-29)
 
 ### Bug Fixes
