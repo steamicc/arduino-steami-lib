@@ -154,7 +154,7 @@ Run `make help` to see all available targets:
 
 | Command | Description |
 |---------|-------------|
-| `make lint` | Run clang-format check |
+| `make lint` | Run every static check (format, SPDX headers, spelling, clang-tidy, ruff) |
 | `make lint-fix` | Auto-fix formatting |
 | `make build` | Build with PlatformIO |
 | `make test-native` | Run host-side unit tests (no board required) |

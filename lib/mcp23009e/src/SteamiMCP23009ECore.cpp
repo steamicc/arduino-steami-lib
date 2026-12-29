@@ -910,7 +910,7 @@ void MCP23009ActiveLowPin::irq(std::function<void()> handler, uint16_t trigger, 
 
     // 0xFFFF is the header sentinel for "no override" (matches the
     // default argument); skip inversion in that case. A narrower
-    // 0xff literal compared against a uint16_t would mis-match the
+    // 0xff literal compared against a uint16_t would mismatch the
     // header default and always invert.
     if (trigger != 0xFFFF) {
         uint16_t invertedTrigger = 0;

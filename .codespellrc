@@ -1,0 +1,11 @@
+# codespell settings, used by `make spell` (part of `make lint`). The version is
+# pinned in requirements.txt, so a new dictionary does not appear on its own.
+# The files checked are the ones git tracks: .venv, .pio, node_modules and build
+# are out without being listed.
+[codespell]
+# Generated files, and the design notes in French.
+skip = CHANGELOG.md,package-lock.json,docs/superpowers/*
+# Two groups of words that are right here: identifiers and acronyms (ALS, HSI,
+# rIn, accCount...), then the French words of outils.json, the French scripts,
+# the wiki links and the comments of the MCP23009E driver.
+ignore-words = .codespellignore
