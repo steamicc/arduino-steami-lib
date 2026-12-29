@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.11](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.10...v0.108.11) (2026-12-29)
+
+### Bug Fixes
+
+* **daplink_bridge:** Report the config writes that fail late. ([#774](https://github.com/steamicc/arduino-steami-lib/issues/774)) ([2b279c0](https://github.com/steamicc/arduino-steami-lib/commit/2b279c0019894a92b26af5d0fd4bf014fde5d5a1))
+
 ## [0.108.10](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.9...v0.108.10) (2026-12-29)
 
 ### Bug Fixes
