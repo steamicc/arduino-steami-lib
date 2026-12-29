@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.108.12](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.11...v0.108.12) (2026-12-29)
+
+### Bug Fixes
+
+* **lis2mdl:** Report failed one-shot reads and label negative angles. ([#799](https://github.com/steamicc/arduino-steami-lib/issues/799)) ([80ef2c1](https://github.com/steamicc/arduino-steami-lib/commit/80ef2c1d4d4d81c0d1851eb55ff9ee701df12de5))
+
 ## [0.108.11](https://github.com/steamicc/arduino-steami-lib/compare/v0.108.10...v0.108.11) (2026-12-29)
 
 ### Bug Fixes
