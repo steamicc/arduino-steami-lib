@@ -181,6 +181,24 @@ inline const driver_vectors::Driver DRIVER = {
          },
          {{0x20, {0x87}}},
          nullptr},
+        {"set_continuous_refuses_the_rate_of_the_one_shot_mode_and_changes_nothing",
+         {},
+         {
+             {"begin", {}, Expect::SUCCESS, {}, {}},
+             {"set_continuous", {{"odr", 2.0}}, Expect::SUCCESS, {}, {}},
+             {"set_continuous", {{"odr", 0.0}}, Expect::ERROR, {}, {}},
+         },
+         {{0x20, {0x86}}},
+         nullptr},
+        {"set_continuous_refuses_an_unknown_rate_and_changes_nothing",
+         {},
+         {
+             {"begin", {}, Expect::SUCCESS, {}, {}},
+             {"set_continuous", {{"odr", 2.0}}, Expect::SUCCESS, {}, {}},
+             {"set_continuous", {{"odr", 5.0}}, Expect::ERROR, {}, {}},
+         },
+         {{0x20, {0x86}}},
+         nullptr},
         {"set_one_shot_mode",
          {},
          {
@@ -345,7 +363,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"read", {}, Expect::SUCCESS, {}, {}},
          },
          {{0x20, {0x04}}},
-         "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+         nullptr},
         {"reboot_asks_for_a_reload_and_keeps_the_heater",
          {},
          {
@@ -354,7 +372,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"reboot", {}, Expect::SUCCESS, {}, {}},
          },
          {{0x21, {0x82}}},
-         "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+         nullptr},
         {"reboot_reads_the_factory_calibration_again",
          {},
          {
@@ -365,7 +383,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"temperature", {}, Expect::VALUES, {{"", 53.333}}, {}},
          },
          {},
-         "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+         nullptr},
         {"power_on_writes_the_averages_again_after_the_chip_lost_them",
          {},
          {
@@ -376,7 +394,7 @@ inline const driver_vectors::Driver DRIVER = {
              {"power_on", {}, Expect::SUCCESS, {}, {}},
          },
          {{0x10, {0x2C}}},
-         "https://github.com/steamicc/arduino-steami-lib/issues/790"},
+         nullptr},
     },
 };
 // clang-format on

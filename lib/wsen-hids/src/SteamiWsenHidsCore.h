@@ -36,7 +36,8 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
     // WHO_AM_I value (always 0xBC on a healthy WSEN-HIDS).
     uint8_t deviceId();
 
-    // Software reset: reload the factory trimming from non-volatile memory.
+    // Software reset: reload the factory trimming from non-volatile memory, then read the
+    // calibration again. The heater keeps its state.
     void reboot();
 
     // Software-visible reset equivalent to reboot() — the part has no
@@ -45,7 +46,8 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
     // with other drivers in the collection.
     void softReset();
 
-    // Power control via CTRL_REG1.PD.
+    // Power control via CTRL_REG1.PD. powerOn() also writes the averages and reads the
+    // calibration again, in case the chip lost its registers.
     void powerOn();
     void powerOff();
 
@@ -55,10 +57,9 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
     bool humidityReady();
 
     // Single-channel reads. If the device is not in continuous mode
-    // (power-down, or ODR = one-shot), the method brings it up in
-    // continuous mode at 12.5 Hz, waits for dataReady() (200 ms at most)
-    // and returns the first sample; the chip then stays in continuous
-    // mode. NaN when no sample arrives or on an I2C error.
+    // (power-down, or ODR = one-shot), they take one sample as
+    // readOneShot(): the chip is then put back in the mode it was in. NaN
+    // when no sample arrives (200 ms at most) or on an I2C error.
     float temperature();
     float humidity();
 
@@ -68,8 +69,9 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
 
     // Continuous mode at the requested ODR (WSEN_HIDS_ODR_1_HZ, _7_HZ, or
     // _12_5_HZ). BDU is set (unless enableBdu(false)) so no register is
-    // updated mid-read.
-    void setContinuous(uint8_t odr);
+    // updated mid-read. False, and nothing is written, for another rate; false too on an I2C
+    // error.
+    bool setContinuous(uint8_t odr);
 
     // Block Data Update (CTRL_REG1.BDU), on by default. The choice is
     // applied at once and kept by powerOn(), setContinuous(),
@@ -127,6 +129,9 @@ class SteamiWsenHidsCore : private SteamiI2cDevice {
 
     // CTRL_REG1.BDU value written by every mode change (enableBdu()).
     uint8_t _bdu = WSEN_HIDS_CTRL1_BDU;
+
+    // AV_CONF value (setAveraging()), written again by powerOn().
+    uint8_t _avConf = WSEN_HIDS_AV_CONF_DEFAULT;
 
     uint8_t status();
     uint8_t readReg(uint8_t reg);

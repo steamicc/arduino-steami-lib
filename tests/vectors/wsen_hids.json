@@ -173,6 +173,24 @@
       "after": {"0x20": "87"}
     },
     {
+      "name": "set_continuous refuses the rate of the one-shot mode and changes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 2}},
+        {"call": "set_continuous", "args": {"odr": 0}, "expect": "error"}
+      ],
+      "after": {"0x20": "86"}
+    },
+    {
+      "name": "set_continuous refuses an unknown rate and changes nothing",
+      "steps": [
+        {"call": "begin"},
+        {"call": "set_continuous", "args": {"odr": 2}},
+        {"call": "set_continuous", "args": {"odr": 5}, "expect": "error"}
+      ],
+      "after": {"0x20": "86"}
+    },
+    {
       "name": "set_one_shot_mode",
       "steps": [
         {"call": "begin"},
@@ -321,13 +339,11 @@
     },
     {
       "name": "read from power-down goes back to power-down",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
       "steps": [{"call": "begin"}, {"call": "read"}],
       "after": {"0x20": "04"}
     },
     {
       "name": "reboot asks for a reload and keeps the heater",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
       "steps": [
         {"call": "begin"},
         {"call": "enable_heater", "args": {"enabled": true}},
@@ -337,7 +353,6 @@
     },
     {
       "name": "reboot reads the factory calibration again",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
       "steps": [
         {"call": "begin"},
         {"call": "set_continuous", "args": {"odr": 1}},
@@ -348,7 +363,6 @@
     },
     {
       "name": "power_on writes the averages again after the chip lost them",
-      "differs": {"cpp": "https://github.com/steamicc/arduino-steami-lib/issues/790"},
       "steps": [
         {"call": "begin"},
         {"call": "set_average", "args": {"avg_t": 5, "avg_h": 4}},

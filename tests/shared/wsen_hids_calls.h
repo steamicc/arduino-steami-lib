@@ -51,7 +51,7 @@ inline driver_vectors::Result wsenHidsCall(SteamiWsenHidsCore& sensor,
     if (call == "set_temp_offset") {
         sensor.setTemperatureOffset(number("offset_c"));
     } else if (call == "set_continuous") {
-        sensor.setContinuous(code("odr"));
+        return Result::ok(sensor.setContinuous(code("odr")));
     } else if (call == "set_one_shot_mode") {
         sensor.setOneShotMode();
     } else if (call == "trigger_one_shot") {
