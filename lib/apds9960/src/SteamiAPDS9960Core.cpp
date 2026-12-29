@@ -75,10 +75,16 @@ bool SteamiAPDS9960Core::setMode(Mode selectedMode, bool enable) {
         return false;
     }
 
-    uint8_t value = mode();
     if (selectedMode == Mode::ALL) {
-        value = enable ? 0x7F : 0x00;
-    } else if (enable) {
+        return writeReg(APDS9960_REG_ENABLE, enable ? 0x7F : 0x00);
+    }
+
+    // Not mode(), which gives 0 on a bus error: written back, it would clear the other modes.
+    uint8_t value = 0;
+    if (!readReg(APDS9960_REG_ENABLE, value)) {
+        return false;
+    }
+    if (enable) {
         value |= static_cast<uint8_t>(1U << rawMode);
     } else {
         value &= static_cast<uint8_t>(~(1U << rawMode));

@@ -178,7 +178,10 @@ uint16_t SteamiBQ27441Core::gpoutPolarity() {
 }
 
 bool SteamiBQ27441Core::setGpoutPolarity(bool active_high) {
-    uint16_t old_op_config = opConfig();
+    uint16_t old_op_config = 0;
+    if (!readOpConfig(old_op_config)) {
+        return false;
+    }
 
     if ((active_high && (old_op_config & BQ27441_OPCONFIG_GPIOPOL)) ||
         (!active_high && !(old_op_config & BQ27441_OPCONFIG_GPIOPOL)))
@@ -199,7 +202,10 @@ uint16_t SteamiBQ27441Core::gpoutFunction() {
 }
 
 bool SteamiBQ27441Core::setGpoutFunction(bool gpout_function) {
-    uint16_t old_op_config = opConfig();
+    uint16_t old_op_config = 0;
+    if (!readOpConfig(old_op_config)) {
+        return false;
+    }
     if ((gpout_function && (old_op_config & BQ27441_OPCONFIG_BATLOWEN)) ||
         (!gpout_function && !(old_op_config & BQ27441_OPCONFIG_BATLOWEN))) {
         return true;
@@ -399,6 +405,16 @@ bool SteamiBQ27441Core::unseal() {
 
 uint16_t SteamiBQ27441Core::opConfig() {
     return readWord(BQ27441_EXTENDED_OPCONFIG);
+}
+
+bool SteamiBQ27441Core::readOpConfig(uint16_t& value) {
+    // opConfig() gives 0 on a bus error: written back, it would clear every setting.
+    uint8_t data[2];
+    if (!readReg(BQ27441_EXTENDED_OPCONFIG, data, sizeof(data))) {
+        return false;
+    }
+    value = static_cast<uint16_t>(data[0] | (data[1] << 8));
+    return true;
 }
 
 uint16_t SteamiBQ27441Core::writeOpConfig(uint16_t value) {
