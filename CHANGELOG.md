@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.111.5](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.4...v0.111.5) (2026-12-30)
+
+### Bug Fixes
+
+* **board:** Count accented letters once in the texts of value(). ([#850](https://github.com/steamicc/arduino-steami-lib/issues/850)) ([57d4475](https://github.com/steamicc/arduino-steami-lib/commit/57d4475763f4485f25062ace776647b1e08b91ab))
+
 ## [0.111.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.3...v0.111.4) (2026-12-30)
 
 ### Bug Fixes
