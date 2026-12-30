@@ -1,0 +1,1148 @@
+### 15:56:05 demarrage
+
+DIAG I2C 839, vitesse 400000
+  au demarrage                       SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+PRET (v2) : s g m b e d v
+### 15:56:07 commande b
+  t=    4971 ms distance ECHEC 7473 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=    5077 ms expandeur ECHEC 99772 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=    5185 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=    5224 ms expandeur lent 35634 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4712 echecs 3
+  t=    7728 ms distance ECHEC 7821 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=    7833 ms expandeur ECHEC 99472 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=    7939 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=    7982 ms expandeur lent 40552 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   11032 ms distance ECHEC 3558 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   11138 ms expandeur ECHEC 99783 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   11245 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   11290 ms expandeur lent 42089 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=   15444 ms distance ECHEC 3368 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   15548 ms expandeur ECHEC 99620 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   15653 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   15702 ms expandeur lent 47544 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   15995 ms distance ECHEC 3882 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   16100 ms expandeur ECHEC 99153 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   16206 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   16253 ms expandeur lent 45118 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=   19861 ms distance ECHEC 8351 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   19964 ms expandeur ECHEC 99334 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   20069 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   20114 ms expandeur lent 39883 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4706 echecs 3
+  t=   22062 ms distance ECHEC 3871 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   22164 ms expandeur ECHEC 99459 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   22272 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   22320 ms expandeur lent 43835 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   23165 ms distance ECHEC 3859 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   23268 ms expandeur ECHEC 99516 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   23372 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   23423 ms expandeur lent 45933 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=   30334 ms distance ECHEC 3044 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   30439 ms expandeur ECHEC 99201 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   30547 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   30592 ms expandeur lent 40725 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4710 echecs 3
+  t=   35301 ms distance ECHEC 7949 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   35406 ms expandeur ECHEC 99168 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   35512 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   35555 ms expandeur lent 40567 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+  t=   38054 ms distance ECHEC 3374 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   38157 ms expandeur ECHEC 99396 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   38262 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   38312 ms expandeur lent 44484 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   39161 ms distance ECHEC 8705 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   39265 ms expandeur ECHEC 99110 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   39371 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   39414 ms expandeur lent 42000 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   40811 ms distance ECHEC 3214 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   40916 ms expandeur ECHEC 99647 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   41023 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   41069 ms expandeur lent 43196 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4188 echecs 9
+  t=   44670 ms distance ECHEC 3800 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   44774 ms expandeur ECHEC 99707 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   44879 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   44928 ms expandeur lent 43966 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4704 echecs 3
+  t=   49082 ms distance ECHEC 3624 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   49184 ms expandeur ECHEC 99535 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   49292 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   49340 ms expandeur lent 43387 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   49634 ms distance ECHEC 4011 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   49736 ms expandeur ECHEC 99192 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   49840 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   49891 ms expandeur lent 46153 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=   55147 ms distance ECHEC 2902 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   55253 ms expandeur ECHEC 99342 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   55361 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   55405 ms expandeur lent 40335 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4710 echecs 3
+  t=   59008 ms distance ECHEC 3718 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   59113 ms expandeur ECHEC 99230 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   59220 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   59266 ms expandeur lent 43880 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   61214 ms distance ECHEC 3949 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   61320 ms expandeur ECHEC 99296 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   61427 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   61472 ms expandeur lent 42137 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=   63420 ms distance ECHEC 2895 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   63525 ms expandeur ECHEC 99743 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   63631 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   63678 ms expandeur lent 45623 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   64523 ms distance ECHEC 3503 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   64628 ms expandeur ECHEC 99183 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   64735 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   64781 ms expandeur lent 43342 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+SERIE lectures 4970 echecs 0
+  t=   74999 ms distance ECHEC 2990 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   75105 ms expandeur ECHEC 99252 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   75213 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   75257 ms expandeur lent 40496 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4710 echecs 3
+  t=   77756 ms distance ECHEC 2938 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   77861 ms expandeur ECHEC 99093 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   77967 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   78014 ms expandeur lent 45128 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   78859 ms distance ECHEC 3678 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   78965 ms expandeur ECHEC 99566 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   79072 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   79117 ms expandeur lent 41904 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4454 echecs 6
+SERIE lectures 4970 echecs 0
+  t=   90439 ms distance ECHEC 2849 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   90541 ms expandeur ECHEC 99480 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   90649 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   90697 ms expandeur lent 43862 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   91542 ms distance ECHEC 3765 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   91645 ms expandeur ECHEC 99610 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   91749 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   91800 ms expandeur lent 45988 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=   94851 ms distance ECHEC 3775 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   94957 ms expandeur ECHEC 99468 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   95065 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   95109 ms expandeur lent 40415 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4712 echecs 3
+  t=   97062 ms distance ECHEC 8185 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   97167 ms expandeur ECHEC 99935 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   97273 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   97315 ms expandeur lent 39762 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=   97608 ms distance ECHEC 3905 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   97714 ms expandeur ECHEC 99335 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   97821 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=   97866 ms expandeur lent 42234 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  100366 ms distance ECHEC 3217 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  100471 ms expandeur ECHEC 99029 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  100579 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  100624 ms expandeur lent 40595 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4190 echecs 9
+  t=  102576 ms distance ECHEC 8494 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  102681 ms expandeur ECHEC 99366 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  102788 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  102829 ms expandeur lent 38827 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  103674 ms distance ECHEC 3700 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  103780 ms expandeur ECHEC 99546 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  103888 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  103932 ms expandeur lent 40793 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  106432 ms distance ECHEC 3128 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  106533 ms expandeur ECHEC 99380 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  106641 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  106690 ms expandeur lent 44261 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4194 echecs 9
+SERIE lectures 4968 echecs 0
+  t=  112497 ms distance ECHEC 2795 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  112600 ms expandeur ECHEC 99408 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  112704 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  112755 ms expandeur lent 45956 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  114703 ms distance ECHEC 3241 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  114807 ms expandeur ECHEC 100009 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  114912 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  114961 ms expandeur lent 43367 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4448 echecs 6
+  t=  118563 ms distance ECHEC 3084 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  118665 ms expandeur ECHEC 99904 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  118773 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  118821 ms expandeur lent 42732 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  119666 ms distance ECHEC 3187 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  119769 ms expandeur ECHEC 99847 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  119873 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  119924 ms expandeur lent 45314 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  120869 ms distance ECHEC 104002 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  120973 ms expandeur ECHEC 100074 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  121027 ms distance lent 50778 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  121872 ms distance ECHEC 3016 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  121977 ms expandeur ECHEC 99232 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+SERIE lectures 4154 echecs 10
+  t=  122084 ms distance ECHEC 100919 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  122130 ms expandeur lent 40231 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  123526 ms distance ECHEC 3741 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  123630 ms expandeur ECHEC 99074 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  123736 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  123784 ms expandeur lent 46802 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4554 echecs 4
+  t=  127387 ms distance ECHEC 3338 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  127489 ms expandeur ECHEC 99128 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  127597 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  127645 ms expandeur lent 42550 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  129593 ms distance ECHEC 3520 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  129697 ms expandeur ECHEC 99991 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  129802 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  129851 ms expandeur lent 43706 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  130145 ms distance ECHEC 4004 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  130249 ms expandeur ECHEC 99553 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  130355 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  130402 ms expandeur lent 45727 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4184 echecs 9
+  t=  134005 ms distance ECHEC 3363 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  134108 ms expandeur ECHEC 99844 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  134212 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  134263 ms expandeur lent 45550 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  136762 ms distance ECHEC 3020 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  136865 ms expandeur ECHEC 99230 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  136970 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  137019 ms expandeur lent 44185 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4490 echecs 6
+  t=  138416 ms distance ECHEC 3256 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  138518 ms expandeur ECHEC 99645 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  138626 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  138674 ms expandeur lent 42749 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  139519 ms distance ECHEC 3002 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  139622 ms expandeur ECHEC 99943 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  139727 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  139776 ms expandeur lent 44135 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  140621 ms distance ECHEC 3829 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  140725 ms expandeur ECHEC 99161 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  140830 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  140879 ms expandeur lent 47988 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4184 echecs 9
+  t=  142276 ms distance ECHEC 3047 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  142378 ms expandeur ECHEC 99593 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  142486 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  142533 ms expandeur lent 42287 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  143930 ms distance ECHEC 3200 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  144033 ms expandeur ECHEC 99485 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  144138 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  144188 ms expandeur lent 44328 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  146687 ms distance ECHEC 4016 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  146791 ms expandeur ECHEC 99715 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  146897 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  146944 ms expandeur lent 45776 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4186 echecs 9
+  t=  147789 ms distance ECHEC 3524 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  147892 ms expandeur ECHEC 99857 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  147996 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  148047 ms expandeur lent 45619 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  148340 ms distance ECHEC 2801 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  148444 ms expandeur ECHEC 99623 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  148549 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  148598 ms expandeur lent 43908 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  148892 ms distance ECHEC 4121 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  148996 ms expandeur ECHEC 99348 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  149102 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  149149 ms expandeur lent 45701 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  150546 ms distance ECHEC 3312 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  150651 ms expandeur ECHEC 99203 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  150758 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  150804 ms expandeur lent 42998 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  151097 ms distance ECHEC 3719 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  151203 ms expandeur ECHEC 99526 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  151311 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  151355 ms expandeur lent 40436 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 3670 echecs 15
+  t=  152200 ms distance ECHEC 3473 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  152305 ms expandeur ECHEC 99821 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  152411 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  152458 ms expandeur lent 44944 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  155513 ms distance ECHEC 7800 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  155619 ms expandeur ECHEC 99538 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  155726 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  155767 ms expandeur lent 37592 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=  157714 ms distance ECHEC 2936 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  157818 ms expandeur ECHEC 99053 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  157923 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  157972 ms expandeur lent 48114 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  161028 ms distance ECHEC 8009 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  161133 ms expandeur ECHEC 100027 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  161239 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  161281 ms expandeur lent 39641 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  161574 ms distance ECHEC 3796 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  161680 ms expandeur ECHEC 99447 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  161787 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  161832 ms expandeur lent 42142 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4188 echecs 9
+  t=  162126 ms distance ECHEC 3252 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  162230 ms expandeur ECHEC 99567 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  162336 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  162384 ms expandeur lent 46271 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  164332 ms distance ECHEC 3436 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  164437 ms expandeur ECHEC 99426 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  164544 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  164590 ms expandeur lent 43492 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  166538 ms distance ECHEC 3651 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  166644 ms expandeur ECHEC 99597 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  166752 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  166796 ms expandeur lent 40761 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4192 echecs 9
+  t=  167741 ms distance ECHEC 103002 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  167846 ms expandeur ECHEC 100552 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  167900 ms distance lent 49340 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  168744 ms distance ECHEC 3613 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  168850 ms expandeur ECHEC 99635 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  168958 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  169002 ms expandeur lent 40325 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 5
+  t=  172054 ms distance ECHEC 3002 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  172158 ms expandeur ECHEC 99209 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  172264 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  172312 ms expandeur lent 45490 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  173708 ms distance ECHEC 3973 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  173814 ms expandeur ECHEC 99279 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  173921 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  173966 ms expandeur lent 42436 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  175915 ms distance ECHEC 3166 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  176020 ms expandeur ECHEC 99082 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  176128 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  176173 ms expandeur lent 40666 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4186 echecs 9
+  t=  178121 ms distance ECHEC 3259 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  178226 ms expandeur ECHEC 99690 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  178333 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  178379 ms expandeur lent 43393 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  181982 ms distance ECHEC 3060 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  182087 ms expandeur ECHEC 99189 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+SERIE lectures 4664 echecs 5
+  t=  182194 ms distance ECHEC 100919 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  182240 ms expandeur lent 40271 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  185291 ms distance ECHEC 3407 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  185395 ms expandeur ECHEC 99239 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  185501 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  185549 ms expandeur lent 46253 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  185847 ms distance ECHEC 8540 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  185952 ms expandeur ECHEC 99150 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  186059 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  186100 ms expandeur lent 38775 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4296 echecs 7
+  t=  188048 ms distance ECHEC 3734 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  188152 ms expandeur ECHEC 99603 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  188257 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  188306 ms expandeur lent 43922 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  191909 ms distance ECHEC 3307 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  192013 ms expandeur ECHEC 99077 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  192119 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  192167 ms expandeur lent 45928 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4526 echecs 6
+  t=  193663 ms distance ECHEC 103002 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  193766 ms expandeur ECHEC 100028 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  193822 ms distance lent 53442 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4706 echecs 2
+  t=  197424 ms distance ECHEC 3261 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  197526 ms expandeur ECHEC 99380 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  197634 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  197682 ms expandeur lent 42526 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  197975 ms distance ECHEC 3771 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  198079 ms expandeur ECHEC 99913 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  198184 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  198233 ms expandeur lent 43937 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  199083 ms distance ECHEC 8485 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  199187 ms expandeur ECHEC 99245 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  199293 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  199336 ms expandeur lent 41804 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  200181 ms distance ECHEC 3934 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  200287 ms expandeur ECHEC 99840 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  200394 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  200439 ms expandeur lent 42931 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 3926 echecs 12
+  t=  204042 ms distance ECHEC 3390 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  204145 ms expandeur ECHEC 99122 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  204250 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  204300 ms expandeur lent 44549 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  205696 ms distance ECHEC 3700 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  205801 ms expandeur ECHEC 99857 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  205907 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  205954 ms expandeur lent 45362 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  206252 ms distance ECHEC 8725 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4438 echecs 7
+  t=  207350 ms distance ECHEC 2896 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  207452 ms expandeur ECHEC 99350 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  207560 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  207608 ms expandeur lent 43779 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4710 echecs 3
+  t=  213417 ms distance ECHEC 3231 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  213522 ms expandeur ECHEC 99110 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  213629 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  213675 ms expandeur lent 42748 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  215071 ms distance ECHEC 3397 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  215177 ms expandeur ECHEC 99851 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  215285 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  215329 ms expandeur lent 39952 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  215622 ms distance ECHEC 2877 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  215724 ms expandeur ECHEC 99108 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  215832 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  215880 ms expandeur lent 43526 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4194 echecs 9
+  t=  221137 ms distance ECHEC 2975 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  221243 ms expandeur ECHEC 99271 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  221350 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  221395 ms expandeur lent 42269 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4710 echecs 3
+  t=  222241 ms distance ECHEC 3121 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  225550 ms distance ECHEC 3367 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  225653 ms expandeur ECHEC 99407 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  225758 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  225808 ms expandeur lent 44596 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4704 echecs 4
+SERIE lectures 4966 echecs 0
+  t=  232720 ms distance ECHEC 3716 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  232825 ms expandeur ECHEC 99756 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  232931 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  232978 ms expandeur lent 45365 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  237133 ms distance ECHEC 3004 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  237238 ms expandeur ECHEC 99513 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+SERIE lectures 4662 echecs 5
+  t=  237345 ms distance ECHEC 100918 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  237390 ms expandeur lent 40159 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  240442 ms distance ECHEC 3319 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  240546 ms expandeur ECHEC 99846 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  240651 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  240700 ms expandeur lent 47732 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  240993 ms distance ECHEC 3904 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  241098 ms expandeur ECHEC 99303 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  241204 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  241251 ms expandeur lent 45246 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4294 echecs 7
+PAS DE BLOCAGE en 4 min
+FIN B
+### 16:00:08 commande b
+  t=  243750 ms distance ECHEC 2810 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  243856 ms expandeur ECHEC 99435 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  243963 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  244008 ms expandeur lent 42024 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  244853 ms distance ECHEC 3587 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  244959 ms expandeur ECHEC 99666 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  245067 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  245111 ms expandeur lent 39894 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=  247610 ms distance ECHEC 3701 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  247715 ms expandeur ECHEC 99075 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  247822 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  247868 ms expandeur lent 43620 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  248713 ms distance ECHEC 3559 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  248819 ms expandeur ECHEC 99688 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  248927 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  248971 ms expandeur lent 40531 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  252022 ms distance ECHEC 3167 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  252123 ms expandeur ECHEC 99255 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  252231 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  252280 ms expandeur lent 44148 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4194 echecs 9
+  t=  255330 ms distance ECHEC 2932 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  255436 ms expandeur ECHEC 99583 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  255543 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  255588 ms expandeur lent 42627 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  255882 ms expandeur ECHEC 3859 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  255990 ms distance ECHEC 100009 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  256096 ms expandeur ECHEC 100679 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  256203 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  256306 ms expandeur ECHEC 100198 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  256414 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  256520 ms expandeur ECHEC 100239 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  256627 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  256731 ms expandeur ECHEC 100676 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  256836 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+SERIE BLOQUEE apres 3299 lectures
+AUTOPSIE
+  tel quel                           SDA 0/300  SCL 300/300  ISR=00008001
+  3 s plus tard                      SDA 0/300  SCL 300/300  ISR=00008001
+  WB55 relache                       SDA 0/300  SCL 300/300  ISR=00000001
+  relache, 3 s plus tard             SDA 0/300  SCL 300/300  ISR=00000001
+  expandeur maintenu en reset        SDA 300/300  SCL 300/300  ISR=00000001
+  expandeur relance                  SDA 300/300  SCL 300/300  ISR=00000001
+  impulsions SCL, SDA apres chacune : 1 | 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  premiere montee : impulsion 1
+  apres impulsions et STOP           SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+FIN AUTOPSIE
+FIN B
+### 16:00:29 blocage ; a la fin SDA 300 SCL 300
+### 16:00:29 commande b
+  t=  267463 ms distance ECHEC 3601 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  267569 ms expandeur ECHEC 99646 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  267676 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  267721 ms expandeur lent 41909 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4712 echecs 3
+  t=  269669 ms distance ECHEC 3356 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  269773 ms expandeur ECHEC 99376 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  269879 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  269927 ms expandeur lent 46195 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  270772 ms distance ECHEC 4022 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  270877 ms expandeur ECHEC 99755 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  270984 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  271029 ms expandeur lent 42932 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  272426 ms distance ECHEC 3233 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  272532 ms expandeur ECHEC 100016 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  272640 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  272684 ms expandeur lent 40336 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  272977 ms distance ECHEC 3694 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  273079 ms expandeur ECHEC 99814 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  273187 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  273235 ms expandeur lent 43853 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 3932 echecs 12
+  t=  275183 ms distance ECHEC 3836 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  275289 ms expandeur ECHEC 99851 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  275396 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  275441 ms expandeur lent 42726 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  276838 ms distance ECHEC 3420 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  276944 ms expandeur ECHEC 99831 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  277052 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  277096 ms expandeur lent 40310 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=  278492 ms distance ECHEC 3854 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  278597 ms expandeur ECHEC 99530 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  278703 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  278750 ms expandeur lent 45468 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  280147 ms distance ECHEC 3201 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  280252 ms expandeur ECHEC 99228 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  280359 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  280405 ms expandeur lent 42819 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4448 echecs 6
+  t=  285661 ms distance ECHEC 3861 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  285765 ms expandeur ECHEC 99215 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  285870 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  285919 ms expandeur lent 48118 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+  t=  288519 ms distance ECHEC 103002 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  288622 ms expandeur ECHEC 100722 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  288678 ms distance lent 49006 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  290073 ms distance ECHEC 3842 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  290178 ms expandeur ECHEC 99886 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  290284 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  290331 ms expandeur lent 45730 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4446 echecs 5
+  t=  293382 ms distance ECHEC 3860 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  293485 ms expandeur ECHEC 99517 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  293589 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  293640 ms expandeur lent 46028 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4706 echecs 3
+  t=  299453 ms distance ECHEC 8414 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  299559 ms expandeur ECHEC 99834 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  299667 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  299706 ms expandeur lent 35379 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  301654 ms distance ECHEC 3346 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  301756 ms expandeur ECHEC 99729 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  301864 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  301912 ms expandeur lent 43011 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=  304962 ms distance ECHEC 2948 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  305068 ms expandeur ECHEC 99296 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  305175 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  305220 ms expandeur lent 42306 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  308271 ms distance ECHEC 2929 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  308377 ms expandeur ECHEC 99318 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+SERIE lectures 4632 echecs 5
+  t=  308485 ms distance ECHEC 100906 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  308529 ms expandeur lent 42924 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4818 echecs 1
+  t=  314337 ms distance ECHEC 3086 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  314439 ms expandeur ECHEC 99380 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  314547 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  314595 ms expandeur lent 42237 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  318196 ms distance ECHEC 2857 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  318300 ms expandeur ECHEC 99651 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  318405 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  318454 ms expandeur lent 43971 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4526 echecs 6
+  t=  322608 ms distance ECHEC 3452 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  322710 ms expandeur ECHEC 99708 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  322818 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  322866 ms expandeur lent 43232 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  323159 ms distance ECHEC 3911 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  323262 ms expandeur ECHEC 99295 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  323366 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  323417 ms expandeur lent 46091 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4448 echecs 6
+  t=  324262 ms distance ECHEC 2809 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  324368 ms expandeur ECHEC 99438 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  324476 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  324520 ms expandeur lent 40252 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  324814 ms distance ECHEC 3200 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  324916 ms expandeur ECHEC 99701 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  325024 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  325072 ms expandeur lent 42743 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  326468 ms distance ECHEC 3553 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  328122 ms distance ECHEC 2914 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  328224 ms expandeur ECHEC 99071 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  328332 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  328380 ms expandeur lent 43488 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4190 echecs 10
+  t=  331431 ms distance ECHEC 3542 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  331537 ms expandeur ECHEC 99703 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  331644 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  331689 ms expandeur lent 41878 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  333085 ms distance ECHEC 3771 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  333191 ms expandeur ECHEC 99475 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  333299 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  333343 ms expandeur lent 40099 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+SERIE lectures 4970 echecs 0
+SERIE lectures 4968 echecs 0
+  t=  343564 ms distance ECHEC 3087 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  343669 ms expandeur ECHEC 99429 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  343776 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  343822 ms expandeur lent 42769 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  347975 ms distance ECHEC 3534 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  348081 ms expandeur ECHEC 99715 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  348189 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  348233 ms expandeur lent 40274 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4454 echecs 6
+  t=  351284 ms distance ECHEC 3186 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  351389 ms expandeur ECHEC 100025 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  351495 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  351542 ms expandeur lent 44691 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+  t=  354592 ms distance ECHEC 2890 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  354695 ms expandeur ECHEC 99055 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  354800 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  354850 ms expandeur lent 45101 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  357901 ms distance ECHEC 3941 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  358005 ms expandeur ECHEC 99049 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  358110 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  358159 ms expandeur lent 48180 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4442 echecs 6
+  t=  360108 ms distance ECHEC 3118 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  360210 ms expandeur ECHEC 99521 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  360318 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  360366 ms expandeur lent 42356 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  360759 ms distance ECHEC 103003 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  360863 ms expandeur ECHEC 100680 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  360918 ms distance lent 51164 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4446 echecs 5
+SERIE lectures 4970 echecs 0
+  t=  369482 ms distance ECHEC 3148 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  369587 ms expandeur ECHEC 99193 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  369694 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  369739 ms expandeur lent 42548 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  370133 ms distance ECHEC 103003 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  370239 ms expandeur ECHEC 100243 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  370291 ms distance lent 45985 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  372789 ms distance ECHEC 2808 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  372892 ms expandeur ECHEC 99137 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  372997 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  373047 ms expandeur lent 44919 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4192 echecs 8
+  t=  373992 ms distance ECHEC 103002 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  374098 ms expandeur ECHEC 100244 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  374150 ms distance lent 45942 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  374995 ms distance ECHEC 3325 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  375098 ms expandeur ECHEC 99272 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  375203 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  375253 ms expandeur lent 44449 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  376649 ms distance ECHEC 3234 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  376753 ms expandeur ECHEC 99410 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  376859 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  376907 ms expandeur lent 46007 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4186 echecs 8
+  t=  379956 ms distance ECHEC 2969 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  380059 ms expandeur ECHEC 99321 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  380163 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  380214 ms expandeur lent 46013 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  380608 ms distance ECHEC 103002 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  380712 ms expandeur ECHEC 100333 us SDA=0 SCL=0 ISR=00008001 phase 0 ms
+  t=  380766 ms distance lent 50837 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4448 echecs 5
+  t=  383816 ms distance ECHEC 3793 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  383919 ms expandeur ECHEC 99151 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  384024 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  384074 ms expandeur lent 44985 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  384919 ms distance ECHEC 3609 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  385023 ms expandeur ECHEC 99381 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  385128 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  385177 ms expandeur lent 47744 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4448 echecs 6
+  t=  388784 ms distance ECHEC 8024 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4964 echecs 1
+  t=  394293 ms distance ECHEC 3534 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  394397 ms expandeur ECHEC 99198 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  394503 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  394551 ms expandeur lent 46443 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4706 echecs 3
+  t=  401461 ms distance ECHEC 3335 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  401563 ms expandeur ECHEC 99044 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  401667 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  401719 ms expandeur lent 46510 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+  t=  404769 ms distance ECHEC 3787 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  404875 ms expandeur ECHEC 99460 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  404983 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  405027 ms expandeur lent 40423 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  406975 ms distance ECHEC 3275 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  407077 ms expandeur ECHEC 99798 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  407185 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  407233 ms expandeur lent 43002 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=  408629 ms distance ECHEC 3653 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  408735 ms expandeur ECHEC 99592 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  408842 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  408887 ms expandeur lent 41967 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4712 echecs 3
+  t=  413590 ms distance ECHEC 3829 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  413695 ms expandeur ECHEC 99985 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  413801 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  413848 ms expandeur lent 45689 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  414693 ms distance ECHEC 3178 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  414798 ms expandeur ECHEC 99684 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  414905 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  414951 ms expandeur lent 43133 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  415795 ms distance ECHEC 3554 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  415901 ms expandeur ECHEC 99694 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  416009 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  416053 ms expandeur lent 40501 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  417449 ms distance ECHEC 3135 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  417550 ms expandeur ECHEC 99373 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  417658 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  417706 ms expandeur lent 44146 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 3934 echecs 12
+  t=  420204 ms distance ECHEC 2848 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  420310 ms expandeur ECHEC 99840 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  420417 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  420462 ms expandeur lent 42533 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  420760 ms distance ECHEC 8631 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  420866 ms expandeur ECHEC 99617 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  420974 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  421013 ms expandeur lent 35751 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=  425165 ms distance ECHEC 3310 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  425269 ms expandeur ECHEC 99075 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  425375 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  425423 ms expandeur lent 45727 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  426823 ms distance ECHEC 7462 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4698 echecs 4
+  t=  430125 ms distance ECHEC 3287 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  430227 ms expandeur ECHEC 99788 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  430335 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  430382 ms expandeur lent 42750 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+  t=  438492 ms distance ECHEC 103002 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+  t=  438598 ms expandeur ECHEC 100242 us SDA=1 SCL=0 ISR=00008001 phase 0 ms
+SERIE lectures 4888 echecs 2
+  t=  438651 ms distance lent 47050 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  440046 ms distance ECHEC 3275 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  440151 ms expandeur ECHEC 99501 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  440258 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  440304 ms expandeur lent 43154 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4658 echecs 3
+SERIE lectures 4968 echecs 0
+  t=  449418 ms distance ECHEC 3727 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  449524 ms expandeur ECHEC 99521 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  449632 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  449676 ms expandeur lent 40376 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  452726 ms distance ECHEC 2978 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  452828 ms expandeur ECHEC 99093 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  452936 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  452984 ms expandeur lent 43668 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4452 echecs 6
+  t=  453834 ms distance ECHEC 8428 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  453940 ms expandeur ECHEC 99817 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  454047 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  454087 ms expandeur lent 37036 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  454381 ms distance ECHEC 3075 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  454486 ms expandeur ECHEC 99174 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  454594 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  454638 ms expandeur lent 40400 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  455483 ms distance ECHEC 3756 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  455585 ms expandeur ECHEC 99057 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  455693 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  455741 ms expandeur lent 43182 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4192 echecs 9
+  t=  458792 ms distance ECHEC 3266 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  458898 ms expandeur ECHEC 99982 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  459006 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  459050 ms expandeur lent 40391 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4712 echecs 3
+  t=  466512 ms distance ECHEC 3932 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  466617 ms expandeur ECHEC 99625 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  466723 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  466770 ms expandeur lent 45695 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+  t=  469821 ms distance ECHEC 3680 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  469924 ms expandeur ECHEC 99527 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  470028 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  470079 ms expandeur lent 45838 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  472027 ms distance ECHEC 3386 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  472131 ms expandeur ECHEC 99866 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  472236 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  472285 ms expandeur lent 43538 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4448 echecs 6
+SERIE lectures 4970 echecs 0
+  t=  479751 ms distance ECHEC 8293 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  479856 ms expandeur ECHEC 99658 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  479963 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  480004 ms expandeur lent 38781 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  480849 ms distance ECHEC 3460 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  480955 ms expandeur ECHEC 99787 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  481062 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  481107 ms expandeur lent 41590 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=  485811 ms distance ECHEC 2989 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  485916 ms expandeur ECHEC 99653 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  486022 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  486069 ms expandeur lent 45735 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  486914 ms distance ECHEC 3726 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  487020 ms expandeur ECHEC 99965 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  487127 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  487172 ms expandeur lent 42499 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4450 echecs 6
+  t=  490222 ms distance ECHEC 2784 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  490326 ms expandeur ECHEC 99554 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  490431 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  490480 ms expandeur lent 43952 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4708 echecs 3
+SERIE lectures 4970 echecs 0
+  t=  501250 ms distance ECHEC 3237 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  501355 ms expandeur ECHEC 99799 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  501461 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  501508 ms expandeur lent 44388 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+  t=  503455 ms distance ECHEC 3662 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  503561 ms expandeur ECHEC 99586 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  503668 ms distance ECHEC 101007 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  503713 ms expandeur lent 41818 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 4560 echecs 6
+PAS DE BLOCAGE en 4 min
+FIN B
+### 16:04:29 commande e
+LOIN DES BASCULES
+  jauge : periode 551400 us, allumee 254400 us, lents 0
+SERIE lectures 3184 echecs 0
+  jauge : periode 551500 us, allumee 254100 us, lents 0
+SERIE lectures 3176 echecs 0
+  jauge : periode 551400 us, allumee 253800 us, lents 0
+SERIE lectures 3168 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3190 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3214 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3212 echecs 0
+  jauge : periode 551200 us, allumee 253800 us, lents 0
+SERIE lectures 3208 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3214 echecs 0
+  jauge : periode 551300 us, allumee 254100 us, lents 0
+SERIE lectures 3212 echecs 0
+  jauge : periode 551400 us, allumee 253800 us, lents 0
+SERIE lectures 3192 echecs 0
+FIN
+### 16:06:19 commande d
+AUTOUR DES BASCULES
+  jauge : periode 551300 us, allumee 254100 us, lents 0
+  t=  624757 ms expandeur ECHEC 4099 us SDA=0 SCL=0 ISR=00008001 phase 542 ms
+  t=  624865 ms distance ECHEC 99988 us SDA=0 SCL=0 ISR=00008001 phase 2 ms
+  t=  624970 ms expandeur ECHEC 100276 us SDA=0 SCL=0 ISR=00008001 phase 107 ms
+SERIE lectures 1720 echecs 3
+  calibrage impossible : 0 allumages, 0 extinctions, 0 lents
+AUTOPSIE
+  tel quel                           SDA 0/300  SCL 300/300  ISR=00008001
+  3 s plus tard                      SDA 0/300  SCL 300/300  ISR=00008001
+  WB55 relache                       SDA 0/300  SCL 300/300  ISR=00000001
+  relache, 3 s plus tard             SDA 0/300  SCL 300/300  ISR=00000001
+  expandeur maintenu en reset        SDA 300/300  SCL 300/300  ISR=00000001
+  expandeur relance                  SDA 300/300  SCL 300/300  ISR=00000001
+  impulsions SCL, SDA apres chacune : 1 | 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  premiere montee : impulsion 1
+  apres impulsions et STOP           SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+FIN AUTOPSIE
+FIN
+### 16:06:43 calibrage impossible
+### 16:06:43 blocage ; a la fin SDA 300 SCL 300
+### 16:06:43 commande e
+LOIN DES BASCULES
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3184 echecs 0
+  jauge : periode 551400 us, allumee 254400 us, lents 0
+SERIE lectures 3216 echecs 0
+  jauge : periode 551300 us, allumee 254100 us, lents 0
+SERIE lectures 3212 echecs 0
+  jauge : periode 551500 us, allumee 254100 us, lents 0
+SERIE lectures 3214 echecs 0
+  jauge : periode 551500 us, allumee 255000 us, lents 0
+SERIE lectures 3214 echecs 0
+  jauge : periode 551500 us, allumee 253800 us, lents 0
+SERIE lectures 3204 echecs 0
+  jauge : periode 551500 us, allumee 255000 us, lents 0
+SERIE lectures 3194 echecs 0
+  jauge : periode 551500 us, allumee 253500 us, lents 0
+SERIE lectures 3168 echecs 0
+  jauge : periode 551444 us, allumee 254666 us, lents 0
+SERIE lectures 3184 echecs 0
+  jauge : periode 551444 us, allumee 254666 us, lents 0
+SERIE lectures 3192 echecs 0
+FIN
+### 16:08:33 commande d
+AUTOUR DES BASCULES
+  jauge : periode 551400 us, allumee 254400 us, lents 0
+  t=  756551 ms expandeur ECHEC 3997 us SDA=0 SCL=0 ISR=00008001 phase 542 ms
+  t=  756656 ms distance ECHEC 99985 us SDA=0 SCL=0 ISR=00008001 phase 551 ms
+  t=  756762 ms expandeur ECHEC 100229 us SDA=0 SCL=0 ISR=00008001 phase 105 ms
+  t=  756870 ms distance ECHEC 100989 us SDA=0 SCL=1 ISR=00008001 phase 212 ms
+  t=  756975 ms expandeur ECHEC 100884 us SDA=0 SCL=1 ISR=00008001 phase 317 ms
+  t=  757158 ms distance ECHEC 100186 us SDA=0 SCL=1 ISR=00008001 phase 501 ms
+  t=  757264 ms expandeur ECHEC 100226 us SDA=0 SCL=1 ISR=00008001 phase 55 ms
+  t=  757413 ms distance ECHEC 100790 us SDA=0 SCL=1 ISR=00008001 phase 204 ms
+  t=  757518 ms expandeur ECHEC 100970 us SDA=0 SCL=1 ISR=00008001 phase 309 ms
+  t=  757710 ms distance ECHEC 100789 us SDA=0 SCL=1 ISR=00008001 phase 501 ms
+SERIE BLOQUEE apres 1181 lectures
+AUTOPSIE
+  tel quel                           SDA 0/300  SCL 300/300  ISR=00008001
+  3 s plus tard                      SDA 0/300  SCL 300/300  ISR=00008001
+  WB55 relache                       SDA 0/300  SCL 300/300  ISR=00000001
+  relache, 3 s plus tard             SDA 0/300  SCL 300/300  ISR=00000001
+  expandeur maintenu en reset        SDA 300/300  SCL 300/300  ISR=00000001
+  expandeur relance                  SDA 300/300  SCL 300/300  ISR=00000001
+  impulsions SCL, SDA apres chacune : 1 | 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  premiere montee : impulsion 1
+  apres impulsions et STOP           SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+FIN AUTOPSIE
+FIN
+### 16:08:49 blocage ; a la fin SDA 300 SCL 300
+### 16:08:49 commande e
+LOIN DES BASCULES
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3214 echecs 0
+  jauge : periode 551500 us, allumee 253500 us, lents 0
+SERIE lectures 3206 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3206 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3178 echecs 0
+  jauge : periode 551444 us, allumee 253666 us, lents 0
+SERIE lectures 3168 echecs 0
+  jauge : periode 551444 us, allumee 253333 us, lents 0
+SERIE lectures 3174 echecs 0
+  jauge : periode 551500 us, allumee 254100 us, lents 0
+SERIE lectures 3196 echecs 0
+  jauge : periode 551400 us, allumee 254400 us, lents 0
+SERIE lectures 3216 echecs 0
+  jauge : periode 551300 us, allumee 254400 us, lents 0
+SERIE lectures 3216 echecs 0
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 3212 echecs 0
+FIN
+### 16:10:40 commande d
+AUTOUR DES BASCULES
+  jauge : periode 551400 us, allumee 254100 us, lents 0
+SERIE lectures 1780 echecs 0
+  jauge : periode 551500 us, allumee 254400 us, lents 0
+  t=  892750 ms distance ECHEC 3694 us SDA=0 SCL=1 ISR=00008001 phase 541 ms
+  t=  892853 ms expandeur ECHEC 99048 us SDA=0 SCL=1 ISR=00008001 phase 548 ms
+  t=  893008 ms distance lent 47564 us SDA=1 SCL=1 ISR=00000001 phase 204 ms
+SERIE lectures 1664 echecs 2
+  jauge : periode 551500 us, allumee 253500 us, lents 0
+  t=  902676 ms distance ECHEC 3900 us SDA=0 SCL=1 ISR=00008001 phase 541 ms
+  t=  902779 ms expandeur ECHEC 99103 us SDA=0 SCL=1 ISR=00008001 phase 548 ms
+  t=  902935 ms distance lent 48657 us SDA=1 SCL=1 ISR=00000001 phase 203 ms
+  t=  903779 ms distance ECHEC 3626 us SDA=0 SCL=1 ISR=00008001 phase 541 ms
+  t=  903884 ms expandeur ECHEC 99640 us SDA=0 SCL=1 ISR=00008001 phase 549 ms
+  t=  904037 ms distance lent 48451 us SDA=1 SCL=1 ISR=00000001 phase 203 ms
+SERIE lectures 1560 echecs 4
+  jauge : periode 551300 us, allumee 254100 us, lents 0
+  t=  917563 ms distance ECHEC 3346 us SDA=0 SCL=1 ISR=00008001 phase 543 ms
+  t=  917667 ms expandeur ECHEC 99181 us SDA=0 SCL=1 ISR=00008001 phase 0 ms
+  t=  917821 ms distance lent 49823 us SDA=1 SCL=1 ISR=00000001 phase 204 ms
+SERIE lectures 1676 echecs 2
+  jauge : periode 551300 us, allumee 254100 us, lents 0
+  t=  925837 ms distance ECHEC 7734 us SDA=0 SCL=1 ISR=00008001 phase 543 ms
+  t=  925942 ms expandeur ECHEC 99878 us SDA=0 SCL=1 ISR=00008001 phase 3 ms
+  t=  926091 ms distance lent 49134 us SDA=1 SCL=1 ISR=00000001 phase 204 ms
+  t=  926384 ms expandeur ECHEC 4033 us SDA=0 SCL=0 ISR=00008001 phase 542 ms
+  t=  926492 ms distance ECHEC 99987 us SDA=0 SCL=0 ISR=00008001 phase 2 ms
+  t=  926598 ms expandeur ECHEC 101019 us SDA=0 SCL=0 ISR=00008001 phase 107 ms
+  t=  926704 ms distance ECHEC 100989 us SDA=0 SCL=1 ISR=00008001 phase 213 ms
+  t=  926807 ms expandeur ECHEC 100619 us SDA=0 SCL=1 ISR=00008001 phase 316 ms
+  t=  926991 ms distance ECHEC 100186 us SDA=0 SCL=1 ISR=00008001 phase 501 ms
+  t=  927097 ms expandeur ECHEC 100930 us SDA=0 SCL=1 ISR=00008001 phase 55 ms
+  t=  927245 ms distance ECHEC 100082 us SDA=0 SCL=1 ISR=00008001 phase 204 ms
+  t=  927348 ms expandeur ECHEC 100707 us SDA=0 SCL=1 ISR=00008001 phase 306 ms
+  t=  927543 ms distance ECHEC 100885 us SDA=0 SCL=1 ISR=00008001 phase 501 ms
+SERIE BLOQUEE apres 733 lectures
+AUTOPSIE
+  tel quel                           SDA 0/300  SCL 300/300  ISR=00008001
+  3 s plus tard                      SDA 0/300  SCL 300/300  ISR=00008001
+  WB55 relache                       SDA 0/300  SCL 300/300  ISR=00000001
+  relache, 3 s plus tard             SDA 0/300  SCL 300/300  ISR=00000001
+  expandeur maintenu en reset        SDA 300/300  SCL 300/300  ISR=00000001
+  expandeur relance                  SDA 300/300  SCL 300/300  ISR=00000001
+  impulsions SCL, SDA apres chacune : 1 | 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  premiere montee : impulsion 1
+  apres impulsions et STOP           SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+FIN AUTOPSIE
+FIN
+### 16:11:39 blocage ; a la fin SDA 300 SCL 300
+### 16:11:39 commande v
+vitesse 100000
+### 16:11:39 commande b
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+PAS DE BLOCAGE en 4 min
+FIN B
+### 16:15:40 commande b
+  t= 1174516 ms distance lent 5111 us SDA=1 SCL=1 ISR=00000001 phase 0 ms
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2488 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+PAS DE BLOCAGE en 4 min
+FIN B
+### 16:19:40 commande b
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2484 echecs 0
+SERIE lectures 2486 echecs 0
+SERIE lectures 2486 echecs 0
+PAS DE BLOCAGE en 4 min
+FIN B
+### 16:23:40 TERMINE
