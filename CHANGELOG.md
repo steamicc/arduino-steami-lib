@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.111.4](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.3...v0.111.4) (2026-12-30)
+
+### Bug Fixes
+
+* **board:** Never cut the value shown by RadioMessages. ([#848](https://github.com/steamicc/arduino-steami-lib/issues/848)) ([c01a921](https://github.com/steamicc/arduino-steami-lib/commit/c01a921f089f2d185980c1f045882241eb646948))
+
 ## [0.111.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.2...v0.111.3) (2026-12-30)
 
 ### Bug Fixes
