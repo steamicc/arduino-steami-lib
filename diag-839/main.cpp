@@ -147,8 +147,8 @@ static bool calibrer() {
     for (int i = 0; i < nOn - 1; i++) somme += off[i] - on[i];
     gDuree = somme / (nOn - 1);
     gAllume = on[nOn - 1];
-    Serial.printf("  jauge : periode %.1f ms, allumee %.1f ms, lents %d\r\n", gPeriode / 1000,
-                  gDuree / 1000, ko);
+    Serial.printf("  jauge : periode %lu us, allumee %lu us, lents %d\r\n", (unsigned long)gPeriode,
+                  (unsigned long)gDuree, ko);
     return true;
 }
 
@@ -181,10 +181,10 @@ static bool serie(int mode = 0) {
             suite = ok ? 0 : suite + 1;
             if (!ok) ko++;
             if ((!ok || dt > 5000) && ko < 40)
-                Serial.printf("  t=%8lu ms %s %s %lu us SDA=%d SCL=%d ISR=%08lx phase %.0f ms\r\n",
+                Serial.printf("  t=%8lu ms %s %s %lu us SDA=%d SCL=%d ISR=%08lx phase %d ms\r\n",
                               (unsigned long)millis(), q ? "expandeur" : "distance",
                               ok ? "lent" : "ECHEC", (unsigned long)dt, sda(), scl(),
-                              (unsigned long)I2C1->ISR, phase);
+                              (unsigned long)I2C1->ISR, (int)phase);
             if (suite >= 10 && (!sda() || !scl())) {
                 Serial.printf("SERIE BLOQUEE apres %lu lectures\r\n", (unsigned long)n);
                 return true;
