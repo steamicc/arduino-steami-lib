@@ -386,6 +386,71 @@ void test_split_feeds_same_shape() {  // every split point of the run list: same
     checkEverySplit(pulseThenFrame());
 }
 
+// Two frames caught on the bench (https://github.com/steamicc/arduino-steami-lib/issues/579), with
+// 300 us of high line around them: positive when the line is high, negative when it is low. Their
+// first byte lasts 39 ticks, not 40: the next start bit falls one tick before the expected end of
+// the byte.
+static const std::vector<int> CAUGHT_IN_A_ROW = {
+    1200, -49, 257, -19, 8,  -8,  4,  -8,  4,   -4, 12,  -8,  4,   -12, 4,   -20, 4,   -4, 4,
+    -28,  4,   -8,  12,  -4, 16,  -8, 4,   -24, 4,  -36, 4,   -36, 4,   -36, 4,   -36, 4,  -36,
+    4,    -4,  4,   -28, 4,  -36, 4,  -36, 4,   -4, 4,   -24, 8,   -36, 4,   -48, 1200};
+static const std::vector<int> CAUGHT_UNDER_INTERRUPTS = {
+    1200, -48, 257, -15, 4, -12, 8, -12, 4, -4,  4, -12, 4, -12, 4, -20, 4,   -4, 4, -28, 4, -8,
+    12,   -4,  16,  -8,  4, -24, 4, -36, 4, -36, 4, -36, 4, -36, 4, -36, 4,   -4, 4, -28, 4, -36,
+    4,    -4,  4,   -28, 4, -4,  4, -28, 4, -4,  4, -12, 4, -12, 4, -48, 1200};
+
+// Decodes the runs drained twice: once after `cut` ticks, wherever that falls in a run, then at the
+// end.
+static std::vector<FrameShape> decodeCutAt(const std::vector<int>& caught, uint32_t cut) {
+    LineDecoder dec;
+    std::vector<FrameShape> out;
+    std::vector<Run> before, after;
+    Run open{0, 0};
+    uint32_t clock = 0;
+    for (int signedTicks : caught) {
+        const Run run{static_cast<uint8_t>(signedTicks > 0 ? 1 : 0),
+                      static_cast<uint32_t>(signedTicks > 0 ? signedTicks : -signedTicks)};
+        if (clock + run.ticks <= cut) {
+            before.push_back(run);
+        } else {
+            if (clock < cut) {
+                open = Run{run.level, cut - clock};
+            }
+            after.push_back(run);
+        }
+        clock += run.ticks;
+    }
+    dec.feed(before.data(), before.size(), out, open.ticks > 0 ? &open : nullptr);
+    dec.feed(after.data(), after.size(), out);
+    return out;
+}
+
+static void checkEveryCut(const std::vector<int>& caught, const Bytes& want) {
+    uint32_t total = 0;
+    for (int signedTicks : caught) {
+        total += static_cast<uint32_t>(signedTicks > 0 ? signedTicks : -signedTicks);
+    }
+    std::string wrong;
+    for (uint32_t cut = 1; cut < total; ++cut) {
+        const std::vector<FrameShape> out = decodeCutAt(caught, cut);
+        if (out.size() != 1 || out[0].bytes != want || !out[0].hasEnd) {
+            wrong += " " + std::to_string(cut) + ":" +
+                     (out.empty() ? "none" : std::to_string(out[0].bytes.size()));
+        }
+    }
+    TEST_ASSERT_TRUE_MESSAGE(wrong.empty(), ("cut:bytes" + wrong).c_str());
+}
+
+void test_a_start_bit_seen_one_tick_early_is_not_skipped() {
+    checkEveryCut(CAUGHT_IN_A_ROW,
+                  {0x30, 0x3a, 0x04, 0x01, 0xee, 0x02, 0, 0, 0, 0, 0, 0x01, 0, 0, 0x81, 0});
+}
+
+void test_the_same_under_interrupts() {
+    checkEveryCut(CAUGHT_UNDER_INTERRUPTS,
+                  {0x88, 0x14, 0x04, 0x01, 0xee, 0x02, 0, 0, 0, 0, 0, 0x01, 0, 0x01, 0x01, 0x11});
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_spec_frame_measured);
@@ -406,5 +471,7 @@ int main(int, char**) {
     RUN_TEST(test_second_pulse_after_idle_restarts);
     RUN_TEST(test_second_pulse_too_close_is_noise);
     RUN_TEST(test_split_feeds_same_shape);
+    RUN_TEST(test_a_start_bit_seen_one_tick_early_is_not_skipped);
+    RUN_TEST(test_the_same_under_interrupts);
     return UNITY_END();
 }

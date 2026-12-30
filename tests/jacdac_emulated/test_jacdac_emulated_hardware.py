@@ -614,14 +614,8 @@ def test_frame_shape_under_interrupts_hardware(emu, board):
     # the interrupt runs while the line should be released).
     print(f"PHYSICAL {json.dumps(answer)}")
     assert interrupts > 15000, f"the timer interrupt of the scenario did not run: {interrupts}"
-    # The emulator sometimes receives one of these frames without measuring it (4 runs of 20 on
-    # 2026-12-28, one or two frames of 300, whatever the library under test): tolerated as in
-    # frames_in_a_row_stay_apart, the silences are counted on the others.
-    unmeasured = answer.get("unmeasured", 0)
-    assert unmeasured <= 2, f"too many frames without a measure: {answer}"
-    measured = answer.get("frames", 0) + unmeasured
-    assert measured >= 300, f"the emulator saw too few frames: {answer}"
-    for key in ("lost_samples", "dropped", "would_panic"):
+    assert answer.get("frames", 0) >= 300, f"the emulator measured too few frames: {answer}"
+    for key in ("unmeasured", "lost_samples", "dropped", "would_panic"):
         assert answer.get(key) == 0, f"{key} is not 0: {answer}"
     late = {key: answer["out_of_spec"][key] for key in ("byte_gap", "end_gap")}
     assert not any(late.values()), f"silences inside the frames: {late}"
@@ -648,13 +642,8 @@ def test_frames_in_a_row_stay_apart_hardware(emu, board):
         emu.physical("off")
         print_unmeasured(emu)
     print(f"PHYSICAL {json.dumps(answer)}")
-    # The emulator sometimes receives one of these frames without measuring it (1 frame of 200
-    # in 2 runs of 11): tolerated here, the time between frames is counted on the others.
-    unmeasured = answer.get("unmeasured", 0)
-    assert unmeasured <= 2, f"too many frames without a measure: {answer}"
-    measured = answer.get("frames", 0) + unmeasured
-    assert measured >= 2 * pairs, f"the emulator saw too few frames: {answer}"
-    for key in ("lost_samples", "dropped", "would_panic"):
+    assert answer.get("frames", 0) >= 2 * pairs, f"the emulator measured too few frames: {answer}"
+    for key in ("unmeasured", "lost_samples", "dropped", "would_panic"):
         assert answer.get(key) == 0, f"{key} is not 0: {answer}"
     assert answer["out_of_spec"]["frame_gap"] == 0, f"frames too close to each other: {answer}"
     assert "frame_gap_min_us" in answer, "the emulator is too old: build and flash it again"
