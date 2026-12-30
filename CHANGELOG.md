@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.111.3](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.2...v0.111.3) (2026-12-30)
+
+### Bug Fixes
+
+* **board:** Keep the receive icon on screen in RadioMessages. ([#845](https://github.com/steamicc/arduino-steami-lib/issues/845)) ([ac6dea4](https://github.com/steamicc/arduino-steami-lib/commit/ac6dea46f911a91749341237dd7107799cd9277a)), closes [#844](https://github.com/steamicc/arduino-steami-lib/issues/844)
+* **board:** Run the internal I2C bus at 100 kHz again. ([#846](https://github.com/steamicc/arduino-steami-lib/issues/846)) ([9860dd9](https://github.com/steamicc/arduino-steami-lib/commit/9860dd901c2607db25caeb50390acac8b5ccdaf9))
+
 ## [0.111.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.1...v0.111.2) (2026-12-30)
 
 ### Bug Fixes
