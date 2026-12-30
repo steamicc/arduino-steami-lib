@@ -1,0 +1,500 @@
+### 17:15:22 demarrage
+
+DIAG I2C 839, vitesse 400000
+  au demarrage                       SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x6B 0x76
+PRET (v4) : s g m b e d f h k v
+### 17:15:24 commande h
+JAUGE + CORRECTION 4 min
+  t=    5401 ms distance ECHEC 4648 us SDA=1 SCL=0 ISR=00000001
+  t=    5505 ms expandeur ECHEC 99436 us SDA=1 SCL=0 ISR=00000001
+  t=    5609 ms jauge ECHEC 100080 us SDA=1 SCL=0 ISR=00000001
+  t=    5714 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=    5953 ms distance ECHEC 4163 us SDA=1 SCL=0 ISR=00000001
+  t=    6056 ms expandeur ECHEC 99528 us SDA=1 SCL=0 ISR=00000001
+  t=    6159 ms jauge ECHEC 99690 us SDA=1 SCL=0 ISR=00000001
+  t=    6261 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=    7607 ms distance ECHEC 4351 us SDA=1 SCL=0 ISR=00000001
+  t=    7710 ms expandeur ECHEC 99861 us SDA=1 SCL=0 ISR=00000001
+  t=    7812 ms jauge ECHEC 99211 us SDA=1 SCL=0 ISR=00000001
+  t=    7914 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   13677 ms distance ECHEC 9206 us SDA=1 SCL=0 ISR=00000001
+  t=   13779 ms expandeur ECHEC 99530 us SDA=1 SCL=0 ISR=00000001
+  t=   13881 ms jauge ECHEC 99735 us SDA=1 SCL=0 ISR=00000001
+  t=   13983 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   15326 ms distance ECHEC 4624 us SDA=1 SCL=0 ISR=00000001
+  t=   15428 ms expandeur ECHEC 99633 us SDA=1 SCL=0 ISR=00000001
+  t=   15529 ms jauge ECHEC 99255 us SDA=1 SCL=0 ISR=00000001
+  t=   15631 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   15878 ms distance ECHEC 4125 us SDA=1 SCL=0 ISR=00000001
+  t=   15979 ms expandeur ECHEC 99654 us SDA=1 SCL=0 ISR=00000001
+  t=   16080 ms jauge ECHEC 99776 us SDA=1 SCL=0 ISR=00000001
+  t=   16182 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   16429 ms distance ECHEC 4486 us SDA=1 SCL=0 ISR=00000001
+  t=   16530 ms expandeur ECHEC 99813 us SDA=1 SCL=0 ISR=00000001
+  t=   16630 ms jauge ECHEC 99297 us SDA=1 SCL=0 ISR=00000001
+  t=   16732 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   21391 ms distance ECHEC 4306 us SDA=1 SCL=0 ISR=00000001
+  t=   21497 ms expandeur ECHEC 100032 us SDA=1 SCL=0 ISR=00000001
+  t=   21602 ms jauge ECHEC 99256 us SDA=1 SCL=0 ISR=00000001
+  t=   21704 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   22593 ms distance ECHEC 104080 us SDA=1 SCL=0 ISR=00000001
+  t=   22698 ms expandeur ECHEC 99787 us SDA=1 SCL=0 ISR=00000001
+  t=   22803 ms jauge ECHEC 100041 us SDA=1 SCL=1 ISR=00000001
+  t=   24698 ms distance ECHEC 4711 us SDA=1 SCL=0 ISR=00000001
+  t=   24803 ms expandeur ECHEC 99679 us SDA=1 SCL=0 ISR=00000001
+  t=   24907 ms jauge ECHEC 99389 us SDA=1 SCL=0 ISR=00000001
+  t=   25009 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   25801 ms distance ECHEC 4148 us SDA=1 SCL=0 ISR=00000001
+  t=   25905 ms expandeur ECHEC 99763 us SDA=1 SCL=0 ISR=00000001
+  t=   26009 ms jauge ECHEC 99910 us SDA=1 SCL=0 ISR=00000001
+  t=   26111 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   28557 ms distance ECHEC 4377 us SDA=1 SCL=0 ISR=00000001
+  t=   28661 ms expandeur ECHEC 100055 us SDA=1 SCL=0 ISR=00000001
+  t=   28764 ms jauge ECHEC 99430 us SDA=1 SCL=0 ISR=00000001
+  t=   28866 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   33519 ms distance ECHEC 4750 us SDA=1 SCL=0 ISR=00000001
+  t=   33622 ms expandeur ECHEC 99289 us SDA=1 SCL=0 ISR=00000001
+  t=   33725 ms jauge ECHEC 100040 us SDA=1 SCL=0 ISR=00000001
+  t=   33829 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   39033 ms distance ECHEC 4563 us SDA=1 SCL=0 ISR=00000001
+  t=   39136 ms expandeur ECHEC 100083 us SDA=1 SCL=0 ISR=00000001
+  t=   39238 ms jauge ECHEC 99647 us SDA=1 SCL=0 ISR=00000001
+  t=   39340 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   46202 ms expandeur ECHEC 4511 us SDA=1 SCL=0 ISR=00000001
+  t=   46303 ms jauge ECHEC 99195 us SDA=1 SCL=0 ISR=00000001
+  t=   46405 ms distance ECHEC 100087 us SDA=1 SCL=0 ISR=00000001
+  t=   46506 ms expandeur ECHEC 99254 us SDA=1 SCL=1 ISR=00000001
+  t=   49510 ms expandeur ECHEC 4693 us SDA=1 SCL=0 ISR=00000001
+  t=   49611 ms jauge ECHEC 99621 us SDA=1 SCL=0 ISR=00000001
+  t=   49713 ms distance ECHEC 100087 us SDA=1 SCL=0 ISR=00000001
+  t=   49814 ms expandeur ECHEC 99862 us SDA=1 SCL=1 ISR=00000001
+  t=   52818 ms distance ECHEC 4696 us SDA=1 SCL=0 ISR=00000001
+  t=   52919 ms expandeur ECHEC 99775 us SDA=1 SCL=0 ISR=00000001
+  t=   53024 ms jauge ECHEC 99260 us SDA=1 SCL=0 ISR=00000001
+  t=   53126 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   55024 ms distance ECHEC 4351 us SDA=1 SCL=0 ISR=00000001
+  t=   55130 ms expandeur ECHEC 100081 us SDA=1 SCL=0 ISR=00000001
+  t=   55235 ms jauge ECHEC 99433 us SDA=1 SCL=0 ISR=00000001
+  t=   55337 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   61094 ms distance ECHEC 8768 us SDA=1 SCL=1 ISR=00000001
+  t=   65601 ms distance ECHEC 103080 us SDA=1 SCL=0 ISR=00000001
+  t=   65706 ms expandeur ECHEC 100047 us SDA=1 SCL=0 ISR=00000001
+  t=   65810 ms jauge ECHEC 99302 us SDA=1 SCL=1 ISR=00000001
+  t=   68811 ms distance ECHEC 4297 us SDA=1 SCL=0 ISR=00000001
+  t=   68915 ms expandeur ECHEC 99353 us SDA=1 SCL=0 ISR=00000001
+  t=   69019 ms jauge ECHEC 99649 us SDA=1 SCL=0 ISR=00000001
+  t=   69121 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   72119 ms distance ECHEC 4702 us SDA=1 SCL=0 ISR=00000001
+  t=   72223 ms expandeur ECHEC 99472 us SDA=1 SCL=0 ISR=00000001
+  t=   72326 ms jauge ECHEC 99170 us SDA=1 SCL=0 ISR=00000001
+  t=   72428 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=   72675 ms distance ECHEC 8137 us SDA=1 SCL=1 ISR=00000001
+  t=   74325 ms distance ECHEC 4203 us SDA=1 SCL=0 ISR=00000001
+  t=   74428 ms expandeur ECHEC 99576 us SDA=1 SCL=0 ISR=00000001
+  t=   74531 ms jauge ECHEC 99780 us SDA=1 SCL=0 ISR=00000001
+  t=   74633 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   77082 ms distance ECHEC 4368 us SDA=1 SCL=0 ISR=00000001
+  t=   77185 ms expandeur ECHEC 99933 us SDA=1 SCL=0 ISR=00000001
+  t=   77287 ms jauge ECHEC 99300 us SDA=1 SCL=0 ISR=00000001
+  t=   77389 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   80390 ms distance ECHEC 4608 us SDA=1 SCL=0 ISR=00000001
+  t=   80492 ms expandeur ECHEC 99215 us SDA=1 SCL=0 ISR=00000001
+  t=   80594 ms jauge ECHEC 99820 us SDA=1 SCL=0 ISR=00000001
+  t=   80696 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   80942 ms distance ECHEC 4032 us SDA=1 SCL=0 ISR=00000001
+  t=   81043 ms expandeur ECHEC 99310 us SDA=1 SCL=0 ISR=00000001
+  t=   81144 ms jauge ECHEC 99342 us SDA=1 SCL=0 ISR=00000001
+  t=   81246 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   81493 ms distance ECHEC 4445 us SDA=1 SCL=0 ISR=00000001
+  t=   81594 ms expandeur ECHEC 99420 us SDA=1 SCL=0 ISR=00000001
+  t=   81695 ms jauge ECHEC 99863 us SDA=1 SCL=0 ISR=00000001
+  t=   81797 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   87006 ms distance ECHEC 4680 us SDA=1 SCL=0 ISR=00000001
+  t=   87107 ms expandeur ECHEC 99705 us SDA=1 SCL=0 ISR=00000001
+  t=   87207 ms jauge ECHEC 99384 us SDA=1 SCL=0 ISR=00000001
+  t=   87309 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   88109 ms distance ECHEC 4477 us SDA=1 SCL=0 ISR=00000001
+  t=   88215 ms expandeur ECHEC 99870 us SDA=1 SCL=0 ISR=00000001
+  t=   88320 ms jauge ECHEC 99348 us SDA=1 SCL=0 ISR=00000001
+  t=   88422 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   88660 ms distance ECHEC 3921 us SDA=1 SCL=0 ISR=00000001
+  t=   88766 ms expandeur ECHEC 99947 us SDA=1 SCL=0 ISR=00000001
+  t=   88871 ms jauge ECHEC 99870 us SDA=1 SCL=0 ISR=00000001
+  t=   88973 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   89763 ms distance ECHEC 4704 us SDA=1 SCL=0 ISR=00000001
+  t=   89868 ms expandeur ECHEC 99688 us SDA=1 SCL=0 ISR=00000001
+  t=   89972 ms jauge ECHEC 99390 us SDA=1 SCL=0 ISR=00000001
+  t=   90074 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   90871 ms distance lent 9351 us SDA=1 SCL=1 ISR=00000001
+  t=   91417 ms distance ECHEC 3909 us SDA=1 SCL=0 ISR=00000001
+  t=   91522 ms expandeur ECHEC 100001 us SDA=1 SCL=0 ISR=00000001
+  t=   91626 ms jauge ECHEC 99909 us SDA=1 SCL=0 ISR=00000001
+  t=   91728 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=   92520 ms distance ECHEC 4704 us SDA=1 SCL=0 ISR=00000001
+  t=   92624 ms expandeur ECHEC 99814 us SDA=1 SCL=0 ISR=00000001
+  t=   92727 ms jauge ECHEC 99519 us SDA=1 SCL=0 ISR=00000001
+  t=   92829 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=   93623 ms distance ECHEC 4521 us SDA=1 SCL=0 ISR=00000001
+  t=   93726 ms expandeur ECHEC 99518 us SDA=1 SCL=0 ISR=00000001
+  t=   93829 ms jauge ECHEC 100039 us SDA=1 SCL=0 ISR=00000001
+  t=   93933 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=   95277 ms distance ECHEC 4752 us SDA=1 SCL=0 ISR=00000001
+  t=   95380 ms expandeur ECHEC 99895 us SDA=1 SCL=0 ISR=00000001
+  t=   95482 ms jauge ECHEC 99647 us SDA=1 SCL=0 ISR=00000001
+  t=   95584 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  102445 ms distance ECHEC 4123 us SDA=1 SCL=1 ISR=00000001
+  t=  103553 ms distance lent 9222 us SDA=1 SCL=1 ISR=00000001
+  t=  104099 ms distance ECHEC 3817 us SDA=1 SCL=0 ISR=00000001
+  t=  104201 ms expandeur ECHEC 99440 us SDA=1 SCL=0 ISR=00000001
+  t=  104302 ms jauge ECHEC 99257 us SDA=1 SCL=0 ISR=00000001
+  t=  104404 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  104650 ms distance ECHEC 3406 us SDA=1 SCL=1 ISR=00000001
+  t=  105753 ms distance ECHEC 4552 us SDA=1 SCL=0 ISR=00000001
+  t=  105854 ms expandeur ECHEC 99315 us SDA=1 SCL=0 ISR=00000001
+  t=  105955 ms jauge ECHEC 99865 us SDA=1 SCL=0 ISR=00000001
+  t=  106057 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  106856 ms distance ECHEC 4102 us SDA=1 SCL=0 ISR=00000001
+  t=  106956 ms expandeur ECHEC 99286 us SDA=1 SCL=0 ISR=00000001
+  t=  107056 ms jauge ECHEC 99386 us SDA=1 SCL=0 ISR=00000001
+  t=  107158 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  109061 ms expandeur ECHEC 4476 us SDA=1 SCL=0 ISR=00000001
+  t=  109166 ms jauge ECHEC 99321 us SDA=1 SCL=0 ISR=00000001
+  t=  109268 ms distance ECHEC 100086 us SDA=1 SCL=0 ISR=00000001
+  t=  109373 ms expandeur ECHEC 99349 us SDA=1 SCL=1 ISR=00000001
+  t=  110163 ms distance ECHEC 4677 us SDA=1 SCL=0 ISR=00000001
+  t=  110268 ms expandeur ECHEC 99281 us SDA=1 SCL=0 ISR=00000001
+  t=  110373 ms jauge ECHEC 99958 us SDA=1 SCL=0 ISR=00000001
+  t=  110475 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  111266 ms distance ECHEC 4344 us SDA=1 SCL=0 ISR=00000001
+  t=  111370 ms expandeur ECHEC 99135 us SDA=1 SCL=0 ISR=00000001
+  t=  111474 ms jauge ECHEC 99477 us SDA=1 SCL=0 ISR=00000001
+  t=  111576 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=  115681 ms distance ECHEC 8930 us SDA=1 SCL=0 ISR=00000001
+  t=  115786 ms expandeur ECHEC 100066 us SDA=1 SCL=0 ISR=00000001
+  t=  115890 ms jauge ECHEC 99998 us SDA=1 SCL=0 ISR=00000001
+  t=  115992 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  118434 ms distance ECHEC 4306 us SDA=1 SCL=0 ISR=00000001
+  t=  118537 ms expandeur ECHEC 99302 us SDA=1 SCL=0 ISR=00000001
+  t=  118640 ms jauge ECHEC 99607 us SDA=1 SCL=0 ISR=00000001
+  t=  118742 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  118985 ms distance ECHEC 4681 us SDA=1 SCL=0 ISR=00000001
+  t=  119088 ms expandeur ECHEC 99449 us SDA=1 SCL=0 ISR=00000001
+  t=  119190 ms jauge ECHEC 99129 us SDA=1 SCL=0 ISR=00000001
+  t=  119292 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  119537 ms distance ECHEC 4091 us SDA=1 SCL=0 ISR=00000001
+  t=  119639 ms expandeur ECHEC 99560 us SDA=1 SCL=0 ISR=00000001
+  t=  119741 ms jauge ECHEC 99649 us SDA=1 SCL=0 ISR=00000001
+  t=  119843 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  120088 ms distance ECHEC 3522 us SDA=1 SCL=0 ISR=00000001
+  t=  120190 ms expandeur ECHEC 99650 us SDA=1 SCL=0 ISR=00000001
+  t=  120291 ms jauge ECHEC 99171 us SDA=1 SCL=0 ISR=00000001
+  t=  120393 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  120639 ms distance ECHEC 3942 us SDA=1 SCL=0 ISR=00000001
+  t=  120741 ms expandeur ECHEC 99749 us SDA=1 SCL=0 ISR=00000001
+  t=  120842 ms jauge ECHEC 99691 us SDA=1 SCL=0 ISR=00000001
+  t=  120944 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  121191 ms distance ECHEC 4328 us SDA=1 SCL=0 ISR=00000001
+  t=  121292 ms expandeur ECHEC 99885 us SDA=1 SCL=0 ISR=00000001
+  t=  121392 ms jauge ECHEC 99212 us SDA=1 SCL=0 ISR=00000001
+  t=  121494 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  124504 ms distance ECHEC 9221 us SDA=1 SCL=0 ISR=00000001
+  t=  124609 ms expandeur ECHEC 99129 us SDA=1 SCL=0 ISR=00000001
+  t=  124714 ms jauge ECHEC 99254 us SDA=1 SCL=0 ISR=00000001
+  t=  124816 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  125054 ms distance ECHEC 7964 us SDA=1 SCL=1 ISR=00000001
+  t=  126153 ms distance ECHEC 4636 us SDA=1 SCL=0 ISR=00000001
+  t=  126258 ms expandeur ECHEC 99148 us SDA=1 SCL=0 ISR=00000001
+  t=  126363 ms jauge ECHEC 99783 us SDA=1 SCL=0 ISR=00000001
+FIN H distance 192/90040 expandeur 103/90040 jauge 61469/90040 (echecs/lectures) reprises 105 plus longue suite 3 (319 ms) SCL basse 287 TIMINGR=00b01626
+### 17:19:24 FIN H distance 192/90040 expandeur 103/90040 jauge 61469/90040 (echecs/lectures) reprises 105 plus longue suite 3 (319 ms) SCL basse 287 TIMINGR=00b01626
+### 17:19:25 pas d ATTENTION
+### 17:19:25 commande g
+JAUGE 10 s (changements seulement)
+  t=    1 ms jauge muette (51 us)
+  t=   83 ms jauge repond (48 us)
+  t=  323 ms jauge muette (48 us)
+  t=  623 ms jauge repond (48 us)
+  t=  883 ms jauge muette (49 us)
+  t= 1183 ms jauge repond (48 us)
+  t= 1423 ms jauge muette (49 us)
+  t= 1723 ms jauge repond (48 us)
+  t= 1983 ms jauge muette (49 us)
+  t= 2285 ms jauge repond (48 us)
+  t= 2525 ms jauge muette (48 us)
+  t= 2825 ms jauge repond (48 us)
+  t= 3085 ms jauge muette (49 us)
+  t= 3388 ms jauge repond (48 us)
+  t= 3628 ms jauge muette (49 us)
+  t= 3928 ms jauge repond (48 us)
+  t= 4188 ms jauge muette (49 us)
+  t= 4490 ms jauge repond (48 us)
+  t= 4730 ms jauge muette (48 us)
+  t= 5030 ms jauge repond (48 us)
+  t= 5290 ms jauge muette (48 us)
+  t= 5593 ms jauge repond (47 us)
+  t= 5833 ms jauge muette (49 us)
+  t= 6133 ms jauge repond (48 us)
+  t= 6393 ms jauge muette (48 us)
+  t= 6696 ms jauge repond (48 us)
+  t= 6936 ms jauge muette (49 us)
+  t= 7236 ms jauge repond (48 us)
+  t= 7496 ms jauge muette (49 us)
+  t= 7798 ms jauge repond (48 us)
+  t= 8038 ms jauge muette (49 us)
+  t= 8338 ms jauge repond (48 us)
+  t= 8598 ms jauge muette (49 us)
+  t= 8901 ms jauge repond (48 us)
+  t= 9141 ms jauge muette (49 us)
+  t= 9441 ms jauge repond (48 us)
+  t= 9701 ms jauge muette (49 us)
+FIN JAUGE repond 225, muette 274
+### 17:19:35 FIN JAUGE repond 225, muette 274
+### 17:19:35 commande h
+JAUGE + CORRECTION 4 min
+  t=  260126 ms distance ECHEC 4794 us SDA=1 SCL=0 ISR=00000001
+  t=  260230 ms expandeur ECHEC 99118 us SDA=1 SCL=0 ISR=00000001
+  t=  260334 ms jauge ECHEC 99912 us SDA=1 SCL=0 ISR=00000001
+  t=  260436 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  260678 ms distance ECHEC 4228 us SDA=1 SCL=0 ISR=00000001
+  t=  260781 ms expandeur ECHEC 99207 us SDA=1 SCL=0 ISR=00000001
+  t=  260884 ms jauge ECHEC 99435 us SDA=1 SCL=0 ISR=00000001
+  t=  260986 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=  261781 ms expandeur ECHEC 4488 us SDA=1 SCL=0 ISR=00000001
+  t=  261884 ms jauge ECHEC 99916 us SDA=1 SCL=0 ISR=00000001
+  t=  261986 ms distance ECHEC 100087 us SDA=1 SCL=0 ISR=00000001
+  t=  262089 ms expandeur ECHEC 99954 us SDA=1 SCL=1 ISR=00000001
+  t=  262883 ms distance ECHEC 4778 us SDA=1 SCL=0 ISR=00000001
+  t=  262986 ms expandeur ECHEC 99785 us SDA=1 SCL=0 ISR=00000001
+  t=  263088 ms jauge ECHEC 99563 us SDA=1 SCL=0 ISR=00000001
+  t=  263190 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=  266192 ms distance ECHEC 4404 us SDA=1 SCL=0 ISR=00000001
+  t=  266294 ms expandeur ECHEC 99681 us SDA=1 SCL=0 ISR=00000001
+  t=  266396 ms jauge ECHEC 100082 us SDA=1 SCL=0 ISR=00000001
+  t=  266499 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  267295 ms distance ECHEC 4340 us SDA=1 SCL=0 ISR=00000001
+  t=  267396 ms expandeur ECHEC 99353 us SDA=1 SCL=0 ISR=00000001
+  t=  267497 ms jauge ECHEC 99690 us SDA=1 SCL=0 ISR=00000001
+  t=  267599 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  276669 ms distance ECHEC 4440 us SDA=1 SCL=0 ISR=00000001
+  t=  276770 ms expandeur ECHEC 99774 us SDA=1 SCL=0 ISR=00000001
+  t=  276870 ms jauge ECHEC 99213 us SDA=1 SCL=0 ISR=00000001
+  t=  276972 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  277320 ms distance ECHEC 104080 us SDA=1 SCL=0 ISR=00000001
+  t=  277425 ms expandeur ECHEC 99265 us SDA=1 SCL=0 ISR=00000001
+  t=  277530 ms jauge ECHEC 99352 us SDA=1 SCL=1 ISR=00000001
+  t=  277772 ms distance ECHEC 4107 us SDA=1 SCL=0 ISR=00000001
+  t=  277877 ms expandeur ECHEC 99506 us SDA=1 SCL=0 ISR=00000001
+  t=  277982 ms jauge ECHEC 99610 us SDA=1 SCL=0 ISR=00000001
+  t=  278084 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  278323 ms distance ECHEC 4572 us SDA=1 SCL=0 ISR=00000001
+  t=  278428 ms expandeur ECHEC 99562 us SDA=1 SCL=0 ISR=00000001
+  t=  278532 ms jauge ECHEC 99132 us SDA=1 SCL=0 ISR=00000001
+  t=  278634 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  278874 ms distance ECHEC 3961 us SDA=1 SCL=0 ISR=00000001
+  t=  278979 ms expandeur ECHEC 99691 us SDA=1 SCL=0 ISR=00000001
+  t=  279083 ms jauge ECHEC 99651 us SDA=1 SCL=0 ISR=00000001
+  t=  279185 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  279982 ms distance ECHEC 9368 us SDA=1 SCL=0 ISR=00000001
+  t=  280086 ms expandeur ECHEC 99808 us SDA=1 SCL=0 ISR=00000001
+  t=  280189 ms jauge ECHEC 99174 us SDA=1 SCL=0 ISR=00000001
+  t=  280291 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  282734 ms distance ECHEC 4736 us SDA=1 SCL=0 ISR=00000001
+  t=  282838 ms expandeur ECHEC 99961 us SDA=1 SCL=0 ISR=00000001
+  t=  282941 ms jauge ECHEC 99695 us SDA=1 SCL=0 ISR=00000001
+  t=  283043 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  283286 ms distance ECHEC 4071 us SDA=1 SCL=0 ISR=00000001
+  t=  283388 ms expandeur ECHEC 99147 us SDA=1 SCL=0 ISR=00000001
+  t=  283490 ms jauge ECHEC 99216 us SDA=1 SCL=0 ISR=00000001
+  t=  283592 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  284388 ms distance ECHEC 4727 us SDA=1 SCL=0 ISR=00000001
+  t=  284491 ms expandeur ECHEC 100013 us SDA=1 SCL=0 ISR=00000001
+  t=  284593 ms jauge ECHEC 99736 us SDA=1 SCL=0 ISR=00000001
+  t=  284695 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  286042 ms distance ECHEC 4775 us SDA=1 SCL=0 ISR=00000001
+  t=  286144 ms expandeur ECHEC 99569 us SDA=1 SCL=0 ISR=00000001
+  t=  286245 ms jauge ECHEC 99345 us SDA=1 SCL=0 ISR=00000001
+  t=  286347 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  286594 ms distance ECHEC 4137 us SDA=1 SCL=0 ISR=00000001
+  t=  286695 ms expandeur ECHEC 99730 us SDA=1 SCL=0 ISR=00000001
+  t=  286796 ms jauge ECHEC 99865 us SDA=1 SCL=0 ISR=00000001
+  t=  286898 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  287145 ms distance ECHEC 4431 us SDA=1 SCL=0 ISR=00000001
+  t=  287246 ms expandeur ECHEC 99958 us SDA=1 SCL=0 ISR=00000001
+  t=  287346 ms jauge ECHEC 99385 us SDA=1 SCL=0 ISR=00000001
+  t=  287448 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  289906 ms expandeur ECHEC 9287 us SDA=1 SCL=1 ISR=00000001
+  t=  299279 ms distance ECHEC 8096 us SDA=1 SCL=1 ISR=00000001
+  t=  300377 ms distance ECHEC 4677 us SDA=1 SCL=0 ISR=00000001
+  t=  300483 ms expandeur ECHEC 99933 us SDA=1 SCL=0 ISR=00000001
+  t=  300588 ms jauge ECHEC 99609 us SDA=1 SCL=0 ISR=00000001
+  t=  300690 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  302130 ms distance ECHEC 103080 us SDA=1 SCL=0 ISR=00000001
+  t=  302235 ms expandeur ECHEC 100051 us SDA=1 SCL=0 ISR=00000001
+  t=  302339 ms jauge ECHEC 99304 us SDA=1 SCL=1 ISR=00000001
+  t=  304236 ms distance ECHEC 4703 us SDA=1 SCL=0 ISR=00000001
+  t=  304341 ms expandeur ECHEC 99952 us SDA=1 SCL=0 ISR=00000001
+  t=  304445 ms jauge ECHEC 99652 us SDA=1 SCL=0 ISR=00000001
+  t=  304547 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  306442 ms expandeur ECHEC 4464 us SDA=1 SCL=0 ISR=00000001
+  t=  306545 ms jauge ECHEC 99159 us SDA=1 SCL=0 ISR=00000001
+  t=  306647 ms distance ECHEC 100086 us SDA=1 SCL=0 ISR=00000001
+  t=  306750 ms expandeur ECHEC 99174 us SDA=1 SCL=1 ISR=00000001
+  t=  306993 ms distance ECHEC 4449 us SDA=1 SCL=0 ISR=00000001
+  t=  307096 ms expandeur ECHEC 99334 us SDA=1 SCL=0 ISR=00000001
+  t=  307199 ms jauge ECHEC 99781 us SDA=1 SCL=0 ISR=00000001
+  t=  307301 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  308100 ms distance ECHEC 8956 us SDA=1 SCL=0 ISR=00000001
+  t=  308203 ms expandeur ECHEC 99344 us SDA=1 SCL=0 ISR=00000001
+  t=  308305 ms jauge ECHEC 99303 us SDA=1 SCL=0 ISR=00000001
+  t=  308407 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  309750 ms distance ECHEC 4324 us SDA=1 SCL=0 ISR=00000001
+  t=  309852 ms expandeur ECHEC 99501 us SDA=1 SCL=0 ISR=00000001
+  t=  309954 ms jauge ECHEC 99823 us SDA=1 SCL=0 ISR=00000001
+  t=  310056 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=  311404 ms distance ECHEC 4325 us SDA=1 SCL=0 ISR=00000001
+  t=  311506 ms expandeur ECHEC 100021 us SDA=1 SCL=0 ISR=00000001
+  t=  311607 ms jauge ECHEC 99344 us SDA=1 SCL=0 ISR=00000001
+  t=  311709 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  311955 ms distance ECHEC 3628 us SDA=1 SCL=0 ISR=00000001
+  t=  312056 ms expandeur ECHEC 99325 us SDA=1 SCL=0 ISR=00000001
+  t=  312157 ms jauge ECHEC 99952 us SDA=1 SCL=0 ISR=00000001
+  t=  312259 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  320777 ms distance ECHEC 4534 us SDA=1 SCL=0 ISR=00000001
+  t=  320878 ms expandeur ECHEC 99940 us SDA=1 SCL=0 ISR=00000001
+  t=  320983 ms jauge ECHEC 99264 us SDA=1 SCL=0 ISR=00000001
+  t=  321085 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  321328 ms distance ECHEC 3889 us SDA=1 SCL=0 ISR=00000001
+  t=  321434 ms expandeur ECHEC 99547 us SDA=1 SCL=0 ISR=00000001
+  t=  321539 ms jauge ECHEC 99438 us SDA=1 SCL=0 ISR=00000001
+  t=  321641 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  321880 ms distance ECHEC 4288 us SDA=1 SCL=0 ISR=00000001
+  t=  321985 ms expandeur ECHEC 99672 us SDA=1 SCL=0 ISR=00000001
+  t=  322090 ms jauge ECHEC 99958 us SDA=1 SCL=0 ISR=00000001
+  t=  322192 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  323534 ms distance ECHEC 4397 us SDA=1 SCL=0 ISR=00000001
+  t=  323639 ms expandeur ECHEC 100081 us SDA=1 SCL=0 ISR=00000001
+  t=  323743 ms jauge ECHEC 99477 us SDA=1 SCL=0 ISR=00000001
+  t=  323845 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  327393 ms distance ECHEC 4488 us SDA=1 SCL=0 ISR=00000001
+  t=  327497 ms expandeur ECHEC 99600 us SDA=1 SCL=0 ISR=00000001
+  t=  327601 ms jauge ECHEC 100085 us SDA=1 SCL=0 ISR=00000001
+  t=  327706 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  336214 ms distance ECHEC 4664 us SDA=1 SCL=0 ISR=00000001
+  t=  336318 ms expandeur ECHEC 100032 us SDA=1 SCL=0 ISR=00000001
+  t=  336421 ms jauge ECHEC 99693 us SDA=1 SCL=0 ISR=00000001
+  t=  336523 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  336765 ms distance ECHEC 3891 us SDA=1 SCL=0 ISR=00000001
+  t=  336868 ms expandeur ECHEC 99411 us SDA=1 SCL=0 ISR=00000001
+  t=  336970 ms jauge ECHEC 99302 us SDA=1 SCL=0 ISR=00000001
+  t=  337072 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  341727 ms distance ECHEC 4379 us SDA=1 SCL=0 ISR=00000001
+  t=  341829 ms expandeur ECHEC 99445 us SDA=1 SCL=0 ISR=00000001
+  t=  341931 ms jauge ECHEC 99823 us SDA=1 SCL=0 ISR=00000001
+  t=  342033 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  342278 ms distance ECHEC 3653 us SDA=1 SCL=0 ISR=00000001
+  t=  342380 ms expandeur ECHEC 99693 us SDA=1 SCL=0 ISR=00000001
+  t=  342481 ms jauge ECHEC 99344 us SDA=1 SCL=0 ISR=00000001
+  t=  342583 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  343381 ms distance ECHEC 4362 us SDA=1 SCL=0 ISR=00000001
+  t=  343482 ms expandeur ECHEC 99505 us SDA=1 SCL=0 ISR=00000001
+  t=  343583 ms jauge ECHEC 99865 us SDA=1 SCL=0 ISR=00000001
+  t=  343685 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  347797 ms distance ECHEC 9545 us SDA=1 SCL=1 ISR=00000001
+  t=  352203 ms distance ECHEC 4529 us SDA=1 SCL=0 ISR=00000001
+  t=  352304 ms expandeur ECHEC 99946 us SDA=1 SCL=0 ISR=00000001
+  t=  352409 ms jauge ECHEC 99265 us SDA=1 SCL=0 ISR=00000001
+  t=  352511 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  353306 ms distance ECHEC 4261 us SDA=1 SCL=0 ISR=00000001
+  t=  353411 ms expandeur ECHEC 99179 us SDA=1 SCL=0 ISR=00000001
+  t=  353516 ms jauge ECHEC 99439 us SDA=1 SCL=0 ISR=00000001
+  t=  353618 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  356063 ms distance ECHEC 4219 us SDA=1 SCL=0 ISR=00000001
+  t=  356168 ms expandeur ECHEC 99741 us SDA=1 SCL=0 ISR=00000001
+  t=  356273 ms jauge ECHEC 99957 us SDA=1 SCL=0 ISR=00000001
+  t=  356375 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  362128 ms distance ECHEC 4241 us SDA=1 SCL=0 ISR=00000001
+  t=  362232 ms expandeur ECHEC 99241 us SDA=1 SCL=0 ISR=00000001
+  t=  362336 ms jauge ECHEC 99479 us SDA=1 SCL=0 ISR=00000001
+  t=  362438 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  362679 ms distance ECHEC 3607 us SDA=1 SCL=0 ISR=00000001
+  t=  362783 ms expandeur ECHEC 99395 us SDA=1 SCL=0 ISR=00000001
+  t=  362887 ms jauge ECHEC 100001 us SDA=1 SCL=0 ISR=00000001
+  t=  362992 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  368194 ms expandeur ECHEC 4575 us SDA=1 SCL=0 ISR=00000001
+  t=  368297 ms jauge ECHEC 99484 us SDA=1 SCL=0 ISR=00000001
+  t=  368399 ms distance ECHEC 100087 us SDA=1 SCL=0 ISR=00000001
+  t=  368502 ms expandeur ECHEC 99606 us SDA=1 SCL=1 ISR=00000001
+  t=  371502 ms distance ECHEC 4695 us SDA=1 SCL=0 ISR=00000001
+  t=  371605 ms expandeur ECHEC 99523 us SDA=1 SCL=0 ISR=00000001
+  t=  371707 ms jauge ECHEC 99215 us SDA=1 SCL=0 ISR=00000001
+  t=  371809 ms distance ECHEC 100086 us SDA=1 SCL=1 ISR=00000001
+  t=  374811 ms distance ECHEC 4560 us SDA=1 SCL=0 ISR=00000001
+  t=  374913 ms expandeur ECHEC 99178 us SDA=1 SCL=0 ISR=00000001
+  t=  375015 ms jauge ECHEC 99738 us SDA=1 SCL=0 ISR=00000001
+  t=  375117 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  375914 ms distance ECHEC 4431 us SDA=1 SCL=0 ISR=00000001
+  t=  376016 ms expandeur ECHEC 99829 us SDA=1 SCL=0 ISR=00000001
+  t=  376117 ms jauge ECHEC 99258 us SDA=1 SCL=0 ISR=00000001
+  t=  376219 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  377021 ms distance ECHEC 8446 us SDA=1 SCL=1 ISR=00000001
+  t=  378125 ms distance ECHEC 9071 us SDA=1 SCL=0 ISR=00000001
+  t=  378226 ms expandeur ECHEC 99796 us SDA=1 SCL=0 ISR=00000001
+  t=  378327 ms jauge ECHEC 99865 us SDA=1 SCL=0 ISR=00000001
+  t=  378429 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  378671 ms distance ECHEC 3728 us SDA=1 SCL=0 ISR=00000001
+  t=  378772 ms expandeur ECHEC 99659 us SDA=1 SCL=0 ISR=00000001
+  t=  378872 ms jauge ECHEC 99386 us SDA=1 SCL=0 ISR=00000001
+  t=  378974 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  381428 ms distance ECHEC 4792 us SDA=1 SCL=0 ISR=00000001
+  t=  381534 ms expandeur ECHEC 99554 us SDA=1 SCL=0 ISR=00000001
+  t=  381639 ms jauge ECHEC 99349 us SDA=1 SCL=0 ISR=00000001
+  t=  381741 ms distance ECHEC 100087 us SDA=1 SCL=1 ISR=00000001
+  t=  384737 ms distance ECHEC 4577 us SDA=1 SCL=0 ISR=00000001
+  t=  384842 ms expandeur ECHEC 99295 us SDA=1 SCL=0 ISR=00000001
+FIN H distance 204/89320 expandeur 111/89320 jauge 61274/89320 (echecs/lectures) reprises 108 plus longue suite 3 (318 ms) SCL basse 310 TIMINGR=00b01626
+  ATTENTION : la derniere lecture a echoue
+### 17:23:35 FIN H distance 204/89320 expandeur 111/89320 jauge 61274/89320 (echecs/lectures) reprises 108 plus longue suite 3 (318 ms) SCL basse 310 TIMINGR=00b01626
+### 17:23:36 ATTENTION vue
+### 17:23:36 commande g
+JAUGE 10 s (changements seulement)
+  t=    0 ms jauge muette (49 us)
+  t=  303 ms jauge repond (47 us)
+  t=  543 ms jauge muette (49 us)
+  t=  843 ms jauge repond (48 us)
+  t= 1103 ms jauge muette (49 us)
+  t= 1403 ms jauge repond (48 us)
+  t= 1643 ms jauge muette (48 us)
+  t= 1943 ms jauge repond (48 us)
+  t= 2203 ms jauge muette (48 us)
+  t= 2504 ms jauge repond (48 us)
+  t= 2744 ms jauge muette (48 us)
+  t= 3044 ms jauge repond (48 us)
+  t= 3304 ms jauge muette (49 us)
+  t= 3607 ms jauge repond (48 us)
+  t= 3847 ms jauge muette (49 us)
+  t= 4147 ms jauge repond (48 us)
+  t= 4407 ms jauge muette (49 us)
+  t= 4710 ms jauge repond (48 us)
+  t= 4950 ms jauge muette (48 us)
+  t= 5250 ms jauge repond (48 us)
+  t= 5510 ms jauge muette (49 us)
+  t= 5813 ms jauge repond (48 us)
+  t= 6053 ms jauge muette (48 us)
+  t= 6353 ms jauge repond (48 us)
+  t= 6613 ms jauge muette (49 us)
+  t= 6915 ms jauge repond (48 us)
+  t= 7155 ms jauge muette (49 us)
+  t= 7455 ms jauge repond (48 us)
+  t= 7715 ms jauge muette (49 us)
+  t= 8018 ms jauge repond (48 us)
+  t= 8258 ms jauge muette (48 us)
+  t= 8558 ms jauge repond (48 us)
+  t= 8818 ms jauge muette (49 us)
+  t= 9121 ms jauge repond (47 us)
+  t= 9361 ms jauge muette (49 us)
+  t= 9661 ms jauge repond (48 us)
+  t= 9921 ms jauge muette (49 us)
+FIN JAUGE repond 225, muette 274
+### 17:23:46 FIN JAUGE repond 225, muette 274
+### 17:23:46 TERMINE
