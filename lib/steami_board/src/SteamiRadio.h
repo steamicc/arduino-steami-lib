@@ -217,12 +217,12 @@ class SteamiRadio {
     bool receiveFrame(SteamiRadioFrame& frame);
 
     /// Shows the radio activity in a band at the top of `screen` (off by default): the full width
-    /// and the tenth of the height. While a message goes out, an icon of three waves to the right
-    /// is drawn and the band is cleared at the end; when a message is queued, an icon of three
-    /// waves to the left and a dot is drawn (by update(), not by the radio callback) and cleared
-    /// 500 ms later. Nothing else of the screen is touched. on = false forgets the screen, and an
-    /// icon still shown is cleared (as when the screen is replaced, or by end()). The screen must
-    /// outlive its use here. A screen that fails never breaks the radio.
+    /// and the tenth of the height. While a message goes out, an icon of waves to the right is
+    /// drawn and the band is cleared at the end; when a message is queued, an icon of waves to the
+    /// left and a dot is drawn (by update(), not by the radio callback) and cleared 500 ms later.
+    /// Nothing else of the screen is touched. on = false forgets the screen, and an icon still
+    /// shown is cleared (as when the screen is replaced, or by end()). The screen must outlive its
+    /// use here. A screen that fails never breaks the radio.
     void showActivity(SteamiScreen& screen, bool on = true) {
         // Through pointers to the inline drawing below: the radio does not link the display
         // layer into sketches that never show the activity.
@@ -336,17 +336,18 @@ class SteamiRadio {
                         const char* text);
     const Device* find(const char* name);
     static void drawIcon(void* screen, bool out) {
-        // Three waves to the right (out), or to the left with a dot, in the band.
+        // Waves to the right (out), or to the left with a dot, in the band: three, or the two that
+        // fit on 128 px.
         SteamiDisplay& d = *static_cast<SteamiDisplay*>(screen);
         const int16_t h = static_cast<int16_t>(d.height() / BAND_DIV);
-        const int16_t unit = static_cast<int16_t>((h - 2) / 6 > 1 ? (h - 2) / 6 : 1);
-        const int16_t reach = static_cast<int16_t>(3 * unit);
+        // Closer than 3 pixels, the waves make a blot.
+        const int16_t unit = static_cast<int16_t>((h - 2) / 6 > 3 ? (h - 2) / 6 : 3);
         const int16_t cy = static_cast<int16_t>(h / 2);
-        const int16_t cx = static_cast<int16_t>(d.width() / 2 + (out ? -1 : 1) * (reach / 3));
+        const int16_t cx = static_cast<int16_t>(d.width() / 2 + (out ? -unit : unit));
         if (!out) {
-            d.circle(cx, cy, static_cast<int16_t>(unit / 2 > 1 ? unit / 2 : 1), STEAMI_WHITE, true);
+            d.circle(cx, cy, static_cast<int16_t>(unit / 2), STEAMI_WHITE, true);
         }
-        for (int16_t k = 1; k <= 3; k++) {
+        for (int16_t k = 1; k <= 3 && k * unit <= cy; k++) {
             d.arc(cx, cy, static_cast<int16_t>(k * unit), out ? 45 : 225, 90, STEAMI_WHITE, 1);
         }
         d.show();
