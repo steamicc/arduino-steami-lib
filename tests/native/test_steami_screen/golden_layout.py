@@ -1550,7 +1550,7 @@ def device_compass_points(W):
     }
 
 
-# Mockup 07 (micropython-steami-tutorials 83d8e2c docs/mockups/07_compass.svg): a 200 px drawing of
+# Mockup 07 (micropython-steami-lib tests/mockups/svg/07_compass.svg): a 200 px drawing of
 # the 128 px screen, centre (100, 100). Its numbers, held here as literals: rose circles r 81.2 and
 # 56.2, the north tip at y 31.2, the needle base x 95.3 .. 104.7, the pivot r 4.7.
 SVG07_SCALE = 200 / 128

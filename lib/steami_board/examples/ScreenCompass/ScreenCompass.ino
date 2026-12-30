@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - show a compass rose on the screen, as mockup 07 of the tutorials
-// (07_compass_ref.png): two circles, eight ticks, the letters N, E, S and W, and a needle.
+// STeaMi Board - show a compass rose on the screen, as mockup 07
+// (07_compass.png): two circles, eight ticks, the letters N, E, S and W, and a needle.
 //
 // The same sketch runs on every release: V1a/V1b have a 128 px screen with 16 grey levels, V1c a
 // 240 px colour screen; both read the LIS2MDL magnetometer. The screen lays itself out for the

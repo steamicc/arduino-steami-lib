@@ -682,7 +682,7 @@ others as reusable workflows:
 |-----|------|
 | `changements` | `scripts/exemples-concernes.py` — lists the examples the PR can break. |
 | `lint` (`lint.yml`) | `make lint` — clang-format + SPDX header check + clang-tidy + ruff, and the Spleen tables check. |
-| `tests` (`tests.yml`) | `make test-native`, the same suites under the sanitizers (two jobs), `make sim`, the mockup review and the tooling tests (`scripts/tests`). |
+| `tests` (`tests.yml`) | `make test-native`, the same suites under the sanitizers (two jobs), `make sim`, the comparison of the screens with their mockups and the tooling tests (`scripts/tests`). |
 | `arduino-package` (`arduino-package-check.yml`) | Builds and lints the Library Manager package, then compiles the selected examples with arduino-cli. |
 | `build` (`build.yml`) | `make build`, then one selected example per driver with PlatformIO, and the footprint check when `steami_board` or a display driver is concerned. |
 | `ci-ok` | Passes when every job above passed or was skipped by the selection. |

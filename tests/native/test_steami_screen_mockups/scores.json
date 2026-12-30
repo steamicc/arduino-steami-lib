@@ -1,0 +1,182 @@
+{
+  "01_temperature": {
+    "128": {
+      "similarity": 60.4,
+      "missing": 29.0,
+      "extra": 47.5
+    },
+    "240": {
+      "similarity": 42.3,
+      "missing": 68.8,
+      "extra": 34.3
+    }
+  },
+  "02_battery": {
+    "128": {
+      "similarity": 74.3,
+      "missing": 18.4,
+      "extra": 31.8
+    },
+    "240": {
+      "similarity": 78.5,
+      "missing": 29.8,
+      "extra": 11.0
+    }
+  },
+  "03_comfort_dual": {
+    "128": {
+      "similarity": 43.1,
+      "missing": 33.9,
+      "extra": 68.1
+    },
+    "240": {
+      "similarity": 50.6,
+      "missing": 57.7,
+      "extra": 36.9
+    }
+  },
+  "04_circular_gauge": {
+    "128": {
+      "similarity": 84.8,
+      "missing": 10.9,
+      "extra": 19.1
+    },
+    "240": {
+      "similarity": 87.0,
+      "missing": 18.9,
+      "extra": 6.1
+    }
+  },
+  "05_scrolling_graph": {
+    "128": {
+      "similarity": 59.7,
+      "missing": 20.1,
+      "extra": 52.3
+    },
+    "240": {
+      "similarity": 72.2,
+      "missing": 27.5,
+      "extra": 28.1
+    }
+  },
+  "06_dpad_menu": {
+    "128": {
+      "similarity": 75.5,
+      "missing": 6.1,
+      "extra": 36.9
+    },
+    "240": {
+      "similarity": 83.4,
+      "missing": 12.3,
+      "extra": 20.5
+    }
+  },
+  "07_compass": {
+    "128": {
+      "similarity": 86.1,
+      "missing": 3.0,
+      "extra": 22.6
+    },
+    "240": {
+      "similarity": 94.7,
+      "missing": 2.7,
+      "extra": 7.8
+    }
+  },
+  "08_smiley_happy": {
+    "128": {
+      "similarity": 90.2,
+      "missing": 0.4,
+      "extra": 17.6
+    },
+    "240": {
+      "similarity": 96.1,
+      "missing": 0.6,
+      "extra": 7.1
+    }
+  },
+  "08_smiley_sad": {
+    "128": {
+      "similarity": 89.7,
+      "missing": 1.3,
+      "extra": 17.8
+    },
+    "240": {
+      "similarity": 96.1,
+      "missing": 0.5,
+      "extra": 7.1
+    }
+  },
+  "08_smiley_surprised": {
+    "128": {
+      "similarity": 91.1,
+      "missing": 2.3,
+      "extra": 14.7
+    },
+    "240": {
+      "similarity": 96.2,
+      "missing": 0.3,
+      "extra": 7.1
+    }
+  },
+  "08_smiley_angry": {
+    "128": {
+      "similarity": 88.9,
+      "missing": 1.4,
+      "extra": 19.1
+    },
+    "240": {
+      "similarity": 95.8,
+      "missing": 0.4,
+      "extra": 7.7
+    }
+  },
+  "08_smiley_sleeping": {
+    "128": {
+      "similarity": 88.5,
+      "missing": 1.0,
+      "extra": 20.0
+    },
+    "240": {
+      "similarity": 95.8,
+      "missing": 0.9,
+      "extra": 7.4
+    }
+  },
+  "08_smiley_love": {
+    "128": {
+      "similarity": 95.3,
+      "missing": 0.4,
+      "extra": 8.6
+    },
+    "240": {
+      "similarity": 97.9,
+      "missing": 0.2,
+      "extra": 4.0
+    }
+  },
+  "08_smiley_reactive": {
+    "128": {
+      "similarity": 79.4,
+      "missing": 2.8,
+      "extra": 32.8
+    },
+    "240": {
+      "similarity": 90.3,
+      "missing": 6.2,
+      "extra": 12.9
+    }
+  },
+  "09_watch": {
+    "128": {
+      "similarity": 78.8,
+      "missing": 5.2,
+      "extra": 32.6
+    },
+    "240": {
+      "similarity": 89.2,
+      "missing": 2.9,
+      "extra": 17.5
+    }
+  }
+}

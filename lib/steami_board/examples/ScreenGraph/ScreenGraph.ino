@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - a graph of the last 20 readings of a sensor, as mockup 05 of the tutorials
-// (05_scrolling_graph_ref.png): a title, the latest reading in the middle, the curve in a box
+// STeaMi Board - a graph of the last 20 readings of a sensor, as mockup 05
+// (05_scrolling_graph.png): a title, the latest reading in the middle, the curve in a box
 // with its top and bottom labels, and the name of the sensor below. One reading a second, so the
 // curve shows the last 20 seconds and moves to the left.
 //

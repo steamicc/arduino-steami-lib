@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // STeaMi Board - show the distance in front of the board on a round gauge, as mockup 04 of the
-// tutorials (04_circular_gauge_ref.png): a ring filled from 0 to 500 mm, a title, the distance in
+// screens (04_circular_gauge.png): a ring filled from 0 to 500 mm, a title, the distance in
 // large digits with its unit, and the name of the sensor below.
 //
 // The same sketch runs on every release: V1a/V1b have a 128 px screen with 16 grey levels, V1c a

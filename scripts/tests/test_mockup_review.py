@@ -22,13 +22,6 @@ try:
 except ImportError:
     HAVE_NUMPY_PIL = False
 
-try:
-    from skimage.metrics import structural_similarity
-
-    HAVE_SKIMAGE = True
-except ImportError:
-    HAVE_SKIMAGE = False
-
 
 def load_script():
     spec = importlib.util.spec_from_file_location("mockup_review", SCRIPT)
@@ -39,14 +32,8 @@ def load_script():
     return module
 
 
+sys.path.insert(0, str(ROOT / "scripts"))
 mr = load_script()
-
-
-def noise_pair():
-    rng = np.random.default_rng(0)
-    a = rng.integers(0, 256, (64, 64, 3), dtype=np.uint8)
-    b = np.clip(a + rng.normal(0, 40, a.shape), 0, 255).astype(np.uint8)
-    return a, b
 
 
 def make_inputs(root: Path, skip: tuple[str, ...] = ()) -> tuple[Path, Path]:
@@ -58,7 +45,7 @@ def make_inputs(root: Path, skip: tuple[str, ...] = ()) -> tuple[Path, Path]:
     rng = np.random.default_rng(1)
     for name in mr.MOCKUPS:
         pixels = rng.integers(0, 256, (384, 384, 3), dtype=np.uint8)
-        Image.fromarray(pixels).save(refs / f"{name}_ref.png")
+        Image.fromarray(pixels).save(refs / f"{name}.png")
         for size, mode in mr.PANELS:
             file = ppms / mr.ppm_name(name, size, mode)
             if file.name in skip:
@@ -69,12 +56,18 @@ def make_inputs(root: Path, skip: tuple[str, ...] = ()) -> tuple[Path, Path]:
 
 
 class MockupReviewTest(unittest.TestCase):
+    def run_main(self, root: Path, refs: Path, ppms: Path, *more: str) -> int:
+        args = ["--ppm-dir", str(ppms), "--out", str(root / "out"), "--refs", str(refs)]
+        args += ["--scores", str(root / "scores.json"), *more]
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            return mr.main(args)
+
     def test_ref_url_is_pinned(self) -> None:
+        self.assertRegex(mr.MOCKUPS_COMMIT, "^[0-9a-f]{40}$")
         self.assertEqual(
             mr.ref_url("01_temperature"),
-            "https://raw.githubusercontent.com/steamicc/micropython-steami-"
-            "tutorials/83d8e2ca23abb0eeca7afca2d001cdd95b1df76b/docs/mockups/"
-            "01_temperature_ref.png",
+            "https://raw.githubusercontent.com/steamicc/micropython-steami-lib/"
+            f"{mr.MOCKUPS_COMMIT}/tests/mockups/ref/01_temperature.png",
         )
 
     def test_ppm_name(self) -> None:
@@ -82,67 +75,54 @@ class MockupReviewTest(unittest.TestCase):
             mr.ppm_name("02_battery", 240, "color"), "steami-mockup-02_battery-240-color.ppm"
         )
 
-    @unittest.skipUnless(HAVE_NUMPY_PIL, "Pillow and NumPy")
-    def test_ssim_identity_symmetry_and_noise(self) -> None:
-        a, b = noise_pair()
-        self.assertAlmostEqual(mr.ssim(a, a), 1.0, places=6)
-        self.assertAlmostEqual(mr.ssim(a, b), mr.ssim(b, a), places=12)
-        self.assertLess(mr.ssim(a, b), 0.9)
+    def test_every_mockup_has_accepted_scores(self) -> None:
+        accepted = mr.read_scores(mr.SCORES)
+        self.assertEqual(set(accepted), set(mr.MOCKUPS))
+        for sizes in accepted.values():
+            self.assertEqual(set(sizes), {str(size) for size, _ in mr.PANELS})
 
-    @unittest.skipUnless(HAVE_SKIMAGE, "scikit-image")
-    def test_ssim_matches_scikit_image(self) -> None:
-        a, b = noise_pair()
-        expected = structural_similarity(a, b, channel_axis=-1)
-        self.assertAlmostEqual(mr.ssim(a, b), expected, delta=1e-6)
-
-    @unittest.skipUnless(HAVE_NUMPY_PIL, "Pillow and NumPy")
-    def test_oled_grey_levels(self) -> None:
-        px = np.array([[[85, 85, 255], [51, 51, 51], [255, 255, 255]]], dtype=np.uint8)
-        out = mr.oled_grey(px)
-        self.assertEqual(out.dtype, np.uint8)
-        self.assertEqual(out[0, 0].tolist(), [99, 101, 99])
-        self.assertEqual(out[0, 1].tolist(), [49, 48, 49])
-        self.assertEqual(out[0, 2].tolist(), [255, 255, 255])
+    def test_verdict(self) -> None:
+        accepted = {"similarity": 80.0}
+        self.assertEqual(mr.verdict({"similarity": 80.4}, accepted), "same")
+        self.assertEqual(mr.verdict({"similarity": 81.0}, accepted), "closer")
+        self.assertEqual(mr.verdict({"similarity": 79.0}, accepted), "further")
+        self.assertEqual(mr.verdict({"similarity": 80.0}, None), "new")
 
     @unittest.skipUnless(HAVE_NUMPY_PIL, "Pillow and NumPy")
-    def test_disc_mask(self) -> None:
-        mask = mr.disc_mask(128, 0.95)
-        self.assertEqual(mask.shape, (128, 128))
-        self.assertTrue(mask[64, 64])
-        self.assertFalse(mask[0, 0])
-        self.assertFalse(mask[2, 64])
-        self.assertTrue(mask[4, 64])
+    def test_compare(self) -> None:
+        from mockup_compare import compare
+
+        black = np.zeros((128, 128, 3), dtype=np.uint8)
+        bar, lower = black.copy(), black.copy()
+        bar[40:50, 30:98] = 255
+        lower[48:58, 30:98] = 255
+        self.assertEqual(compare(bar, bar), (100.0, 0.0, 0.0))
+        self.assertEqual(compare(bar, black), (0.0, 100.0, 0.0))
+        self.assertEqual(compare(black, bar), (0.0, 0.0, 100.0))
+        self.assertLess(compare(bar, lower).similarity, 60)
 
     @unittest.skipUnless(HAVE_NUMPY_PIL, "Pillow and NumPy")
-    def test_review_writes_the_page_and_never_fails_on_scores(self) -> None:
+    def test_a_score_that_moved_fails_until_it_is_recorded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             refs, ppms = make_inputs(root)
-            out = root / "out"
-            with redirect_stdout(io.StringIO()):
-                code = mr.main(["--ppm-dir", str(ppms), "--out", str(out), "--refs", str(refs)])
-            self.assertEqual(code, 0)
-            self.assertTrue((out / "index.html").is_file())
-            rows = (out / "ssim.csv").read_text().strip().splitlines()
-            self.assertEqual(len(rows), 2 * len(mr.MOCKUPS) + 1)
-            self.assertEqual(rows[0], "name,size,ssim")
-            self.assertEqual(len(list(out.glob("*.png"))), 2 * len(mr.MOCKUPS))
-            self.assertIn("<strong>look</strong>", (out / "index.html").read_text())
+            self.assertEqual(self.run_main(root, refs, ppms), 1)
+            self.assertEqual(self.run_main(root, refs, ppms, "--record"), 0)
+            self.assertEqual(self.run_main(root, refs, ppms), 0)
+            self.assertTrue((root / "out" / "index.html").is_file())
+            self.assertEqual(len(list((root / "out").glob("*.png"))), 2 * len(mr.MOCKUPS))
+            black = Image.new("RGB", (240, 240))
+            black.save(ppms / mr.ppm_name("02_battery", 240, "color"), format="PPM")
+            self.assertEqual(self.run_main(root, refs, ppms), 1)
+            self.assertIn("further", (root / "out" / "scores.md").read_text())
 
     @unittest.skipUnless(HAVE_NUMPY_PIL, "Pillow and NumPy")
     def test_missing_ppm_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             refs, ppms = make_inputs(root, skip=(mr.ppm_name("02_battery", 128, "gray"),))
-            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                code = mr.main(
-                    ["--ppm-dir", str(ppms), "--out", str(root / "out"), "--refs", str(refs)]
-                )
-            self.assertEqual(code, 1)
-
-    def test_ci_pins_the_tutorials_commit(self) -> None:
-        workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
-        self.assertIn("ref: " + mr.TUTORIALS_COMMIT, workflow)
+            self.assertEqual(self.run_main(root, refs, ppms, "--record"), 1)
+            self.assertFalse((root / "scores.json").exists())
 
 
 if __name__ == "__main__":
