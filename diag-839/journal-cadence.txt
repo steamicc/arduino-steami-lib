@@ -1,0 +1,26 @@
+### 2026-12-30 18:21:59 cadence Arduino
+
+ESSAI CADENCE ARDUINO
+[STeaMi] Board V1c (detected: BME280 at 0x76, no revision in the board config)
+CADENCE 100000 Hz boutons regle 1 : 212 mesures, moyenne 37.88 ms, mediane 38.0, min 35.6, max 40.3, manquees 0, avec distance 212, reste du tour 1482 us
+CADENCE 100000 Hz ecran+accelero regle 1 : 190 mesures, moyenne 41.87 ms, mediane 38.0, min 23.7, max 127.2, manquees 19, avec distance 190, reste du tour 11766 us
+CADENCE 400000 Hz boutons regle 1 : 207 mesures, moyenne 38.80 ms, mediane 38.0, min 12.4, max 199.8, manquees 2, avec distance 205, reste du tour 1446 us
+CADENCE 400000 Hz ecran+accelero regle 1 : 188 mesures, moyenne 42.72 ms, mediane 38.0, min 30.0, max 209.2, manquees 20, avec distance 187, reste du tour 9901 us
+CADENCE 100000 Hz boutons regle 1 : 212 mesures, moyenne 37.89 ms, mediane 38.0, min 34.2, max 40.9, manquees 0, avec distance 212, reste du tour 1337 us
+CADENCE 100000 Hz ecran+accelero regle 1 : 193 mesures, moyenne 41.62 ms, mediane 38.0, min 25.7, max 87.2, manquees 19, avec distance 193, reste du tour 11004 us
+CADENCE 400000 Hz boutons regle 1 : 207 mesures, moyenne 38.80 ms, mediane 38.0, min 9.6, max 200.1, manquees 2, avec distance 205, reste du tour 1467 us
+CADENCE 400000 Hz ecran+accelero regle 1 : 180 mesures, moyenne 43.99 ms, mediane 38.0, min 2.0, max 299.8, manquees 19, avec distance 176, reste du tour 11587 us
+FIN ESSAI CADENCE
+
+### 2026-12-30 18:22:53 cadence MicroPython v0.97.2
+ESSAI CADENCE MICROPYTHON I2C(1, scl=B8, sda=B9, freq=100000, timeout=50000)
+[STeaMi] Board V1c (detected: BME280 at 0x76, no revision in the board config)
+CADENCE 100000 Hz boutons regle True : 211 mesures, moyenne 38.04 ms, mediane 37.0, min 29.8, max 76.7, manquees 1, avec distance 211, reste du tour 5311 us
+CADENCE 100000 Hz ecran+accelero regle True : 180 mesures, moyenne 44.36 ms, mediane 37.1, min 14.7, max 485.5, manquees 18, avec distance 180, reste du tour 20482 us
+CADENCE 400000 Hz boutons regle True : 212 mesures, moyenne 37.81 ms, mediane 38.0, min 19.8, max 54.6, manquees 0, avec distance 212, reste du tour 4181 us
+CADENCE 400000 Hz ecran+accelero regle True : 193 mesures, moyenne 41.54 ms, mediane 38.0, min 15.9, max 96.0, manquees 19, avec distance 193, reste du tour 14570 us
+CADENCE 100000 Hz boutons regle True : 212 mesures, moyenne 37.82 ms, mediane 37.0, min 19.7, max 47.5, manquees 0, avec distance 212, reste du tour 5063 us
+CADENCE 100000 Hz ecran+accelero regle True : 193 mesures, moyenne 41.54 ms, mediane 37.9, min 14.7, max 100.5, manquees 19, avec distance 193, reste du tour 16997 us
+CADENCE 400000 Hz boutons regle True : 212 mesures, moyenne 37.81 ms, mediane 38.0, min 19.4, max 56.6, manquees 0, avec distance 212, reste du tour 4091 us
+CADENCE 400000 Hz ecran+accelero regle True : 193 mesures, moyenne 41.54 ms, mediane 38.0, min 18.5, max 94.5, manquees 19, avec distance 193, reste du tour 14520 us
+FIN ESSAI CADENCE
