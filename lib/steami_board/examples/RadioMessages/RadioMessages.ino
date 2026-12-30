@@ -8,15 +8,15 @@
 // name (STeaMi- and the end of its address) on the screen and on the serial
 // monitor, then draws a small radio icon at the top of the screen while a
 // message goes out or comes in. Press A to send ("ping", n) with n going up by
-// one; every message received is printed with its sender, and the last one is
-// shown at the bottom of the screen.
+// one; every message received is printed with its sender, and the screen shows
+// the last one (its name and value, cut to 15 characters).
 //
 // It is the twin of lib/steami/examples/radio_messages.py of
 // micropython-steami-lib: the boards of the two languages hear each other.
 //
-// A message of 22 bytes or less takes about 0.6 s to send, and the board hears
-// nothing while it sends. Boards in different groups do not hear each other:
-// change GROUP (0 to 255) on some of them to try.
+// A message of 22 bytes or less takes about 0.7 s to send with the icon (0.6 s
+// without it), and the board hears nothing while it sends. Boards in different
+// groups do not hear each other: change GROUP (0 to 255) on some of them to try.
 //
 // screen.begin() comes first in setup(): the V1c frame buffer is 115 200 bytes
 // in one block, and it is easiest to get while the heap is still empty. The
@@ -39,15 +39,11 @@ bool running = false;
 String lastLine;
 String lastFrom;
 
-// The title stands just below the band at the top of the screen where the radio draws its icon.
-void draw() {
-    screen.clear();
-    screen.title(radio.name().c_str());
-    if (lastLine.length() > 0) {
-        screen.subtitle(lastLine.c_str(), lastFrom.c_str());
-    } else {
-        screen.subtitle("A: send");
-    }
+// Only the middle of the screen: clear() would wipe the radio icon at the top.
+void drawMessage() {
+    const int16_t h = screen.height();
+    screen.rect(0, h / 4, screen.width(), h / 2, STEAMI_BLACK, true);
+    screen.value(lastLine.c_str(), nullptr, SteamiAt::CENTER, lastFrom.c_str(), STEAMI_WHITE, 1);
     screen.show();
 }
 
@@ -73,7 +69,11 @@ void setup() {
     Serial.print(radio.name());
     Serial.print(" - group ");
     Serial.println(GROUP);
-    draw();
+    // The title stands just below the band at the top of the screen where the radio draws its icon.
+    screen.clear();
+    screen.title(radio.name().c_str());
+    screen.subtitle("A: send");
+    screen.show();
     running = true;
 }
 
@@ -101,12 +101,12 @@ void loop() {
         } else {
             lastLine = message.name + " " + message.value;
         }
-        lastFrom = "from " + message.sender;
+        lastFrom = "From " + message.sender;
         Serial.println(lastLine);
         changed = true;
     }
     if (changed) {
-        draw();
+        drawMessage();
     }
     delay(10);
 }

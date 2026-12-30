@@ -817,7 +817,9 @@ ignores the frames of messages, and `receive()` ignores the frames of
 
 **Durations.** A message goes out in frames of 22 bytes of body at most, each
 held 200 ms and sent in 3 rounds: about 0.6 s per frame, so 0.6 s for a short
-message and about 3.6 s for 128 bytes (6 frames). Below 200 ms per frame nothing
+message and about 3.6 s for 128 bytes (6 frames). The icon of `showActivity()`
+adds about 0.1 s per message: 0.7 s for a short one, 3.7 to 3.8 s for 128 bytes
+(measured). Below 200 ms per frame nothing
 gets through (measured). **A board hears nothing while it sends**: listening
 stops during `send()` and resumes after. Two boards that send at the same time
 do not hear each other, so `send()` first listens before talking (listening starts by itself): it waits

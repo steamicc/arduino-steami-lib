@@ -65,12 +65,13 @@ struct SteamiRadioFrame {
 /// switches nor hears. No method blocks, except scan(), send() and sendValue().
 ///
 /// The kit's messages (a text, or a name with a value) go over the same radio: send() and
-/// sendValue() block for about 0.6 s per 22 bytes of message (the radio listens to nothing while
-/// it sends, then advertising and listening resume as before), after waiting, at most 3 s, until
-/// no other board has sent a message for 300 ms. The messages heard of the group (setGroup())
-/// wait in a queue of 8 for receive(). setGroup(), send(), sendValue() and receive() start
-/// listening when the radio does not listen, unless the sketch called listen(false). Message frames
-/// never reach devices(), value() or received(), and state frames never reach receive().
+/// sendValue() block for about 0.6 s per 22 bytes of message, plus about 0.1 s in all with the icon
+/// of showActivity() (the radio listens to nothing while it sends, then advertising and listening
+/// resume as before), after waiting, at most 3 s, until no other board has sent a message for
+/// 300 ms. The messages heard of the group (setGroup()) wait in a queue of 8 for receive().
+/// setGroup(), send(), sendValue() and receive() start listening when the radio does not listen,
+/// unless the sketch called listen(false). Message frames never reach devices(), value() or
+/// received(), and state frames never reach receive().
 ///
 /// Creating it touches no hardware; begin(), or the first method that needs the radio, starts
 /// STM32duinoBLE. Without the BLE HCI Layer wireless stack (E10), the methods do nothing.
