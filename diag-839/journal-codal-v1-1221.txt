@@ -1,0 +1,49 @@
+### 2026-12-30 17:36:18 relance sans-correction
+
+ESSAI CODAL sans-correction
+
+SERIE sans-correction 400000 Hz, 60 s
+  t=1 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=7 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=14 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=21 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=28 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=35 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=42 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=49 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=56 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=63 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=70 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=77 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=84 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=91 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=98 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=105 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=112 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=119 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=126 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=133 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+BILAN sans-correction 400000 Hz lectures 50262 echecs 25166 jauge 15929/25131 plus longue suite 7 (16 ms) blocages 0 ; ENCORE EN ECHEC A LA FIN
+
+SERIE sans-correction 100000 Hz, 180 s
+  t=2 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=10 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=18 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=26 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=34 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=42 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=50 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=58 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=66 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=74 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=82 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=90 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=98 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=106 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=114 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=122 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=130 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=138 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=146 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=154 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+### 17:39:33 interrompu : programme remplace par la v2
