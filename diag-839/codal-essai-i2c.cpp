@@ -72,7 +72,14 @@ void i2cInterne(codal::STeaMi& steami)
 {
     steami.serial.init(115'200);
     steami.sleep(2'000);
-    printf("\r\nESSAI CODAL %s\r\n", ESSAI_NOM);
+    // CODAL laisse l'expandeur en reset : il ne repondrait pas, et ne pourrait pas tenir SDA.
+    steami.io.resetExpander.setDigitalValue(0);
+    steami.sleep(5);
+    steami.io.resetExpander.setDigitalValue(1);
+    steami.sleep(5);
+    printf("\r\nESSAI CODAL (v2) %s\r\n", ESSAI_NOM);
+    static const char* noms[3] = {"distance", "expandeur", "jauge"};
+    for (int q = 0; q < 3; q++) printf("  %s : %s\r\n", noms[q], lire(steami.i2cInt, q) ? "repond" : "MUET");
     serie(steami, 400'000, 60'000);
     serie(steami, 100'000, 180'000);
     printf("FIN ESSAI CODAL %s\r\n", ESSAI_NOM);
