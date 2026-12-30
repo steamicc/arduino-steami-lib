@@ -74,7 +74,7 @@ void PhysicalCheck::frame(const uint8_t* f, size_t n, uint32_t nowMs) {
     if (take(keyOf(f), verdict))
         settle(f, n, verdict, nowMs);
     else
-        held_.push_back({std::vector<uint8_t>(f, f + n), nowMs});
+        held_.push_back({std::vector<uint8_t>(f, f + n), nowMs, trace_ ? trace_->position() : 0});
 }
 
 void PhysicalCheck::releaseHeld(uint32_t nowMs, bool all) {
@@ -85,8 +85,11 @@ void PhysicalCheck::releaseHeld(uint32_t nowMs, bool all) {
         if (!all && take(keyOf(h.data.data()), verdict)) {
             settle(h.data.data(), h.data.size(), verdict, h.since);
         } else if (all || older(nowMs, h.since, HOLD_MS - 1)) {
-            if (!all)
+            if (!all) {
                 counters_.unmeasured++;
+                if (trace_)
+                    trace_->capture(h.data, h.position);
+            }
             deliverFrame(emulator_, h.data.data(), h.data.size(), h.since);
         } else {
             held_.push_back(std::move(h));
@@ -148,6 +151,8 @@ bool PhysicalCheck::start(std::string& err) {
             return false;
         }
         on_ = true;
+        if (trace_)
+            trace_->clearCaptures();
     }
     counters_ = Counters();
     entries_.clear();
@@ -171,6 +176,8 @@ void PhysicalCheck::reset(uint32_t) {
     settings_ = ReceiverSettings();
     counters_ = Counters();
     last_ = Measures();
+    if (trace_)
+        trace_->clearCaptures();
     prevCommand_ = false;
 }
 
@@ -197,6 +204,15 @@ bool PhysicalCheck::command(const std::vector<std::string>& args, Json& out, std
         return true;
     }
     const std::string& what = args[0];
+    if (what == "trace" && trace_) {
+        if (args.size() != 1) {
+            err = "wrong number of arguments";
+            return false;
+        }
+        trace_->write(out);
+        trace_->clearCaptures();
+        return true;
+    }
     if (what == "on" || what == "off") {
         if (args.size() != 1) {
             err = "wrong number of arguments";

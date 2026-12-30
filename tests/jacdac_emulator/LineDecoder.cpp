@@ -24,6 +24,9 @@ void LineDecoder::reset() {
     shape_ = FrameShape();
     haveLastEnd_ = false;
     lastEnd_ = 0;
+    if (trace_) {
+        trace_->clear();
+    }
 }
 
 void LineDecoder::append(const Run& run) {
@@ -36,6 +39,9 @@ void LineDecoder::append(const Run& run) {
         buf_.push_back(Item{run.level, run.ticks, clock_});
     }
     clock_ += run.ticks;
+    if (trace_) {
+        trace_->run(run);
+    }
 }
 
 LineDecoder::Item LineDecoder::at(size_t k) const {
@@ -54,6 +60,9 @@ void LineDecoder::feed(const Run* runs, size_t n, std::vector<FrameShape>& out, 
     }
     for (bool progress = true; progress;) {
         progress = state_ == State::Idle ? stepIdle() : stepFrame(out);
+    }
+    if (trace_) {
+        trace_->state(state_ == State::Frame, openLevel_, openTicks_);
     }
     // Drop what is behind us.
     size_t keep = std::min(state_ == State::Idle ? ri_ : frameIdx_, buf_.size());
@@ -82,7 +91,11 @@ bool LineDecoder::stepIdle() {
         cursor_ = it.start + it.ticks;
         firstByte_ = true;
         state_ = State::Frame;
+        tell(LineTrace::Event::Start, it.start, it.ticks);
         return true;
+    }
+    if (it.level == 0 && it.ticks > START_PULSE_MIN_TICKS) {
+        tell(LineTrace::Event::Ignored, it.start, prevLevel_ == 1 ? prevTicks_ : 0);
     }
     prevLevel_ = it.level;
     prevTicks_ = it.ticks;
@@ -98,7 +111,8 @@ void LineDecoder::goIdle(size_t at) {
     shape_ = FrameShape();
 }
 
-void LineDecoder::abandon() {
+void LineDecoder::abandon(uint32_t gap) {
+    tell(LineTrace::Event::Abandoned, buf_[frameIdx_].start, gap);
     goIdle(frameIdx_ + 1);
 }
 
@@ -118,6 +132,7 @@ void LineDecoder::emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick,
     haveLastEnd_ = true;
     lastEnd_ = lastEndTick;
     const size_t resume = shape_.hasEnd ? endIdx + 1 : endIdx;
+    tell(LineTrace::Event::Shape, frameStart, static_cast<uint32_t>(shape_.bytes.size()));
     out.push_back(std::move(shape_));
     goIdle(resume);
 }
@@ -164,7 +179,7 @@ bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
                 shape_.startGap = static_cast<uint32_t>(gap);
                 emit(li, low.start, cursor_, out);
             } else {
-                abandon();
+                abandon(static_cast<uint32_t>(gap));
             }
             return true;
         }

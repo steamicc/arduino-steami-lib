@@ -14,6 +14,7 @@
 #include "LineDecoder.h"
 #include "LineRuns.h"
 #include "LineSampler.h"
+#include "LineTrace.h"
 #include "PhysicalCheck.h"
 #include "lock_resource.h"
 
@@ -39,6 +40,7 @@ SamplerControl line;
 PhysicalCheck physical(emulator, line);
 RunExtractor extractor;
 LineDecoder decoder;
+LineTrace trace;
 std::vector<Run> runs;
 std::vector<FrameShape> shapes;
 FrameScanner scanner;
@@ -113,6 +115,8 @@ void sendDue(uint32_t now) {
 void setup() {
     Serial.begin(115200);
     emulator.attachPhysical(&physical);
+    decoder.attachTrace(&trace);
+    physical.attachTrace(&trace);
     port.begin();  // the library bus is never started: its DMA handler returns at once
     Serial.printf("READY {\"protocol\": %d}\r\n", PROTOCOL);
     lastRx = millis();
