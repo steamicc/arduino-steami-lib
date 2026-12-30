@@ -17,7 +17,11 @@ class TwoWire {
     TwoWire(uint32_t /* sda */, uint32_t /* scl */) {}
 
     // As on the board, begin() goes back to 100 kHz.
-    void begin() { clock_ = 100000; }
+    void begin() {
+        clock_ = 100000;
+        begins_++;
+        blocked_ = false;  // begin() frees the lines and starts the peripheral again
+    }
     void setClock(uint32_t hz) { clock_ = hz; }
 
     void beginTransmission(uint8_t address) {
@@ -42,6 +46,10 @@ class TwoWire {
         if (absent_.count(currentAddress_) != 0) {
             txBuffer_.clear();
             return 2;  // NACK on address
+        }
+        if (blocked_) {
+            txBuffer_.clear();
+            return 4;
         }
         // Tests that want to exercise the I2C error path opt-in via
         // setEndTransmissionResult(non-zero). Default = success.
@@ -97,7 +105,7 @@ class TwoWire {
         rxBuffer_.clear();
         rxIndex_ = 0;
         countTransaction(address);
-        if (absent_.count(address) != 0) {
+        if (blocked_ || absent_.count(address) != 0) {
             return 0;
         }
         if (requestsBeforeFailure_ >= 0) {
@@ -157,6 +165,11 @@ class TwoWire {
     // From now on the address NACKs: endTransmission() returns 2 and
     // requestFrom() returns 0.
     void setAbsent(uint8_t address) { absent_.insert(address); }
+
+    // From now on every transfer fails, until begin(): a chip or the peripheral holds a line.
+    void block() { blocked_ = true; }
+    bool blocked() const { return blocked_; }
+    size_t begins() const { return begins_; }
 
     // One requestFrom() fails, after `count` good ones; the next ones work again.
     void failRequestAfter(int count) { requestsBeforeFailure_ = count; }
@@ -220,6 +233,8 @@ class TwoWire {
     }
 
     uint32_t clock_ = 0;
+    bool blocked_ = false;
+    size_t begins_ = 0;
     uint8_t currentAddress_ = 0;
     std::map<uint8_t, uint16_t> currentRegisterByAddr_;
     std::vector<uint8_t> txBuffer_;
