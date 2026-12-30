@@ -253,8 +253,9 @@ using Ink = TestScreen::Ink;
 using FaceId = TestScreen::FaceId;
 using Run = TestScreen::Run;
 
-// D7: the face id sits in the padding byte of Run (16 B on the target, 24 B on x86-64).
-static_assert(sizeof(Run) == 2 * sizeof(void*) + 2 * sizeof(int32_t), "Run keeps its size");
+// D7: the face id sits in the padding byte of Run; value()'s margin factor adds one word (20 B on
+// the target, 32 B on x86-64).
+static_assert(sizeof(Run) == 3 * sizeof(void*) + 2 * sizeof(int32_t), "Run keeps its size");
 
 /// A run of s on screen s's panel, its face set by faceFor() as the widgets set it.
 static Run runOf(TestScreen& screen, const char* s, size_t glyphs, int32_t y, Ink ink, uint8_t f) {
@@ -1186,7 +1187,7 @@ struct ValueCase {
 // Values printed by golden_layout.py: the WHITE (value), GRAY (label) and LIGHT (unit) ink boxes of
 // value(text, unit, at, label, STEAMI_WHITE, 2, yOffset) drawn alone, on 128 and on 240. 01's
 // "23.5" is 56 px of cells from x 36 on 128 (the 8x8 '2' leaves columns 0 and 1 empty), and from
-// x 92 on 240 in bold 16x32 (4b-font), its ink 20 px tall.
+// x 78 on 240 (84 px) in bold 12x24 x 2, its ink 30 px tall.
 static const ValueCase kValues[] = {
     {"23.5",
      SteamiAt::CENTER,
@@ -1196,9 +1197,9 @@ static const ValueCase kValues[] = {
      {38, 50, 89, 63},
      NO_BOX,
      {57, 66, 70, 72},
-     {94, 97, 146, 116},
+     {80, 104, 161, 133},
      NO_BOX,
-     {113, 124, 126, 134}},
+     {113, 139, 126, 149}},
     {"72",
      SteamiAt::CENTER,
      "%",
@@ -1207,9 +1208,9 @@ static const ValueCase kValues[] = {
      {50, 38, 77, 51},
      NO_BOX,
      {61, 54, 66, 60},
-     {106, 75, 134, 94},
+     {98, 82, 143, 111},
      NO_BOX,
-     {117, 103, 122, 112}},
+     {117, 118, 122, 127}},
     {"23.5",
      SteamiAt::W,
      kDegC,
@@ -1218,9 +1219,9 @@ static const ValueCase kValues[] = {
      {6, 50, 57, 63},
      {22, 39, 44, 45},
      {24, 66, 37, 72},
-     {34, 97, 86, 116},
-     {51, 73, 73, 80},
-     {52, 124, 65, 134}},
+     {20, 104, 101, 133},
+     {50, 78, 72, 85},
+     {53, 139, 66, 149}},
     {"45.3",
      SteamiAt::E,
      "%",
@@ -1229,9 +1230,9 @@ static const ValueCase kValues[] = {
      {71, 50, 122, 63},
      {86, 39, 102, 45},
      {94, 66, 99, 72},
-     {154, 97, 206, 116},
-     {168, 73, 184, 80},
-     {179, 125, 184, 134}},
+     {141, 104, 222, 133},
+     {169, 78, 185, 85},
+     {177, 140, 182, 149}},
     {"23.5",
      SteamiAt::N,
      kDegC,
@@ -1240,9 +1241,9 @@ static const ValueCase kValues[] = {
      {38, 36, 89, 49},
      NO_BOX,
      {57, 52, 70, 58},
-     {94, 73, 146, 92},
+     {80, 75, 161, 104},
      NO_BOX,
-     {113, 100, 126, 110}},
+     {113, 110, 126, 120}},
     {"23.5",
      SteamiAt::N,
      nullptr,
@@ -1251,7 +1252,7 @@ static const ValueCase kValues[] = {
      {38, 36, 89, 49},
      NO_BOX,
      NO_BOX,
-     {94, 73, 146, 92},
+     {80, 75, 161, 104},
      NO_BOX,
      NO_BOX},
     {"23.5",
@@ -1262,9 +1263,9 @@ static const ValueCase kValues[] = {
      {38, 76, 89, 89},
      NO_BOX,
      {57, 92, 70, 98},
-     {94, 147, 146, 166},
+     {80, 133, 161, 162},
      NO_BOX,
-     {113, 174, 126, 184}},
+     {113, 168, 126, 178}},
     {"23.5",
      SteamiAt::S,
      nullptr,
@@ -1273,7 +1274,7 @@ static const ValueCase kValues[] = {
      {38, 76, 89, 89},
      NO_BOX,
      NO_BOX,
-     {94, 147, 146, 166},
+     {80, 133, 161, 162},
      NO_BOX,
      NO_BOX},
 };
@@ -1302,9 +1303,9 @@ static void test_value_center_golden(void) {
                     expectPart(mem, STEAMI_GRAY, panel == 0 ? v.label128 : v.label240);
                     expectPart(mem, STEAMI_LIGHT, panel == 0 ? v.unit128 : v.unit240);
                     // Every part is whole here, and nothing else is drawn. Every value keeps
-                    // f = 2k (on 240 16x32, the W and E ones too).
+                    // the f of scale 2: 2 on 128, 6 on 240 (12x24 x 2, the W and E ones too).
                     const uint8_t k = s.k();
-                    const uint8_t f = static_cast<uint8_t>(2 * k);
+                    const uint8_t f = panel == 0 ? 2 : 6;
                     const size_t value = valueInk(v.text, f, s.faceFor(v.text, Ink::VALUE, f));
                     const size_t label = v.label ? runInk(v.label, 99, Ink::LABEL, k,
                                                           s.faceFor(v.label, Ink::LABEL, k))
@@ -1319,27 +1320,28 @@ static void test_value_center_golden(void) {
                 }
             });
     }
-    // The block: 8f + 8f/3 + 8k with a unit, 8f without (29 on 128 at f 2: top row 50).
+    // The block on 128: 8f + 8f/3 + 8k with a unit, 8f without (29 at f 2: top row 50).
     onPanel(128, false, [](SteamiMemoryBackend&, TestScreen& s) {
         TEST_ASSERT_EQUAL_INT32(29, s.blockHeight(2, true));
         TEST_ASSERT_EQUAL_INT32(16, s.blockHeight(2, false));
         TEST_ASSERT_EQUAL_INT32(18, s.blockHeight(1, true));
     });
-    // Design 6, program 04 (values printed by golden_layout.py): "342" in bold 16x32, 48 px of
-    // cells at x 96, ink columns 98..142 and rows 97..116; its unit "mm" inks rows 128..134, from
-    // the value's top + 8f (91 + 32).
+    // Program 04 (values printed by golden_layout.py): "342" in bold 12x24 x 2, 72 px of cells at
+    // x 84, ink columns 86..155 and rows 104..133; its unit "mm" inks rows 143..149, from the
+    // value's top + 7f (96 + 42).
     onPanel(240, true, [](SteamiMemoryBackend& mem, TestScreen& s) {
         s.value(342, "mm");
-        expectBox(inkBox(mem, STEAMI_WHITE), 98, 97, 142, 116);
-        expectBox(inkBox(mem, STEAMI_LIGHT), 112, 128, 126, 134);
-        TEST_ASSERT_EQUAL_INT32(48, s.valueWidth("342", 4));
-        TEST_ASSERT_EQUAL_size_t(valueInk("342", 4, FaceId::F16X32),
+        expectBox(inkBox(mem, STEAMI_WHITE), 86, 104, 155, 133);
+        expectBox(inkBox(mem, STEAMI_LIGHT), 112, 143, 126, 149);
+        TEST_ASSERT_EQUAL_INT32(72, s.valueWidth("342", 6));
+        TEST_ASSERT_EQUAL_size_t(valueInk("342", 6, FaceId::F12X24),
                                  inkBox(mem, STEAMI_WHITE).count);
     });
     onPanel(240, true, [](SteamiMemoryBackend&, TestScreen& s) {
-        TEST_ASSERT_EQUAL_INT32(58, s.blockHeight(4, true));
-        TEST_ASSERT_EQUAL_INT32(48, s.blockHeight(3, true));
-        TEST_ASSERT_EQUAL_INT32(24, s.blockHeight(3, false));
+        // On 240 the digits alone are centred: a unit does not move them.
+        TEST_ASSERT_EQUAL_INT32(48, s.blockHeight(6, true));
+        TEST_ASSERT_EQUAL_INT32(48, s.blockHeight(6, false));
+        TEST_ASSERT_EQUAL_INT32(24, s.blockHeight(3, true));
     });
 }
 
@@ -1355,25 +1357,25 @@ struct SideCase {
 
 // Values printed by golden_layout.py: value(text, "°C", W or E) alone; every text is whole.
 static const SideCase kSides[] = {
-    {"1", 2, 4, {26, 50, 37, 63}, {91, 50, 102, 63}, {55, 97, 65, 116}, {175, 97, 185, 116}},
-    {"8888", 1, 4, {16, 55, 45, 61}, {82, 55, 111, 61}, {30, 97, 90, 116}, {150, 97, 210, 116}},
-    {"123456", 1, 4, {8, 55, 53, 61}, {74, 55, 119, 61}, {15, 97, 106, 116}, {135, 97, 226, 116}},
+    {"1", 2, 6, {26, 50, 37, 63}, {91, 50, 102, 63}, {52, 104, 69, 133}, {173, 104, 190, 133}},
+    {"8888", 1, 6, {16, 55, 45, 61}, {82, 55, 111, 61}, {14, 104, 107, 133}, {135, 104, 228, 133}},
+    {"123456", 1, 4, {8, 55, 53, 61}, {74, 55, 119, 61}, {14, 110, 105, 129}, {136, 110, 227, 129}},
     {"12:34:56",
      1,
      3,
      {4, 55, 57, 61},
      {70, 55, 123, 61},
-     {20, 100, 101, 114},
-     {141, 100, 222, 114}},
+     {19, 112, 100, 126},
+     {142, 112, 223, 126}},
 };
 
 static void test_value_glyph_scale_side_by_side(void) {
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         const bool big = s.width() == 240;
-        const int32_t f = big ? 4 : 2;
-        // "23.5" and "45" side by side get the same f: the 8x8 digits ink 7f rows, the 16x32 ones
-        // 20 rows (6..25) on 240.
-        const int32_t inkHeight = big ? 20 : 7 * f;
+        const int32_t f = big ? 6 : 2;
+        // "23.5" and "45" side by side get the same f: the 8x8 digits ink 7f rows, the 12x24 x 2
+        // ones 30 rows (8..37) on 240.
+        const int32_t inkHeight = big ? 30 : 7 * f;
         s.value(23.5f, kDegC, SteamiAt::W, "TEMP");
         InkBox west = inkBox(mem, STEAMI_WHITE);
         s.value(45, "%", SteamiAt::E, "HUM");
@@ -1436,7 +1438,7 @@ static void test_value_truncation(void) {
     static const SideCut kSideCuts[] = {{"12345678", 3, 8},
                                         {"-1234.56", 3, 8},
                                         {"Uncomfortable", 2, 13},
-                                        {"ABCDEFGHIJKLMNO", 2, 13}};
+                                        {"ABCDEFGHIJKLMNO", 2, 14}};
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         const bool big = s.width() == 240;
         // W/E texts wider than the half region at f = k (59 px on 128) are cut to their longest
@@ -1463,24 +1465,24 @@ static void test_value_truncation(void) {
             }
         }
         // Values printed by golden_layout.py: "Uncomfortable" keeps 7 glyphs at W on 128 and is
-        // whole on 240 (8x16 at f 2); "ABCDEFGHIJKLMNO" keeps 13 on 240.
+        // whole on 240 (8x16 at f 2); "ABCDEFGHIJKLMNO" keeps 14 on 240.
         s.clear();
         s.value("Uncomfortable", kDegC, SteamiAt::W);
         if (big) {
-            expectBox(inkBox(mem, STEAMI_WHITE), 7, 104, 109, 113);
+            expectBox(inkBox(mem, STEAMI_WHITE), 7, 114, 109, 123);
         } else {
             expectBox(inkBox(mem, STEAMI_WHITE), 4, 55, 57, 61);
         }
         s.clear();
         s.value("ABCDEFGHIJKLMNO", kDegC, SteamiAt::W);
         if (big) {
-            expectBox(inkBox(mem, STEAMI_WHITE), 7, 104, 109, 113);
+            expectBox(inkBox(mem, STEAMI_WHITE), 3, 114, 113, 123);
         }
         // A 15-character CENTER value is whole at the default rows and cut from a yOffset on.
         TEST_ASSERT_FALSE(centerCut(s, mem, kFifteen, kDegC, 0));
-        TEST_ASSERT_TRUE(centerCut(s, mem, kFifteen, kDegC, big ? -50 : -12));
+        TEST_ASSERT_TRUE(centerCut(s, mem, kFifteen, kDegC, big ? -55 : -12));
         s.clear();
-        s.value(kFifteen, kDegC, SteamiAt::CENTER, nullptr, STEAMI_WHITE, 2, big ? -50 : -12);
+        s.value(kFifteen, kDegC, SteamiAt::CENTER, nullptr, STEAMI_WHITE, 2, big ? -55 : -12);
         if (big) {
             expectBox(inkBox(mem, STEAMI_WHITE), 76, 11, 162, 20);  // 11 glyphs kept at f 2
         } else {
@@ -1496,7 +1498,7 @@ static void test_value_truncation(void) {
         const Threshold small[] = {
             {kFifteen, kDegC, -7, 19}, {kFifteen, nullptr, -12, 14}, {kNumeric, kDegC, -14, 26}};
         const Threshold large[] = {
-            {kFifteen, kDegC, -47, 59}, {kFifteen, nullptr, -52, 54}, {kNumeric, kDegC, -47, 60}};
+            {kFifteen, kDegC, -52, 54}, {kFifteen, nullptr, -52, 54}, {kNumeric, kDegC, -53, 54}};
         for (const Threshold& t : big ? large : small) {
             TEST_ASSERT_TRUE(centerCut(s, mem, t.text, t.unit, t.up));
             TEST_ASSERT_FALSE(centerCut(s, mem, t.text, t.unit, static_cast<int16_t>(t.up + 1)));
@@ -1522,13 +1524,13 @@ static void test_value_labels_and_units(void) {
                                      label.count);
             if (at == SteamiAt::W) {
                 if (big) {
-                    expectBox(label, 30, 73, 94, 80);
+                    expectBox(label, 29, 78, 93, 85);
                 } else {
                     expectBox(label, 7, 39, 59, 45);
                 }
             } else {
                 if (big) {
-                    expectBox(label, 144, 73, 208, 80);
+                    expectBox(label, 145, 78, 209, 85);
                 } else {
                     expectBox(label, 68, 39, 120, 45);
                 }
@@ -1605,11 +1607,11 @@ static void test_value_edge_cases(void) {
     }
     forEachPanel([](SteamiMemoryBackend& mem, TestScreen& s) {
         // Rows out of the disc: nothing drawn (onPanel checks the circle). On 240 the value ends at
-        // f 2, whose 37 px block leaves at yOffset 79 the first glyph of its label (one 12 px
-        // 6x12 cell) at rows 232..239, inside the disc, cut to the chord; from 80 on nothing is
-        // drawn, as on 128 (values printed by golden_layout.py).
+        // f 2 (16 px), which leaves at yOffset 74 the first glyph of its label (one 12 px 6x12
+        // cell) at rows 232..239, inside the disc, cut to the chord; from 75 on nothing is drawn,
+        // as from 80 on 128 (values printed by golden_layout.py).
         if (s.width() == 240) {
-            s.value(23.5f, kDegC, SteamiAt::W, "TEMP", STEAMI_WHITE, 2, 79);
+            s.value(23.5f, kDegC, SteamiAt::W, "TEMP", STEAMI_WHITE, 2, 74);
             expectBox(inkBox(mem, STEAMI_GRAY), 108, 232, 112, 239);
             TEST_ASSERT_EQUAL_size_t(runInk("T", 1, Ink::LABEL, 2, FaceId::F6X12),
                                      inkBoxAll(mem).count);
@@ -1628,7 +1630,7 @@ static void test_value_edge_cases(void) {
         // Empty label and unit: the value only.
         s.clear();
         s.value(0, "", SteamiAt::CENTER, "");
-        const uint8_t f2 = static_cast<uint8_t>(2 * s.k());
+        const uint8_t f2 = s.width() == 240 ? 6 : 2;
         TEST_ASSERT_EQUAL_size_t(valueInk("0", f2, s.faceFor("0", Ink::VALUE, f2)),
                                  inkBox(mem, STEAMI_WHITE).count);
         TEST_ASSERT_EQUAL_size_t(inkBox(mem, STEAMI_WHITE).count, inkBoxAll(mem).count);
@@ -1842,77 +1844,77 @@ static const CornerCase kCorners[] = {
     {{128, "ABCDEFGHIJKLMNO", kDegC, SteamiAt::SW, "TEMPERATURES12", 2},
      {1, 13, 14, {13, 91, 115, 97}, {22, 80, 104, 86}, {57, 99, 70, 105}}},
     {{240, "8", "C", SteamiAt::NE, "TEMP", 1},
-     {2, 1, 4, {197, 39, 203, 48}, {159, 19, 181, 26}, {197, 55, 203, 64}}},
+     {2, 1, 4, {197, 39, 203, 48}, {159, 19, 181, 26}, {197, 53, 203, 62}}},
     {{240, "8", "C", SteamiAt::NE, "TEMPERATURE", 1},
-     {2, 1, 11, {197, 39, 203, 48}, {117, 19, 181, 26}, {197, 55, 203, 64}}},
+     {2, 1, 11, {197, 39, 203, 48}, {117, 19, 181, 26}, {197, 53, 203, 62}}},
     {{240, "8", "C", SteamiAt::NE, "TEMPERATURES12", 1},
-     {2, 1, 14, {197, 39, 203, 48}, {99, 19, 181, 26}, {197, 55, 203, 64}}},
+     {2, 1, 14, {197, 39, 203, 48}, {99, 19, 181, 26}, {197, 53, 203, 62}}},
     {{240, "8", "C", SteamiAt::NE, "TEMP", 2},
-     {4, 1, 4, {189, 73, 201, 92}, {183, 49, 205, 56}, {191, 101, 197, 110}}},
+     {6, 1, 4, {181, 75, 202, 104}, {179, 49, 201, 56}, {187, 111, 193, 120}}},
     {{240, "8", "C", SteamiAt::NE, "TEMPERATURE", 2},
-     {4, 1, 11, {189, 73, 201, 92}, {149, 49, 213, 56}, {191, 101, 197, 110}}},
+     {6, 1, 11, {181, 75, 202, 104}, {149, 49, 213, 56}, {187, 111, 193, 120}}},
     {{240, "8", "C", SteamiAt::NE, "TEMPERATURES12", 2},
-     {4, 1, 14, {189, 73, 201, 92}, {131, 49, 213, 56}, {191, 101, 197, 110}}},
+     {6, 1, 14, {181, 75, 202, 104}, {131, 49, 213, 56}, {187, 111, 193, 120}}},
     {{240, "-12345.7", kDegC, SteamiAt::NE, "TEMPERATURES12", 2},
-     {4, 8, 14, {85, 73, 201, 92}, {101, 49, 183, 56}, {136, 100, 149, 110}}},
+     {6, 8, 14, {27, 75, 202, 104}, {71, 49, 153, 56}, {106, 110, 119, 120}}},
     {{240, "Uncomfortable", kDegC, SteamiAt::NE, "TEMPERATURES12", 2},
-     {2, 13, 14, {101, 39, 203, 48}, {99, 19, 181, 26}, {146, 54, 159, 64}}},
+     {2, 13, 14, {101, 39, 203, 48}, {99, 19, 181, 26}, {146, 52, 159, 62}}},
     {{240, "ABCDEFGHIJKLMNO", kDegC, SteamiAt::NE, "TEMPERATURES12", 2},
-     {2, 15, 14, {85, 39, 203, 48}, {99, 19, 181, 26}, {138, 54, 151, 64}}},
+     {2, 15, 14, {85, 39, 203, 48}, {99, 19, 181, 26}, {138, 52, 151, 62}}},
     {{240, "8", "C", SteamiAt::NW, "TEMP", 1},
-     {2, 1, 4, {36, 39, 42, 48}, {58, 19, 80, 26}, {36, 55, 42, 64}}},
+     {2, 1, 4, {36, 39, 42, 48}, {58, 19, 80, 26}, {36, 53, 42, 62}}},
     {{240, "8", "C", SteamiAt::NW, "TEMPERATURE", 1},
-     {2, 1, 11, {36, 39, 42, 48}, {58, 19, 122, 26}, {36, 55, 42, 64}}},
+     {2, 1, 11, {36, 39, 42, 48}, {58, 19, 122, 26}, {36, 53, 42, 62}}},
     {{240, "8", "C", SteamiAt::NW, "TEMPERATURES12", 1},
-     {2, 1, 14, {36, 39, 42, 48}, {58, 19, 140, 26}, {36, 55, 42, 64}}},
+     {2, 1, 14, {36, 39, 42, 48}, {58, 19, 140, 26}, {36, 53, 42, 62}}},
     {{240, "8", "C", SteamiAt::NW, "TEMP", 2},
-     {4, 1, 4, {39, 73, 51, 92}, {33, 49, 55, 56}, {41, 101, 47, 110}}},
+     {6, 1, 4, {39, 75, 60, 104}, {37, 49, 59, 56}, {45, 111, 51, 120}}},
     {{240, "8", "C", SteamiAt::NW, "TEMPERATURE", 2},
-     {4, 1, 11, {39, 73, 51, 92}, {26, 49, 90, 56}, {41, 101, 47, 110}}},
+     {6, 1, 11, {39, 75, 60, 104}, {26, 49, 90, 56}, {45, 111, 51, 120}}},
     {{240, "8", "C", SteamiAt::NW, "TEMPERATURES12", 2},
-     {4, 1, 14, {39, 73, 51, 92}, {26, 49, 108, 56}, {41, 101, 47, 110}}},
+     {6, 1, 14, {39, 75, 60, 104}, {26, 49, 108, 56}, {45, 111, 51, 120}}},
     {{240, "-12345.7", kDegC, SteamiAt::NW, "TEMPERATURES12", 2},
-     {4, 8, 14, {39, 73, 155, 92}, {55, 49, 137, 56}, {90, 100, 103, 110}}},
+     {6, 8, 14, {41, 75, 216, 104}, {85, 49, 167, 56}, {120, 110, 133, 120}}},
     {{240, "Uncomfortable", kDegC, SteamiAt::NW, "TEMPERATURES12", 2},
-     {2, 13, 14, {36, 39, 138, 48}, {58, 19, 140, 26}, {81, 54, 94, 64}}},
+     {2, 13, 14, {36, 39, 138, 48}, {58, 19, 140, 26}, {81, 52, 94, 62}}},
     {{240, "ABCDEFGHIJKLMNO", kDegC, SteamiAt::NW, "TEMPERATURES12", 2},
-     {2, 15, 14, {36, 39, 154, 48}, {58, 19, 140, 26}, {89, 54, 102, 64}}},
+     {2, 15, 14, {36, 39, 154, 48}, {58, 19, 140, 26}, {89, 52, 102, 62}}},
     {{240, "8", "C", SteamiAt::SE, "TEMP", 1},
-     {2, 1, 4, {198, 189, 204, 198}, {190, 169, 212, 176}, {185, 205, 191, 214}}},
+     {2, 1, 4, {198, 189, 204, 198}, {190, 169, 212, 176}, {188, 203, 194, 212}}},
     {{240, "8", "C", SteamiAt::SE, "TEMPERATURE", 1},
-     {2, 1, 11, {198, 189, 204, 198}, {159, 169, 223, 176}, {185, 205, 191, 214}}},
+     {2, 1, 11, {198, 189, 204, 198}, {159, 169, 223, 176}, {188, 203, 194, 212}}},
     {{240, "8", "C", SteamiAt::SE, "TEMPERATURES12", 1},
-     {2, 1, 14, {198, 189, 204, 198}, {141, 169, 223, 176}, {185, 205, 191, 214}}},
+     {2, 1, 14, {198, 189, 204, 198}, {141, 169, 223, 176}, {188, 203, 194, 212}}},
     {{240, "8", "C", SteamiAt::SE, "TEMP", 2},
-     {4, 1, 4, {189, 147, 201, 166}, {183, 123, 205, 130}, {191, 175, 197, 184}}},
+     {6, 1, 4, {181, 133, 202, 162}, {179, 107, 201, 114}, {187, 169, 193, 178}}},
     {{240, "8", "C", SteamiAt::SE, "TEMPERATURE", 2},
-     {4, 1, 11, {189, 147, 201, 166}, {162, 123, 226, 130}, {191, 175, 197, 184}}},
+     {6, 1, 11, {181, 133, 202, 162}, {158, 107, 222, 114}, {187, 169, 193, 178}}},
     {{240, "8", "C", SteamiAt::SE, "TEMPERATURES12", 2},
-     {4, 1, 14, {189, 147, 201, 166}, {153, 123, 235, 130}, {191, 175, 197, 184}}},
+     {6, 1, 14, {181, 133, 202, 162}, {149, 107, 231, 114}, {187, 169, 193, 178}}},
     {{240, "-12345.7", kDegC, SteamiAt::SE, "TEMPERATURES12", 2},
-     {4, 8, 14, {85, 147, 201, 166}, {101, 123, 183, 130}, {136, 174, 149, 184}}},
+     {6, 8, 14, {27, 133, 202, 162}, {71, 107, 153, 114}, {106, 168, 119, 178}}},
     {{240, "Uncomfortable", kDegC, SteamiAt::SE, "TEMPERATURES12", 2},
-     {2, 13, 14, {102, 189, 204, 198}, {112, 169, 194, 176}, {147, 204, 160, 214}}},
+     {2, 13, 14, {102, 189, 204, 198}, {112, 169, 194, 176}, {147, 202, 160, 212}}},
     {{240, "ABCDEFGHIJKLMNO", kDegC, SteamiAt::SE, "TEMPERATURES12", 2},
-     {2, 15, 14, {86, 189, 204, 198}, {104, 169, 186, 176}, {139, 204, 152, 214}}},
+     {2, 15, 14, {86, 189, 204, 198}, {104, 169, 186, 176}, {139, 202, 152, 212}}},
     {{240, "8", "C", SteamiAt::SW, "TEMP", 1},
-     {2, 1, 4, {35, 189, 41, 198}, {27, 169, 49, 176}, {48, 205, 54, 214}}},
+     {2, 1, 4, {35, 189, 41, 198}, {27, 169, 49, 176}, {45, 203, 51, 212}}},
     {{240, "8", "C", SteamiAt::SW, "TEMPERATURE", 1},
-     {2, 1, 11, {35, 189, 41, 198}, {16, 169, 80, 176}, {48, 205, 54, 214}}},
+     {2, 1, 11, {35, 189, 41, 198}, {16, 169, 80, 176}, {45, 203, 51, 212}}},
     {{240, "8", "C", SteamiAt::SW, "TEMPERATURES12", 1},
-     {2, 1, 14, {35, 189, 41, 198}, {16, 169, 98, 176}, {48, 205, 54, 214}}},
+     {2, 1, 14, {35, 189, 41, 198}, {16, 169, 98, 176}, {45, 203, 51, 212}}},
     {{240, "8", "C", SteamiAt::SW, "TEMP", 2},
-     {4, 1, 4, {39, 147, 51, 166}, {33, 123, 55, 130}, {41, 175, 47, 184}}},
+     {6, 1, 4, {39, 133, 60, 162}, {37, 107, 59, 114}, {45, 169, 51, 178}}},
     {{240, "8", "C", SteamiAt::SW, "TEMPERATURE", 2},
-     {4, 1, 11, {39, 147, 51, 166}, {12, 123, 76, 130}, {41, 175, 47, 184}}},
+     {6, 1, 11, {39, 133, 60, 162}, {16, 107, 80, 114}, {45, 169, 51, 178}}},
     {{240, "8", "C", SteamiAt::SW, "TEMPERATURES12", 2},
-     {4, 1, 14, {39, 147, 51, 166}, {3, 123, 85, 130}, {41, 175, 47, 184}}},
+     {6, 1, 14, {39, 133, 60, 162}, {7, 107, 89, 114}, {45, 169, 51, 178}}},
     {{240, "-12345.7", kDegC, SteamiAt::SW, "TEMPERATURES12", 2},
-     {4, 8, 14, {39, 147, 155, 166}, {55, 123, 137, 130}, {90, 174, 103, 184}}},
+     {6, 8, 14, {41, 133, 216, 162}, {85, 107, 167, 114}, {120, 168, 133, 178}}},
     {{240, "Uncomfortable", kDegC, SteamiAt::SW, "TEMPERATURES12", 2},
-     {2, 13, 14, {35, 189, 137, 198}, {45, 169, 127, 176}, {80, 204, 93, 214}}},
+     {2, 13, 14, {35, 189, 137, 198}, {45, 169, 127, 176}, {80, 202, 93, 212}}},
     {{240, "ABCDEFGHIJKLMNO", kDegC, SteamiAt::SW, "TEMPERATURES12", 2},
-     {2, 15, 14, {35, 189, 153, 198}, {53, 169, 135, 176}, {88, 204, 101, 214}}},
+     {2, 15, 14, {35, 189, 153, 198}, {53, 169, 135, 176}, {88, 202, 101, 212}}},
 };
 
 #undef NO_BOX
@@ -3134,8 +3136,8 @@ static void test_prefix_measured_in_the_whole_face(void) {
         const Run alone = runOf(s, "23.5", 4, 20, Ink::VALUE, 4);
         TEST_ASSERT_TRUE(alone.face == FaceId::F16X32);
         expectRegion(s.inkChord(alone), 46, 194);
-        // value() never cuts above f = k: at W, too wide at f 4 (120 px), f 3 faceless, the text
-        // is whole at f 2.
+        // value() never cuts above f = k: at W, too wide at f 6 (180 px) and f 4 (120 px), the
+        // odd f faceless, the text is whole at f 2.
         s.value("23.5 kPa", nullptr, SteamiAt::W);
         const InkBox got = inkBox(mem, STEAMI_WHITE);
         expectBox(got, 29, 114, 87, 123);
@@ -3157,9 +3159,9 @@ static const char* const kGridTexts[5] = {"8", "23.5", "-888.8", "12:30 PM", "\x
 
 // Values printed by golden_layout.py: the grid scale 1..8 x the nine anchors x the five texts.
 static const GridCase kGrid[] = {
-    {1, SteamiAt::N, 0, 2, 1, {116, 39, 122, 48}},
-    {1, SteamiAt::N, 1, 2, 4, {106, 39, 132, 48}},
-    {1, SteamiAt::N, 2, 2, 6, {99, 39, 140, 48}},
+    {1, SteamiAt::N, 0, 3, 1, {115, 41, 125, 55}},
+    {1, SteamiAt::N, 1, 3, 4, {100, 41, 140, 55}},
+    {1, SteamiAt::N, 2, 3, 6, {89, 41, 152, 55}},
     {1, SteamiAt::N, 3, 2, 8, {91, 39, 148, 48}},
     {1, SteamiAt::N, 4, 2, 3, {108, 37, 130, 48}},
     {1, SteamiAt::NE, 0, 2, 1, {197, 39, 203, 48}},
@@ -3167,9 +3169,9 @@ static const GridCase kGrid[] = {
     {1, SteamiAt::NE, 2, 2, 6, {162, 39, 203, 48}},
     {1, SteamiAt::NE, 3, 2, 8, {146, 39, 203, 48}},
     {1, SteamiAt::NE, 4, 2, 3, {181, 37, 203, 48}},
-    {1, SteamiAt::E, 0, 2, 1, {178, 114, 184, 123}},
-    {1, SteamiAt::E, 1, 2, 4, {168, 114, 194, 123}},
-    {1, SteamiAt::E, 2, 2, 6, {161, 114, 202, 123}},
+    {1, SteamiAt::E, 0, 3, 1, {177, 112, 187, 126}},
+    {1, SteamiAt::E, 1, 3, 4, {162, 112, 202, 126}},
+    {1, SteamiAt::E, 2, 3, 6, {151, 112, 214, 126}},
     {1, SteamiAt::E, 3, 2, 8, {153, 114, 210, 123}},
     {1, SteamiAt::E, 4, 2, 3, {170, 112, 192, 123}},
     {1, SteamiAt::SE, 0, 2, 1, {198, 189, 204, 198}},
@@ -3177,9 +3179,9 @@ static const GridCase kGrid[] = {
     {1, SteamiAt::SE, 2, 2, 6, {163, 189, 204, 198}},
     {1, SteamiAt::SE, 3, 2, 8, {147, 189, 204, 198}},
     {1, SteamiAt::SE, 4, 2, 3, {182, 187, 204, 198}},
-    {1, SteamiAt::S, 0, 2, 1, {116, 189, 122, 198}},
-    {1, SteamiAt::S, 1, 2, 4, {106, 189, 132, 198}},
-    {1, SteamiAt::S, 2, 2, 6, {99, 189, 140, 198}},
+    {1, SteamiAt::S, 0, 3, 1, {115, 183, 125, 197}},
+    {1, SteamiAt::S, 1, 3, 4, {100, 183, 140, 197}},
+    {1, SteamiAt::S, 2, 3, 6, {89, 183, 152, 197}},
     {1, SteamiAt::S, 3, 2, 8, {91, 189, 148, 198}},
     {1, SteamiAt::S, 4, 2, 3, {108, 187, 130, 198}},
     {1, SteamiAt::SW, 0, 2, 1, {35, 189, 41, 198}},
@@ -3187,9 +3189,9 @@ static const GridCase kGrid[] = {
     {1, SteamiAt::SW, 2, 2, 6, {36, 189, 77, 198}},
     {1, SteamiAt::SW, 3, 2, 8, {36, 189, 93, 198}},
     {1, SteamiAt::SW, 4, 2, 3, {35, 187, 57, 198}},
-    {1, SteamiAt::W, 0, 2, 1, {55, 114, 61, 123}},
-    {1, SteamiAt::W, 1, 2, 4, {45, 114, 71, 123}},
-    {1, SteamiAt::W, 2, 2, 6, {38, 114, 79, 123}},
+    {1, SteamiAt::W, 0, 3, 1, {54, 112, 64, 126}},
+    {1, SteamiAt::W, 1, 3, 4, {39, 112, 79, 126}},
+    {1, SteamiAt::W, 2, 3, 6, {28, 112, 91, 126}},
     {1, SteamiAt::W, 3, 2, 8, {30, 114, 87, 123}},
     {1, SteamiAt::W, 4, 2, 3, {47, 112, 69, 123}},
     {1, SteamiAt::NW, 0, 2, 1, {36, 39, 42, 48}},
@@ -3197,147 +3199,147 @@ static const GridCase kGrid[] = {
     {1, SteamiAt::NW, 2, 2, 6, {37, 39, 78, 48}},
     {1, SteamiAt::NW, 3, 2, 8, {37, 39, 94, 48}},
     {1, SteamiAt::NW, 4, 2, 3, {36, 37, 58, 48}},
-    {1, SteamiAt::CENTER, 0, 2, 1, {116, 114, 122, 123}},
-    {1, SteamiAt::CENTER, 1, 2, 4, {106, 114, 132, 123}},
-    {1, SteamiAt::CENTER, 2, 2, 6, {99, 114, 140, 123}},
+    {1, SteamiAt::CENTER, 0, 3, 1, {115, 112, 125, 126}},
+    {1, SteamiAt::CENTER, 1, 3, 4, {100, 112, 140, 126}},
+    {1, SteamiAt::CENTER, 2, 3, 6, {89, 112, 152, 126}},
     {1, SteamiAt::CENTER, 3, 2, 8, {91, 114, 148, 123}},
     {1, SteamiAt::CENTER, 4, 2, 3, {108, 112, 130, 123}},
-    {2, SteamiAt::N, 0, 4, 1, {114, 73, 126, 92}},
-    {2, SteamiAt::N, 1, 4, 4, {94, 73, 146, 92}},
-    {2, SteamiAt::N, 2, 4, 6, {78, 73, 162, 92}},
-    {2, SteamiAt::N, 3, 4, 8, {62, 71, 177, 90}},
-    {2, SteamiAt::N, 4, 4, 3, {96, 67, 141, 90}},
-    {2, SteamiAt::NE, 0, 4, 1, {189, 73, 201, 92}},
-    {2, SteamiAt::NE, 1, 4, 4, {149, 73, 201, 92}},
-    {2, SteamiAt::NE, 2, 4, 6, {117, 73, 201, 92}},
-    {2, SteamiAt::NE, 3, 4, 8, {85, 71, 200, 90}},
-    {2, SteamiAt::NE, 4, 4, 3, {155, 67, 200, 90}},
-    {2, SteamiAt::E, 0, 4, 1, {175, 110, 187, 129}},
-    {2, SteamiAt::E, 1, 4, 4, {155, 110, 207, 129}},
+    {2, SteamiAt::N, 0, 6, 1, {110, 75, 131, 104}},
+    {2, SteamiAt::N, 1, 6, 4, {80, 75, 161, 104}},
+    {2, SteamiAt::N, 2, 6, 6, {58, 75, 185, 104}},
+    {2, SteamiAt::N, 3, 6, 8, {33, 73, 206, 102}},
+    {2, SteamiAt::N, 4, 6, 3, {84, 67, 152, 102}},
+    {2, SteamiAt::NE, 0, 6, 1, {181, 75, 202, 104}},
+    {2, SteamiAt::NE, 1, 6, 4, {121, 75, 202, 104}},
+    {2, SteamiAt::NE, 2, 6, 6, {75, 75, 202, 104}},
+    {2, SteamiAt::NE, 3, 6, 8, {26, 73, 199, 102}},
+    {2, SteamiAt::NE, 4, 6, 3, {131, 67, 199, 102}},
+    {2, SteamiAt::E, 0, 6, 1, {171, 104, 192, 133}},
+    {2, SteamiAt::E, 1, 6, 4, {141, 104, 222, 133}},
     {2, SteamiAt::E, 2, 4, 6, {139, 110, 223, 129}},
     {2, SteamiAt::E, 3, 2, 8, {153, 114, 210, 123}},
-    {2, SteamiAt::E, 4, 4, 3, {157, 104, 202, 127}},
-    {2, SteamiAt::SE, 0, 4, 1, {189, 147, 201, 166}},
-    {2, SteamiAt::SE, 1, 4, 4, {149, 147, 201, 166}},
-    {2, SteamiAt::SE, 2, 4, 6, {117, 147, 201, 166}},
-    {2, SteamiAt::SE, 3, 4, 8, {85, 145, 200, 164}},
-    {2, SteamiAt::SE, 4, 4, 3, {155, 141, 200, 164}},
-    {2, SteamiAt::S, 0, 4, 1, {114, 147, 126, 166}},
-    {2, SteamiAt::S, 1, 4, 4, {94, 147, 146, 166}},
-    {2, SteamiAt::S, 2, 4, 6, {78, 147, 162, 166}},
-    {2, SteamiAt::S, 3, 4, 8, {62, 145, 177, 164}},
-    {2, SteamiAt::S, 4, 4, 3, {96, 141, 141, 164}},
-    {2, SteamiAt::SW, 0, 4, 1, {39, 147, 51, 166}},
-    {2, SteamiAt::SW, 1, 4, 4, {39, 147, 91, 166}},
-    {2, SteamiAt::SW, 2, 4, 6, {39, 147, 123, 166}},
-    {2, SteamiAt::SW, 3, 4, 8, {39, 145, 154, 164}},
-    {2, SteamiAt::SW, 4, 4, 3, {37, 141, 82, 164}},
-    {2, SteamiAt::W, 0, 4, 1, {53, 110, 65, 129}},
-    {2, SteamiAt::W, 1, 4, 4, {33, 110, 85, 129}},
+    {2, SteamiAt::E, 4, 6, 3, {145, 96, 213, 131}},
+    {2, SteamiAt::SE, 0, 6, 1, {181, 133, 202, 162}},
+    {2, SteamiAt::SE, 1, 6, 4, {121, 133, 202, 162}},
+    {2, SteamiAt::SE, 2, 6, 6, {75, 133, 202, 162}},
+    {2, SteamiAt::SE, 3, 6, 8, {26, 131, 199, 160}},
+    {2, SteamiAt::SE, 4, 6, 3, {131, 125, 199, 160}},
+    {2, SteamiAt::S, 0, 6, 1, {110, 133, 131, 162}},
+    {2, SteamiAt::S, 1, 6, 4, {80, 133, 161, 162}},
+    {2, SteamiAt::S, 2, 6, 6, {58, 133, 185, 162}},
+    {2, SteamiAt::S, 3, 6, 8, {33, 131, 206, 160}},
+    {2, SteamiAt::S, 4, 6, 3, {84, 125, 152, 160}},
+    {2, SteamiAt::SW, 0, 6, 1, {39, 133, 60, 162}},
+    {2, SteamiAt::SW, 1, 6, 4, {39, 133, 120, 162}},
+    {2, SteamiAt::SW, 2, 6, 6, {41, 133, 168, 162}},
+    {2, SteamiAt::SW, 3, 6, 8, {40, 131, 213, 160}},
+    {2, SteamiAt::SW, 4, 6, 3, {37, 125, 105, 160}},
+    {2, SteamiAt::W, 0, 6, 1, {50, 104, 71, 133}},
+    {2, SteamiAt::W, 1, 6, 4, {20, 104, 101, 133}},
     {2, SteamiAt::W, 2, 4, 6, {17, 110, 101, 129}},
     {2, SteamiAt::W, 3, 2, 8, {30, 114, 87, 123}},
-    {2, SteamiAt::W, 4, 4, 3, {35, 104, 80, 127}},
-    {2, SteamiAt::NW, 0, 4, 1, {39, 73, 51, 92}},
-    {2, SteamiAt::NW, 1, 4, 4, {39, 73, 91, 92}},
-    {2, SteamiAt::NW, 2, 4, 6, {39, 73, 123, 92}},
-    {2, SteamiAt::NW, 3, 4, 8, {39, 71, 154, 90}},
-    {2, SteamiAt::NW, 4, 4, 3, {37, 67, 82, 90}},
-    {2, SteamiAt::CENTER, 0, 4, 1, {114, 110, 126, 129}},
-    {2, SteamiAt::CENTER, 1, 4, 4, {94, 110, 146, 129}},
-    {2, SteamiAt::CENTER, 2, 4, 6, {78, 110, 162, 129}},
-    {2, SteamiAt::CENTER, 3, 4, 8, {62, 108, 177, 127}},
-    {2, SteamiAt::CENTER, 4, 4, 3, {96, 104, 141, 127}},
-    {3, SteamiAt::N, 0, 6, 1, {110, 105, 131, 134}},
-    {3, SteamiAt::N, 1, 6, 4, {80, 105, 161, 134}},
-    {3, SteamiAt::N, 2, 6, 6, {58, 105, 185, 134}},
+    {2, SteamiAt::W, 4, 6, 3, {24, 96, 92, 131}},
+    {2, SteamiAt::NW, 0, 6, 1, {39, 75, 60, 104}},
+    {2, SteamiAt::NW, 1, 6, 4, {39, 75, 120, 104}},
+    {2, SteamiAt::NW, 2, 6, 6, {41, 75, 168, 104}},
+    {2, SteamiAt::NW, 3, 6, 8, {40, 73, 213, 102}},
+    {2, SteamiAt::NW, 4, 6, 3, {37, 67, 105, 102}},
+    {2, SteamiAt::CENTER, 0, 6, 1, {110, 104, 131, 133}},
+    {2, SteamiAt::CENTER, 1, 6, 4, {80, 104, 161, 133}},
+    {2, SteamiAt::CENTER, 2, 6, 6, {58, 104, 185, 133}},
+    {2, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
+    {2, SteamiAt::CENTER, 4, 6, 3, {84, 96, 152, 131}},
+    {3, SteamiAt::N, 0, 9, 1, {105, 109, 137, 153}},
+    {3, SteamiAt::N, 1, 9, 4, {60, 109, 182, 153}},
+    {3, SteamiAt::N, 2, 9, 6, {27, 109, 218, 153}},
     {3, SteamiAt::N, 3, 6, 8, {33, 103, 206, 132}},
-    {3, SteamiAt::N, 4, 6, 3, {84, 97, 152, 132}},
-    {3, SteamiAt::NE, 0, 6, 1, {166, 105, 187, 134}},
-    {3, SteamiAt::NE, 1, 6, 4, {106, 105, 187, 134}},
-    {3, SteamiAt::NE, 2, 6, 6, {60, 105, 187, 134}},
+    {3, SteamiAt::N, 4, 8, 3, {72, 97, 163, 144}},
+    {3, SteamiAt::NE, 0, 9, 1, {155, 109, 187, 153}},
+    {3, SteamiAt::NE, 1, 9, 4, {65, 109, 187, 153}},
+    {3, SteamiAt::NE, 2, 8, 6, {16, 109, 185, 148}},
     {3, SteamiAt::NE, 3, 6, 8, {11, 103, 184, 132}},
-    {3, SteamiAt::NE, 4, 6, 3, {116, 97, 184, 132}},
+    {3, SteamiAt::NE, 4, 8, 3, {92, 97, 183, 144}},
     {3, SteamiAt::E, 0, 6, 1, {171, 104, 192, 133}},
     {3, SteamiAt::E, 1, 6, 4, {141, 104, 222, 133}},
     {3, SteamiAt::E, 2, 4, 6, {139, 110, 223, 129}},
     {3, SteamiAt::E, 3, 2, 8, {153, 114, 210, 123}},
     {3, SteamiAt::E, 4, 6, 3, {145, 96, 213, 131}},
-    {3, SteamiAt::SE, 0, 6, 1, {166, 103, 187, 132}},
-    {3, SteamiAt::SE, 1, 6, 4, {106, 103, 187, 132}},
-    {3, SteamiAt::SE, 2, 6, 6, {60, 103, 187, 132}},
+    {3, SteamiAt::SE, 0, 9, 1, {155, 83, 187, 127}},
+    {3, SteamiAt::SE, 1, 9, 4, {65, 83, 187, 127}},
+    {3, SteamiAt::SE, 2, 8, 6, {16, 91, 185, 130}},
     {3, SteamiAt::SE, 3, 6, 8, {11, 101, 184, 130}},
-    {3, SteamiAt::SE, 4, 6, 3, {116, 95, 184, 130}},
-    {3, SteamiAt::S, 0, 6, 1, {110, 103, 131, 132}},
-    {3, SteamiAt::S, 1, 6, 4, {80, 103, 161, 132}},
-    {3, SteamiAt::S, 2, 6, 6, {58, 103, 185, 132}},
+    {3, SteamiAt::SE, 4, 8, 3, {92, 79, 183, 126}},
+    {3, SteamiAt::S, 0, 9, 1, {105, 83, 137, 127}},
+    {3, SteamiAt::S, 1, 9, 4, {60, 83, 182, 127}},
+    {3, SteamiAt::S, 2, 9, 6, {27, 83, 218, 127}},
     {3, SteamiAt::S, 3, 6, 8, {33, 101, 206, 130}},
-    {3, SteamiAt::S, 4, 6, 3, {84, 95, 152, 130}},
-    {3, SteamiAt::SW, 0, 6, 1, {54, 103, 75, 132}},
-    {3, SteamiAt::SW, 1, 6, 4, {54, 103, 135, 132}},
-    {3, SteamiAt::SW, 2, 6, 6, {56, 103, 183, 132}},
+    {3, SteamiAt::S, 4, 8, 3, {72, 79, 163, 126}},
+    {3, SteamiAt::SW, 0, 9, 1, {55, 83, 87, 127}},
+    {3, SteamiAt::SW, 1, 9, 4, {55, 83, 177, 127}},
+    {3, SteamiAt::SW, 2, 8, 6, {56, 91, 225, 130}},
     {3, SteamiAt::SW, 3, 6, 8, {55, 101, 228, 130}},
-    {3, SteamiAt::SW, 4, 6, 3, {52, 95, 120, 130}},
+    {3, SteamiAt::SW, 4, 8, 3, {52, 79, 143, 126}},
     {3, SteamiAt::W, 0, 6, 1, {50, 104, 71, 133}},
     {3, SteamiAt::W, 1, 6, 4, {20, 104, 101, 133}},
     {3, SteamiAt::W, 2, 4, 6, {17, 110, 101, 129}},
     {3, SteamiAt::W, 3, 2, 8, {30, 114, 87, 123}},
     {3, SteamiAt::W, 4, 6, 3, {24, 96, 92, 131}},
-    {3, SteamiAt::NW, 0, 6, 1, {54, 105, 75, 134}},
-    {3, SteamiAt::NW, 1, 6, 4, {54, 105, 135, 134}},
-    {3, SteamiAt::NW, 2, 6, 6, {56, 105, 183, 134}},
+    {3, SteamiAt::NW, 0, 9, 1, {55, 109, 87, 153}},
+    {3, SteamiAt::NW, 1, 9, 4, {55, 109, 177, 153}},
+    {3, SteamiAt::NW, 2, 8, 6, {56, 109, 225, 148}},
     {3, SteamiAt::NW, 3, 6, 8, {55, 103, 228, 132}},
-    {3, SteamiAt::NW, 4, 6, 3, {52, 97, 120, 132}},
-    {3, SteamiAt::CENTER, 0, 6, 1, {110, 104, 131, 133}},
-    {3, SteamiAt::CENTER, 1, 6, 4, {80, 104, 161, 133}},
-    {3, SteamiAt::CENTER, 2, 6, 6, {58, 104, 185, 133}},
+    {3, SteamiAt::NW, 4, 8, 3, {52, 97, 143, 144}},
+    {3, SteamiAt::CENTER, 0, 9, 1, {105, 96, 137, 140}},
+    {3, SteamiAt::CENTER, 1, 9, 4, {60, 96, 182, 140}},
+    {3, SteamiAt::CENTER, 2, 9, 6, {27, 96, 218, 140}},
     {3, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
-    {3, SteamiAt::CENTER, 4, 6, 3, {84, 96, 152, 131}},
-    {4, SteamiAt::N, 0, 8, 1, {108, 139, 133, 178}},
-    {4, SteamiAt::N, 1, 8, 4, {68, 139, 173, 178}},
-    {4, SteamiAt::N, 2, 8, 6, {36, 139, 205, 178}},
+    {3, SteamiAt::CENTER, 4, 8, 3, {72, 88, 163, 135}},
+    {4, SteamiAt::N, 0, 12, 1, {102, 145, 140, 204}},
+    {4, SteamiAt::N, 1, 10, 4, {50, 137, 184, 186}},
+    {4, SteamiAt::N, 2, 9, 6, {27, 139, 218, 183}},
     {4, SteamiAt::N, 3, 6, 8, {33, 103, 206, 132}},
-    {4, SteamiAt::N, 4, 8, 3, {72, 127, 163, 174}},
-    {4, SteamiAt::NE, 0, 8, 1, {145, 139, 170, 178}},
-    {4, SteamiAt::NE, 1, 8, 4, {65, 139, 170, 178}},
+    {4, SteamiAt::N, 4, 12, 3, {48, 127, 185, 198}},
+    {4, SteamiAt::NE, 0, 12, 1, {131, 145, 169, 204}},
+    {4, SteamiAt::NE, 1, 9, 4, {50, 139, 172, 183}},
     {4, SteamiAt::NE, 2, 6, 6, {60, 105, 187, 134}},
     {4, SteamiAt::NE, 3, 6, 8, {11, 103, 184, 132}},
-    {4, SteamiAt::NE, 4, 8, 3, {77, 127, 168, 174}},
+    {4, SteamiAt::NE, 4, 10, 3, {53, 127, 167, 186}},
     {4, SteamiAt::E, 0, 6, 1, {171, 104, 192, 133}},
     {4, SteamiAt::E, 1, 6, 4, {141, 104, 222, 133}},
     {4, SteamiAt::E, 2, 4, 6, {139, 110, 223, 129}},
     {4, SteamiAt::E, 3, 2, 8, {153, 114, 210, 123}},
     {4, SteamiAt::E, 4, 6, 3, {145, 96, 213, 131}},
-    {4, SteamiAt::SE, 0, 8, 1, {145, 61, 170, 100}},
-    {4, SteamiAt::SE, 1, 8, 4, {65, 61, 170, 100}},
+    {4, SteamiAt::SE, 0, 12, 1, {131, 35, 169, 94}},
+    {4, SteamiAt::SE, 1, 9, 4, {50, 53, 172, 97}},
     {4, SteamiAt::SE, 2, 6, 6, {60, 103, 187, 132}},
     {4, SteamiAt::SE, 3, 6, 8, {11, 101, 184, 130}},
-    {4, SteamiAt::SE, 4, 8, 3, {77, 49, 168, 96}},
-    {4, SteamiAt::S, 0, 8, 1, {108, 61, 133, 100}},
-    {4, SteamiAt::S, 1, 8, 4, {68, 61, 173, 100}},
+    {4, SteamiAt::SE, 4, 10, 3, {53, 33, 167, 92}},
+    {4, SteamiAt::S, 0, 12, 1, {102, 35, 140, 94}},
+    {4, SteamiAt::S, 1, 10, 4, {50, 43, 184, 92}},
     {4, SteamiAt::S, 2, 8, 6, {36, 61, 205, 100}},
     {4, SteamiAt::S, 3, 6, 8, {33, 101, 206, 130}},
-    {4, SteamiAt::S, 4, 8, 3, {72, 49, 163, 96}},
-    {4, SteamiAt::SW, 0, 8, 1, {71, 61, 96, 100}},
-    {4, SteamiAt::SW, 1, 8, 4, {71, 61, 176, 100}},
+    {4, SteamiAt::S, 4, 10, 3, {60, 33, 174, 92}},
+    {4, SteamiAt::SW, 0, 12, 1, {73, 35, 111, 94}},
+    {4, SteamiAt::SW, 1, 9, 4, {70, 53, 192, 97}},
     {4, SteamiAt::SW, 2, 6, 6, {56, 103, 183, 132}},
     {4, SteamiAt::SW, 3, 6, 8, {55, 101, 228, 130}},
-    {4, SteamiAt::SW, 4, 8, 3, {67, 49, 158, 96}},
+    {4, SteamiAt::SW, 4, 10, 3, {67, 33, 181, 92}},
     {4, SteamiAt::W, 0, 6, 1, {50, 104, 71, 133}},
     {4, SteamiAt::W, 1, 6, 4, {20, 104, 101, 133}},
     {4, SteamiAt::W, 2, 4, 6, {17, 110, 101, 129}},
     {4, SteamiAt::W, 3, 2, 8, {30, 114, 87, 123}},
     {4, SteamiAt::W, 4, 6, 3, {24, 96, 92, 131}},
-    {4, SteamiAt::NW, 0, 8, 1, {71, 139, 96, 178}},
-    {4, SteamiAt::NW, 1, 8, 4, {71, 139, 176, 178}},
+    {4, SteamiAt::NW, 0, 12, 1, {73, 145, 111, 204}},
+    {4, SteamiAt::NW, 1, 9, 4, {70, 139, 192, 183}},
     {4, SteamiAt::NW, 2, 6, 6, {56, 105, 183, 134}},
     {4, SteamiAt::NW, 3, 6, 8, {55, 103, 228, 132}},
-    {4, SteamiAt::NW, 4, 8, 3, {67, 127, 158, 174}},
-    {4, SteamiAt::CENTER, 0, 8, 1, {108, 100, 133, 139}},
-    {4, SteamiAt::CENTER, 1, 8, 4, {68, 100, 173, 139}},
-    {4, SteamiAt::CENTER, 2, 8, 6, {36, 100, 205, 139}},
+    {4, SteamiAt::NW, 4, 10, 3, {67, 127, 181, 186}},
+    {4, SteamiAt::CENTER, 0, 12, 1, {102, 90, 140, 149}},
+    {4, SteamiAt::CENTER, 1, 12, 4, {42, 90, 200, 149}},
+    {4, SteamiAt::CENTER, 2, 10, 6, {15, 90, 224, 139}},
     {4, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
-    {4, SteamiAt::CENTER, 4, 8, 3, {72, 88, 163, 135}},
-    {5, SteamiAt::N, 0, 10, 1, {100, 167, 134, 216}},
+    {4, SteamiAt::CENTER, 4, 12, 3, {48, 72, 185, 143}},
+    {5, SteamiAt::N, 0, 12, 1, {102, 175, 140, 234}},
     {5, SteamiAt::N, 1, 9, 4, {60, 154, 182, 198}},
     {5, SteamiAt::N, 2, 8, 6, {36, 139, 205, 178}},
     {5, SteamiAt::N, 3, 6, 8, {33, 103, 206, 132}},
@@ -3357,7 +3359,7 @@ static const GridCase kGrid[] = {
     {5, SteamiAt::SE, 2, 6, 6, {60, 103, 187, 132}},
     {5, SteamiAt::SE, 3, 6, 8, {11, 101, 184, 130}},
     {5, SteamiAt::SE, 4, 8, 3, {77, 49, 168, 96}},
-    {5, SteamiAt::S, 0, 10, 1, {100, 13, 134, 62}},
+    {5, SteamiAt::S, 0, 12, 1, {102, 5, 140, 64}},
     {5, SteamiAt::S, 1, 9, 4, {60, 38, 182, 82}},
     {5, SteamiAt::S, 2, 8, 6, {36, 61, 205, 100}},
     {5, SteamiAt::S, 3, 6, 8, {33, 101, 206, 130}},
@@ -3377,11 +3379,11 @@ static const GridCase kGrid[] = {
     {5, SteamiAt::NW, 2, 6, 6, {56, 105, 183, 134}},
     {5, SteamiAt::NW, 3, 6, 8, {55, 103, 228, 132}},
     {5, SteamiAt::NW, 4, 8, 3, {67, 127, 158, 174}},
-    {5, SteamiAt::CENTER, 0, 10, 1, {100, 90, 134, 139}},
-    {5, SteamiAt::CENTER, 1, 10, 4, {50, 90, 184, 139}},
+    {5, SteamiAt::CENTER, 0, 15, 1, {95, 80, 149, 154}},
+    {5, SteamiAt::CENTER, 1, 15, 4, {20, 80, 224, 154}},
     {5, SteamiAt::CENTER, 2, 10, 6, {15, 90, 224, 139}},
     {5, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
-    {5, SteamiAt::CENTER, 4, 10, 3, {60, 80, 174, 139}},
+    {5, SteamiAt::CENTER, 4, 14, 3, {36, 64, 196, 147}},
     {6, SteamiAt::N, 0, 10, 1, {100, 167, 134, 216}},
     {6, SteamiAt::N, 1, 9, 4, {60, 154, 182, 198}},
     {6, SteamiAt::N, 2, 8, 6, {36, 139, 205, 178}},
@@ -3422,11 +3424,11 @@ static const GridCase kGrid[] = {
     {6, SteamiAt::NW, 2, 6, 6, {56, 105, 183, 134}},
     {6, SteamiAt::NW, 3, 6, 8, {55, 103, 228, 132}},
     {6, SteamiAt::NW, 4, 8, 3, {67, 127, 158, 174}},
-    {6, SteamiAt::CENTER, 0, 12, 1, {102, 90, 140, 149}},
-    {6, SteamiAt::CENTER, 1, 12, 4, {42, 90, 200, 149}},
+    {6, SteamiAt::CENTER, 0, 18, 1, {90, 72, 155, 161}},
+    {6, SteamiAt::CENTER, 1, 15, 4, {20, 80, 224, 154}},
     {6, SteamiAt::CENTER, 2, 10, 6, {15, 90, 224, 139}},
     {6, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
-    {6, SteamiAt::CENTER, 4, 12, 3, {48, 72, 185, 143}},
+    {6, SteamiAt::CENTER, 4, 16, 3, {24, 56, 207, 151}},
     {7, SteamiAt::N, 0, 10, 1, {100, 167, 134, 216}},
     {7, SteamiAt::N, 1, 9, 4, {60, 154, 182, 198}},
     {7, SteamiAt::N, 2, 8, 6, {36, 139, 205, 178}},
@@ -3467,11 +3469,11 @@ static const GridCase kGrid[] = {
     {7, SteamiAt::NW, 2, 6, 6, {56, 105, 183, 134}},
     {7, SteamiAt::NW, 3, 6, 8, {55, 103, 228, 132}},
     {7, SteamiAt::NW, 4, 8, 3, {67, 127, 158, 174}},
-    {7, SteamiAt::CENTER, 0, 14, 1, {92, 78, 140, 147}},
-    {7, SteamiAt::CENTER, 1, 14, 4, {22, 78, 210, 147}},
+    {7, SteamiAt::CENTER, 0, 21, 1, {85, 64, 161, 168}},
+    {7, SteamiAt::CENTER, 1, 15, 4, {20, 80, 224, 154}},
     {7, SteamiAt::CENTER, 2, 10, 6, {15, 90, 224, 139}},
     {7, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
-    {7, SteamiAt::CENTER, 4, 14, 3, {36, 64, 196, 147}},
+    {7, SteamiAt::CENTER, 4, 16, 3, {24, 56, 207, 151}},
     {8, SteamiAt::N, 0, 10, 1, {100, 167, 134, 216}},
     {8, SteamiAt::N, 1, 9, 4, {60, 154, 182, 198}},
     {8, SteamiAt::N, 2, 8, 6, {36, 139, 205, 178}},
@@ -3512,7 +3514,7 @@ static const GridCase kGrid[] = {
     {8, SteamiAt::NW, 2, 6, 6, {56, 105, 183, 134}},
     {8, SteamiAt::NW, 3, 6, 8, {55, 103, 228, 132}},
     {8, SteamiAt::NW, 4, 8, 3, {67, 127, 158, 174}},
-    {8, SteamiAt::CENTER, 0, 16, 1, {96, 80, 147, 159}},
+    {8, SteamiAt::CENTER, 0, 24, 1, {84, 60, 161, 179}},
     {8, SteamiAt::CENTER, 1, 15, 4, {20, 80, 224, 154}},
     {8, SteamiAt::CENTER, 2, 10, 6, {15, 90, 224, 139}},
     {8, SteamiAt::CENTER, 3, 6, 8, {33, 102, 206, 131}},
@@ -3545,7 +3547,7 @@ static void test_value_fit_floor_and_skipped_factors(void) {
             int16_t box[4];
         };
         static const Nowhere kNowhere[] = {
-            {"888888888888888", kDegC, SteamiAt::CENTER, -50, 11, {76, 11, 162, 20}},
+            {"888888888888888", kDegC, SteamiAt::CENTER, -55, 11, {76, 11, 162, 20}},
             {"ABCDEFGHIJKLMNO", nullptr, SteamiAt::W, 0, 14, {3, 114, 113, 123}},
             {"ABCDEFGHIJKLMNO", nullptr, SteamiAt::NE, 0, 15, {85, 39, 203, 48}}};
         for (const Nowhere& v : kNowhere) {
@@ -3556,8 +3558,8 @@ static void test_value_fit_floor_and_skipped_factors(void) {
             TEST_ASSERT_EQUAL_size_t(runInk(v.text, v.kept, Ink::VALUE, 2, FaceId::F8X16),
                                      got.count);
         }
-        // value(8888, nullptr, W, nullptr, WHITE, 4): f 8 (16x32 x 2, 128 px) is too wide for the
-        // 109 px region, f 7 has no face, f 6 (12x24 x 2, 96 px) fits.
+        // value(8888, nullptr, W, nullptr, WHITE, 4): from f 12 on, f 8 (16x32 x 2, 128 px) is too
+        // wide for the 109 px region, f 7 has no face, f 6 (12x24 x 2, 96 px) fits.
         s.clear();
         s.value(8888, nullptr, SteamiAt::W, nullptr, STEAMI_WHITE, 4);
         const InkBox got = inkBox(mem, STEAMI_WHITE);
@@ -3577,8 +3579,8 @@ static void test_bold_stays_inside_the_cells(void) {
         int32_t width;
         size_t count;
     };
-    static const BoldCase kBold[] = {{2, 4, FaceId::F16X32, 84, 72, 473},
-                                     {3, 6, FaceId::F12X24, 66, 108, 1176}};
+    static const BoldCase kBold[] = {{2, 6, FaceId::F12X24, 66, 108, 1176},
+                                     {3, 9, FaceId::F12X24, 39, 162, 2646}};
     onPanel(240, true, [](SteamiMemoryBackend& mem, TestScreen& s) {
         for (const BoldCase& b : kBold) {
             s.clear();
@@ -3644,8 +3646,8 @@ static void test_unknown_characters_in_values(void) {
                                    Ink::VALUE, 4) == FaceId::F8X16);
         s.value("?5");
         const InkBox got = inkBox(mem, STEAMI_WHITE);
-        expectBox(got, 104, 108, 133, 127);
-        TEST_ASSERT_EQUAL_size_t(valueInk("?5", 4, FaceId::F8X16), got.count);
+        expectBox(got, 96, 102, 140, 131);
+        TEST_ASSERT_EQUAL_size_t(valueInk("?5", 6, FaceId::F8X16), got.count);
     });
 }
 

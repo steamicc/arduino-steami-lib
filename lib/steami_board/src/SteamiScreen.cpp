@@ -406,16 +406,16 @@ int32_t SteamiScreen::resolveX(SteamiAt at, int32_t tw, uint8_t f) {
     }
 }
 
-int32_t SteamiScreen::resolveY(SteamiAt at, int32_t tw, uint8_t f) {
+int32_t SteamiScreen::resolveY(SteamiAt at, int32_t tw, uint8_t f, uint8_t edge) {
     switch (at) {
         case SteamiAt::N:
         case SteamiAt::NE:
         case SteamiAt::NW:
-            return marginNs(tw, f);
+            return marginNs(tw, edge);
         case SteamiAt::S:
         case SteamiAt::SE:
         case SteamiAt::SW:
-            return height() - marginNs(tw, f) - STEAMI_CELL_HEIGHT * f;
+            return height() - marginNs(tw, edge) - STEAMI_CELL_HEIGHT * f;
         default:
             return u(64 - 4 * (f / k()));  // rule 3 row of CENTER, W and E (text only)
     }
@@ -624,13 +624,13 @@ void SteamiScreen::subtitle(const char* l1, const char* l2, SteamiRgb c) {
 
 int32_t SteamiScreen::blockHeight(uint8_t f, bool hasUnit) {
     const int32_t cell = STEAMI_CELL_HEIGHT * f;
-    return hasUnit ? cell + cell / 3 + STEAMI_CELL_HEIGHT * k() : cell;
+    return hasUnit && !spleenPanel() ? cell + cell / 3 + STEAMI_CELL_HEIGHT * k() : cell;
 }
 
 void SteamiScreen::value(SteamiValue v, const char* unit, SteamiAt at, const char* label,
                          SteamiRgb c, uint8_t scale, int16_t yOffset) {
     // Formatting touches no hardware, so it comes before the auto-begin. The frame holds the 16 B
-    // buffer and the run only (64 B on the target): placeValue() counts the glyphs and puts the
+    // buffer and the run only (80 B on the target): placeValue() counts the glyphs and puts the
     // block, drawValueParts() cuts, places and draws.
     char text[16];
     Run t{text, 0, 0, Ink::VALUE, 1};
@@ -639,9 +639,12 @@ void SteamiScreen::value(SteamiValue v, const char* unit, SteamiAt at, const cha
         return;
     }
     // From the largest f down to k (the decision "Scale"; k is 1 on 128), placeValue() refusing
-    // every f with no face. u(yOffset) is int32_t, so no int16_t wraps (Review Focus 4).
+    // every f with no face. A Spleen digit advances 4f, half a cell, so on a V1c the largest f is
+    // half as much again: 24 px digits by default, as on the mockups. u(yOffset) is int32_t, so no
+    // int16_t wraps (Review Focus 4).
     t.y = u(yOffset);
-    t.f = glyphFactor(scale, k());
+    t.edge = glyphFactor(scale, k());
+    t.f = spleenPanel() ? static_cast<uint8_t>(smaller(t.edge * 3 / 2, 255)) : t.edge;
     while (!placeValue(t, at, unit)) {
         t.f--;
     }
@@ -678,9 +681,10 @@ bool SteamiScreen::placeValue(Run& value, SteamiAt at, const char* unit) {
     value.glyphs = glyphCount(value.s);
     const int32_t vw = cellWidth(value, value.glyphs);
     // N, S and the corners take resolve()'s row; CENTER, W and E centre the block on centerY() +
-    // u(yOffset).
+    // u(yOffset). The margins grow with f up to the factor of a TEXT of the same scale only.
+    const uint8_t edge = static_cast<uint8_t>(smaller(value.f, value.edge));
     if (at == SteamiAt::N || at == SteamiAt::S || isCorner(at)) {
-        value.y = resolveY(at, vw, value.f);
+        value.y = resolveY(at, vw, value.f, edge);
     } else {
         const bool hasUnit = unit != nullptr && unit[0] != '\0';
         value.y = centerY() + offset - blockHeight(value.f, hasUnit) / 2;
@@ -693,7 +697,7 @@ bool SteamiScreen::placeValue(Run& value, SteamiAt at, const char* unit) {
     } else if (isCorner(at)) {
         // 5.9 "Corner anchors": resolve()'s cell [x, x + vw) at this f lies inside the region.
         const Region room = valueRegion(value, at);
-        const int32_t x = resolveX(at, vw, value.f);
+        const int32_t x = resolveX(at, vw, edge);
         fits = room.width() > 0 && room.left <= x && x + vw - 1 <= room.right;
     } else {
         // The chord at the rows the value inks, less u(4); a value without ink always fits.
@@ -722,9 +726,10 @@ void SteamiScreen::drawValueParts(Run& value, SteamiRgb c, const char* unit, con
     part.y -= cellHeight(part.face, part.f);
     drawValuePart(part, value, at);
     drawGlyphs(value, fitValue(value, at), c);
+    // The last 2f rows of a Spleen value cell are empty: the unit takes f of them.
     part = {unit,
             glyphCount(unit),
-            value.y + STEAMI_CELL_HEIGHT * value.f,
+            value.y + (spleenPanel() ? STEAMI_CELL_HEIGHT - 1 : STEAMI_CELL_HEIGHT) * value.f,
             Ink::TEXT,
             k(),
             0,
@@ -747,7 +752,8 @@ int32_t SteamiScreen::fitValue(Run& value, SteamiAt at) {
     if (isCorner(at)) {
         // Only x follows the kept prefix: the row and the region stay those of the whole text. A
         // value that fits at its f is already inside the region, so the clamp keeps it.
-        return larger(room.left, smaller(resolveX(at, w, value.f), room.right - w + 1));
+        const uint8_t edge = static_cast<uint8_t>(smaller(value.f, value.edge));
+        return larger(room.left, smaller(resolveX(at, w, edge), room.right - w + 1));
     }
     return centerX() - w / 2;
 }
