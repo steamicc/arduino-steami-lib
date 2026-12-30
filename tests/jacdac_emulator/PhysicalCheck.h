@@ -38,7 +38,7 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     // Retries the held frames; delivers those held for HOLD_MS as unmeasured.
     void poll(uint32_t nowMs);
     bool on() const { return on_; }
-    // Asks `trace` for a capture at each unmeasured frame (`physical trace`). Not owned.
+    // Asks `trace` for a capture at each unmeasured or dropped frame (`physical trace`). Not owned.
     void attachTrace(LineTrace* trace) { trace_ = trace; }
 
     bool command(const std::vector<std::string>& args, Json& out, std::string& err) override;
@@ -53,6 +53,7 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
         uint32_t key;
         uint32_t ms;
         Verdict verdict;
+        uint32_t position;  // of the trace when the shape came
     };
     struct Held {
         std::vector<uint8_t> data;
@@ -72,9 +73,10 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
 
     static uint32_t keyOf(const uint8_t* f);
     void prune(uint32_t nowMs);
-    bool take(uint32_t key, Verdict& verdict);
-    bool count(const Verdict& verdict);
-    void settle(const uint8_t* f, size_t n, const Verdict& verdict, uint32_t nowMs);
+    bool take(uint32_t key, Entry& entry);
+    bool count(const Entry& entry, const std::vector<uint8_t>& frame);
+    void settle(const uint8_t* f, size_t n, const Entry& entry, uint32_t nowMs);
+    uint32_t tracePosition() const { return trace_ ? trace_->position() : 0; }
     void releaseHeld(uint32_t nowMs, bool all);
     bool start(std::string& err);
     void stop();

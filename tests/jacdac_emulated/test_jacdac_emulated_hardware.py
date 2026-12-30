@@ -543,9 +543,9 @@ def test_traffic_of_a_reading_loop_is_printed_hardware(emu, board):
     assert stats.get("gets", 0) > 0, f"the emulator saw no get: {stats}"
 
 
-def print_unmeasured(emu):
-    """Print what the line looked like around the frames received without a measure, if any
-    (https://github.com/steamicc/arduino-steami-lib/issues/579)."""
+def print_trace(emu):
+    """Print what the line looked like around the frames without a measure and the dropped ones,
+    if any (https://github.com/steamicc/arduino-steami-lib/issues/832)."""
     try:
         trace = emu.physical("trace")
     except EmulatorError as err:  # an emulator built before `physical trace`
@@ -577,7 +577,7 @@ def test_frame_shape_of_a_reading_loop_hardware(emu, board):
         )
     finally:
         emu.physical("off")
-        print_unmeasured(emu)
+        print_trace(emu)
     # The out-of-spec counters and `last` are printed, not asserted, as in the MicroPython
     # suite (micropython-steami-lib#784).
     print(f"PHYSICAL start {json.dumps(before)}")
@@ -608,7 +608,7 @@ def test_frame_shape_under_interrupts_hardware(emu, board):
         )
     finally:
         emu.physical("off")
-        print_unmeasured(emu)
+        print_trace(emu)
     # Printed, not asserted: `start_gap` (the interrupt can still delay the first byte, which
     # the modules bear far better) and `end_pulse` (10 us, the bare break of the USART, when
     # the interrupt runs while the line should be released).
@@ -640,7 +640,7 @@ def test_frames_in_a_row_stay_apart_hardware(emu, board):
         )
     finally:
         emu.physical("off")
-        print_unmeasured(emu)
+        print_trace(emu)
     print(f"PHYSICAL {json.dumps(answer)}")
     assert answer.get("frames", 0) >= 2 * pairs, f"the emulator measured too few frames: {answer}"
     for key in ("unmeasured", "lost_samples", "dropped", "would_panic"):

@@ -23,22 +23,28 @@ uint32_t PhysicalCheck::keyOf(const uint8_t* f) {
            static_cast<uint32_t>(f[2]) << 16 | static_cast<uint32_t>(f[3]) << 24;
 }
 
+static std::vector<uint8_t> bytesOf(uint32_t key) {
+    return {static_cast<uint8_t>(key), static_cast<uint8_t>(key >> 8),
+            static_cast<uint8_t>(key >> 16), static_cast<uint8_t>(key >> 24)};
+}
+
 void PhysicalCheck::prune(uint32_t nowMs) {
     size_t kept = 0;
     for (size_t i = 0; i < entries_.size(); i++) {
         if (!older(nowMs, entries_[i].ms, VERDICT_MS))
             entries_[kept++] = entries_[i];
         else
-            count(entries_[i].verdict);  // no frame took it: its drop and panic still count
+            // No frame took it: its drop and panic still count. Only its first bytes are known.
+            count(entries_[i], bytesOf(entries_[i].key));
     }
     entries_.resize(kept);
 }
 
 // The oldest verdict with this key, removed: two identical frames take two verdicts.
-bool PhysicalCheck::take(uint32_t key, Verdict& verdict) {
+bool PhysicalCheck::take(uint32_t key, Entry& entry) {
     for (size_t i = 0; i < entries_.size(); i++) {
         if (entries_[i].key == key) {
-            verdict = entries_[i].verdict;
+            entry = entries_[i];
             entries_.erase(entries_.begin() + static_cast<long>(i));
             return true;
         }
@@ -48,7 +54,8 @@ bool PhysicalCheck::take(uint32_t key, Verdict& verdict) {
 
 // Counts a judged frame; true when it is dropped. A verdict is counted once: when a frame takes
 // it (settle) or when it expires unclaimed (prune), never both, since take() removes it.
-bool PhysicalCheck::count(const Verdict& verdict) {
+bool PhysicalCheck::count(const Entry& entry, const std::vector<uint8_t>& frame) {
+    const Verdict& verdict = entry.verdict;
     counters_.frames++;
     if (verdict.wouldPanic)
         counters_.wouldPanic++;
@@ -56,11 +63,13 @@ bool PhysicalCheck::count(const Verdict& verdict) {
         return false;
     counters_.dropped++;
     counters_.drop[static_cast<size_t>(verdict.drop)]++;
+    if (trace_)
+        trace_->capture(DROP_NAMES[static_cast<size_t>(verdict.drop)], frame, entry.position);
     return true;
 }
 
-void PhysicalCheck::settle(const uint8_t* f, size_t n, const Verdict& verdict, uint32_t nowMs) {
-    if (!count(verdict))
+void PhysicalCheck::settle(const uint8_t* f, size_t n, const Entry& entry, uint32_t nowMs) {
+    if (!count(entry, std::vector<uint8_t>(f, f + n)))
         deliverFrame(emulator_, f, n, nowMs);
 }
 
@@ -70,25 +79,25 @@ void PhysicalCheck::frame(const uint8_t* f, size_t n, uint32_t nowMs) {
         return;
     }
     prune(nowMs);
-    Verdict verdict;
-    if (take(keyOf(f), verdict))
-        settle(f, n, verdict, nowMs);
+    Entry entry;
+    if (take(keyOf(f), entry))
+        settle(f, n, entry, nowMs);
     else
-        held_.push_back({std::vector<uint8_t>(f, f + n), nowMs, trace_ ? trace_->position() : 0});
+        held_.push_back({std::vector<uint8_t>(f, f + n), nowMs, tracePosition()});
 }
 
 void PhysicalCheck::releaseHeld(uint32_t nowMs, bool all) {
     std::vector<Held> pending;
     pending.swap(held_);
     for (Held& h : pending) {
-        Verdict verdict;
-        if (!all && take(keyOf(h.data.data()), verdict)) {
-            settle(h.data.data(), h.data.size(), verdict, h.since);
+        Entry entry;
+        if (!all && take(keyOf(h.data.data()), entry)) {
+            settle(h.data.data(), h.data.size(), entry, h.since);
         } else if (all || older(nowMs, h.since, HOLD_MS - 1)) {
             if (!all) {
                 counters_.unmeasured++;
                 if (trace_)
-                    trace_->capture(h.data, h.position);
+                    trace_->capture("unmeasured", h.data, h.position);
             }
             deliverFrame(emulator_, h.data.data(), h.data.size(), h.since);
         } else {
@@ -135,7 +144,8 @@ void PhysicalCheck::shapes(const std::vector<FrameShape>& list, uint32_t nowMs) 
             last_.shape.runs.clear();
             if (entries_.size() >= MAX_ENTRIES)
                 entries_.erase(entries_.begin());
-            entries_.push_back({keyOf(s.bytes.data()), nowMs, judgeFrame(s, settings_)});
+            entries_.push_back(
+                {keyOf(s.bytes.data()), nowMs, judgeFrame(s, settings_), tracePosition()});
         }
         prevCommand_ = command;
     }
