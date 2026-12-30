@@ -111,6 +111,21 @@ void integerText(float v, char* out, size_t size) {
     }
 }
 
+/// The most characters value() shows, and the buffer for them: an accented letter takes two bytes.
+constexpr size_t kValueCharacters = 15;
+constexpr size_t kValueSize = 2 * kValueCharacters + 1;
+
+/// Ends text after its first kValueCharacters characters, counted in UTF-8.
+void cutValueText(char* text) {
+    size_t characters = 0;
+    for (; *text != '\0'; text++) {
+        if ((static_cast<uint8_t>(*text) & 0xC0) != 0x80 && characters++ == kValueCharacters) {
+            *text = '\0';
+            return;
+        }
+    }
+}
+
 /// The lowest and the highest set bit of a non-zero row mask: the first and the last inked row.
 int32_t firstRow(uint32_t rows) {
     int32_t r = 0;
@@ -629,12 +644,13 @@ int32_t SteamiScreen::blockHeight(uint8_t f, bool hasUnit) {
 
 void SteamiScreen::value(SteamiValue v, const char* unit, SteamiAt at, const char* label,
                          SteamiRgb c, uint8_t scale, int16_t yOffset) {
-    // Formatting touches no hardware, so it comes before the auto-begin. The frame holds the 16 B
-    // buffer and the run only (80 B on the target): placeValue() counts the glyphs and puts the
-    // block, drawValueParts() cuts, places and draws.
-    char text[16];
+    // Formatting touches no hardware, so it comes before the auto-begin. The frame holds the
+    // buffer and the run only: placeValue() counts the glyphs and puts the block,
+    // drawValueParts() cuts, places and draws.
+    char text[kValueSize];
     Run t{text, 0, 0, Ink::VALUE, 1};
     v.format(text, sizeof text, _decimals);
+    cutValueText(text);
     if (!widgetCanDraw()) {
         return;
     }

@@ -1671,6 +1671,22 @@ static void test_value_colour_shortcut(void) {
     }
 }
 
+/// A text holds 15 characters, and an accented letter (2 bytes) counts for one.
+static void test_value_text_counts_characters(void) {
+    for (int16_t size : {128, 240}) {
+        const auto shown = [size](const char* text) {
+            return rendered(size, size == 240, [text](TestScreen& s) {
+                s.value(text, nullptr, SteamiAt::CENTER, nullptr, STEAMI_WHITE, 1);
+            });
+        };
+        TEST_ASSERT_FALSE(shown("\xc3\xa9t\xc3\xa9 \xc3\xa0 la plage!") ==
+                          shown("\xc3\xa9t\xc3\xa9 \xc3\xa0 la plage"));
+        TEST_ASSERT_TRUE(shown("123456789012345") == shown("1234567890123456"));
+        TEST_ASSERT_TRUE(shown("12345678901234\xc3\xa9") ==
+                         shown("12345678901234\xc3\xa9\xc3\xa9"));
+    }
+}
+
 // ---- value() at the corners ----
 
 /// Only the pixels of colour c in a copy of mem's panel, every other pixel 0.
@@ -4582,6 +4598,7 @@ int main(int, char**) {
     RUN_TEST(test_value_edge_cases);
     RUN_TEST(test_value_offsets_at_int16_limits);
     RUN_TEST(test_value_colour_shortcut);
+    RUN_TEST(test_value_text_counts_characters);
     RUN_TEST(test_value_corner_worked_examples);
     RUN_TEST(test_value_corner_golden);
     RUN_TEST(test_value_corners_stay_inside);
