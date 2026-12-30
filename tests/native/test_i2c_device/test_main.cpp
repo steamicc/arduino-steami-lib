@@ -188,6 +188,53 @@ void test_a_sleep_moves_the_time(void) {
     TEST_ASSERT_EQUAL_UINT32(millis(), steamiMillis());
 }
 
+// A blocked bus stays blocked until begin(): seen on a V1c, where only a restart of the board freed
+// it. The transfer that finds it blocked fails, and the next one works.
+void test_a_refused_frame_frees_a_blocked_bus(void) {
+    TwoWire wire;
+    wire.begin();
+    wire.setClock(400000);
+    SteamiI2cDevice device(wire, ADDRESS);
+    const uint8_t data[] = {0x10, 0x20};
+    wire.block();
+
+    TEST_ASSERT_FALSE(device.i2cSend(data, sizeof(data)));
+
+    TEST_ASSERT_FALSE(wire.blocked());
+    TEST_ASSERT_TRUE(device.i2cSend(data, sizeof(data)));
+    TEST_ASSERT_EQUAL(400000, wire.clock());  // begin() alone would leave 100 kHz
+}
+
+void test_a_failed_read_frees_a_blocked_bus(void) {
+    TwoWire wire;
+    wire.begin();
+    wire.setClock(400000);
+    SteamiI2cDevice device(wire, ADDRESS);
+    uint8_t byte;
+    wire.block();
+
+    TEST_ASSERT_EQUAL(0, device.i2cReceive(&byte, 1));
+
+    TEST_ASSERT_FALSE(wire.blocked());
+    TEST_ASSERT_EQUAL(1, device.i2cReceive(&byte, 1));
+    TEST_ASSERT_EQUAL(400000, wire.clock());
+}
+
+// A chip that does not answer is not a blocked bus.
+void test_an_absent_chip_does_not_start_the_bus_again(void) {
+    TwoWire wire;
+    wire.begin();
+    wire.setAbsent(ADDRESS);
+    SteamiI2cDevice device(wire, ADDRESS);
+    uint8_t byte;
+    const size_t begins = wire.begins();
+
+    TEST_ASSERT_FALSE(device.i2cSend(nullptr, 0));
+    TEST_ASSERT_EQUAL(0, device.i2cReceive(&byte, 1));
+
+    TEST_ASSERT_EQUAL(begins, wire.begins());
+}
+
 // A core that inherits from the device uses the padding after the address.
 struct Core : private SteamiI2cDevice {
     explicit Core(TwoWire& wire) : SteamiI2cDevice(wire, ADDRESS) {}
@@ -214,6 +261,9 @@ int main() {
     RUN_TEST(test_receive_counts_what_arrived);
     RUN_TEST(test_receive_takes_256_bytes);
     RUN_TEST(test_receive_from_an_absent_chip_gives_nothing);
+    RUN_TEST(test_a_refused_frame_frees_a_blocked_bus);
+    RUN_TEST(test_a_failed_read_frees_a_blocked_bus);
+    RUN_TEST(test_an_absent_chip_does_not_start_the_bus_again);
     RUN_TEST(test_a_sleep_moves_the_time);
     RUN_TEST(test_a_core_costs_no_padding);
     return UNITY_END();
