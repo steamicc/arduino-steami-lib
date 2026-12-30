@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.111.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.0...v0.111.1) (2026-12-30)
+
+### Bug Fixes
+
+* **board:** Make the radio icons readable on a 128 px screen. ([#838](https://github.com/steamicc/arduino-steami-lib/issues/838)) ([77a338f](https://github.com/steamicc/arduino-steami-lib/commit/77a338fcd907133fae97bbbafe1ce997ae6cf100)), closes [#827](https://github.com/steamicc/arduino-steami-lib/issues/827)
+
 # [0.111.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.110.1...v0.111.0) (2026-12-30)
 
 ### Features
