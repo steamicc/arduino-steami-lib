@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - show the battery charge on the screen, as mockup 02 of the tutorials
-// (02_battery_ref.png): a title, the charge in percent, a bar filled in green, and the voltage
+// STeaMi Board - show the battery charge on the screen, as mockup 02
+// (02_battery.png): a title, the charge in percent, a bar filled in green, and the voltage
 // in millivolts above the name of the fuel gauge.
 //
 // The same sketch runs on every release: V1a/V1b have a 128 px screen with 16 grey levels, V1c a

@@ -64,7 +64,7 @@ the same sketch runs on a V1a, a V1b or a V1c.
 | [`Drawing`](examples/Drawing/) | Draw the primitives gallery of `SteamiDisplay` on the screen: arcs, accented text, rectangles, a disc, a triangle and a line. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/formes) |
 | [`ScreenHelloWorld`](examples/ScreenHelloWorld/) | The smallest screen example: a title, a counter going up once a second with its label, and two lines below. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/bonjour) |
 | [`ScreenScroll`](examples/ScreenScroll/) | Scroll a long text across the middle of the screen, then another one in green and faster, as MicroPython's scroll_text.py. | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/texte-defilant) |
-| [`ScreenTemperature`](examples/ScreenTemperature/) | Show the temperature on the screen (mockup 01 of the tutorials). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/temperature) |
+| [`ScreenTemperature`](examples/ScreenTemperature/) | Show the temperature on the screen (mockup 01). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/temperature) |
 | [`ScreenBattery`](examples/ScreenBattery/) | Show the battery charge, a bar and the voltage on the screen (mockup 02). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/batterie) |
 | [`ScreenComfort`](examples/ScreenComfort/) | Show temperature and humidity side by side, with a comfort verdict (mockup 03). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/confort) |
 | [`ScreenGauge`](examples/ScreenGauge/) | Show the VL53L1X distance on a round gauge (mockup 04). | [▶ Try it](https://wiki.steami.cc/docs/software/arduino/reference/exemples/steami-board/ecran/jauge) |
@@ -1274,20 +1274,22 @@ Layout rules:
 | `"N"` `"NE"` ... `"CENTER"`, `BLACK` ... `YELLOW` | `SteamiAt::N` ... `SteamiAt::CENTER`, `STEAMI_BLACK` ... `STEAMI_YELLOW` |
 | `screen.center`, `screen.radius`, `screen.width` | `centerX()`, `centerY()`, `radius()`, `width()` |
 
-Examples, each reproducing a mockup of the tutorials:
+Examples, each reproducing a
+[mockup](https://github.com/steamicc/micropython-steami-lib/tree/main/tests/mockups)
+shared with `steami_screen` of MicroPython:
 
 | Example | Mockup |
 |---------|--------|
 | `ScreenScroll` | no mockup: a long text scrolling across the middle, then another one in green and faster |
-| `ScreenTemperature` | `01_temperature_ref.png`: title, value with its unit, sensor name |
-| `ScreenBattery` | `02_battery_ref.png`: charge in percent, green bar, voltage and gauge name |
-| `ScreenComfort` | `03_comfort_dual_ref.png`: temperature and humidity side by side, comfort verdict |
-| `ScreenGauge` | `04_circular_gauge_ref.png`: distance of the VL53L1X in a ring |
-| `ScreenCompass` | `07_compass_ref.png`: the rose turns with the compass heading |
-| `ScreenGraph` | `05_scrolling_graph_ref.png`: light, or pressure on the V1c, over the last 20 s |
-| `ScreenMenu` | `06_dpad_menu_ref.png`: six items, UP and DOWN |
-| `ScreenFaces` | `08_smiley_*_ref.png`: the faces, one per second, full size then compact |
-| `ScreenWatch` | `09_watch_ref.png`: an analog watch |
+| `ScreenTemperature` | `01_temperature.png`: title, value with its unit, sensor name |
+| `ScreenBattery` | `02_battery.png`: charge in percent, green bar, voltage and gauge name |
+| `ScreenComfort` | `03_comfort_dual.png`: temperature and humidity side by side, comfort verdict |
+| `ScreenGauge` | `04_circular_gauge.png`: distance of the VL53L1X in a ring |
+| `ScreenCompass` | `07_compass.png`: the rose turns with the compass heading |
+| `ScreenGraph` | `05_scrolling_graph.png`: light, or pressure on the V1c, over the last 20 s |
+| `ScreenMenu` | `06_dpad_menu.png`: six items, UP and DOWN |
+| `ScreenFaces` | `08_smiley_*.png`: the faces, one per second, full size then compact |
+| `ScreenWatch` | `09_watch.png`: an analog watch |
 
 Messages of the screen are those of the display, with `who` = `SteamiScreen`:
 
@@ -1407,7 +1409,7 @@ make test-native/steami_microphone   # SteamiMicrophone over a simulated SAI1
 make test-native/steami_display_board   # display primitives, E30, E31
 make test-native/steami_screen   # widgets, layout rules, SteamiValue, E30, E31
 make test-native/steami_screen_mockups   # mockups 01 to 09 at 128 and 240 px
-# score the mockup renders against the tutorials' images (needs Pillow and NumPy)
+# compare the renders with the mockups (needs Pillow and NumPy); --record accepts new scores
 mkdir -p /tmp/mockups   # writePpm does not create the folder
 STEAMI_PPM_DIR=/tmp/mockups .venv/bin/pio test -e native -f native/test_steami_screen_mockups
 python3 scripts/mockup-review.py --ppm-dir /tmp/mockups --out /tmp/mockup-review

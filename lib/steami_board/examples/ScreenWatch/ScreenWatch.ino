@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - an analog watch on the screen, as mockup 09 of the tutorials (09_watch_ref.png):
+// STeaMi Board - an analog watch on the screen, as mockup 09 (09_watch.png):
 // a dial with twelve ticks and the numbers 12, 3, 6 and 9, the hour and minute hands, and a
 // second hand.
 //

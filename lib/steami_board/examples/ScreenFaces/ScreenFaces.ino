@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // STeaMi Board - cycle through the sixteen built-in faces, one per second, alone on the screen
-// (mockup 08 of the tutorials, 08_smiley_happy_ref.png and the others). The first lap shows them
+// (mockup 08, 08_smiley_happy.png and the others). The first lap shows them
 // full size; the next one compact (smaller and a little higher, to leave room for a title and a
 // subtitle); then the laps alternate. The same example as MicroPython's face_gallery.py, with
 // the same lines on Serial.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - a menu moved with the D-pad, as mockup 06 of the tutorials
-// (06_dpad_menu_ref.png): the title "Menu", the items in a column, and the selected one on a
+// STeaMi Board - a menu moved with the D-pad, as mockup 06
+// (06_dpad_menu.png): the title "Menu", the items in a column, and the selected one on a
 // dark bar with a "> " marker. UP and DOWN move the bar. The index wraps: UP on the first item
 // selects the last one, DOWN on the last selects the first.
 //

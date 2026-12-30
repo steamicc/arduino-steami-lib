@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - show temperature and humidity side by side, as mockup 03 of the tutorials
-// (03_comfort_dual_ref.png): a title, the two values with their labels and units on either side
+// STeaMi Board - show temperature and humidity side by side, as mockup 03
+// (03_comfort_dual.png): a title, the two values with their labels and units on either side
 // of a line, and "Comfortable" in green when both are in the comfort zone (19 to 24 degrees
 // Celsius, 40 to 60 % humidity), above the name of the sensor.
 //

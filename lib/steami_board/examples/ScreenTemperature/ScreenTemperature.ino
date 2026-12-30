@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// STeaMi Board - show the temperature on the screen, as mockup 01 of the tutorials
-// (01_temperature_ref.png): a title, the value in large digits with its unit, and the name of
+// STeaMi Board - show the temperature on the screen, as mockup 01
+// (01_temperature.png): a title, the value in large digits with its unit, and the name of
 // the sensor below.
 //
 // The same sketch runs on every release: V1a/V1b have a 128 px screen with 16 grey levels and a

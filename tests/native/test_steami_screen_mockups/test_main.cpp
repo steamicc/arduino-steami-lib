@@ -428,6 +428,19 @@ static void test_mockup_08_faces(void) {
     }
 }
 
+static void test_mockup_08_reactive(void) {
+    // No example draws it: a compact face with a title and a subtitle, for mockup-review.py.
+    const auto mood = [](SteamiMemoryBackend& mem, SteamiScreen& s) {
+        s.title("Mood");
+        s.face(SteamiFace::HAPPY, true, STEAMI_GREEN);
+        s.subtitle("HAPPY", STEAMI_GREEN);
+        s.show();
+        TEST_ASSERT_TRUE(inkBox(mem, STEAMI_GREEN).count > 0);
+    };
+    render("08_smiley_reactive", 128, false, mood);
+    render("08_smiley_reactive", 240, true, mood);
+}
+
 static void test_mockup_09_watch(void) {
     // 10:10:30. The "12" is the WHITE ink above the "3" and "9" cells (rows 60 / 112 on).
     render("09_watch", 128, false, [](SteamiMemoryBackend& mem, SteamiScreen& s) {
@@ -659,6 +672,7 @@ int main(int, char**) {
     RUN_TEST(test_mockup_06_menu);
     RUN_TEST(test_mockup_07_compass);
     RUN_TEST(test_mockup_08_faces);
+    RUN_TEST(test_mockup_08_reactive);
     RUN_TEST(test_mockup_09_watch);
     RUN_TEST(test_mockups_without_sensors);
     RUN_TEST(test_weather_station_pages);
