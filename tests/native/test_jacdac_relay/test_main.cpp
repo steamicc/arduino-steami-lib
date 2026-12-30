@@ -112,8 +112,10 @@ static void test_missing_relay() {
     output.on();
     output.off();
     TEST_ASSERT_FALSE(output.isOn());
-    TEST_ASSERT_EQUAL_STRING("[STeaMi] Relay: not on the Jacdac bus (J01)\n",
-                             jacdacLogged().c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] Relay: not on the Jacdac bus, nor any module: "
+        "check the charger of the Power module (J01)\n",
+        jacdacLogged().c_str());
 }
 
 // The background writes again what a ring, a strip or a servo was told. Never a relay: it would

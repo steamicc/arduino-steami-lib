@@ -151,8 +151,10 @@ static void test_missing_servo() {
     FakeJacdacLine line;
     jacdacFresh(line);
     JacdacServo().setAngle(90);
-    TEST_ASSERT_EQUAL_STRING("[STeaMi] Servo: not on the Jacdac bus (J01)\n",
-                             jacdacLogged().c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] Servo: not on the Jacdac bus, nor any module: "
+        "check the charger of the Power module (J01)\n",
+        jacdacLogged().c_str());
 }
 
 // -- the angle comes back after a restart

@@ -115,6 +115,56 @@ static void test_missing_module_prints_j01_once() {
     TEST_ASSERT_EQUAL_STRING("[STeaMi] Demo: not on the Jacdac bus (J01)\n", logged.c_str());
 }
 
+// A Power module without its charger switches off the whole chain (micropython-steami-lib#1036).
+static constexpr const char* CHARGER =
+    "[STeaMi] Demo: not on the Jacdac bus, nor any module: "
+    "check the charger of the Power module (J01)\n";
+
+class HungryModule : public DemoModule {
+   protected:
+    bool needsPower() const override { return true; }
+};
+
+static void test_silent_chain_names_the_charger() {
+    FakeJacdacLine line;
+    fresh(line);
+    HungryModule obj;
+    for (int k = 0; k < 3; k++) {
+        TEST_ASSERT_FALSE(obj.isConnected());
+    }
+    TEST_ASSERT_EQUAL_STRING(CHARGER, logged.c_str());
+}
+
+// The modules go off together, but their last announces are up to 500 ms apart.
+static void test_chain_that_goes_off_names_the_charger() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice mine = device("aa00000000000001");
+    FakeJacdacDevice other("bb00000000000002", {BUTTON});
+    line.plug(mine);
+    HungryModule obj;
+    TEST_ASSERT_TRUE(obj.isConnected());
+    line.unplug(mine);
+    delay(400);
+    line.plug(other);  // the last announce of the other one
+    Jacdac.poll();
+    line.unplug(other);
+    logged.clear();
+    delay(1700);
+    TEST_ASSERT_FALSE(obj.isConnected());
+    TEST_ASSERT_EQUAL_STRING(CHARGER, logged.c_str());
+}
+
+static void test_other_modules_heard_no_charger() {
+    FakeJacdacLine line;
+    fresh(line);
+    FakeJacdacDevice other("bb00000000000002", {BUTTON});
+    line.plug(other);
+    HungryModule obj;
+    TEST_ASSERT_FALSE(obj.isConnected());
+    TEST_ASSERT_EQUAL_STRING("[STeaMi] Demo: not on the Jacdac bus (J01)\n", logged.c_str());
+}
+
 static void test_unplugged_during_get() {
     FakeJacdacLine line;
     fresh(line);
@@ -629,6 +679,9 @@ static void test_j01_before_logger_ready_is_said_once() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_missing_module_prints_j01_once);
+    RUN_TEST(test_silent_chain_names_the_charger);
+    RUN_TEST(test_chain_that_goes_off_names_the_charger);
+    RUN_TEST(test_other_modules_heard_no_charger);
     RUN_TEST(test_unplugged_during_get);
     RUN_TEST(test_numbers_pick_devices_sorted_by_id);
     RUN_TEST(test_binding_is_durable);

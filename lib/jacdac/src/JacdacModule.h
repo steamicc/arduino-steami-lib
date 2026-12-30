@@ -70,7 +70,8 @@ class JacdacModule {
     /// The object gives its module back for good (a new choose()): what it kept to write to it
     /// again is forgotten, and the bus forgets it too (JacdacBus::dropState()).
     virtual void forgetWrites() {}
-    /// True for a module that needs more current than the connector gives (J05).
+    /// True for a module that needs more current than the connector gives (J05): its chain has a
+    /// Power module, that the J01 line names when no module at all is heard.
     virtual bool needsPower() const { return false; }
     /// Says which module is used when others of the kind are free (J02).
     virtual void tellIgnored();
@@ -95,6 +96,8 @@ class JacdacModule {
     friend class JacdacBus;
     bool isKey(const char* kind, int number) const;
     void tellMissingPower();
+    /// Says that the module is not on the bus, and when no module at all is heard (J01).
+    void tellMissing();
 
     const char* _name;
     const char* _className;
