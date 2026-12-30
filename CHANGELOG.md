@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.111.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.110.1...v0.111.0) (2026-12-30)
+
+### Features
+
+* **jacdac:** Name the charger when a Power chain is silent. ([#837](https://github.com/steamicc/arduino-steami-lib/issues/837)) ([ecbf76a](https://github.com/steamicc/arduino-steami-lib/commit/ecbf76a9b3afc1096a4b76d8a8480d1faff4bef6))
+
 ## [0.110.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.110.0...v0.110.1) (2026-12-30)
 
 ### Bug Fixes
