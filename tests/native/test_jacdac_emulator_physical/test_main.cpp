@@ -621,6 +621,68 @@ void test_trace_keeps_a_drop_no_frame_came_for() {
                              answer.c_str());
 }
 
+void test_a_sent_frame_the_line_carries_is_not_garbled() {
+    TraceRig rig;
+    const Bytes own = getFrame(0x00);
+    rig.check.sending(own.data(), own.size());
+    TEST_ASSERT_FALSE(rig.check.seen());
+    rig.line(synthFrame(own, LineTiming{}), 0);
+    TEST_ASSERT_TRUE(rig.check.seen());
+    rig.check.sent();
+    std::string answer = rig.physical();
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "sent"));
+    TEST_ASSERT_EQUAL(0, numberOf(answer, "garbled"));
+    TEST_ASSERT_EQUAL_STRING(NO_CAPTURE, rig.traced().c_str());
+}
+
+// The emulator starts to send 20 us after the start pulse of the board: the line is low when either
+// of them pulls it low, and neither frame can be read.
+void test_two_frames_at_once_are_garbled_and_counted_nowhere_else() {
+    TraceRig rig;
+    const Bytes own = getFrame(0x00);
+    std::vector<uint8_t> level;
+    auto add = [&level](const std::vector<Run>& runs, size_t at) {
+        for (const Run& r : runs) {
+            for (uint32_t i = 0; i < r.ticks; ++i, ++at) {
+                if (at >= level.size()) {
+                    level.resize(at + 1, LINE_BIT);
+                }
+                if (r.level == 0) {
+                    level[at] = 0;
+                }
+            }
+        }
+    };
+    add(synthFrame(getFrame(), LineTiming{}), 0);
+    add(synthFrame(own, LineTiming{}), 80);
+    RunExtractor extractor;
+    std::vector<Run> runs;
+    extractor.feed(level.data(), level.size(), runs);
+    rig.check.sending(own.data(), own.size());
+    rig.line(runs, 0);
+    rig.check.sent();
+    rig.check.poll(20);
+    std::string answer = rig.physical();
+    TEST_ASSERT_EQUAL_MESSAGE(1, numberOf(answer, "garbled"), answer.c_str());
+    TEST_ASSERT_EQUAL_MESSAGE(0, numberOf(answer, "frames"), answer.c_str());
+    TEST_ASSERT_EQUAL_MESSAGE(0, numberOf(answer, "unmeasured"), answer.c_str());
+    std::string trace = rig.traced();
+    TEST_ASSERT_TRUE_MESSAGE(contains(trace, "\"why\": \"garbled\""), trace.c_str());
+    TEST_ASSERT_TRUE_MESSAGE(contains(trace, "[\"sent\", 0, 16]"), trace.c_str());
+}
+
+void test_pending_tells_what_is_not_counted_yet() {
+    TraceRig rig;
+    frame(rig.check, getFrame(), 0);  // no shape yet
+    std::string answer = rig.physical();
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "pending"));
+    TEST_ASSERT_EQUAL(0, numberOf(answer, "frames"));
+    rig.line(synthFrame(getFrame(), LineTiming{}), 1);
+    answer = rig.physical();
+    TEST_ASSERT_EQUAL(0, numberOf(answer, "pending"));
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "frames"));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_off_delivers_at_once);
@@ -655,6 +717,9 @@ int main() {
     RUN_TEST(test_trace_tells_an_abandoned_frame);
     RUN_TEST(test_trace_keeps_a_dropped_frame_and_its_cause);
     RUN_TEST(test_trace_keeps_a_drop_no_frame_came_for);
+    RUN_TEST(test_a_sent_frame_the_line_carries_is_not_garbled);
+    RUN_TEST(test_two_frames_at_once_are_garbled_and_counted_nowhere_else);
+    RUN_TEST(test_pending_tells_what_is_not_counted_yet);
     RUN_TEST(test_trace_is_bounded_and_counts_the_captures_it_misses);
     RUN_TEST(test_trace_is_cleared_by_reset_and_unknown_when_not_attached);
     return UNITY_END();

@@ -91,13 +91,15 @@ started and frames go straight to the emulator. `reset` turns the check off.
 ```text
 physical                  answer the counters and the last measures, and clear the counters
 physical on | off
-physical trace            answer the captures of the unmeasured and dropped frames, and clear them
+physical trace            answer the captures of the unmeasured, dropped and garbled frames, and clear them
 physical rx_ready <us>    default 10, from 0 to 200
 physical panic_window <us>  default 1, from 0 to 20
 ```
 
 The `physical` answer holds `on`, the two settings (`rx_ready_us`, `panic_window_us`), `frames`,
-`unmeasured` (frames delivered without a verdict), `lost_samples` (timer requests the DMA did not
+`unmeasured` (frames delivered without a verdict), `pending` (frames or verdicts received less than
+10 ms ago and not counted yet), `sent` (frames sent by the emulator) and `garbled` (those the line did
+not carry as they were sent: the tested board was sending at the same time), `lost_samples` (timer requests the DMA did not
 serve: it should stay 0), `dropped` with its causes in `drop`, `would_panic`, the counters
 `out_of_spec` per measure, `frame_gap_min_us` (the smallest time between the end of a command
 frame and the start of the next command frame, `null` when no two of them followed each other),
@@ -114,7 +116,7 @@ https://github.com/steamicc/arduino-steami-lib/issues/656), hence `frame_gap_min
 since `physical on`, and counts the next ones in `missed`. `physical off` keeps them, `reset`
 clears them. All times are in ticks of 0.25 us, from the start of the first run of the capture:
 
-- `why`: `unmeasured`, or the cause of the drop as in `drop`;
+- `why`: `unmeasured`, `garbled` (`frame` is then the one the emulator sent), or the cause of the drop as in `drop`;
 - `frame`: the bytes received by the UART, or only the first four read on the line when the UART gave
   no such frame;
 - `runs`: up to 256 runs of the line before the frame was received (before it was measured, for a
@@ -125,7 +127,8 @@ clears them. All times are in ticks of 0.25 us, from the start of the first run 
 - `events`: what the decoder did, as `[name, tick, value]`: `start` (a start pulse, its length),
   `ignored` (a long low run without 20 us of high line before it, the high time before),
   `abandoned` (a second long low run too soon after a start pulse, the gap between them) and
-  `shape` (a frame measured, its number of bytes);
+  `shape` (a frame measured, its number of bytes) and `sent` (the emulator starts to send, the
+  number of bytes);
 - `in_frame`: whether the decoder was still inside a frame at the capture.
 
 The `out_of_spec` counters are measures against the windows of the specification, not verdicts on

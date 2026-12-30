@@ -27,7 +27,8 @@ class LineTrace {
         Start,      // a start pulse taken; value: its ticks
         Ignored,    // a long low run without the idle time before it; value: the high ticks before
         Abandoned,  // a second long low run too soon after a start pulse; value: the gap in ticks
-        Shape       // a shape given out; value: its bytes
+        Shape,      // a shape given out; value: its bytes
+        Sent        // the emulator is about to send a frame; value: its bytes
     };
 
     // Called by the decoder, in this header so that it links without the JSON part. No allocation.
@@ -52,6 +53,8 @@ class LineTrace {
         state(false, 0, 0);
     }
 
+    // The end of what was read of the line, the run in progress included.
+    uint32_t now() const { return clock_ + openTicks_; }
     // The number of runs seen so far, to be given to capture() later.
     uint32_t position() const { return count_; }
     // Keeps the runs around `position` and the events from the first of these runs on.
