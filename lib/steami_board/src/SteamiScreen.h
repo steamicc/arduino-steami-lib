@@ -96,7 +96,8 @@ class SteamiScreen : public SteamiDisplay {
 #endif
 
     /// v at `at`, formatted with setDecimals() ("--" for NAN), in c; its unit below in LIGHT and
-    /// its label above in small GRAY letters. The glyphs shrink from `scale` until the value
+    /// its label above in small GRAY letters. By default the digits are 16 px wide on the 128 px
+    /// screen and 24 px on the 240 px one. The glyphs shrink from `scale` until the value
     /// fits the circle, then a value still too wide is cut. At W and E every value no wider than
     /// "88.8" keeps the same size, so two values side by side match. yOffset moves a CENTER, W or
     /// E value down (up when negative), in pixels of the 128 px screen.
@@ -195,8 +196,8 @@ class SteamiScreen : public SteamiDisplay {
     /// The first `glyphs` glyphs of s, drawn with `ink` at factor f in `face`, the top of their
     /// cells on row y; fitGlyphs() keeps `shrink` columns free at each end of the ink chord. A
     /// widget keeps its string in one Run and hands it to the kernel by reference, which keeps the
-    /// kernel calls' stack arguments few and each widget frame within 64 B. The code that sets a
-    /// run's text and f sets its face with faceFor().
+    /// kernel calls' stack arguments few and each widget frame within 64 B (80 B for value()). The
+    /// code that sets a run's text and f sets its face with faceFor().
     struct Run {
         const char* s;
         size_t glyphs;
@@ -205,6 +206,7 @@ class SteamiScreen : public SteamiDisplay {
         uint8_t f;
         uint8_t shrink = 0;
         FaceId face = FaceId::NONE;
+        uint8_t edge = 0;  ///< value() only: the largest factor its margins are taken at
     };
 
     /// The face of the text s drawn with `ink` at factor f on this panel. Off a Spleen panel 5x7
@@ -265,9 +267,11 @@ class SteamiScreen : public SteamiDisplay {
     int32_t marginEw(uint8_t f);
 
     /// The left column and the top row of a cell tw px wide and 8f high at the anchor. Two
-    /// scalars, so that a widget's anchor never goes through memory.
+    /// scalars, so that a widget's anchor never goes through memory. The margins are those of
+    /// factor f, or of `edge` when it is given.
     int32_t resolveX(SteamiAt at, int32_t tw, uint8_t f);
-    int32_t resolveY(SteamiAt at, int32_t tw, uint8_t f);
+    int32_t resolveY(SteamiAt at, int32_t tw, uint8_t f) { return resolveY(at, tw, f, f); }
+    int32_t resolveY(SteamiAt at, int32_t tw, uint8_t f, uint8_t edge);
 
     /// The top-left corner of that cell: {resolveX(), resolveY()}.
     Point resolve(SteamiAt at, int32_t tw, uint8_t f) {
@@ -280,8 +284,9 @@ class SteamiScreen : public SteamiDisplay {
     /// to the right, inside its cell).
     void drawGlyphs(const Run& t, int32_t x, SteamiRgb c);
 
-    /// Height of a value block at factor f: 8f + 8f/3 + 8k with a unit (the unit hangs 8f/3 below
-    /// the value), 8f without. A unit is a non-empty string, as device.py's `if unit:`.
+    /// Height of the block that value() centres at factor f: 8f, and off a Spleen panel 8f/3 + 8k
+    /// more with a unit (on one the digits alone are centred, so a unit never moves them). A unit
+    /// is a non-empty string, as device.py's `if unit:`.
     int32_t blockHeight(uint8_t f, bool hasUnit);
 
     /// The columns a value run may take at its factor and row, from the chord at its cell rows (so
@@ -293,9 +298,10 @@ class SteamiScreen : public SteamiDisplay {
     /// Draws a value run whose f and top row value() chose: its label (in the LABEL face at k,
     /// GRAY, its top u(4) plus one LABEL cell above the value's), the value in c as fitValue()
     /// cuts and places it, and its unit (in the TEXT face at k, LIGHT, its top 8f below the
-    /// value's). Label and unit are cut to the chord at their own inked rows: at W and E also to
-    /// the half region taken at those rows, and centred in what remains; at a corner shrunk by k,
-    /// centred on the value's centre, then clamped into it; elsewhere centred on centerX().
+    /// value's, 7f on a Spleen panel). Label and unit are cut to the chord at their own inked rows:
+    /// at W and E also to the half region taken at those rows, and centred in what remains; at a
+    /// corner shrunk by k, centred on the value's centre, then clamped into it; elsewhere centred
+    /// on centerX().
     void drawValueParts(Run& value, SteamiRgb c, const char* unit, const char* label, SteamiAt at);
 
     /// fg, or on the grey panel a grey STEAMI_MIN_CONTRAST levels above bg when fg is darker.

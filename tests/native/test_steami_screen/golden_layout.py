@@ -324,13 +324,14 @@ class Panel:
     def margin_ew(self, f):
         return (8 * f + 4 * self.k) * self.W // (128 * self.k)
 
-    def resolve(self, at, tw, f):
+    def resolve(self, at, tw, f, edge=None):  # the margins of factor `edge`, f by default
         W, H = self.W, self.H
+        e = f if edge is None else edge
         mid = self.u(64 - 4 * (f // self.k))  # rule 3 row of CENTER, W, E (text only)
-        n, s = self.margin_ns(tw, f), H - self.margin_ns(tw, f) - 8 * f
-        x = {"W": self.margin_ew(f), "NW": self.margin_ew(f), "SW": self.margin_ew(f),
-             "E": W - self.margin_ew(f) - tw, "NE": W - self.margin_ew(f) - tw,
-             "SE": W - self.margin_ew(f) - tw}.get(at, self.cx - tw // 2)
+        n, s = self.margin_ns(tw, e), H - self.margin_ns(tw, e) - 8 * f
+        x = {"W": self.margin_ew(e), "NW": self.margin_ew(e), "SW": self.margin_ew(e),
+             "E": W - self.margin_ew(e) - tw, "NE": W - self.margin_ew(e) - tw,
+             "SE": W - self.margin_ew(e) - tw}.get(at, self.cx - tw // 2)
         y = {"N": n, "NE": n, "NW": n, "S": s, "SE": s, "SW": s}.get(at, mid)
         return x, y
 
@@ -410,6 +411,12 @@ def device_resolve(W, at, tw):
 def glyph_factor(P, scale):
     """f of a widget at `scale`: min(max(scale, 1), 255 // k) * k, so f always fits a uint8_t."""
     return min(max(scale, 1), 255 // P.k) * P.k
+
+
+def value_factor(P, scale):
+    """The largest f of value(): half as much again on 240, where a digit advances 4f only."""
+    f = glyph_factor(P, scale)
+    return f if P.k == 1 else min(f * 3 // 2, 255)
 
 
 def clamp_into(P, s, n, ink, y, f, limit, x):
@@ -655,8 +662,8 @@ def has_text(s):
 
 
 def block_height(P, f, has_unit):
-    """The value block, physical for any f: 8f + 8f/3 + 8k with a unit, 8f without."""
-    return 8 * f + 8 * f // 3 + 8 * P.k if has_unit else 8 * f
+    """The centred block, physical for any f: 8f, and 8f/3 + 8k more with a unit on 128."""
+    return 8 * f + 8 * f // 3 + 8 * P.k if has_unit and P.k == 1 else 8 * f
 
 
 def region_width(r):
@@ -700,11 +707,11 @@ def corner_region(P, top, f):
 def corner_place(P, t, at, scale):
     """5.9 "Corner anchors" (B9): f, top, region, kept glyphs and x of a value at NE, NW, SE, SW.
     f goes down to k (4b-font Task 6), skipping an f with no face."""
-    f = glyph_factor(P, scale)
+    f, big = value_factor(P, scale), glyph_factor(P, scale)
     while True:
         if face_for(P, t, VALUE, f) is not None:
             vw = value_width(P, t, f)
-            x, top = P.resolve(at, vw, f)
+            x, top = P.resolve(at, vw, f, min(f, big))
             region = corner_region(P, top, f)
             if region_width(region) > 0 and region[0] <= x and x + vw - 1 <= region[1]:
                 return {"f": f, "top": top, "region": region, "n": count(t), "x": x}
@@ -716,7 +723,7 @@ def corner_place(P, t, at, scale):
     # inside the ink chord of any prefix; a prefix without ink always fits, B9).
     n = P.fit_glyphs(t, VALUE, f, top, region, 0, 0)
     w = cell_width(P, t, n, VALUE, f)
-    x = max(region[0], min(P.resolve(at, w, f)[0], region[1] - w + 1))
+    x = max(region[0], min(P.resolve(at, w, f, min(f, big))[0], region[1] - w + 1))
     return {"f": f, "top": top, "region": region, "n": n, "x": x}
 
 
@@ -726,14 +733,14 @@ def value_place(P, t, at, unit, scale, y_offset):
         return corner_place(P, t, at, scale)
     side = at in ("W", "E")
     pad = 0 if side else P.u(4)
-    f = glyph_factor(P, scale)
+    f, big = value_factor(P, scale), glyph_factor(P, scale)
     while True:
         if face_for(P, t, VALUE, f) is None:  # placeValue() returns false at once (Task 6)
             f -= 1
             continue
         vw = value_width(P, t, f)
         if at in ("N", "S"):
-            top = P.resolve(at, vw, f)[1]
+            top = P.resolve(at, vw, f, min(f, big))[1]
         else:  # CENTER, W, E
             top = P.cy + P.u(y_offset) - block_height(P, f, has_text(unit)) // 2
         if side:
@@ -786,8 +793,8 @@ def value_layout(W, t, at="CENTER", unit=None, label=None, scale=2, y_offset=0):
     # The label's cell sits u(4) above the value, one LABEL cell high: 7k in 5x7, 12 in 6x12
     # (4b-font Task 7; the 7k rule before)
     label_top = v["top"] - P.u(4) - cell_height(face_for(P, label, LABEL, P.k), P.k)
-    for name, s, ink, y in (("label", label, LABEL, label_top),
-                            ("unit", unit, TEXT, v["top"] + 8 * v["f"])):
+    unit_top = v["top"] + (8 if P.k == 1 else 7) * v["f"]
+    for name, s, ink, y in (("label", label, LABEL, label_top), ("unit", unit, TEXT, unit_top)):
         out[name] = None
         out[name + "_n"] = 0
         out[name + "_lit"] = set()
@@ -822,24 +829,24 @@ assert all(value_width(P240, "23.5", f) == 14 * f for f in range(1, 9))
 v01 = value_layout(128, "23.5", "CENTER", DEG_C)
 assert (v01["f"], v01["top"], v01["x"]) == (2, 50, 36)
 assert v01["value"][1::2] == (50, 63) and v01["unit"][1::2] == (66, 72)
-assert value_layout(240, "23.5", "CENTER", DEG_C)["f"] == 4
-# 4b-font Task 6 (design 6, 03): both side values at f 4 on 240, "23.5" at x 32, "45.3" at x 152
-for W, f, top, west, east in ((128, 2, 50, (3, 60), (68, 125)), (240, 4, 91, (6, 114), (126, 234))):
+assert value_layout(240, "23.5", "CENTER", DEG_C)["f"] == 6  # half as much again on 240
+# Both side values at f 6 on 240, "23.5" at x 18, "45.3" at x 139
+for W, f, top, west, east in ((128, 2, 50, (3, 60), (68, 125)), (240, 6, 96, (5, 114), (126, 235))):
     a = value_layout(W, "23.5", "W", DEG_C, "TEMP")
     b = value_layout(W, "45", "E", "%", "HUM")
     assert (a["f"], a["top"], a["region"]) == (f, top, west), (W, a)
     assert (b["f"], b["top"], b["region"]) == (f, top, east), (W, b)
     assert value_layout(W, "1", "W", DEG_C)["f"] == f
-assert value_layout(240, "23.5", "W", DEG_C, "TEMP")["x"] == 32
-assert value_layout(240, "45.3", "E", "%", "HUM")["x"] == 152
+assert value_layout(240, "23.5", "W", DEG_C, "TEMP")["x"] == 18
+assert value_layout(240, "45.3", "E", "%", "HUM")["x"] == 139
 assert value_width(P240, REFERENCE, 4) == 56
-for t, f128, f240 in (("1", 2, 4), ("8888", 1, 4), ("123456", 1, 4)):
+for t, f128, f240 in (("1", 2, 6), ("8888", 1, 6), ("123456", 1, 4)):
     for W, f in ((128, f128), (240, f240)):
         for at in ("W", "E"):
             got = value_layout(W, t, at, DEG_C)
             assert got["f"] == f and got["n"] == count(t), (W, t, at, got)
 assert value_layout(128, "8888", "W", DEG_C)["region"] == (2, 60)  # the x1 W region, 59 px
-assert value_layout(240, "8888", "W", DEG_C, scale=1)["f"] == 2
+assert value_layout(240, "8888", "W", DEG_C, scale=1)["f"] == 3
 assert value_layout(128, "12:34:56", "W", DEG_C)["n"] == 8
 for t in ("12345678", "-1234.56", "Uncomfortable"):
     assert value_cut(128, t, "W", DEG_C) and value_cut(128, t, "E", DEG_C), t
@@ -848,10 +855,10 @@ assert value_cut(240, "ABCDEFGHIJKLMNO", "W", DEG_C)
 FIFTEEN, NUMERIC = "888888888888888", "-999999936.0000"
 assert value_width(P128, FIFTEEN, 1) == 120 and value_width(P128, NUMERIC, 1) == 116
 assert value_cut(128, FIFTEEN, "CENTER", DEG_C, -12)
-assert value_cut(240, FIFTEEN, "CENTER", DEG_C, -50)
+assert value_cut(240, FIFTEEN, "CENTER", DEG_C, -55)
 assert not value_cut(128, FIFTEEN, "CENTER", DEG_C) and not value_cut(240, FIFTEEN, "CENTER", DEG_C)
 # 240 (4b-font Task 6): the last step is 8x16 at f 2, whose digits ink rows 2..11 of its cell
-THRESHOLDS = {128: ((-7, 19), (-12, 14), (-14, 26)), 240: ((-47, 59), (-52, 54), (-47, 60))}
+THRESHOLDS = {128: ((-7, 19), (-12, 14), (-14, 26)), 240: ((-52, 54), (-52, 54), (-53, 54))}
 for W, expected in THRESHOLDS.items():
     got = tuple((first_cut(W, t, unit, -1), first_cut(W, t, unit, 1))
                 for t, unit in ((FIFTEEN, DEG_C), (FIFTEEN, None), (NUMERIC, DEG_C)))
@@ -2020,15 +2027,15 @@ WATCH_START = 10 * 3600 + 10 * 60 + 30  # mockup 09: 10:10:30
 PINNED_4A = (
     ("01", 128, "GRAY", None, (21, 20, 106, 27)), ("01", 128, "WHITE", None, (38, 50, 89, 63)),
     ("01", 128, "LIGHT", None, (57, 66, 70, 72)), ("01", 128, "DARK", None, (29, 108, 98, 114)),
-    ("01", 240, "GRAY", None, (76, 39, 162, 51)), ("01", 240, "WHITE", None, (94, 97, 146, 116)),
-    ("01", 240, "LIGHT", None, (113, 124, 126, 134)),
+    ("01", 240, "GRAY", None, (76, 39, 162, 51)), ("01", 240, "WHITE", None, (80, 104, 161, 133)),
+    ("01", 240, "LIGHT", None, (113, 139, 126, 149)),
     ("01", 240, "DARK", None, (96, 204, 142, 213)),
     ("02", 128, "WHITE", None, (50, 38, 77, 51)), ("02", 128, "LIGHT", None, (61, 54, 66, 60)),
     ("02", 128, "GRID_DARK", None, (83, 72, 107, 79)), ("02", 128, "GREEN", None, (20, 72, 82, 79)),
     ("02", 128, "DARK", (95, 105), (37, 95, 90, 101)),
     ("02", 128, "DARK", (106, 127), (37, 106, 90, 112)),
-    ("02", 240, "WHITE", None, (106, 75, 134, 94)),
-    ("02", 240, "LIGHT", None, (117, 103, 122, 112)),
+    ("02", 240, "WHITE", None, (98, 82, 143, 111)),
+    ("02", 240, "LIGHT", None, (117, 118, 122, 127)),
     ("02", 240, "GRID_DARK", None, (156, 135, 202, 149)),
     ("02", 240, "GREEN", None, (38, 135, 155, 149)),
     ("02", 240, "DARK", (177, 196), (92, 179, 146, 188)),
@@ -2038,10 +2045,10 @@ PINNED_4A = (
     ("03", 128, "GRAY", (31, 127), (22, 39, 102, 45)),
     ("03", 128, "GREEN", (95, 105), (21, 95, 106, 101)),
     ("03", 128, "GREEN", (106, 127), (29, 106, 98, 112)),
-    ("03", 240, "DARK", None, (120, 60, 120, 179)), ("03", 240, "WHITE", None, (34, 97, 206, 116)),
-    ("03", 240, "LIGHT", None, (52, 124, 184, 134)),
+    ("03", 240, "DARK", None, (120, 60, 120, 179)), ("03", 240, "WHITE", None, (20, 104, 222, 133)),
+    ("03", 240, "LIGHT", None, (53, 139, 182, 149)),
     ("03", 240, "GRAY", (0, 60), (92, 39, 146, 48)),
-    ("03", 240, "GRAY", (61, 239), (51, 73, 184, 80)),  # labels at cell top 72 (4b-font Task 7)
+    ("03", 240, "GRAY", (61, 239), (50, 78, 185, 85)),  # labels at cell top 77
     ("03", 240, "GREEN", (177, 196), (76, 179, 162, 188)),
     ("03", 240, "GREEN", (197, 239), (96, 199, 142, 208)),
     # test_mockups_without_sensors: 02 with no gauge, 03 with no sensor
@@ -2290,22 +2297,22 @@ for name, cols in (("12X24", (1, 10)), ("16X32", (2, 13))):
     assert (min(lit), max(lit)) == cols, (name, lit)
 # "12:30 PM" at f 2 measures 60 px (7 x 8 + 4) and keeps the narrow ':' (design 5.1)
 assert value_width(P240, "12:30 PM", 2) == 60
-# Design 6, program 04: "342" in 16x32 bold, 48 px of cells at x 96, ink columns 98..142, rows
-# 97..116; its unit "mm" inks rows 128..134 (the unit top is the value top + 8f)
+# Program 04: "342" in 12x24 x 2 bold, 72 px of cells at x 84, ink columns 86..155, rows
+# 104..133; its unit "mm" inks rows 143..149 (the unit top is the value top + 7f)
 V342 = value_layout(240, "342", "CENTER", "mm")
-assert (V342["f"], V342["x"], value_width(P240, "342", 4)) == (4, 96, 48)
-assert V342["value"] == (98, 97, 142, 116) and V342["unit"][1::2] == (128, 134), V342
-assert V342["top"] + 8 * 4 == 123
-# 01: "23.5" 56 px, ink 20 px tall; "°C" rows 124..134
+assert (V342["f"], V342["x"], value_width(P240, "342", 6)) == (6, 84, 72)
+assert V342["value"] == (86, 104, 155, 133) and V342["unit"][1::2] == (143, 149), V342
+assert V342["top"] + 7 * 6 == 138
+# 01: "23.5" 84 px, ink 30 px tall; "°C" rows 139..149
 V01 = value_layout(240, "23.5", "CENTER", DEG_C)
-assert value_width(P240, "23.5", V01["f"]) == 56 and V01["value"][3] - V01["value"][1] + 1 == 20
-assert V01["unit"][1::2] == (124, 134)
-# 02: "72" in 16x32 bold at top 69
+assert value_width(P240, "23.5", V01["f"]) == 84 and V01["value"][3] - V01["value"][1] + 1 == 30
+assert V01["unit"][1::2] == (139, 149)
+# 02: "72" in 12x24 x 2 bold at top 74
 V02 = value_layout(240, "72", "CENTER", "%", y_offset=-12)
-assert (V02["f"], V02["top"]) == (4, 69)
-# 03: both side values at f 4, "23.5" at x 32 and "45.3" at x 152
+assert (V02["f"], V02["top"]) == (6, 74)
+# 03: both side values at f 6, "23.5" at x 18 and "45.3" at x 139
 V03 = (value_layout(240, "23.5", "W", DEG_C, "TEMP"), value_layout(240, "45.3", "E", "%", "HUM"))
-assert [(v["f"], v["x"]) for v in V03] == [(4, 32), (4, 152)]
+assert [(v["f"], v["x"]) for v in V03] == [(6, 18), (6, 139)]
 # The NE example: f 2, row 37, region [36, 204], x 197; its label (4b-font Task 7) at x 159,
 # cell top 37 - 7 - 12 = 18
 VNE = value_layout(240, "8", "NE", "C", "TEMP", 1)
@@ -2323,13 +2330,14 @@ for scale in range(1, 9):
             assert got["f"] >= P240.k, (scale, at, t)
             assert face_for(P240, t, VALUE, got["f"]) is not None, (scale, at, t)
             GRID[(scale, at, t)] = got
+# "12:30 PM" and "Été" have a letter: a face at the even f only
 assert all(GRID[(s, at, t)]["f"] % 2 == 0 for s in range(1, 9) for at in ANCHORS
            for t in ("12:30 PM", "Été"))
 # A CENTER, a W/E and a corner value that fit at no f above k end at f 2 (scale 4); the CENTER
 # and W ones are cut there. A value holds at most 15 glyphs (SteamiValue's 16 B buffer), and the
 # corner region at f 2 is 169 px, so no value is cut at a corner on 240: it ends whole at f 2.
 ALPHA = "ABCDEFGHIJKLMNO"
-NOWHERE = {"CENTER": value_layout(240, FIFTEEN, "CENTER", DEG_C, None, 4, -50),
+NOWHERE = {"CENTER": value_layout(240, FIFTEEN, "CENTER", DEG_C, None, 4, -55),
            "W": value_layout(240, ALPHA, "W", None, None, 4),
            "NE": value_layout(240, ALPHA, "NE", None, None, 4)}
 assert all(v["f"] == 2 for v in NOWHERE.values()), NOWHERE
@@ -2339,14 +2347,14 @@ assert region_width(NOWHERE["NE"]["region"]) == 169 >= 15 * 8
 SIDE_CUTS = {t: [(value_layout(240, t, at, DEG_C)["f"], value_layout(240, t, at, DEG_C)["n"])
                  for at in ("W", "E")] for t in ("12345678", "-1234.56", "Uncomfortable", ALPHA)}
 assert SIDE_CUTS == {"12345678": [(3, 8)] * 2, "-1234.56": [(3, 8)] * 2,
-                     "Uncomfortable": [(2, 13)] * 2, ALPHA: [(2, 13)] * 2}, SIDE_CUTS
-# Rows out of the disc (test_value_edge_cases): at yOffset 79 the f 2 block (37 px) leaves the
-# first glyph of its "TEMP" label at rows 232..239, inside the disc; from 80 on nothing is drawn,
+                     "Uncomfortable": [(2, 13)] * 2, ALPHA: [(2, 14)] * 2}, SIDE_CUTS
+# Rows out of the disc (test_value_edge_cases): at yOffset 74 the f 2 value (16 px) leaves the
+# first glyph of its "TEMP" label at rows 232..239, inside the disc; from 75 on nothing is drawn,
 # as on 128 (the 12 px label cell of 4b-font Task 7 sits 2 rows lower than the 7k one)
-OUT79, OUT80 = (value_layout(240, "23.5", "W", DEG_C, "TEMP", 2, y) for y in (79, 80))
-assert (OUT79["value"], OUT79["unit"], OUT79["label_n"]) == (None, None, 1)
-assert OUT79["label"] == (108, 232, 112, 239)
-assert OUT80["value"] is None and OUT80["label"] is None and OUT80["unit"] is None
+OUT74, OUT75 = (value_layout(240, "23.5", "W", DEG_C, "TEMP", 2, y) for y in (74, 75))
+assert (OUT74["value"], OUT74["unit"], OUT74["label_n"]) == (None, None, 1)
+assert OUT74["label"] == (108, 232, 112, 239)
+assert OUT75["value"] is None and OUT75["label"] is None and OUT75["unit"] is None
 assert all(value_layout(128, "23.5", "W", DEG_C, "TEMP", 2, 80)[part] is None
            for part in ("value", "label", "unit"))
 # value(8888, nullptr, W, nullptr, WHITE, 4): f 8 (16x32 x 2, 128 px) is too wide for the 109 px
@@ -2365,7 +2373,7 @@ def bold_case(t, scale):
 
 
 BOLD_CASES = {scale: bold_case("-88.8", scale) for scale in (2, 3)}
-assert [BOLD_CASES[s][0] for s in (2, 3)] == [4, 6]
+assert [BOLD_CASES[s][0] for s in (2, 3)] == [6, 9]
 
 
 def point_gaps(f):
@@ -2392,12 +2400,12 @@ PREFIX_CHORD = P240.ink_chord(PREFIX, 4, VALUE, 20, 4)
 rows16 = ink_rows("23.5", 4, VALUE, F16X32)
 CHORD16 = P240.chord(20 + lowest_bit(rows16), 20 + highest_bit(rows16))
 assert PREFIX_CHORD != CHORD16
-# ... and value() never cuts above f = k: at W it falls from f 4 (120 px) to f 2, whole
+# ... and value() never cuts above f = k: at W it falls from f 6 (180 px) to f 2, whole
 VPREFIX = value_layout(240, PREFIX, "W")
 assert (VPREFIX["f"], VPREFIX["n"]) == (2, 8)
 # Review Focus 2: an unknown character in a value is a '?' cell, drawn by the TEXT ladder
 assert value_layout(240, "€5")["value_lit"] == value_layout(240, "?5")["value_lit"]
-assert value_layout(240, "?5")["f"] == 4
+assert value_layout(240, "?5")["f"] == 6
 
 print("values on the V1c (4b-font Task 6)")
 print("  ladder 240 '23.5' f 1..12:", *LADDER240)
@@ -2418,12 +2426,12 @@ print(f"  prefix '23.5 kPa' f 4 at row 20, room (90, 149): kept "
       f"{CHORD16}")
 print(f"  value('23.5 kPa', W): f {VPREFIX['f']} kept {VPREFIX['n']} box {VPREFIX['value']} "
       f"count {len(VPREFIX['value_lit'])}")
-print(f"  nowhere (scale 4; CENTER {FIFTEEN!r} with °C at yOffset -50, W and NE {ALPHA!r}):",
+print(f"  nowhere (scale 4; CENTER {FIFTEEN!r} with °C at yOffset -55, W and NE {ALPHA!r}):",
       *(f"{at} f {v['f']} kept {v['n']} box {v['value']} count {len(v['value_lit'])}"
         for at, v in NOWHERE.items()))
 print("  W/E on 240 (f, kept):", SIDE_CUTS)
-print(f"  value(23.5, °C, W, TEMP, 2, 79): label kept {OUT79['label_n']} box {OUT79['label']}; "
-      "yOffset 80 draws nothing")
+print(f"  value(23.5, °C, W, TEMP, 2, 74): label kept {OUT74['label_n']} box {OUT74['label']}; "
+      "yOffset 75 draws nothing")
 print(f"  value(8888, W, scale 4): f {W8888['f']} x {W8888['x']} box {W8888['value']} "
       f"count {len(W8888['value_lit'])}")
 print("  bold '-88.8' CENTER (scale: f x0 valueWidth count):", BOLD_CASES)
@@ -2460,12 +2468,9 @@ assert [cell_height(face_for(P, "TEMP", LABEL, P.k), P.k) for P in (P128, P240)]
 LNE = value_layout(240, "8", "NE", "C", "TEMP", 1)
 assert LNE["top"] - P240.u(4) - 12 == 18 and LNE["label"][1::2] == (19, 26)
 assert (LNE["label_room"], LNE["label_n"], LNE["label_x"]) == ((58, 182), 4, 159)
-# 03's labels at cell top 72 (91 - 7 - 12), ink rows 73..80
+# 03's labels at cell top 77 (96 - 7 - 12), ink rows 78..85
 L03 = (value_layout(240, "23.5", "W", DEG_C, "TEMP"), value_layout(240, "45.3", "E", "%", "HUM"))
-assert all(v["top"] - P240.u(4) - 12 == 72 and v["label"][1::2] == (73, 80) for v in L03)
-# 04's "mm" and 01's "°C" rows stay those of 4b-font Task 6 (the unit is not moved)
-assert value_layout(240, "342", "CENTER", "mm")["unit"][1::2] == (128, 134)
-assert value_layout(240, "23.5", "CENTER", DEG_C)["unit"][1::2] == (124, 134)
+assert all(v["top"] - P240.u(4) - 12 == 77 and v["label"][1::2] == (78, 85) for v in L03)
 
 print("layout rules on the V1c (4b-font Task 7)")
 print(f"  cap {P128.cap()} / {P240.cap()}; 240 marginNs(176, 2) {P240.margin_ns(176, 2)} "
@@ -2497,7 +2502,7 @@ GAPS04 = {part: round(abs(DISTANCES04[part] - DESIGN04[part]), 1) for part in DE
 # regenerated by 4b-font): the composed renders give them back
 PINNED_MOCKUPS = (
     ("04", 128, "WHITE", None, (42, 50, 85, 63)), ("04", 128, "GRAY", (85, 100), (27, 90, 105, 96)),
-    ("04", 240, "WHITE", None, (98, 97, 142, 116)),
+    ("04", 240, "WHITE", None, (86, 104, 155, 133)),
     ("04", 240, "GRAY", (160, 190), (52, 170, 192, 177)),
     ("07", 128, "WHITE", None, (61, 3, 66, 9)), ("07", 240, "WHITE", None, (116, 7, 122, 16)),
     ("08", 128, "GRAY", None, (49, 20, 78, 26)), ("08", 128, "LIGHT", None, (31, 31, 96, 96)),

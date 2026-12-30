@@ -1149,7 +1149,7 @@ widget paints over an earlier one), then `show()`.
 | `void subtitle(const char* l1, SteamiRgb c)` | | One line, with a colour. |
 | `void subtitle(const char* l1, const char* l2, SteamiRgb c)` | | Two lines, with a colour. |
 | `void scroll(const char* s, uint16_t delayMs = 80, SteamiRgb c = STEAMI_WHITE)`, `void scroll(const char* s, SteamiRgb c)` and the same with a `String` | `STEAMI_WHITE` | One line scrolling from right to left across the middle of the screen, like the micro:bit's `display.scroll()`; returns once the last character has left. See [Scrolling text](#scrolling-text). |
-| `void value(SteamiValue v, const char* unit = nullptr, SteamiAt at = SteamiAt::CENTER, const char* label = nullptr, SteamiRgb c = STEAMI_WHITE, uint8_t scale = 2, int16_t yOffset = 0)` | `STEAMI_WHITE` | A number or a text in large digits, with its unit (`STEAMI_LIGHT`) and its label (`STEAMI_GRAY`). |
+| `void value(SteamiValue v, const char* unit = nullptr, SteamiAt at = SteamiAt::CENTER, const char* label = nullptr, SteamiRgb c = STEAMI_WHITE, uint8_t scale = 2, int16_t yOffset = 0)` | `STEAMI_WHITE` | A number or a text in large digits, with its unit (`STEAMI_LIGHT`) and its label (`STEAMI_GRAY`). At `scale` 2 a digit is 16 px wide on the 128 px screen and 24 px on the 240 px screen, smaller when the value does not fit. |
 | `void value(SteamiValue v, const char* unit, SteamiRgb c)` | | The value at the centre, with a colour. |
 | `void setDecimals(uint8_t d)` | | Digits after the point for float values: 1 by default, 4 at most. Per object. |
 | `void bar(float v, float maxV = 100, int16_t yOffset = 0, SteamiRgb c = STEAMI_LIGHT)` | `STEAMI_LIGHT` | A horizontal bar filled from 0 to `maxV`. |
