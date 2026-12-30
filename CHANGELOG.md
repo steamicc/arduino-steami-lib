@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.111.2](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.1...v0.111.2) (2026-12-30)
+
+### Bug Fixes
+
+* **board:** Free the internal I2C bus after a failed transfer. ([#843](https://github.com/steamicc/arduino-steami-lib/issues/843)) ([027f065](https://github.com/steamicc/arduino-steami-lib/commit/027f065ef833ccaffeec64c7908cbb91311fb900))
+
 ## [0.111.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.111.0...v0.111.1) (2026-12-30)
 
 ### Bug Fixes
