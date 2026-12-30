@@ -1,0 +1,74 @@
+### 2026-12-30 17:40:17 relance sans-correction
+
+ESSAI CODAL (v2) sans-correction
+  distance : repond
+  expandeur : repond
+  jauge : repond
+
+SERIE sans-correction 400000 Hz, 60 s
+  t=438 ms ECHEC puce 1 4 ms SDA=0 SCL=0
+  t=643 ms ECHEC puce 0 99 ms SDA=0 SCL=0
+  t=747 ms ECHEC puce 1 99 ms SDA=0 SCL=0
+  t=2093 ms ECHEC puce 1 4 ms SDA=0 SCL=0
+  t=2298 ms ECHEC puce 0 99 ms SDA=0 SCL=0
+  t=2402 ms ECHEC puce 1 99 ms SDA=0 SCL=0
+  t=3201 ms ECHEC puce 1 9 ms SDA=0 SCL=0
+  t=3207 ms ECHEC puce 0 0 ms SDA=0 SCL=0
+  t=3211 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=3218 ms ECHEC puce 0 0 ms SDA=0 SCL=0
+  t=3222 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=3748 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=3752 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=5402 ms ECHEC puce 1 4 ms SDA=0 SCL=0
+  t=5409 ms ECHEC puce 0 0 ms SDA=0 SCL=0
+  t=7057 ms ECHEC puce 1 4 ms SDA=0 SCL=0
+  t=7262 ms ECHEC puce 0 99 ms SDA=0 SCL=0
+  t=7366 ms ECHEC puce 1 99 ms SDA=0 SCL=0
+  t=9816 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=9820 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+BILAN sans-correction 400000 Hz lectures 47290 echecs 145 jauge 15680/23645 plus longue suite 12 (320 ms) blocages 0
+
+SERIE sans-correction 100000 Hz, 180 s
+BILAN sans-correction 100000 Hz lectures 81152 echecs 0 jauge 24020/40576 plus longue suite 0 (0 ms) blocages 0
+FIN ESSAI CODAL sans-correction
+
+### 17:44:20 fin
+### etat des lignes apres sans
+avant mode PB8/PB9 3 3 AFRH 0x44 bit0=SCL(PB8) bit1=SDA(PB9) {0: 300} I2C1 ISR 0xc93 CR1 0x1463
+### 2026-12-30 17:44:54 relance avec-correction
+
+ESSAI CODAL (v2) avec-correction
+  distance : repond
+  expandeur : repond
+  jauge : MUET
+
+SERIE avec-correction 400000 Hz, 60 s
+  t=1290 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=1295 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=1841 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=1846 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=4599 ms ECHEC puce 0 1 ms SDA=0 SCL=0
+  t=5152 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=5156 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=5703 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=5708 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=7358 ms ECHEC puce 0 2 ms SDA=0 SCL=0
+  t=7363 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=8461 ms ECHEC puce 0 2 ms SDA=0 SCL=0
+  t=8466 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=9564 ms ECHEC puce 0 2 ms SDA=0 SCL=0
+  t=9569 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=10116 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=10121 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=10667 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=11771 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=11776 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+BILAN avec-correction 400000 Hz lectures 34076 echecs 72 jauge 10678/17038 plus longue suite 3 (304 ms) blocages 0
+
+SERIE avec-correction 100000 Hz, 180 s
+BILAN avec-correction 100000 Hz lectures 66046 echecs 0 jauge 19234/33023 plus longue suite 0 (0 ms) blocages 0
+FIN ESSAI CODAL avec-correction
+
+### 17:48:57 fin
+### etat des lignes apres avec
+avant mode PB8/PB9 3 3 AFRH 0x44 bit0=SCL(PB8) bit1=SDA(PB9) {0: 300} I2C1 ISR 0x1 CR1 0x0
