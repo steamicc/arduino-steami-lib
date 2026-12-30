@@ -163,6 +163,16 @@ size_t LineSampler::drain(RunExtractor& ex, std::vector<Run>& out) {
     return out.size() - before;
 }
 
+void LineSampler::hold() {
+    HAL_NVIC_DisableIRQ(DMA2_Channel1_IRQn);
+}
+
+void LineSampler::release() {
+    if (active) {
+        HAL_NVIC_EnableIRQ(DMA2_Channel1_IRQn);
+    }
+}
+
 constexpr uint64_t LOST_TOLERANCE_SAMPLES = 2;
 
 uint64_t LineSampler::lostSamples() {
@@ -202,6 +212,8 @@ bool LineSampler::running() const {
 size_t LineSampler::drain(RunExtractor& /*ex*/, std::vector<Run>& /*out*/) {
     return 0;
 }
+void LineSampler::hold() {}
+void LineSampler::release() {}
 uint64_t LineSampler::lostSamples() {
     return 0;
 }

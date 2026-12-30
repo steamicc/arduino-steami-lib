@@ -28,7 +28,7 @@ class LineTrace {
         Ignored,    // a long low run without the idle time before it; value: the high ticks before
         Abandoned,  // a second long low run too soon after a start pulse; value: the gap in ticks
         Shape,      // a shape given out; value: its bytes
-        Sent        // the emulator is about to send a frame; value: its bytes
+        Sent        // the emulator has a frame to send, once the line is free; value: its bytes
     };
 
     // Called by the decoder, in this header so that it links without the JSON part. No allocation.
