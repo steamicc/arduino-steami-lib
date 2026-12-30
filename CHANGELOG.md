@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.110.1](https://github.com/steamicc/arduino-steami-lib/compare/v0.110.0...v0.110.1) (2026-12-30)
+
+### Bug Fixes
+
+* **board:** Draw larger values on the V1c. ([#835](https://github.com/steamicc/arduino-steami-lib/issues/835)) ([9e7b01f](https://github.com/steamicc/arduino-steami-lib/commit/9e7b01f221f48c2ff55c0ffadd0099b36b806268)), closes [#834](https://github.com/steamicc/arduino-steami-lib/issues/834)
+
 # [0.110.0](https://github.com/steamicc/arduino-steami-lib/compare/v0.109.2...v0.110.0) (2026-12-29)
 
 ### Features
