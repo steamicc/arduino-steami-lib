@@ -47,6 +47,7 @@ POTENTIOMETER = 0x1F274746
 MAGNETIC_FIELD_LEVEL = 0x12FE180F
 
 SCRIPT_TIMEOUT = 60  # seconds for one scenario once started; the reset has up to 10 s more
+MEASURE_TRIES = 3  # runs of a scenario that measures the line, when frames collide
 TOLERANCE = 0.5  # percentage points (slider and light), strength points (magnet)
 DELAYED_ANNOUNCE = 6  # protocol of the emulator that takes `restart <id> <ms>`
 SAME_COUNTER_MS = 350  # a second restart, before the second announce of the first one (523 ms)
@@ -555,6 +556,38 @@ def print_trace(emu):
         print(f"TRACE {json.dumps(trace)}")
 
 
+def measured_run(board, name, emu):
+    """Run the scenario `name` with the physical check on; return (result, counters).
+
+    The emulator and the tested board may start a frame within the same few microseconds: both
+    frames are then lost, as between two real modules, and no look at the line before sending
+    can prevent it (https://github.com/steamicc/arduino-steami-lib/issues/832). The emulator
+    counts it in `garbled`; the counters then tell nothing about the library, and the scenario
+    is run again, MEASURE_TRIES times at most. A frame lost without a collision is not run
+    again: the caller sees it. Nor are lost samples, which can make a sound frame look garbled.
+    """
+    for attempt in range(1, MEASURE_TRIES + 1):
+        answer = {}
+        emu.physical("on")
+        try:
+            result, _ = run(
+                board,
+                name,
+                {"start": emu.physical, "end": lambda a=answer: a.update(emu.physical())},
+            )
+        finally:
+            emu.physical("off")
+            print_trace(emu)
+        if not answer.get("garbled") or answer.get("lost_samples"):
+            return result, answer
+        print(f"COLLISION attempt {attempt} of {MEASURE_TRIES}: {json.dumps(answer)}")
+    return pytest.fail(
+        f"{name}: the frames of the emulator and of the board collided in each of the "
+        f"{MEASURE_TRIES} runs: either the board sends without looking at the line, or the "
+        f"emulator is too old (make jacdac-emulator): {answer}"
+    )
+
+
 def test_frame_shape_of_a_reading_loop_hardware(emu, board):
     if not emu.capabilities.get("physical"):
         pytest.skip("the emulator does not check the physical layer")
@@ -598,17 +631,7 @@ def test_frame_shape_under_interrupts_hardware(emu, board):
     if not emu.capabilities.get("physical"):
         pytest.skip("the emulator does not check the physical layer")
     emu.plug("rotary")
-    answer = {}
-    emu.physical("on")
-    try:
-        interrupts, _ = run(
-            board,
-            "frame_shape_under_interrupts",
-            {"start": emu.physical, "end": lambda: answer.update(emu.physical())},
-        )
-    finally:
-        emu.physical("off")
-        print_trace(emu)
+    interrupts, answer = measured_run(board, "frame_shape_under_interrupts", emu)
     # Printed, not asserted: `start_gap` (the interrupt can still delay the first byte, which
     # the modules bear far better) and `end_pulse` (10 us, the bare break of the USART, when
     # the interrupt runs while the line should be released).
@@ -630,17 +653,7 @@ def test_frames_in_a_row_stay_apart_hardware(emu, board):
     if not emu.capabilities.get("physical"):
         pytest.skip("the emulator does not check the physical layer")
     emu.plug("rotary")
-    answer = {}
-    emu.physical("on")
-    try:
-        pairs, _ = run(
-            board,
-            "frames_in_a_row_stay_apart",
-            {"start": emu.physical, "end": lambda: answer.update(emu.physical())},
-        )
-    finally:
-        emu.physical("off")
-        print_trace(emu)
+    pairs, answer = measured_run(board, "frames_in_a_row_stay_apart", emu)
     print(f"PHYSICAL {json.dumps(answer)}")
     assert answer.get("frames", 0) >= 2 * pairs, f"the emulator measured too few frames: {answer}"
     for key in ("unmeasured", "lost_samples", "dropped", "would_panic"):

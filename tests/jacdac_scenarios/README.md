@@ -18,6 +18,12 @@ tests and `line_scan`, the check of the line. Four of them have no MicroPython t
   less than 1 ms after the first (https://github.com/steamicc/arduino-steami-lib/issues/656);
 - `servo_angles`, the two limits of the Servo of the kit B.
 
+Those that measure the line, `frame_shape_under_interrupts` and
+`frames_in_a_row_stay_apart`, are run again, three times at most, when a frame of the emulator met
+one of the tested board (a `COLLISION` line): both frames are lost, as between two real modules
+(https://github.com/steamicc/arduino-steami-lib/issues/832). A frame lost without a collision fails
+at once.
+
 Four more play a restart as a real module makes it, announced some time after the start or twice
 in a row with the same counter (https://github.com/steamicc/arduino-steami-lib/issues/783). Each
 one failed on the library before the fix it names. They were written here, not ported from the

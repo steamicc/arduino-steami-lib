@@ -69,6 +69,62 @@ def test_a_second_restart_sent_too_late_is_a_scenario_not_played(monkeypatch):
         suite.restart_twice_with_the_same_counter(emu, "aa")
 
 
+class FakeMeasure:
+    """An emulator and a board in one: each run gives the next counters at its end."""
+
+    def __init__(self, *counters):
+        self.counters = list(counters)
+        self.runs = 0
+        self.on = False
+
+    def physical(self, what=None):
+        if what in ("on", "off"):
+            self.on = what == "on"
+            return {}
+        if what == "trace":
+            return {"missed": 0, "captures": []}
+        assert self.on
+        return self.counters[self.runs - 1]
+
+    def run(self, name, on_sync, arg, timeout):
+        self.runs += 1
+        on_sync["start"]()
+        on_sync["end"]()
+        return self.runs, []
+
+
+CLEAN = {"frames": 200, "garbled": 0, "lost_samples": 0}
+COLLIDED = {"frames": 199, "garbled": 1, "lost_samples": 0}
+
+
+def test_a_measure_with_a_collision_is_made_again():
+    fake = FakeMeasure(COLLIDED, CLEAN)
+    assert suite.measured_run(fake, "x", fake) == (2, CLEAN)
+    assert not fake.on
+
+
+@pytest.mark.parametrize(
+    "counters",
+    [
+        CLEAN,
+        {"frames": 199, "garbled": 0, "lost_samples": 0},  # a frame lost by the library
+        {"frames": 199, "garbled": 1, "lost_samples": 7},  # a fault of the sampler
+        {"frames": 199, "lost_samples": 0},  # an emulator that does not count them
+    ],
+)
+def test_a_measure_without_a_collision_is_made_once(counters):
+    fake = FakeMeasure(counters, CLEAN)
+    assert suite.measured_run(fake, "x", fake) == (1, counters)
+
+
+def test_a_collision_in_each_measure_fails():
+    fake = FakeMeasure(COLLIDED, COLLIDED, COLLIDED, CLEAN)
+    with pytest.raises(pytest.fail.Exception, match="collided in each of the 3 runs"):
+        suite.measured_run(fake, "x", fake)
+    assert fake.runs == 3
+    assert not fake.on
+
+
 def test_every_scenario_of_the_suite_is_in_the_firmware_and_the_other_way_round():
     table = set(re.findall(r'^    \{"(\w+)", scenario\w+\},$', FIRMWARE_TABLE.read_text(), re.M))
     source = (HERE / "test_jacdac_emulated_hardware.py").read_text()
