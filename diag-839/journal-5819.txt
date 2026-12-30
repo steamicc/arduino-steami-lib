@@ -1,0 +1,17 @@
+
+DIAG I2C 839, vitesse 400000
+  au demarrage                       SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+PRET : s g m b v
+SILENCE 10 s
+  tours 3297843, evenements 0, SDA basse 0, SCL basse 0
+FIN SILENCE
+SILENCE 10 s
+  tours 3297843, evenements 0, SDA basse 0, SCL basse 0
+FIN SILENCE
+JAUGE 10 s (changements seulement)
+  t=    0 ms jauge repond (79 us)
+FIN JAUGE repond 500, muette 0
+JAUGE 10 s (changements seulement)
+  t=    0 ms jauge repond (41 us)
+FIN JAUGE repond 500, muette 0
