@@ -1,0 +1,87 @@
+### 17:49:32 demarrage
+
+DIAG I2C 839, vitesse 400000
+  au demarrage                       SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+PRET (v4) : s g m b e d f h k v
+### 17:49:34 commande g
+JAUGE 10 s (changements seulement)
+  t=    0 ms jauge repond (48 us)
+  t=   43 ms jauge muette (49 us)
+  t=  343 ms jauge repond (48 us)
+  t=  583 ms jauge muette (48 us)
+  t=  883 ms jauge repond (48 us)
+  t= 1143 ms jauge muette (48 us)
+  t= 1446 ms jauge repond (48 us)
+  t= 1686 ms jauge muette (48 us)
+  t= 1986 ms jauge repond (48 us)
+  t= 2246 ms jauge muette (49 us)
+  t= 2549 ms jauge repond (48 us)
+  t= 2789 ms jauge muette (49 us)
+  t= 3089 ms jauge repond (47 us)
+  t= 3349 ms jauge muette (49 us)
+  t= 3652 ms jauge repond (48 us)
+  t= 3892 ms jauge muette (48 us)
+  t= 4192 ms jauge repond (48 us)
+  t= 4452 ms jauge muette (49 us)
+  t= 4756 ms jauge repond (48 us)
+  t= 4996 ms jauge muette (48 us)
+  t= 5296 ms jauge repond (48 us)
+  t= 5556 ms jauge muette (48 us)
+  t= 5859 ms jauge repond (48 us)
+  t= 6099 ms jauge muette (48 us)
+  t= 6399 ms jauge repond (48 us)
+  t= 6659 ms jauge muette (48 us)
+  t= 6963 ms jauge repond (48 us)
+  t= 7203 ms jauge muette (49 us)
+  t= 7503 ms jauge repond (48 us)
+  t= 7763 ms jauge muette (49 us)
+  t= 8066 ms jauge repond (48 us)
+  t= 8306 ms jauge muette (49 us)
+  t= 8606 ms jauge repond (47 us)
+  t= 8866 ms jauge muette (49 us)
+  t= 9169 ms jauge repond (48 us)
+  t= 9409 ms jauge muette (48 us)
+  t= 9709 ms jauge repond (48 us)
+  t= 9969 ms jauge muette (49 us)
+FIN JAUGE repond 227, muette 272
+### 17:49:44 FIN JAUGE repond 227, muette 272
+### 17:49:44 commande k
+JAUGE SANS CORRECTION 4 min
+  t=   12236 ms distance ECHEC 103003 us SDA=1 SCL=0 ISR=00008001
+  t=   12341 ms expandeur ECHEC 101006 us SDA=1 SCL=0 ISR=00008001
+  t=   12394 ms jauge ECHEC 49570 us SDA=1 SCL=1 ISR=00000001
+  t=   15446 ms expandeur ECHEC 3864 us SDA=0 SCL=0 ISR=00008001
+  t=   15549 ms jauge ECHEC 99126 us SDA=0 SCL=0 ISR=00008001
+  t=   15652 ms distance ECHEC 101009 us SDA=0 SCL=0 ISR=00008001
+  t=   15756 ms expandeur ECHEC 100611 us SDA=0 SCL=1 ISR=00008001
+  t=   15860 ms jauge ECHEC 100872 us SDA=0 SCL=1 ISR=00008001
+  t=   15965 ms distance ECHEC 101008 us SDA=0 SCL=1 ISR=00008001
+  t=   16068 ms expandeur ECHEC 100219 us SDA=0 SCL=1 ISR=00008001
+  t=   16171 ms jauge ECHEC 100480 us SDA=0 SCL=1 ISR=00008001
+  t=   16276 ms distance ECHEC 101009 us SDA=0 SCL=1 ISR=00008001
+  t=   16379 ms expandeur ECHEC 100827 us SDA=0 SCL=1 ISR=00008001
+  t=   16481 ms jauge ECHEC 100087 us SDA=0 SCL=1 ISR=00008001
+  t=   16585 ms distance ECHEC 101009 us SDA=0 SCL=1 ISR=00008001
+  t=   16687 ms expandeur ECHEC 100434 us SDA=0 SCL=1 ISR=00008001
+  t=   16789 ms jauge ECHEC 100693 us SDA=0 SCL=1 ISR=00008001
+  t=   16892 ms distance ECHEC 101009 us SDA=0 SCL=1 ISR=00008001
+BLOQUE apres 4990 ms, SDA=0 SCL=1
+AUTOPSIE
+  tel quel                           SDA 0/300  SCL 300/300  ISR=00008001
+  3 s plus tard                      SDA 0/300  SCL 300/300  ISR=00008001
+  WB55 relache                       SDA 0/300  SCL 300/300  ISR=00000001
+  relache, 3 s plus tard             SDA 0/300  SCL 300/300  ISR=00000001
+  expandeur maintenu en reset        SDA 300/300  SCL 300/300  ISR=00000001
+  expandeur relance                  SDA 300/300  SCL 300/300  ISR=00000001
+  impulsions SCL, SDA apres chacune : 1 | 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  premiere montee : impulsion 1
+  apres impulsions et STOP           SDA 300/300  SCL 300/300  ISR=00000001
+  repondent : 0x1E 0x20 0x29 0x3B 0x55 0x6B 0x76
+FIN AUTOPSIE
+FIN K
+### 17:49:55 BLOQUE apres 4990 ms, SDA=0 SCL=1
+### 17:49:55 FIN AUTOPSIE
+### 17:49:55 FIN K
+### 17:49:55 a la fin SDA 300 SCL 300
+### 17:49:55 TERMINE
