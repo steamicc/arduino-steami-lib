@@ -1,0 +1,142 @@
+### debut 2026-12-30 17:25:28
+ESSAI I2C MICROPYTHON 839
+  au demarrage                     SDA 300/300 SCL 300/300
+  repondent : ['0x1e', '0x20', '0x29', '0x3b', '0x6b', '0x76']
+  100 kHz demandes : lecture de 17 octets en 3038 us, environ 62 kHz
+  400 kHz demandes : lecture de 17 octets en 1276 us, environ 148 kHz
+BLOC 100 kHz autour, t=22561 ms
+  jauge : periode 551500 us, allumee 252000 us
+  jauge : periode 551500 us, allumee 253500 us
+  jauge : periode 551500 us, allumee 253500 us
+  jauge : periode 551500 us, allumee 252500 us
+  jauge : periode 551428 us, allumee 252857 us
+  jauge : periode 551500 us, allumee 253000 us
+FIN BLOC 100 kHz autour : lectures 3686 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 400 kHz autour, t=76643 ms
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551428 us, allumee 253285 us
+  jauge : periode 551500 us, allumee 253500 us
+  jauge : periode 551333 us, allumee 254000 us
+  jauge : periode 551285 us, allumee 252857 us
+  jauge : periode 551333 us, allumee 253000 us
+FIN BLOC 400 kHz autour : lectures 5532 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 100 kHz autour, t=130715 ms
+  jauge : periode 551333 us, allumee 252500 us
+  jauge : periode 551428 us, allumee 252857 us
+  jauge : periode 551333 us, allumee 252500 us
+  jauge : periode 551500 us, allumee 252500 us
+  jauge : periode 551285 us, allumee 252857 us
+  jauge : periode 551166 us, allumee 252500 us
+FIN BLOC 100 kHz autour : lectures 3674 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 400 kHz autour, t=184788 ms
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551285 us, allumee 252857 us
+  jauge : periode 551333 us, allumee 253500 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551285 us, allumee 252857 us
+  jauge : periode 551166 us, allumee 253000 us
+FIN BLOC 400 kHz autour : lectures 5536 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 100 kHz autour, t=238857 ms
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 252500 us
+  jauge : periode 551500 us, allumee 252500 us
+  jauge : periode 551333 us, allumee 252500 us
+FIN BLOC 100 kHz autour : lectures 3688 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 400 kHz autour, t=292935 ms
+  jauge : periode 551428 us, allumee 253714 us
+  jauge : periode 551333 us, allumee 253500 us
+  jauge : periode 551333 us, allumee 253500 us
+  jauge : periode 551428 us, allumee 253285 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 253500 us
+FIN BLOC 400 kHz autour : lectures 5588 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 100 kHz autour, t=347011 ms
+  jauge : periode 551285 us, allumee 252857 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 252500 us
+  jauge : periode 551142 us, allumee 252428 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 253000 us
+FIN BLOC 100 kHz autour : lectures 3694 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 400 kHz autour, t=401082 ms
+  jauge : periode 551142 us, allumee 252857 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551166 us, allumee 253000 us
+  jauge : periode 551428 us, allumee 253285 us
+  jauge : periode 551500 us, allumee 253500 us
+  jauge : periode 551333 us, allumee 253000 us
+FIN BLOC 400 kHz autour : lectures 5532 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 100 kHz autour, t=455157 ms
+  jauge : periode 551166 us, allumee 252000 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 253000 us
+  jauge : periode 551333 us, allumee 252500 us
+  jauge : periode 551166 us, allumee 252000 us
+FIN BLOC 100 kHz autour : lectures 3684 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 400 kHz autour, t=509238 ms
+  jauge : periode 551333 us, allumee 254000 us
+  jauge : periode 551333 us, allumee 253500 us
+  jauge : periode 551285 us, allumee 253285 us
+  jauge : periode 551166 us, allumee 252500 us
+  jauge : periode 551333 us, allumee 253500 us
+  jauge : periode 551285 us, allumee 253714 us
+FIN BLOC 400 kHz autour : lectures 5564 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 100 kHz loin, t=563310 ms
+  jauge : periode 551166 us, allumee 252000 us
+  jauge : periode 551166 us, allumee 253000 us
+  jauge : periode 551428 us, allumee 252857 us
+  jauge : periode 551166 us, allumee 252499 us
+  jauge : periode 551166 us, allumee 252500 us
+  jauge : periode 551285 us, allumee 252428 us
+FIN BLOC 100 kHz loin : lectures 6526 echecs 0 dont faux 0, lents 0, episodes 0, plus long 0 ms, blocages 0
+BLOC 400 kHz loin, t=617397 ms
+Traceback (most recent call last):
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/main.py", line 622, in main
+    handler_func(state, args)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/commands.py", line 515, in do_run
+    _do_execbuffer(state, buf, args.follow)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/commands.py", line 489, in _do_execbuffer
+    ret, ret_err = state.transport.follow(timeout=None, data_consumer=stdout_write_bytes)
+                   ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/transport_serial.py", line 220, in follow
+    data = self.read_until(1, b"\x04", timeout=timeout, data_consumer=data_consumer)
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/transport_serial.py", line 158, in read_until
+    if self.is_pty or self.serial.inWaiting() > 0:
+                      ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/serial/serialutil.py", line 594, in inWaiting
+    return self.in_waiting
+           ^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/serial/serialposix.py", line 549, in in_waiting
+    s = fcntl.ioctl(self.fd, TIOCINQ, TIOCM_zero_str)
+OSError: [Errno 5] Input/output error
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/bin/mpremote", line 10, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/main.py", line 644, in main
+    do_disconnect(state)
+    ~~~~~~~~~~~~~^^^^^^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/commands.py", line 89, in do_disconnect
+    state.transport.close()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/transport_serial.py", line 132, in close
+    raise er
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/mpremote/transport_serial.py", line 125, in close
+    self.serial.rts = False
+    ^^^^^^^^^^^^^^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/serial/serialutil.py", line 463, in rts
+    self._update_rts_state()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/tmp/claude-1000/s/856216624283/scratchpad/venv-mpy/lib/python3.13/site-packages/serial/serialposix.py", line 708, in _update_rts_state
+    fcntl.ioctl(self.fd, TIOCMBIC, TIOCM_RTS_str)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 5] Input/output error
+### code 1 2026-12-30 17:35:28
