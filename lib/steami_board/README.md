@@ -126,7 +126,7 @@ make capture-steami_board/BoardInfo DURATION=30
 | `void setLogger(void (*log)(const char*))` | Where messages go; `nullptr` keeps the library silent. |
 | `const char* lastError()` | The last message reported, `""` when none. |
 | `void report(const char* who, SteamiStatus s, const char* detail, uint8_t code)` | Store and log a coded message (once per pair). `who` must be a literal. |
-| `TwoWire& wire()` | The internal I2C bus; begins it the first time, at 400 kHz. |
+| `TwoWire& wire()` | The internal I2C bus; begins it the first time, at 100 kHz. |
 | `SPIClass& spi()` | The internal SPI bus, the one of the display. Not begun: the driver of the display does it. |
 | `const SteamiBoardPins& pins()` | The pins the board layer uses. |
 | `void end()` | Destroy the shared drivers, free the screen buffer and forget reported messages. The logger is kept. |
@@ -1321,9 +1321,11 @@ void setup() {
   from a global initialiser (`SteamiBME280 bme(Steami.wire());`): the bus
   object is built and begun on first use. Checked on a V1c with STM32duino
   3.1.0.
-* The internal bus runs at 400 kHz. Do not go to 1 MHz: the APDS-9960 of the V1a
-  and V1b does not work at that speed. `Steami.wire().setClock(100000)` goes back
-  to 100 kHz.
+* The internal bus runs at 100 kHz. `Steami.wire().setClock(400000)` makes the
+  reads faster, but on a board without a battery more of them fail: the battery
+  gauge starts again about twice a second and can cut a transfer. At 100 kHz a
+  read can still fail, but rarely. Do not go to 1 MHz: the APDS-9960 of the V1a
+  and V1b does not work at that speed.
 * Do not build a `SteamiGC9A01` or a `SteamiSSD1327` next to `SteamiDisplay`:
   that is a second frame buffer (115 200 B on a V1c, 8 KB on a V1a/V1b) and two
   drivers drawing to the same panel. The screen shows whichever called `show()`
