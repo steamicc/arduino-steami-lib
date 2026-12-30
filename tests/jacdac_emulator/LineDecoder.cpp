@@ -138,11 +138,12 @@ void LineDecoder::emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick,
 }
 
 bool LineDecoder::stepFrame(std::vector<FrameShape>& out) {
-    // The run holding the cursor.
-    while (cur_ < total() && at(cur_).start + at(cur_).ticks <= cursor_) {
+    // The run holding the cursor. The run in progress is never passed over: it may still grow past
+    // the cursor, and it may be the start bit of a byte that comes a tick early.
+    while (cur_ < buf_.size() && buf_[cur_].start + buf_[cur_].ticks <= cursor_) {
         ++cur_;
     }
-    if (cur_ >= total()) {
+    if (cur_ >= total() || at(cur_).start + at(cur_).ticks <= cursor_) {
         return false;
     }
     // The low run that comes next (its falling edge), which has to be in buf_ (finished).
