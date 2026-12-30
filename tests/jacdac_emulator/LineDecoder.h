@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "LineRuns.h"
+#include "LineTrace.h"
 
 // What a shape keeps of a frame, so that a noisy line cannot grow it without bound: a Jacdac frame
 // is at most 252 bytes; one frame of 256 bytes needs at most 2 runs per bit edge, 10 bits a byte.
@@ -39,6 +40,8 @@ class LineDecoder {
    public:
     void feed(const Run* runs, size_t n, std::vector<FrameShape>& out, const Run* open = nullptr);
     void reset();
+    // Tells `trace` the runs and the decisions from now on. Not owned.
+    void attachTrace(LineTrace* trace) { trace_ = trace; }
 
    private:
     struct Item {
@@ -53,8 +56,13 @@ class LineDecoder {
     bool stepIdle();
     bool stepFrame(std::vector<FrameShape>& out);
     void emit(size_t endIdx, uint64_t endTick, uint64_t lastEndTick, std::vector<FrameShape>& out);
-    void abandon();
+    void abandon(uint32_t gap);
     void goIdle(size_t at);
+    void tell(LineTrace::Event what, uint64_t tick, uint32_t value) {
+        if (trace_) {
+            trace_->event(what, tick, value);
+        }
+    }
 
     size_t total() const { return buf_.size() + (openTicks_ > 0 ? 1 : 0); }
 
@@ -73,4 +81,5 @@ class LineDecoder {
     FrameShape shape_;
     bool haveLastEnd_ = false;
     uint64_t lastEnd_ = 0;
+    LineTrace* trace_ = nullptr;
 };

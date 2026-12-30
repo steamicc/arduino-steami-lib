@@ -12,6 +12,7 @@
 #include "../../jacdac_emulator/Json.cpp"
 #include "../../jacdac_emulator/LineDecoder.cpp"
 #include "../../jacdac_emulator/LineRuns.cpp"
+#include "../../jacdac_emulator/LineTrace.cpp"
 #include "../../jacdac_emulator/ModuleModel.cpp"
 #include "../../jacdac_emulator/ModuleReceiver.cpp"
 #include "../../jacdac_emulator/PhysicalCheck.cpp"
@@ -493,6 +494,106 @@ void test_json_centi_and_null() {
     TEST_ASSERT_EQUAL_STRING("[24.25, 10.00, 0.05, 0.00, -0.25, null]", json.text().c_str());
 }
 
+// A rig whose decoder is fed with runs, as main.cpp does it, with a trace attached.
+struct TraceRig : Rig {
+    TraceRig() {
+        dec.attachTrace(&trace);
+        check.attachTrace(&trace);
+        emu.execute("physical on", 0);
+    }
+    void line(const std::vector<Run>& runs, uint32_t nowMs) {
+        std::vector<FrameShape> out;
+        dec.feed(runs.data(), runs.size(), out);
+        check.shapes(out, nowMs);
+    }
+    std::string traced() { return emu.execute("physical trace", 0); }
+
+    LineTrace trace;
+    LineDecoder dec;
+};
+
+static LineTiming shortStart() {  // 9 us: the decoder does not take it for a start pulse
+    LineTiming t;
+    t.startPulse = 9;
+    return t;
+}
+
+static const char* const NO_CAPTURE = "OK {\"missed\": 0, \"captures\": []}";
+
+void test_trace_is_empty_when_every_frame_is_measured() {
+    TraceRig rig;
+    rig.line(synthFrame(getFrame(), LineTiming{}), 0);
+    frame(rig.check, getFrame(), 0);
+    rig.check.poll(20);
+    TEST_ASSERT_EQUAL_STRING(NO_CAPTURE, rig.traced().c_str());
+}
+
+void test_trace_keeps_the_runs_of_an_unmeasured_frame() {
+    TraceRig rig;
+    rig.line(synthFrame(getFrame(), shortStart()), 0);
+    frame(rig.check, getFrame(), 0);
+    rig.line({Run{0, 7}}, 3);  // comes while the frame is held
+    rig.check.poll(5);
+    TEST_ASSERT_EQUAL(1, numberOf(rig.physical(), "unmeasured"));
+    rig.emu.execute("physical off", 6);  // the captures outlive it
+    std::string answer = rig.traced();
+    // 300 us high, the 9 us pulse, the 60 us gap, the start bit and the first bit (0) of 0x72.
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer, "\"runs\": [1200, -36, 240, -8, 4"), answer.c_str());
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer, "1200, -7]"), answer.c_str());
+    TEST_ASSERT_EQUAL(7, numberOf(answer, "end_tick") - numberOf(answer, "held_tick"));
+    TEST_ASSERT_TRUE(contains(answer, "\"in_frame\": false"));
+    TEST_ASSERT_FALSE(contains(answer, "\"shape\""));
+    TEST_ASSERT_EQUAL_STRING(NO_CAPTURE, rig.traced().c_str());  // read once
+}
+
+void test_trace_tells_an_abandoned_frame() {
+    TraceRig rig;
+    std::vector<Run> runs = {Run{1, 1200}, Run{0, 44}, Run{1, 20}, Run{0, 48}};
+    LineTiming t;
+    t.idleBefore = 10;  // 40 ticks: too short for the pulse that follows
+    for (const Run& r : synthFrame(getFrame(), t)) {
+        runs.push_back(r);
+    }
+    rig.line(runs, 0);
+    frame(rig.check, getFrame(), 0);
+    rig.check.poll(5);
+    std::string answer = rig.traced();
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer,
+                                      "[\"start\", 1200, 44], [\"abandoned\", 1200, 20], "
+                                      "[\"ignored\", 1264, 20], [\"ignored\", 1352, 40]"),
+                             answer.c_str());
+}
+
+void test_trace_is_bounded_and_counts_the_captures_it_misses() {
+    TraceRig rig;
+    rig.line(std::vector<Run>(5, Run{1, 9}), 0);
+    std::vector<Run> many;
+    for (uint32_t i = 0; i < LineTrace::RUNS + 100; ++i) {
+        many.push_back(Run{static_cast<uint8_t>(i & 1), 2});
+    }
+    rig.line(many, 0);
+    for (int i = 0; i < 3; ++i) {
+        frame(rig.check, getFrame(), 0);
+    }
+    rig.line(many, 1);  // the runs around the frames are overwritten: the oldest ones are given
+    rig.check.poll(5);
+    std::string answer = rig.traced();
+    TEST_ASSERT_EQUAL(1, numberOf(answer, "missed"));
+    TEST_ASSERT_EQUAL(0, numberOf(answer, "held_tick"));
+    TEST_ASSERT_EQUAL(2 * LineTrace::RUNS, numberOf(answer, "end_tick"));
+}
+
+void test_trace_is_cleared_by_reset_and_unknown_when_not_attached() {
+    TraceRig rig;
+    frame(rig.check, getFrame(), 0);
+    rig.check.poll(5);
+    rig.emu.execute("reset", 6);
+    TEST_ASSERT_EQUAL_STRING(NO_CAPTURE, rig.traced().c_str());
+    TEST_ASSERT_TRUE(contains(rig.emu.execute("physical trace now", 6), "ERR wrong number"));
+    Rig bare;
+    TEST_ASSERT_TRUE(contains(bare.emu.execute("physical trace", 0), "ERR unknown physical"));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_off_delivers_at_once);
@@ -522,5 +623,10 @@ int main() {
     RUN_TEST(test_expired_would_panic_verdict_is_counted);
     RUN_TEST(test_a_verdict_taken_by_a_frame_is_counted_once);
     RUN_TEST(test_lost_samples_never_underflow);
+    RUN_TEST(test_trace_is_empty_when_every_frame_is_measured);
+    RUN_TEST(test_trace_keeps_the_runs_of_an_unmeasured_frame);
+    RUN_TEST(test_trace_tells_an_abandoned_frame);
+    RUN_TEST(test_trace_is_bounded_and_counts_the_captures_it_misses);
+    RUN_TEST(test_trace_is_cleared_by_reset_and_unknown_when_not_attached);
     return UNITY_END();
 }

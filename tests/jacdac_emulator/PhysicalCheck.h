@@ -14,6 +14,7 @@
 #include "EmulatorCore.h"
 #include "FrameScanner.h"
 #include "LineDecoder.h"
+#include "LineTrace.h"
 #include "ModuleReceiver.h"
 
 // The sampler of the line, as the check sees it.
@@ -37,6 +38,8 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     // Retries the held frames; delivers those held for HOLD_MS as unmeasured.
     void poll(uint32_t nowMs);
     bool on() const { return on_; }
+    // Asks `trace` for a capture at each unmeasured frame (`physical trace`). Not owned.
+    void attachTrace(LineTrace* trace) { trace_ = trace; }
 
     bool command(const std::vector<std::string>& args, Json& out, std::string& err) override;
     // Like `physical off`, with the settings back to their defaults and the counters cleared.
@@ -54,6 +57,7 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     struct Held {
         std::vector<uint8_t> data;
         uint32_t since;
+        uint32_t position;  // of the trace when the frame came
     };
     struct Measures {  // the last command frame, in ticks
         bool any = false;
@@ -79,6 +83,7 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
 
     Emulator& emulator_;
     LineControl& line_;
+    LineTrace* trace_ = nullptr;
     bool on_ = false;
     ReceiverSettings settings_;
     Counters counters_;
