@@ -115,11 +115,33 @@ void PhysicalCheck::poll(uint32_t nowMs) {
     releaseHeld(nowMs, false);
 }
 
+void PhysicalCheck::sending(const uint8_t* f, size_t n) {
+    if (!on_)
+        return;
+    own_.assign(f, f + n);
+    if (trace_)
+        trace_->event(LineTrace::Event::Sent, trace_->now(), static_cast<uint32_t>(n));
+}
+
+void PhysicalCheck::sent() {
+    if (!on_)
+        return;
+    counters_.sent++;
+    if (seen())
+        return;
+    counters_.garbled++;
+    if (trace_)
+        trace_->capture("garbled", own_, tracePosition());
+    own_.clear();
+}
+
 void PhysicalCheck::shapes(const std::vector<FrameShape>& list, uint32_t nowMs) {
     if (!on_)
         return;
     for (const FrameShape& s : list) {
         const bool command = isCommand(s.bytes);
+        if (!own_.empty() && s.bytes == own_)
+            own_.clear();
         if (command) {
             Counters& c = counters_;
             if (s.startPulse < SPEC_START_PULSE_MIN || s.startPulse > SPEC_START_PULSE_MAX)
@@ -166,6 +188,7 @@ bool PhysicalCheck::start(std::string& err) {
     }
     counters_ = Counters();
     entries_.clear();
+    own_.clear();
     prevCommand_ = false;
     lostBase_ = line_.lostSamples();
     return true;
@@ -266,6 +289,10 @@ void PhysicalCheck::write(Json& out) {
     out.key("panic_window_us").integer(settings_.panicWindowUs);
     out.key("frames").integer(c.frames);
     out.key("unmeasured").integer(c.unmeasured);
+    // Received but not counted yet: a frame waiting for its verdict, a verdict for its frame.
+    out.key("pending").integer(static_cast<int64_t>(held_.size() + entries_.size()));
+    out.key("sent").integer(c.sent);
+    out.key("garbled").integer(c.garbled);
     out.key("lost_samples").integer(static_cast<int64_t>(lost));
     out.key("dropped").integer(c.dropped);
     out.key("would_panic").integer(c.wouldPanic);

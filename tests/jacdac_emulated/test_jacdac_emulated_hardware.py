@@ -544,8 +544,8 @@ def test_traffic_of_a_reading_loop_is_printed_hardware(emu, board):
 
 
 def print_trace(emu):
-    """Print what the line looked like around the frames without a measure and the dropped ones,
-    if any (https://github.com/steamicc/arduino-steami-lib/issues/832)."""
+    """Print what the line looked like around the frames without a measure, the dropped and
+    the garbled ones, if any (https://github.com/steamicc/arduino-steami-lib/issues/832)."""
     try:
         trace = emu.physical("trace")
     except EmulatorError as err:  # an emulator built before `physical trace`

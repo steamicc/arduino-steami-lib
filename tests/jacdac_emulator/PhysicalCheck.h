@@ -37,8 +37,16 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     void shapes(const std::vector<FrameShape>& s, uint32_t nowMs);
     // Retries the held frames; delivers those held for HOLD_MS as unmeasured.
     void poll(uint32_t nowMs);
+
+    // Around each frame the emulator sends: the line must carry it as it was sent. If it does not,
+    // the tested board was sending too, and its frame is lost as well.
+    void sending(const uint8_t* f, size_t n);
+    bool seen() const { return own_.empty(); }  // a shape had the bytes of the frame
+    void sent();                                // counts the frame, and captures it if not seen
+
     bool on() const { return on_; }
-    // Asks `trace` for a capture at each unmeasured or dropped frame (`physical trace`). Not owned.
+    // Asks `trace` for a capture at each unmeasured, dropped or garbled frame (`physical trace`).
+    // Not owned.
     void attachTrace(LineTrace* trace) { trace_ = trace; }
 
     bool command(const std::vector<std::string>& args, Json& out, std::string& err) override;
@@ -66,7 +74,8 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     };
     struct Counters {
         uint32_t frames = 0, unmeasured = 0, dropped = 0, wouldPanic = 0;
-        uint32_t drop[6] = {};  // by Drop
+        uint32_t sent = 0, garbled = 0;  // frames of the emulator
+        uint32_t drop[6] = {};           // by Drop
         uint32_t startPulse = 0, startGap = 0, byteGap = 0, endGap = 0, endPulse = 0, frameGap = 0;
         uint32_t frameGapMin = UINT32_MAX;  // smallest gap between two command frames, in ticks
     };
@@ -94,4 +103,5 @@ class PhysicalCheck : public FrameSink, public PhysicalHook {
     uint64_t lostBase_ = 0;
     std::vector<Entry> entries_;
     std::vector<Held> held_;
+    std::vector<uint8_t> own_;  // the frame being sent, until a shape has its bytes
 };

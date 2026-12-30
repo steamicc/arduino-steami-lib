@@ -5,7 +5,7 @@
 
 #include "Json.h"
 
-static const char* const EVENT_NAMES[] = {"start", "ignored", "abandoned", "shape"};
+static const char* const EVENT_NAMES[] = {"start", "ignored", "abandoned", "shape", "sent"};
 
 void LineTrace::clearCaptures() {
     captures_.clear();

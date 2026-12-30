@@ -23,6 +23,7 @@ namespace {
 constexpr uint32_t QUIET_MS = 2;  // no answer, announce or event goes out sooner after a byte
 constexpr size_t READ_MAX = 256;  // characters read from Serial in one turn
 constexpr size_t PORT_CHUNK = 64;
+constexpr uint8_t READ_BACK_TRIES = 4;  // looks at the line for the frame just sent, 100 us apart
 constexpr uint8_t LINE_FREE_TRIES = 3;  // looks at the line before a frame, 100 us apart
 
 // The sampler as the physical check drives it.
@@ -105,7 +106,17 @@ void sendDue(uint32_t now) {
                             p.payload.data(), static_cast<uint8_t>(p.payload.size()));
         if (n > 0) {
             waitLineFree();
+            physical.sending(frame, n);
             port.send(frame, n);
+            // Read back at once, then for as long as the decoder may wait for an end pulse.
+            for (uint8_t k = 0; physical.on() && k < READ_BACK_TRIES; k++) {
+                measureLine();
+                if (physical.seen()) {
+                    break;
+                }
+                delayMicroseconds(JACDAC_BUSY_WAIT_US);
+            }
+            physical.sent();
         }
     }
 }
