@@ -1,0 +1,78 @@
+### 2026-12-30 18:00:51 relance sans-correction
+
+ESSAI CODAL (v3) sans-correction
+  distance : repond
+  expandeur : repond
+  jauge : MUET
+PUCE ABSENTE 100000 Hz : 1000 refus en 125 ms
+PUCE ABSENTE 400000 Hz : 1000 refus en 70 ms
+
+SERIE sans-correction 400000 Hz, 60 s
+  t=889 ms ECHEC puce 0 2 ms SDA=0 SCL=0
+  t=1441 ms ECHEC puce 1 4 ms SDA=0 SCL=0
+  t=1646 ms ECHEC puce 0 99 ms SDA=0 SCL=0
+  t=1750 ms ECHEC puce 1 99 ms SDA=0 SCL=0
+  t=3646 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=3651 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=4198 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=4202 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=7512 ms ECHEC puce 1 9 ms SDA=0 SCL=0
+  t=7518 ms ECHEC puce 0 0 ms SDA=0 SCL=0
+  t=7522 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=7529 ms ECHEC puce 0 0 ms SDA=0 SCL=0
+  t=8059 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=8610 ms ECHEC puce 1 4 ms SDA=0 SCL=0
+  t=11368 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=11920 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=11925 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=13574 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=14131 ms ECHEC puce 1 9 ms SDA=0 SCL=0
+  t=14137 ms ECHEC puce 0 0 ms SDA=0 SCL=0
+BILAN sans-correction 400000 Hz lectures 49792 echecs 108 jauge 15922/24896 plus longue suite 9 (320 ms) blocages 0
+
+SERIE sans-correction 100000 Hz, 60 s
+BILAN sans-correction 100000 Hz lectures 27040 echecs 0 jauge 8016/13520 plus longue suite 0 (0 ms) blocages 0
+FIN ESSAI CODAL sans-correction
+
+### 18:02:53 fin
+### 2026-12-30 18:03:26 relance avec-correction
+
+ESSAI CODAL (v3) avec-correction
+  distance : repond
+  expandeur : repond
+  jauge : repond
+PUCE ABSENTE 100000 Hz : 1000 refus en 134 ms
+PUCE ABSENTE 400000 Hz : 1000 refus en 76 ms
+
+SERIE avec-correction 400000 Hz, 60 s
+  t=1359 ms ECHEC puce 1 9 ms SDA=0 SCL=0
+  t=1905 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=2458 ms ECHEC puce 1 5 ms SDA=0 SCL=0
+  t=2564 ms ECHEC puce 0 99 ms SDA=0 SCL=0
+  t=2668 ms ECHEC puce 1 99 ms SDA=0 SCL=0
+  t=5219 ms ECHEC puce 1 9 ms SDA=0 SCL=0
+  t=5766 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=5771 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=6869 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=6874 ms ECHEC puce 1 1 ms SDA=0 SCL=0
+  t=7977 ms ECHEC puce 1 10 ms SDA=0 SCL=0
+  t=8523 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=8528 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=9074 ms ECHEC puce 0 3 ms SDA=0 SCL=0
+  t=12384 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=12389 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=14039 ms ECHEC puce 1 5 ms SDA=0 SCL=0
+  t=14590 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+  t=14595 ms ECHEC puce 1 0 ms SDA=0 SCL=0
+  t=15142 ms ECHEC puce 0 4 ms SDA=0 SCL=0
+BILAN avec-correction 400000 Hz lectures 48280 echecs 73 jauge 15798/24140 plus longue suite 4 (321 ms) blocages 0
+
+SERIE avec-correction 100000 Hz, 60 s
+BILAN avec-correction 100000 Hz lectures 27040 echecs 0 jauge 8022/13520 plus longue suite 0 (0 ms) blocages 0
+FIN ESSAI CODAL avec-correction
+
+### 18:05:29 fin
+### 2026-12-30 18:06:22 MicroPython v0.97.2
+I2C(1, scl=B8, sda=B9, freq=100000, timeout=50000) I2C(3, scl=C0, sda=C1, freq=100000, timeout=50000)
+['0x1e', '0x29', '0x3b', '0x55', '0x6b', '0x76']
+50 lectures, echecs 0 us min 2983 mediane 3006 max 3120
