@@ -40,14 +40,23 @@ int count = 0;
 bool running = false;
 SteamiRadioMessage last;
 
-// The text, or its start and "..." when it is too long for the screen.
+// The text, or its start and "..." when it is too long for the screen. An
+// accented letter takes two bytes but one place on the screen, so this counts
+// the characters, not the bytes.
 String fit(const String& text) {
-    if (text.length() <= LINE) {
-        return text;
+    unsigned int characters = 0;
+    unsigned int end = 0;  // where the start kept before "..." stops
+    for (unsigned int i = 0; i < text.length(); i++) {
+        if ((text[i] & 0xC0) == 0x80) {
+            continue;  // the rest of an accented letter
+        }
+        if (characters == LINE - 3) {
+            end = i;
+        }
+        characters++;
     }
-    unsigned int end = LINE - 3;
-    while (end > 0 && (text[end] & 0xC0) == 0x80) {
-        end--;  // never in the middle of an accented letter
+    if (characters <= LINE) {
+        return text;
     }
     return text.substring(0, end) + "...";
 }

@@ -2333,10 +2333,13 @@ void test_radio_messages_example_never_shows_a_cut_value(void) {
         const auto cut = shown(0, text("temperature: -12.5"));
         TEST_ASSERT_FALSE(cut == shown(0, text("temperature: -1")));
         TEST_ASSERT_TRUE(cut == shown(0, text("temperature:...")));
-        // 15 characters fit, and an accent (2 bytes) is never cut in half.
+        // 15 characters fit. An accented letter (2 bytes) counts for one, and is never cut in half.
         TEST_ASSERT_FALSE(shown(0, text("123456789012345")) == shown(0, text("123456789012...")));
-        TEST_ASSERT_TRUE(shown(0, text("12345678901\xc3\xa9 trop long")) ==
-                         shown(0, text("12345678901...")));
+        TEST_ASSERT_FALSE(shown(0, text("\xc3\xa9t\xc3\xa9 \xc3\xa0 la plage!")) ==
+                          shown(0, text("\xc3\xa9t\xc3\xa9 \xc3\xa0 la plage?")));
+        const auto accented = shown(0, text("12345678901\xc3\xa9 trop long"));
+        TEST_ASSERT_TRUE(accented == shown(0, text("12345678901\xc3\xa9...")));
+        TEST_ASSERT_FALSE(accented == shown(0, text("12345678901...")));
     }
 }
 
