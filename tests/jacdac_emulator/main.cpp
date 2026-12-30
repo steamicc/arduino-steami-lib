@@ -23,9 +23,11 @@ namespace {
 constexpr uint32_t QUIET_MS = 2;  // no answer, announce or event goes out sooner after a byte
 constexpr size_t READ_MAX = 256;  // characters read from Serial in one turn
 constexpr size_t PORT_CHUNK = 64;
-constexpr uint8_t READ_BACK_TRIES = 4;   // looks at the line for the frame just sent, 100 us apart
-constexpr uint32_t LINE_QUIET_US = 100;  // the line is free: a frame holds no silence above 89 us
-constexpr uint32_t LINE_FREE_MS = 5;     // longest wait for a free line before a frame
+constexpr uint8_t READ_BACK_TRIES = 4;  // looks at the line for the frame just sent, 100 us apart
+// The line is free. The silence after a start pulse is 89 us at most in the specification, but an
+// interrupt of the board stretches it: up to about 215 us in frame_shape_under_interrupts.
+constexpr uint32_t LINE_QUIET_US = 250;
+constexpr uint32_t LINE_FREE_MS = 5;  // longest wait for a free line before a frame
 
 // The sampler as the physical check drives it.
 class SamplerControl : public LineControl {
