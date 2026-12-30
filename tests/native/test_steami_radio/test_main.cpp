@@ -2303,6 +2303,43 @@ void test_radio_messages_example_keeps_the_receive_icon(void) {
     }
 }
 
+void test_radio_messages_example_never_shows_a_cut_value(void) {
+    // "temperature -123.5" on one line was cut to "temperature -12", which looks like a value.
+    for (int16_t size : {static_cast<int16_t>(128), static_cast<int16_t>(240)}) {
+        const auto shown = [&](uint8_t kind, const Bytes& payload) {
+            SteamiMemoryBackend mem(size, size, size == 240);
+            Steami.end();
+            Steami.setDisplayBackend(mem);
+            radio_messages::setup();
+            hearMessage(SENDER, 1, kind, payload);
+            loopRadioMessages(600);
+            const std::vector<uint16_t> pixels = mem.pixels();
+            TEST_ASSERT_EQUAL(0, (int)mem.outOfBounds());
+            radio_messages::radio.end();
+            Steami.end();
+            return pixels;
+        };
+        const auto named = [](const std::string& name, const std::string& value) {
+            Bytes payload(name.begin(), name.end());
+            payload.push_back(0);
+            payload.insert(payload.end(), value.begin(), value.end());
+            return payload;
+        };
+        const auto whole = shown(2, named("temperature", "-123.5"));
+        TEST_ASSERT_FALSE(whole == shown(2, named("temperature", "-12")));
+        TEST_ASSERT_FALSE(whole == shown(2, named("temperature", "-123")));
+        TEST_ASSERT_FALSE(whole == shown(2, named("pressure", "-123.5")));
+        // A text too long for the screen says so: it ends with "...".
+        const auto cut = shown(0, text("temperature: -12.5"));
+        TEST_ASSERT_FALSE(cut == shown(0, text("temperature: -1")));
+        TEST_ASSERT_TRUE(cut == shown(0, text("temperature:...")));
+        // 15 characters fit, and an accent (2 bytes) is never cut in half.
+        TEST_ASSERT_FALSE(shown(0, text("123456789012345")) == shown(0, text("123456789012...")));
+        TEST_ASSERT_TRUE(shown(0, text("12345678901\xc3\xa9 trop long")) ==
+                         shown(0, text("12345678901...")));
+    }
+}
+
 // --------------------------------------------------
 // Listen before talking
 // --------------------------------------------------
@@ -2832,6 +2869,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_end_forgets_a_half_received_message);
     RUN_TEST(test_activity_no_clear_when_no_icon_shown);
     RUN_TEST(test_radio_messages_example_keeps_the_receive_icon);
+    RUN_TEST(test_radio_messages_example_never_shows_a_cut_value);
     RUN_TEST(test_send_waits_while_another_board_sends);
     RUN_TEST(test_send_is_immediate_when_quiet);
     RUN_TEST(test_send_wait_is_capped_at_3_seconds);

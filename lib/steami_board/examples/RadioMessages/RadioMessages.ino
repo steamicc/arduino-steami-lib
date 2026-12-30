@@ -9,7 +9,8 @@
 // monitor, then draws a small radio icon at the top of the screen while a
 // message goes out or comes in. Press A to send ("ping", n) with n going up by
 // one; every message received is printed with its sender, and the screen shows
-// the last one (its name and value, cut to 15 characters).
+// the last one: the sender, the value and its name, one below the other. A text
+// too long for the screen ends with "...".
 //
 // It is the twin of lib/steami/examples/radio_messages.py of
 // micropython-steami-lib: the boards of the two languages hear each other.
@@ -30,20 +31,36 @@
 #include <SteamiScreen.h>
 
 const uint8_t GROUP = 0;
+const unsigned int LINE = 15;  // characters of a line of the screen
 
 SteamiScreen screen;
 SteamiButtons buttons;
 SteamiRadio radio;
 int count = 0;
 bool running = false;
-String lastLine;
-String lastFrom;
+SteamiRadioMessage last;
+
+// The text, or its start and "..." when it is too long for the screen.
+String fit(const String& text) {
+    if (text.length() <= LINE) {
+        return text;
+    }
+    unsigned int end = LINE - 3;
+    while (end > 0 && (text[end] & 0xC0) == 0x80) {
+        end--;  // never in the middle of an accented letter
+    }
+    return text.substring(0, end) + "...";
+}
 
 // Only the middle of the screen: clear() would wipe the radio icon at the top.
 void drawMessage() {
     const int16_t h = screen.height();
     screen.rect(0, h / 4, screen.width(), h / 2, STEAMI_BLACK, true);
-    screen.value(lastLine.c_str(), nullptr, SteamiAt::CENTER, lastFrom.c_str(), STEAMI_WHITE, 1);
+    // The value has its own line: cut, a number would look like another one.
+    const String value = fit(last.value);
+    const String name = fit(last.name);
+    const String from = "From " + last.sender;
+    screen.value(value.c_str(), name.c_str(), SteamiAt::CENTER, from.c_str(), STEAMI_WHITE, 1);
     screen.show();
 }
 
@@ -96,13 +113,12 @@ void loop() {
         Serial.print("From ");
         Serial.print(message.sender);
         Serial.print(" : ");
-        if (message.kind == 0) {
-            lastLine = message.value;
-        } else {
-            lastLine = message.name + " " + message.value;
+        if (message.kind != 0) {
+            Serial.print(message.name);
+            Serial.print(" ");
         }
-        lastFrom = "From " + message.sender;
-        Serial.println(lastLine);
+        Serial.println(message.value);
+        last = message;
         changed = true;
     }
     if (changed) {
