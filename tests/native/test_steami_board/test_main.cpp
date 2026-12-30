@@ -229,12 +229,12 @@ static void test_more_than_16_pairs_do_not_overflow(void) {
 static void test_wire_begins_bus_and_returns_it(void) {
     TEST_ASSERT_TRUE(&board.wire() == &Wire);
     TEST_ASSERT_TRUE(&Steami.wire() == &Wire);
-    TEST_ASSERT_EQUAL(400000, Wire.clock());
+    TEST_ASSERT_EQUAL(100000, Wire.clock());
 }
 
 static void test_wire_keeps_the_speed_of_the_sketch(void) {
-    board.wire().setClock(100000);
-    TEST_ASSERT_EQUAL(100000, board.wire().clock());
+    board.wire().setClock(400000);
+    TEST_ASSERT_EQUAL(400000, board.wire().clock());
 }
 
 static void test_chip_names_and_addresses(void) {

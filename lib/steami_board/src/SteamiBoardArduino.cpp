@@ -4,14 +4,8 @@
 
 #include <Arduino.h>
 #include <SteamiInternalSpi.h>
-#include <SteamiTarget.h>
 
 #include "SteamiBoard.h"
-
-#if defined(STEAMI_TARGET_STM32) && defined(RCC_PERIPHCLK_I2C1) && !defined(USE_HALV2_DRIVER)
-#include <stm32yyxx_ll_i2c.h>
-#define STEAMI_KNOWN_I2C_TIMINGS
-#endif
 
 #define STEAMI_BOOT_IMPL
 #include "SteamiBoot.h"
@@ -43,37 +37,9 @@ SteamiBoardPins SteamiBoardPins::steami() {
             static_cast<uint32_t>(MENU_BUTTON)};
 }
 
-// The fastest speed of the chips of the board: the APDS-9960 does not work at 1 MHz.
-//
-// setClock() searches the timings of a speed the first time: 0.3 s at 32 MHz, before setup() of
-// every sketch, for the boot eyes use the bus. These are the values it finds for the clocks of the
-// STM32 core: 32 MHz up to 3.1.0, then 64 MHz.
-static void runAt400kHz(TwoWire& wire) {
-#ifdef STEAMI_KNOWN_I2C_TIMINGS
-    uint32_t timing = 0;
-    switch (HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_I2C1)) {
-        case 32000000:
-            timing = 0x00B01626;
-            break;
-        case 64000000:
-            timing = 0x10A11626;
-            break;
-        default:
-            break;
-    }
-    if (timing != 0) {
-        // As setClock() does, without the search.
-        I2C_HandleTypeDef* handle = wire.getHandle();
-        LL_I2C_Disable(handle->Instance);
-        LL_I2C_SetTiming(handle->Instance, timing);
-        handle->Init.Timing = timing;
-        LL_I2C_Enable(handle->Instance);
-        return;
-    }
-#endif
-    wire.setClock(400000);
-}
-
+// begin() leaves the bus at 100 kHz, and it stays there. Without a battery, the BQ27441 starts
+// again about twice a second and can cut a transfer. That is much rarer at 100 kHz than at 400 kHz,
+// but it still happens: SteamiI2cDevice frees the bus then.
 TwoWire& SteamiBoard::wire() {
     if (_wire == nullptr) {
 #ifdef ARDUINO
@@ -85,7 +51,6 @@ TwoWire& SteamiBoard::wire() {
     }
     if (!_begun) {
         _wire->begin();
-        runAt400kHz(*_wire);
         _begun = true;
     }
     return *_wire;
