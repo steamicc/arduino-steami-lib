@@ -77,11 +77,21 @@ void i2cInterne(codal::STeaMi& steami)
     steami.sleep(5);
     steami.io.resetExpander.setDigitalValue(1);
     steami.sleep(5);
-    printf("\r\nESSAI CODAL (v2) %s\r\n", ESSAI_NOM);
+    printf("\r\nESSAI CODAL (v3) %s\r\n", ESSAI_NOM);
     static const char* noms[3] = {"distance", "expandeur", "jauge"};
     for (int q = 0; q < 3; q++) printf("  %s : %s\r\n", noms[q], lire(steami.i2cInt, q) ? "repond" : "MUET");
+    // Cout d'un echec : une adresse sans puce (0x50 sur 7 bits), mille fois.
+    for (uint32_t v : {100'000u, 400'000u}) {
+        steami.i2cInt.setFrequency(v);
+        uint8_t rien[1] = {0};
+        int refus       = 0;
+        const unsigned long t0 = codal::system_timer_current_time();
+        for (int i = 0; i < 1000; i++) refus += steami.i2cInt.write(0xA0, rien, 1, true) != DEVICE_OK;
+        printf("PUCE ABSENTE %lu Hz : %d refus en %lu ms\r\n", (unsigned long)v, refus,
+               (unsigned long)codal::system_timer_current_time() - t0);
+    }
     serie(steami, 400'000, 60'000);
-    serie(steami, 100'000, 180'000);
+    serie(steami, 100'000, 60'000);
     printf("FIN ESSAI CODAL %s\r\n", ESSAI_NOM);
     while (true) steami.sleep(1'000);
 }
