@@ -4,6 +4,8 @@
 //   g : presence de la jauge (0x55) toutes les 20 ms pendant 10 s
 //   m : une serie de 5 s de lectures VL53L1X + expandeur
 //   b : series jusqu'au blocage (4 min au plus), puis autopsie sans redemarrage
+//   e : 10 series, lectures seulement LOIN des bascules de la jauge (plus de 50 ms)
+//   d : 10 series, lectures seulement AUTOUR des bascules de la jauge (moins de 50 ms)
 //   v : change la vitesse 400 kHz <-> 100 kHz
 #include <STeaMi.h>
 
@@ -116,13 +118,62 @@ static bool lire(uint8_t a, const uint8_t* reg, size_t nr, size_t n) {
     return ok;
 }
 
+// Cycle de la jauge, releve par calibrer() : allumages a gAllume + k * gPeriode, extinctions
+// gDuree plus tard. En microsecondes.
+static uint32_t gAllume = 0;
+static float gPeriode = 0, gDuree = 0;
+
+static bool calibrer() {
+    uint32_t on[24], off[24];
+    int nOn = 0, nOff = 0, ko = 0;
+    bool avant = present(0x55);
+    const uint32_t debut = millis();
+    while (millis() - debut < 6000) {
+        delay(3);
+        const uint32_t t0 = micros();
+        const bool r = present(0x55);
+        if (micros() - t0 > 5000) ko++;
+        if (r && !avant && nOn < 24) on[nOn++] = t0;
+        if (!r && avant && nOn > 0 && nOff < 24) off[nOff++] = t0;
+        avant = r;
+    }
+    if (nOn < 4 || nOff < nOn - 1) {
+        Serial.printf("  calibrage impossible : %d allumages, %d extinctions, %d lents\r\n", nOn, nOff,
+                      ko);
+        return false;
+    }
+    gPeriode = (on[nOn - 1] - on[0]) / (float)(nOn - 1);
+    float somme = 0;
+    for (int i = 0; i < nOn - 1; i++) somme += off[i] - on[i];
+    gDuree = somme / (nOn - 1);
+    gAllume = on[nOn - 1];
+    Serial.printf("  jauge : periode %.1f ms, allumee %.1f ms, lents %d\r\n", gPeriode / 1000,
+                  gDuree / 1000, ko);
+    return true;
+}
+
+// Distance a la bascule prevue la plus proche, en ms, et phase dans le cycle.
+static float distanceBascule(float* phaseMs = nullptr) {
+    const float ph = fmodf((float)(micros() - gAllume), gPeriode);
+    if (phaseMs) *phaseMs = ph / 1000;
+    const float a = min(ph, gPeriode - ph), b = fabsf(ph - gDuree);
+    return min(a, b) / 1000;
+}
+
 // Vrai si le bus est bloque (dix echecs de suite et SDA ou SCL basse).
-static bool serie() {
+// mode 0 : tout le temps ; 1 : loin des bascules ; 2 : autour des bascules.
+static bool serie(int mode = 0) {
     const uint8_t mesure[2] = {0x00, 0x89}, gpio[1] = {0x09};
     uint32_t n = 0, ko = 0, suite = 0;
     const uint32_t debut = millis();
     while (millis() - debut < 5000) {
+        if (mode) {
+            const float d = distanceBascule();
+            if (mode == 1 ? d < 50 : d > 50) continue;
+        }
         for (int q = 0; q < 2; q++) {
+            float phase = 0;
+            if (mode) distanceBascule(&phase);
             const uint32_t t0 = micros();
             const bool ok = q ? lire(0x20, gpio, 1, 1) : lire(0x29, mesure, 2, 17);
             const uint32_t dt = micros() - t0;
@@ -130,10 +181,10 @@ static bool serie() {
             suite = ok ? 0 : suite + 1;
             if (!ok) ko++;
             if ((!ok || dt > 5000) && ko < 40)
-                Serial.printf("  t=%8lu ms %s %s %lu us SDA=%d SCL=%d ISR=%08lx\r\n",
+                Serial.printf("  t=%8lu ms %s %s %lu us SDA=%d SCL=%d ISR=%08lx phase %.0f ms\r\n",
                               (unsigned long)millis(), q ? "expandeur" : "distance",
                               ok ? "lent" : "ECHEC", (unsigned long)dt, sda(), scl(),
-                              (unsigned long)I2C1->ISR);
+                              (unsigned long)I2C1->ISR, phase);
             if (suite >= 10 && (!sda() || !scl())) {
                 Serial.printf("SERIE BLOQUEE apres %lu lectures\r\n", (unsigned long)n);
                 return true;
@@ -206,12 +257,13 @@ void setup() {
     lignes("au demarrage");
     presents();
     if (tof->begin()) tof->setContinuous();
-    Serial.println("PRET : s g m b v");
+    Serial.println("PRET (v2) : s g m b e d v");
 }
 
 void loop() {
     if (!Serial.available()) return;
-    switch (Serial.read()) {
+    const char c = Serial.read();
+    switch (c) {
         case 's': silence(); break;
         case 'g': jauge(); break;
         case 'm': if (serie()) autopsie(); break;
@@ -222,6 +274,22 @@ void loop() {
             if (bloque) autopsie();
             else Serial.println("PAS DE BLOCAGE en 4 min");
             Serial.println("FIN B");
+            break;
+        }
+        case 'e':
+        case 'd': {
+            Serial.println(c == 'e' ? "LOIN DES BASCULES" : "AUTOUR DES BASCULES");
+            bool bloque = false;
+            for (int i = 0; i < 10 && !bloque; i++) {
+                if (!calibrer()) {
+                    bloque = !sda() || !scl();
+                    if (!bloque) break;
+                } else {
+                    bloque = serie(c == 'e' ? 1 : 2);
+                }
+            }
+            if (bloque) autopsie();
+            Serial.println("FIN");
             break;
         }
         case 'v':
