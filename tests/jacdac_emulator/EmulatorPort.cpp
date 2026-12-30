@@ -12,6 +12,7 @@ constexpr uint32_t MODER_MASK = 3U;
 constexpr uint32_t MODER_OUTPUT = 1U;
 constexpr uint32_t MODER_ALTERNATE = 2U;
 constexpr uint32_t TX_BIT = 1U << 6;
+constexpr uint32_t RX_BIT = 1U << 7;  // PB7
 
 // Same as lowFor() of JacdacUartPort.cpp (private to that file): PB6 driven low by the GPIO
 // for `us` microseconds, then back to the USART.
@@ -51,4 +52,14 @@ void EmulatorPort::send(const uint8_t* frame, size_t n) {
 // (JACDAC_QUIET_US): the main loop of the emulator asks at each turn and must not wait there.
 bool EmulatorPort::receiving() {
     return (USART1->ISR & USART_ISR_BUSY) != 0;
+}
+
+bool EmulatorPort::quiet(uint32_t us) {
+    const uint32_t start = micros();
+    do {
+        if ((GPIOB->IDR & RX_BIT) == 0) {
+            return false;
+        }
+    } while (micros() - start < us);
+    return true;
 }

@@ -23,8 +23,9 @@ namespace {
 constexpr uint32_t QUIET_MS = 2;  // no answer, announce or event goes out sooner after a byte
 constexpr size_t READ_MAX = 256;  // characters read from Serial in one turn
 constexpr size_t PORT_CHUNK = 64;
-constexpr uint8_t READ_BACK_TRIES = 4;  // looks at the line for the frame just sent, 100 us apart
-constexpr uint8_t LINE_FREE_TRIES = 3;  // looks at the line before a frame, 100 us apart
+constexpr uint8_t READ_BACK_TRIES = 4;   // looks at the line for the frame just sent, 100 us apart
+constexpr uint32_t LINE_QUIET_US = 100;  // the line is free: a frame holds no silence above 89 us
+constexpr uint32_t LINE_FREE_MS = 5;     // longest wait for a free line before a frame
 
 // The sampler as the physical check drives it.
 class SamplerControl : public LineControl {
@@ -76,25 +77,29 @@ void measureLine() {
     physical.shapes(shapes, millis());
 }
 
-// The line busy wait of the MicroPython emulator, before EACH frame: a few tries to let a frame
-// being received end, draining the port into the scanner. Its own number of tries: the one of
-// the library (JACDAC_BUSY_TRIES) also serves its 1 ms between two frames, which a module does
-// not keep (a real one answers when it is ready).
+// Waits before EACH frame until the line has been high for LINE_QUIET_US, longer than any silence
+// inside a frame, draining the port into the scanner meanwhile. The frame has to leave right after:
+// a frame of the board that starts in between is lost with ours
+// (https://github.com/steamicc/arduino-steami-lib/issues/832). So the interrupt of the sampler is
+// held back on return, until the caller releases it: it could run between the last look at the
+// line and the frame, or in the middle of the frame. A line that stays busy for LINE_FREE_MS (more
+// than the longest frame) does not hold the frame any longer.
 // Safe while due() is iterated: receive() only appends to the answers, never to the vector that
 // due() returned.
 void waitLineFree() {
-    for (uint8_t k = 0; k < LINE_FREE_TRIES; k++) {
+    const uint32_t start = millis();
+    bool free = false;
+    while (!free) {
         uint8_t chunk[PORT_CHUNK];
         size_t n;
+        const bool last = millis() - start >= LINE_FREE_MS;
         measureLine();
         while ((n = port.read(chunk, sizeof(chunk))) > 0) {
             scanner.feed(chunk, n, physical, millis());
             lastRx = millis();
         }
-        if (!port.receiving()) {
-            break;
-        }
-        delayMicroseconds(JACDAC_BUSY_WAIT_US);
+        line.sampler.hold();
+        free = port.quiet(LINE_QUIET_US) || last;
     }
 }
 
@@ -105,9 +110,10 @@ void sendDue(uint32_t now) {
             jacdacPackFrame(frame, sizeof(frame), p.id.data(), 0x00, p.index, p.command,
                             p.payload.data(), static_cast<uint8_t>(p.payload.size()));
         if (n > 0) {
+            physical.sending(frame, n);  // before the wait: nothing between it and the frame
             waitLineFree();
-            physical.sending(frame, n);
             port.send(frame, n);
+            line.sampler.release();
             // Read back at once, then for as long as the decoder may wait for an end pulse.
             for (uint8_t k = 0; physical.on() && k < READ_BACK_TRIES; k++) {
                 measureLine();

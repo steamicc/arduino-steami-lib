@@ -127,8 +127,8 @@ clears them. All times are in ticks of 0.25 us, from the start of the first run 
 - `events`: what the decoder did, as `[name, tick, value]`: `start` (a start pulse, its length),
   `ignored` (a long low run without 20 us of high line before it, the high time before),
   `abandoned` (a second long low run too soon after a start pulse, the gap between them) and
-  `shape` (a frame measured, its number of bytes) and `sent` (the emulator starts to send, the
-  number of bytes);
+  `shape` (a frame measured, its number of bytes) and `sent` (the emulator has a frame to
+  send and waits for a free line, its number of bytes);
 - `in_frame`: whether the decoder was still inside a frame at the capture.
 
 The `out_of_spec` counters are measures against the windows of the specification, not verdicts on
