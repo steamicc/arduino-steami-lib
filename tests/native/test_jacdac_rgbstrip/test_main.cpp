@@ -230,8 +230,10 @@ static void test_missing_strip() {
     JacdacRgbStrip strip;
     strip.fill(1, 2, 3);
     TEST_ASSERT_EQUAL_INT(0, strip.numPixels());
-    TEST_ASSERT_EQUAL_STRING("[STeaMi] RGB strip: not on the Jacdac bus (J01)\n",
-                             jacdacLogged().c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] RGB strip: not on the Jacdac bus, nor any module: "
+        "check the charger of the Power module (J01)\n",
+        jacdacLogged().c_str());
 }
 
 // -- what was shown comes back after a restart

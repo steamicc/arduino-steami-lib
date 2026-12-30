@@ -128,8 +128,10 @@ static void test_missing_power_module() {
     JacdacPowerModule power;
     TEST_ASSERT_EQUAL_STRING("", power.status().c_str());
     TEST_ASSERT_FALSE(power.wasOverloaded());
-    TEST_ASSERT_EQUAL_STRING("[STeaMi] Power module: not on the Jacdac bus (J01)\n",
-                             jacdacLogged().c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        "[STeaMi] Power module: not on the Jacdac bus, nor any module: "
+        "check the charger of the Power module (J01)\n",
+        jacdacLogged().c_str());
 }
 
 // A second object, local to a function: both hear the overload, and the first one still

@@ -26,7 +26,8 @@ class JacdacPowerModule : public JacdacModule {
     bool wasOverloaded();
 
    protected:
-    void tellIgnored() override {}  // the other devices are the other channels
+    void tellIgnored() override {}                     // the other devices are the other channels
+    bool needsPower() const override { return true; }  // for the J01 line about its charger
 
    private:
     struct Channel {

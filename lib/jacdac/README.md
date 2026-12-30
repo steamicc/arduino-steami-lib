@@ -332,7 +332,7 @@ actions do nothing, and one line is printed per object:
 
 | Code | Meaning |
 | --- | --- |
-| J01 | The module is not on the Jacdac bus. |
+| J01 | The module is not on the Jacdac bus. For a Power module, a servo, a relay or an LED strip, the message also says when no module at all is heard: the Power module may have lost its charger, which switches off the whole chain. |
 | J02 | Several modules of that kind are on the bus; the message says which one is used. |
 | J04 | `choose()` waits for a module of its kind that no other object holds. |
 | J05 | The module needs kit B's Power module, and none is on the bus. Never printed for the Breakout Board, which has its own supply. |

@@ -78,7 +78,7 @@ bool JacdacModule::bind() {
         }
         if (!_missingSaid) {
             _missingSaid = true;
-            Jacdac.say(_name, "not on the Jacdac bus", "J01");
+            tellMissing();
         }
         return false;
     }
@@ -104,6 +104,22 @@ bool JacdacModule::bind() {
     }
     keepListening();
     return true;
+}
+
+void JacdacModule::tellMissing() {
+    // A Power module without its charger switches off the whole chain.
+    bool silent = needsPower();
+    const uint32_t now = millis();
+    for (size_t i = 0; i < Jacdac.deviceCount(); i++) {
+        if (now - Jacdac.device(i).seen < JACDAC_SILENT_MS) {
+            silent = false;
+        }
+    }
+    Jacdac.say(_name,
+               silent ? "not on the Jacdac bus, nor any module: "
+                        "check the charger of the Power module"
+                      : "not on the Jacdac bus",
+               "J01");
 }
 
 void JacdacModule::tellIgnored() {

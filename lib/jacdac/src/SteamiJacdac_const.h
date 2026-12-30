@@ -38,6 +38,9 @@ constexpr uint8_t JACDAC_ID_SIZE = 8;
 // Timings (ms) from the spec and the MicroPython reference.
 constexpr uint32_t JACDAC_DISCOVERY_MS = 600;  // KittenBot modules ignore the announce request
 constexpr uint32_t JACDAC_GONE_MS = 2000;
+// No announce of any module for so long: the chain is off. Under JACDAC_GONE_MS - 500, because
+// the modules of a chain that goes off are forgotten one after the other, up to 500 ms apart.
+constexpr uint32_t JACDAC_SILENT_MS = 1400;
 constexpr uint32_t JACDAC_CHECK_MS = 200;
 constexpr uint32_t JACDAC_ANNOUNCE_MS = 500;
 constexpr uint32_t JACDAC_TIMEOUT_MS = 30;
