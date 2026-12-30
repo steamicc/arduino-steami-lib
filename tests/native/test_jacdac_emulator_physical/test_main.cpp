@@ -594,6 +594,33 @@ void test_trace_is_cleared_by_reset_and_unknown_when_not_attached() {
     TEST_ASSERT_TRUE(contains(bare.emu.execute("physical trace", 0), "ERR unknown physical"));
 }
 
+void test_trace_keeps_a_dropped_frame_and_its_cause() {
+    TraceRig rig;
+    LineTiming t;
+    t.endPulse = -1;  // no end pulse: the receiver gives up, `timeout`
+    rig.line(synthFrame(getFrame(), t), 0);
+    TEST_ASSERT_EQUAL_STRING(NO_CAPTURE, rig.traced().c_str());  // not judged by a frame yet
+    frame(rig.check, getFrame(), 1);
+    std::string counters = rig.physical();
+    TEST_ASSERT_EQUAL_MESSAGE(1, numberOf(counters, "timeout"), counters.c_str());
+    std::string answer = rig.traced();
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer, "\"why\": \"timeout\", \"frame\": \"726c0401ee"),
+                             answer.c_str());
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer, "\"runs\": [1200, -44, 240, -8, 4"), answer.c_str());
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer, "[\"shape\", 1200, 16]"), answer.c_str());
+}
+
+void test_trace_keeps_a_drop_no_frame_came_for() {
+    TraceRig rig;
+    LineTiming t;
+    t.endPulse = -1;
+    rig.line(synthFrame(getFrame(), t), 0);
+    rig.check.poll(11);  // the verdict expires
+    std::string answer = rig.traced();
+    TEST_ASSERT_TRUE_MESSAGE(contains(answer, "\"why\": \"timeout\", \"frame\": \"726c0401\""),
+                             answer.c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_off_delivers_at_once);
@@ -626,6 +653,8 @@ int main() {
     RUN_TEST(test_trace_is_empty_when_every_frame_is_measured);
     RUN_TEST(test_trace_keeps_the_runs_of_an_unmeasured_frame);
     RUN_TEST(test_trace_tells_an_abandoned_frame);
+    RUN_TEST(test_trace_keeps_a_dropped_frame_and_its_cause);
+    RUN_TEST(test_trace_keeps_a_drop_no_frame_came_for);
     RUN_TEST(test_trace_is_bounded_and_counts_the_captures_it_misses);
     RUN_TEST(test_trace_is_cleared_by_reset_and_unknown_when_not_attached);
     return UNITY_END();

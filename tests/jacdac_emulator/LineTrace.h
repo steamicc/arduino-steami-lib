@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The last runs of the Jacdac line and what the decoder made of them, kept to explain a frame that
-// ends without a verdict (https://github.com/steamicc/arduino-steami-lib/issues/579). It only
+// ends without a verdict (https://github.com/steamicc/arduino-steami-lib/issues/579) or is dropped
+// (https://github.com/steamicc/arduino-steami-lib/issues/832). It only
 // watches: no measure and no verdict depends on it. No Arduino header: it builds in the native
 // env.
 #pragma once
@@ -54,7 +55,8 @@ class LineTrace {
     // The number of runs seen so far, to be given to capture() later.
     uint32_t position() const { return count_; }
     // Keeps the runs around `position` and the events from the first of these runs on.
-    void capture(const std::vector<uint8_t>& frame, uint32_t position);
+    // `why` is a literal: it is not copied.
+    void capture(const char* why, const std::vector<uint8_t>& frame, uint32_t position);
     void clearCaptures();
     void write(Json& out) const;
 
@@ -65,6 +67,7 @@ class LineTrace {
         uint32_t value;
     };
     struct Capture {
+        const char* why = "";
         std::vector<uint8_t> frame;
         uint32_t startTick = 0;  // of the first run
         uint32_t heldTick = 0;   // the end of the last run when the frame came

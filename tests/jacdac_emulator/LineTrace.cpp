@@ -12,7 +12,7 @@ void LineTrace::clearCaptures() {
     missed_ = 0;
 }
 
-void LineTrace::capture(const std::vector<uint8_t>& frame, uint32_t position) {
+void LineTrace::capture(const char* why, const std::vector<uint8_t>& frame, uint32_t position) {
     if (captures_.size() >= CAPTURES) {
         missed_++;
         return;
@@ -23,6 +23,7 @@ void LineTrace::capture(const std::vector<uint8_t>& frame, uint32_t position) {
     const uint32_t to = std::min(held + AFTER, count_);
 
     Capture c;
+    c.why = why;
     c.frame = frame;
     c.endTick = clock_;
     c.inFrame = inFrame_;
@@ -57,6 +58,7 @@ void LineTrace::write(Json& out) const {
     out.key("captures").beginArray();
     for (const Capture& c : captures_) {
         out.beginObject();
+        out.key("why").str(c.why);
         out.key("frame").hex(c.frame);
         out.key("held_tick").integer(c.heldTick - c.startTick);
         out.key("end_tick").integer(c.endTick - c.startTick);

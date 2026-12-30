@@ -91,7 +91,7 @@ started and frames go straight to the emulator. `reset` turns the check off.
 ```text
 physical                  answer the counters and the last measures, and clear the counters
 physical on | off
-physical trace            answer the captures of the unmeasured frames, and clear them
+physical trace            answer the captures of the unmeasured and dropped frames, and clear them
 physical rx_ready <us>    default 10, from 0 to 200
 physical panic_window <us>  default 1, from 0 to 20
 ```
@@ -109,15 +109,19 @@ command frame; real modules ask for more (1 ms, see
 https://github.com/steamicc/arduino-steami-lib/issues/656), hence `frame_gap_min_us`.
 
 `physical trace` tells why a frame was delivered without a verdict
-(https://github.com/steamicc/arduino-steami-lib/issues/579). It answers the first two `captures`
+(https://github.com/steamicc/arduino-steami-lib/issues/579) or dropped
+(https://github.com/steamicc/arduino-steami-lib/issues/832). It answers the first two `captures`
 since `physical on`, and counts the next ones in `missed`. `physical off` keeps them, `reset`
 clears them. All times are in ticks of 0.25 us, from the start of the first run of the capture:
 
-- `frame`: the bytes received by the UART;
-- `runs`: up to 256 runs of the line before the frame was received and 64 after it, positive when
+- `why`: `unmeasured`, or the cause of the drop as in `drop`;
+- `frame`: the bytes received by the UART, or only the first four read on the line when the UART gave
+  no such frame;
+- `runs`: up to 256 runs of the line before the frame was received (before it was measured, for a
+  dropped one) and 64 after it, positive when
   the line is high, negative when it is low;
-- `held_tick` and `end_tick`: the end of the last run when the frame was received, and when the
-  capture was made (5 ms later); `open` is the run in progress at the capture;
+- `held_tick` and `end_tick`: the end of the last run at that moment, and when the capture was made
+  (at most 5 ms later, 10 ms for a drop); `open` is the run in progress at the capture;
 - `events`: what the decoder did, as `[name, tick, value]`: `start` (a start pulse, its length),
   `ignored` (a long low run without 20 us of high line before it, the high time before),
   `abandoned` (a second long low run too soon after a start pulse, the gap between them) and
