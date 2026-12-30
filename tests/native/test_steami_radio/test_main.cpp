@@ -2026,6 +2026,77 @@ void test_activity_leaves_the_title_alone(void) {
     }
 }
 
+/// The columns lit on each row of the band of a size x size panel while the icon is shown: the one
+/// of a message sent (out = true) or received.
+std::vector<std::vector<int>> activityIcon(int16_t size, bool out) {
+    SteamiBoard local(Wire, SteamiBoardPins::steami());
+    SteamiMemoryBackend mem(size, size, size == 240);
+    local.setDisplayBackend(mem);
+    SteamiScreen screen(local);
+    TEST_ASSERT_TRUE(screen.begin());
+    screen.clear();
+    mem.clearCounters();
+    SteamiRadio radio(board);
+    listening(radio);
+    radio.showActivity(screen);
+    std::vector<uint16_t> shown;
+    if (out) {
+        clockHook() = [&]() {
+            if (shown.empty()) {
+                shown = mem.pixels();
+            }
+        };
+        TEST_ASSERT_TRUE(radio.send("hi"));
+        clockHook() = nullptr;
+    } else {
+        hearMessage(SENDER, 5, 0, text("hello"));
+        advance(radio, 1);
+        shown = mem.pixels();
+    }
+    TEST_ASSERT_EQUAL(size * size, (int)shown.size());
+    TEST_ASSERT_EQUAL(0, (int)mem.outOfBounds());
+    std::vector<std::vector<int>> rows(static_cast<size_t>(size / 10));
+    for (int i = 0; i < size * size; i++) {
+        if (shown[static_cast<size_t>(i)] != 0) {
+            TEST_ASSERT_LESS_THAN(size / 10, i / size);  // nothing below the band
+            rows[static_cast<size_t>(i / size)].push_back(i % size);
+        }
+    }
+    radio.end();
+    return rows;
+}
+
+void expectColumns(const std::vector<int>& expected, const std::vector<int>& columns) {
+    TEST_ASSERT_EQUAL(expected.size(), columns.size());
+    if (!expected.empty()) {  // Unity refuses to compare nothing
+        TEST_ASSERT_EQUAL_INT_ARRAY(expected.data(), columns.data(), expected.size());
+    }
+}
+
+void test_activity_icon_is_readable_on_a_128_px_screen(void) {
+    // The three waves touched each other: a blot, without a direction.
+    const std::vector<std::vector<int>> sent = activityIcon(128, true);
+    const std::vector<std::vector<int>> got = activityIcon(128, false);
+    // Across the middle: two waves of one pixel, two dark pixels between them.
+    expectColumns({64, 67}, sent[6]);
+    // The one received: the same waves turned to the left, and a dot on their right.
+    expectColumns({61, 64, 66, 67, 68}, got[6]);
+    for (size_t y = 0; y < sent.size(); y++) {
+        std::vector<int> waves;
+        for (int x : got[y]) {
+            if (y < 5 || y > 7 || x < 66) {  // without the dot
+                waves.insert(waves.begin(), 128 - x);
+            }
+        }
+        expectColumns(sent[y], waves);
+    }
+}
+
+void test_activity_icon_has_three_waves_on_a_240_px_screen(void) {
+    expectColumns({120, 123, 126}, activityIcon(240, true)[12]);
+    expectColumns({114, 117, 120, 122, 123, 124}, activityIcon(240, false)[12]);
+}
+
 void test_activity_off_forgets_the_screen(void) {
     Panel panel;
     SteamiRadio radio(board);
@@ -2684,6 +2755,8 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_activity_receive_icon_points_left_with_a_dot_then_clears);
     RUN_TEST(test_activity_band_is_all_that_is_touched);
     RUN_TEST(test_activity_leaves_the_title_alone);
+    RUN_TEST(test_activity_icon_is_readable_on_a_128_px_screen);
+    RUN_TEST(test_activity_icon_has_three_waves_on_a_240_px_screen);
     RUN_TEST(test_activity_off_forgets_the_screen);
     RUN_TEST(test_activity_a_send_clears_a_received_icon);
     RUN_TEST(test_activity_broken_screen_never_breaks_the_radio);
