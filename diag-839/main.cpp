@@ -7,6 +7,8 @@
 //   e : 10 series, lectures seulement LOIN des bascules de la jauge (plus de 50 ms)
 //   d : 10 series, lectures seulement AUTOUR des bascules de la jauge (moins de 50 ms)
 //   f : 4 min de lectures par la bibliotheque (SteamiI2cDevice), avec la correction ; aucune autopsie
+//   h : 4 min comme f, en lisant aussi la tension de la jauge (0x55), avec la correction
+//   k : comme h mais par Wire, sans la correction ; s'arrete au blocage, puis autopsie
 //   v : change la vitesse 400 kHz <-> 100 kHz
 #include <STeaMi.h>
 
@@ -231,6 +233,63 @@ static void corrigee() {
                   (unsigned long)pire, (unsigned long)I2C1->TIMINGR);
 }
 
+// Distance, expandeur et jauge. La jauge eteinte ne repond pas : ses echecs sont comptes a
+// part et ne comptent jamais comme un blocage. Rend vrai si le bus est bloque (sans correction).
+static bool avecJauge(bool corrige) {
+    Serial.println(corrige ? "JAUGE + CORRECTION 4 min" : "JAUGE SANS CORRECTION 4 min");
+    SteamiI2cDevice puces[3] = {{Steami.wire(), 0x29}, {Steami.wire(), 0x20}, {Steami.wire(), 0x55}};
+    const uint8_t adresse[3] = {0x29, 0x20, 0x55}, regs[3][2] = {{0x00, 0x89}, {0x09, 0}, {0x04, 0}};
+    const size_t nreg[3] = {2, 1, 1}, taille[3] = {17, 1, 2};
+    const char* nom[3] = {"distance", "expandeur", "jauge"};
+    uint32_t n[3] = {}, ko[3] = {}, suite = 0, pire = 0, recup = 0, affiches = 0, sclBasse = 0;
+    uint32_t debutSuite = 0, pireMs = 0;
+    const uint32_t debut = millis();
+    while (millis() - debut < 240000) {
+        for (int q = 0; q < 3; q++) {
+            uint8_t t[17];
+            const uint32_t t0 = micros();
+            const bool ok = corrige ? puces[q].i2cSend(regs[q], nreg[q], false) &&
+                                          puces[q].i2cReceive(t, taille[q]) == taille[q]
+                                    : lire(adresse[q], regs[q], nreg[q], taille[q]);
+            const uint32_t dt = micros() - t0;
+            n[q]++;
+            if (!ok) ko[q]++;
+            if (!ok && !scl()) sclBasse++;
+            if (q < 2) {
+                if (ok) {
+                    if (suite) {
+                        recup++;
+                        pireMs = max(pireMs, (uint32_t)(millis() - debutSuite));
+                    }
+                    suite = 0;
+                } else {
+                    if (!suite) debutSuite = millis();
+                    if (++suite > pire) pire = suite;
+                }
+            }
+            if (((!ok && (q < 2 || dt > 5000)) || dt > 5000) && affiches++ < 200)
+                Serial.printf("  t=%8lu ms %s %s %lu us SDA=%d SCL=%d ISR=%08lx\r\n",
+                              (unsigned long)millis(), nom[q], ok ? "lent" : "ECHEC",
+                              (unsigned long)dt, sda(), scl(), (unsigned long)I2C1->ISR);
+            // Bus tenu plus d'une seconde : le hoquet de 0,2 s est ecarte.
+            if (!corrige && suite >= 10 && millis() - debutSuite > 1000 && (!sda() || !scl())) {
+                Serial.printf("BLOQUE apres %lu ms, SDA=%d SCL=%d\r\n",
+                              (unsigned long)(millis() - debut), sda(), scl());
+                return true;
+            }
+        }
+        delay(2);
+    }
+    Serial.printf("FIN %s distance %lu/%lu expandeur %lu/%lu jauge %lu/%lu (echecs/lectures) "
+                  "reprises %lu plus longue suite %lu (%lu ms) SCL basse %lu TIMINGR=%08lx\r\n",
+                  corrige ? "H" : "K", (unsigned long)ko[0], (unsigned long)n[0],
+                  (unsigned long)ko[1], (unsigned long)n[1], (unsigned long)ko[2],
+                  (unsigned long)n[2], (unsigned long)recup, (unsigned long)pire,
+                  (unsigned long)pireMs, (unsigned long)sclBasse, (unsigned long)I2C1->TIMINGR);
+    if (suite) Serial.println("  ATTENTION : la derniere lecture a echoue");
+    return false;
+}
+
 static void autopsie() {
     Serial.println("AUTOPSIE");
     lignes("tel quel");
@@ -292,7 +351,7 @@ void setup() {
     lignes("au demarrage");
     presents();
     if (tof->begin()) tof->setContinuous();
-    Serial.println("PRET (v3) : s g m b e d f v");
+    Serial.println("PRET (v4) : s g m b e d f h k v");
 }
 
 void loop() {
@@ -328,6 +387,11 @@ void loop() {
             break;
         }
         case 'f': corrigee(); break;
+        case 'h': avecJauge(true); break;
+        case 'k':
+            if (avecJauge(false)) autopsie();
+            Serial.println("FIN K");
+            break;
         case 'v':
             vitesse = vitesse == 400000 ? 100000 : 400000;
             Steami.wire().setClock(vitesse);
