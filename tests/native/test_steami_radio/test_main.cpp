@@ -16,12 +16,31 @@
 #include <vector>
 
 #include "SteamiBoard.h"
+#include "SteamiButtons.h"
 #include "SteamiMemoryBackend.h"
 #include "SteamiRadio.h"
 #include "SteamiRadioMsg.h"
 #include "SteamiRadioTestAccess.h"
 #include "SteamiScreen.h"
 #include "SteamiTypes.h"
+
+// The example itself: the headers it includes are already there, so only its code enters the
+// namespace, with the little of the Arduino core that the host stand-in lacks.
+#include <STeaMi.h>
+namespace radio_messages {
+struct {
+    void begin(unsigned long) {}
+    explicit operator bool() const { return true; }
+    template <typename T>
+    void print(const T&) {}
+    template <typename T>
+    void println(const T&) {}
+} Serial;
+String operator+(const String& a, const String& b) {
+    return String((std::string(a.c_str()) + b.c_str()).c_str());
+}
+#include "../../../lib/steami_board/examples/RadioMessages/RadioMessages.ino"
+}  // namespace radio_messages
 
 namespace {
 
@@ -2238,6 +2257,52 @@ void test_activity_no_clear_when_no_icon_shown(void) {
     TEST_ASSERT_EQUAL(0, (int)panel.mem.fillRectCalls());
 }
 
+void loopRadioMessages(uint32_t ms) {
+    const uint32_t start = millis();
+    while (millis() - start < ms) {
+        radio_messages::loop();
+    }
+}
+
+void test_radio_messages_example_keeps_the_receive_icon(void) {
+    // Its drawing of the message cleared the whole screen, and the icon just drawn with it.
+    for (int16_t size : {static_cast<int16_t>(128), static_cast<int16_t>(240)}) {
+        SteamiMemoryBackend mem(size, size, size == 240);
+        Steami.end();
+        Steami.setDisplayBackend(mem);
+        const auto pixels = [&](int from, int to) {  // the rows [from, to)
+            const std::vector<uint16_t> all = mem.pixels();
+            return std::vector<uint16_t>(all.begin() + from * size, all.begin() + to * size);
+        };
+        const int band = size / 10;
+        const std::vector<uint16_t> dark(static_cast<size_t>(band * size), 0);
+        radio_messages::setup();
+        TEST_ASSERT_TRUE(radio_messages::running);
+        const std::vector<uint16_t> top = pixels(band, size / 4);
+        const std::vector<uint16_t> bottom = pixels(size * 3 / 4, size);
+
+        hearMessage(SENDER, 1, 0, text("a long message"));
+        loopRadioMessages(400);
+        TEST_ASSERT_FALSE(dark == pixels(0, band));  // the icon is still there
+        loopRadioMessages(200);
+        TEST_ASSERT_TRUE(dark == pixels(0, band));  // cleared by the radio after 0.5 s
+        // A shorter message leaves nothing of the one before, nor touches the two other texts.
+        hearMessage(SENDER, 2, 0, text("hi"));
+        loopRadioMessages(600);
+        const std::vector<uint16_t> after = mem.pixels();
+        TEST_ASSERT_TRUE(top == pixels(band, size / 4));
+        TEST_ASSERT_TRUE(bottom == pixels(size * 3 / 4, size));
+        radio_messages::radio.end();
+        radio_messages::setup();
+        hearMessage(SENDER, 3, 0, text("hi"));
+        loopRadioMessages(600);
+        TEST_ASSERT_TRUE(after == mem.pixels());
+        TEST_ASSERT_EQUAL(0, (int)mem.outOfBounds());
+        radio_messages::radio.end();
+        Steami.end();
+    }
+}
+
 // --------------------------------------------------
 // Listen before talking
 // --------------------------------------------------
@@ -2766,6 +2831,7 @@ int main(int /* argc */, char** /* argv */) {
     RUN_TEST(test_end_forgets_the_queue);
     RUN_TEST(test_end_forgets_a_half_received_message);
     RUN_TEST(test_activity_no_clear_when_no_icon_shown);
+    RUN_TEST(test_radio_messages_example_keeps_the_receive_icon);
     RUN_TEST(test_send_waits_while_another_board_sends);
     RUN_TEST(test_send_is_immediate_when_quiet);
     RUN_TEST(test_send_wait_is_capped_at_3_seconds);
