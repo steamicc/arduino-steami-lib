@@ -6,6 +6,7 @@
 //   b : series jusqu'au blocage (4 min au plus), puis autopsie sans redemarrage
 //   e : 10 series, lectures seulement LOIN des bascules de la jauge (plus de 50 ms)
 //   d : 10 series, lectures seulement AUTOUR des bascules de la jauge (moins de 50 ms)
+//   f : 4 min de lectures par la bibliotheque (SteamiI2cDevice), avec la correction ; aucune autopsie
 //   v : change la vitesse 400 kHz <-> 100 kHz
 #include <STeaMi.h>
 
@@ -196,6 +197,40 @@ static bool serie(int mode = 0) {
     return false;
 }
 
+// Avec la correction : un echec peut arriver, mais la lecture suivante doit repartir.
+static void corrigee() {
+    Serial.println("CORRECTION 4 min");
+    SteamiI2cDevice distance(Steami.wire(), 0x29), expandeur(Steami.wire(), 0x20);
+    const uint8_t mesure[2] = {0x00, 0x89};
+    uint32_t n = 0, ko = 0, suite = 0, pire = 0, recup = 0, affiches = 0;
+    const uint32_t debut = millis();
+    while (millis() - debut < 240000) {
+        for (int q = 0; q < 2; q++) {
+            uint8_t t[17];
+            const uint32_t t0 = micros();
+            const bool ok = q ? expandeur.i2cRead(0x09, t, 1)
+                              : distance.i2cSend(mesure, 2, false) && distance.i2cReceive(t, 17) == 17;
+            const uint32_t dt = micros() - t0;
+            n++;
+            if (ok) {
+                if (suite) recup++;
+                suite = 0;
+            } else {
+                ko++;
+                if (++suite > pire) pire = suite;
+            }
+            if ((!ok || dt > 5000) && affiches++ < 200)
+                Serial.printf("  t=%8lu ms %s %s %lu us SDA=%d SCL=%d\r\n", (unsigned long)millis(),
+                              q ? "expandeur" : "distance", ok ? "lent" : "ECHEC",
+                              (unsigned long)dt, sda(), scl());
+        }
+        delay(2);
+    }
+    Serial.printf("FIN CORRECTION lectures %lu echecs %lu reprises %lu plus longue suite %lu "
+                  "TIMINGR=%08lx\r\n", (unsigned long)n, (unsigned long)ko, (unsigned long)recup,
+                  (unsigned long)pire, (unsigned long)I2C1->TIMINGR);
+}
+
 static void autopsie() {
     Serial.println("AUTOPSIE");
     lignes("tel quel");
@@ -257,7 +292,7 @@ void setup() {
     lignes("au demarrage");
     presents();
     if (tof->begin()) tof->setContinuous();
-    Serial.println("PRET (v2) : s g m b e d v");
+    Serial.println("PRET (v3) : s g m b e d f v");
 }
 
 void loop() {
@@ -292,6 +327,7 @@ void loop() {
             Serial.println("FIN");
             break;
         }
+        case 'f': corrigee(); break;
         case 'v':
             vitesse = vitesse == 400000 ? 100000 : 400000;
             Steami.wire().setClock(vitesse);
