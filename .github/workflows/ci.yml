@@ -1,9 +1,9 @@
 name: CI
 
-# The single PR workflow. `changements` lists the examples the change can break
+# The single PR workflow. `changes` lists the examples the change can break
 # (scripts/exemples-concernes.py), the compile jobs only build those, and
 # `ci-ok` is the one check that has to pass: it always reports, and it fails
-# when a job failed or was cancelled, or when `changements` itself did not
+# when a job failed or was cancelled, or when `changes` itself did not
 # succeed (the compile jobs would then be skipped for the wrong reason).
 
 on:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changements:
+  changes:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -83,39 +83,39 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   lint:
-    needs: changements
+    needs: changes
     uses: ./.github/workflows/lint.yml
 
   tests:
-    needs: changements
+    needs: changes
     uses: ./.github/workflows/tests.yml
 
   codal:
-    needs: changements
+    needs: changes
     uses: ./.github/workflows/codal.yml
 
   arduino-package:
-    needs: changements
-    if: needs.changements.outputs.compiler == 'true'
+    needs: changes
+    if: needs.changes.outputs.compiler == 'true'
     uses: ./.github/workflows/arduino-package-check.yml
     with:
       version: 0.0.0
       # '' (all) when everything is compiled, the list otherwise. "[]" is a
       # non-empty string, so truthy: the A && B || C form is safe here (B is
       # never '').
-      exemples: ${{ needs.changements.outputs.tout != 'true' && needs.changements.outputs.exemples || '' }}
+      exemples: ${{ needs.changes.outputs.tout != 'true' && needs.changes.outputs.exemples || '' }}
 
   build:
-    needs: changements
-    if: needs.changements.outputs.pio_exemples != '[]'
+    needs: changes
+    if: needs.changes.outputs.pio_exemples != '[]'
     uses: ./.github/workflows/build.yml
     with:
-      exemples: ${{ needs.changements.outputs.pio_exemples }}
+      exemples: ${{ needs.changes.outputs.pio_exemples }}
       # The measured sketches are steami_board ones, which draw on the screen.
-      empreinte: ${{ needs.changements.outputs.tout == 'true'
-        || contains(fromJSON(needs.changements.outputs.pilotes), 'steami_board')
-        || contains(fromJSON(needs.changements.outputs.pilotes), 'ssd1327')
-        || contains(fromJSON(needs.changements.outputs.pilotes), 'gc9a01') }}
+      empreinte: ${{ needs.changes.outputs.tout == 'true'
+        || contains(fromJSON(needs.changes.outputs.pilotes), 'steami_board')
+        || contains(fromJSON(needs.changes.outputs.pilotes), 'ssd1327')
+        || contains(fromJSON(needs.changes.outputs.pilotes), 'gc9a01') }}
 
   # Main only: fill the toolchain caches that every other job restores. A cache
   # saved by a PR or by the merge queue is only visible to that ref, one saved
@@ -191,7 +191,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changements, lint, tests, codal, arduino-package, build]
+    needs: [changes, lint, tests, codal, arduino-package, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -201,6 +201,6 @@ jobs:
           RESULTATS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTATS"
-          # changements must succeed: if it fails, the compile jobs are skipped wrongly.
-          jq -e '.changements.result == "success"
+          # changes must succeed: if it fails, the compile jobs are skipped wrongly.
+          jq -e '.changes.result == "success"
                  and ([.[] | .result] | all(. == "success" or . == "skipped"))' <<< "$RESULTATS"

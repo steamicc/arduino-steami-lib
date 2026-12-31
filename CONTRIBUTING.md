@@ -613,8 +613,8 @@ is a good reference.
 ## Commit messages
 
 Format enforced by [commitlint](https://commitlint.js.org/) via a git
-hook (and the `check-commits` workflow on every PR, which also checks
-the PR title, since it becomes the squash commit message):
+hook (and the `check-commits` workflow on every PR; `pr-title` checks the
+PR title, since it becomes the squash commit message):
 
 ```
 <type>[(<scope>)]: <Description starting with a capital letter ending with a period.>
@@ -680,7 +680,7 @@ others as reusable workflows:
 
 | Job | Runs |
 |-----|------|
-| `changements` | `scripts/exemples-concernes.py` — lists the examples the PR can break. |
+| `changes` | `scripts/exemples-concernes.py` — lists the examples the PR can break. |
 | `lint` (`lint.yml`) | `make lint` — clang-format + SPDX header check + clang-tidy + ruff, and the Spleen tables check. |
 | `tests` (`tests.yml`) | `make test-native`, the same suites under the sanitizers (two jobs), `make sim`, the comparison of the screens with their mockups and the tooling tests (`scripts/tests`). |
 | `arduino-package` (`arduino-package-check.yml`) | Builds and lints the Library Manager package, then compiles the selected examples with arduino-cli. |
@@ -714,19 +714,20 @@ change misses the cache and installs everything, until its merge warms
 the new key. `scripts/tests/test_workflow_versions.py` checks the pins,
 the keys and that nothing else saves these caches.
 
-`ci-ok` is the only check that matters: once the repository ruleset
-requires it, it is the check that gates the merge. If `changements`
+`ci-ok` is the check of `ci.yml` that gates the merge: the repository
+ruleset requires it. If `changes`
 fails, `ci-ok` fails too, so that skipped compiles never count as a
-pass. `check-commits.yml` (`commitlint` on every commit in the PR range
-and on the PR title, and the branch name) and CodeQL run beside `ci.yml`.
-Its job is skipped in the merge queue, where there is no PR to check.
+pass. `check-commits.yml` (`commitlint` on every commit in the PR range,
+and the branch name), `pr-title.yml` (`commitlint` on the PR title) and
+CodeQL run beside `ci.yml`. The first two are required too, and skipped in
+the merge queue, where there is no PR to check.
 
 `.github/dependabot.yml` opens one grouped PR per ecosystem (GitHub
 Actions, pip, npm) each month, plus the security updates. Its commits and
 titles read `chore(deps): bump ...`, which never releases. For PRs opened
 by `dependabot[bot]` only, `check-commits.yml` skips the branch name and
-commit checks and accepts the `chore(deps):` title; every other PR is
-checked as above. Major versions of the actions, `platformio` (a tool
+commit checks and `pr-title.yml` accepts the `chore(deps):` title; every
+other PR is checked as above. Major versions of the actions, `platformio` (a tool
 version moves through `outils.json`, see below) and `ruff` (same version
 across the organisation) are moved by hand. Dependabot PRs are reviewed
 and merged by hand, never automatically.

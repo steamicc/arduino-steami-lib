@@ -73,14 +73,3 @@ jobs:
       - name: "📜 Validate commit messages"
         if: env.DEPENDABOT != 'true'
         run: npx --no-install commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
-
-      - name: "📜 Validate PR title (used as squash commit message)"
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          # Dependabot's own title. Retitled by hand, it is checked like any other.
-          if [ "$DEPENDABOT" = true ] && [[ "$PR_TITLE" == 'chore(deps): '?* ]]; then
-            echo "✓ Dependabot title (chore, no release): $PR_TITLE"
-            exit 0
-          fi
-          printf '%s\n' "$PR_TITLE" | npx --no-install commitlint --verbose

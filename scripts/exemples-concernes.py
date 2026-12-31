@@ -79,6 +79,7 @@ NO_EFFECT_PATTERNS = (
     ".github/workflows/check-commits.yml",
     ".github/workflows/codeql.yml",
     ".github/workflows/milestone-from-issue.yml",
+    ".github/workflows/pr-title.yml",
     ".github/workflows/project-sync.yml",
     ".github/workflows/release.yml",
     ".github/workflows/publish-arduino-package.yml",
