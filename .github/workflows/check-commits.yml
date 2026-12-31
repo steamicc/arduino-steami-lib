@@ -25,6 +25,7 @@ jobs:
   check-commit-messages:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       # Dependabot pull requests (.github/dependabot.yml) cannot follow the
       # conventions below: their branch is dependabot/..., and their commits
