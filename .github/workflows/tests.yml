@@ -14,6 +14,7 @@ jobs:
   # arduino-package job of ci.yml, which also runs them, is often skipped.
   tooling:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -40,6 +41,7 @@ jobs:
 
   native:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -70,6 +72,7 @@ jobs:
   # native suite, new ones included.
   display-sanitizers:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -111,6 +114,7 @@ jobs:
 
   driver-sanitizers:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -137,6 +141,7 @@ jobs:
 
   mockup-review:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository

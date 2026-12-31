@@ -86,6 +86,7 @@ jobs:
   resolve:
     name: Resolve the tag
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
@@ -122,6 +123,7 @@ jobs:
     name: Publish the package
     needs: [resolve, check]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       # 'true' when the release is a draft that the following jobs complete,
       # 'false' when it was already published, empty on a dry run.
@@ -258,6 +260,7 @@ jobs:
     if: ${{ success() && !inputs.dry_run && needs.publish.outputs.brouillon == 'true' }}
     needs: [resolve, publish, examples-archive]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
       DIST_REPO: steamicc/arduino-steami

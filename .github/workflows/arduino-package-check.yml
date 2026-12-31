@@ -45,6 +45,7 @@ env:
 jobs:
   arduino-package:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       # The archive needs a .bin for every example: with "[]" or a list,

@@ -22,6 +22,7 @@ concurrency:
 jobs:
   changements:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       compiler: ${{ steps.selection.outputs.compiler }}
       tout: ${{ steps.selection.outputs.tout }}
@@ -129,6 +130,7 @@ jobs:
     name: Warm the toolchain caches
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       # The values of outils.json, as in arduino-package-check.yml and
       # examples-archive.yml, which restore this cache (checked by
@@ -191,6 +193,7 @@ jobs:
     if: always()
     needs: [changements, lint, tests, codal, arduino-package, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Check the required jobs
