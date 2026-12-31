@@ -44,17 +44,10 @@ check_file() {
 }
 
 if [ $# -eq 0 ]; then
-    # Project-wide sweep. Iterate line by line with IFS=newline so
-    # filenames containing spaces survive unscathed. Newlines in
-    # filenames aren't supported — they're absurd and the tree has
-    # none.
-    OLD_IFS=$IFS
-    IFS='
-'
-    for file in $(find lib src tests codal -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.ino' \)); do
-        check_file "$file"
-    done
-    IFS=$OLD_IFS
+    # Project-wide sweep: find calls this script again with the files, and
+    # fails when one of these calls does.
+    exec find lib src tests codal -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.ino' \) \
+        -exec sh "$0" {} +
 else
     for file in "$@"; do
         check_file "$file"
