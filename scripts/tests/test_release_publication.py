@@ -9,8 +9,9 @@ and retried on the fresh main, main only moves for the highest version, and
 Latest is given back to the highest published version after each edit.
 
 release.yml runs one semantic-release at a time. Every App token is created
-by actions/create-github-app-token pinned to v3.4.0, with an explicit owner,
-repositories and the minimal permissions of the steps that use it.
+by actions/create-github-app-token pinned to a single full commit SHA, with an
+explicit owner, repositories and the minimal permissions of the steps that use
+it.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -32,8 +34,10 @@ RELEASE = "release.yml"
 PUBLISH = "publish-arduino-package.yml"
 ARCHIVE = "examples-archive.yml"
 
-TOKEN_ACTION = "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"
-TOKEN_VERSION = "# v3.4.0"
+TOKEN_ACTION_RE = re.compile(r"^actions/create-github-app-token@[0-9a-f]{40}$")
+TOKEN_USES_RE = re.compile(
+    r"^uses:\s+actions/create-github-app-token@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+$"
+)
 DIST_REPO = "steamicc/arduino-steami"
 
 PUSH_STEP = "Push the package to the distribution repository"
@@ -103,10 +107,12 @@ class TokenTest(unittest.TestCase):
     def test_every_app_token_is_pinned_and_scoped(self) -> None:
         steps = token_steps()
         self.assertGreaterEqual(len(steps), 5)
+        pinned_uses = set()
         for workflow, step in steps:
             with self.subTest(workflow=workflow, step=step.splitlines()[0].strip()):
                 uses = wv.step_lines(step, "uses:")[0]
-                self.assertEqual(uses, f"uses: {TOKEN_ACTION} {TOKEN_VERSION}")
+                self.assertRegex(uses, TOKEN_USES_RE)
+                pinned_uses.add(uses)
                 self.assertEqual(pw.with_value(step, "client-id"), "${{ secrets.RELEASE_APP_ID }}")
                 self.assertEqual(
                     pw.with_value(step, "private-key"), "${{ secrets.RELEASE_APP_SECRET }}"
@@ -116,6 +122,7 @@ class TokenTest(unittest.TestCase):
                 self.assertTrue(permissions(step), "explicit permission-* inputs")
                 self.assertEqual(wv.step_lines(step, "app-id:"), [])
                 self.assertEqual(wv.step_lines(step, "app_id:"), [])
+        self.assertEqual(len(pinned_uses), 1, f"mismatched action pins: {sorted(pinned_uses)}")
 
     def test_minimal_scopes(self) -> None:
         contents = {"contents": "write"}
@@ -136,7 +143,7 @@ class TokenTest(unittest.TestCase):
         for (workflow, job, name), (repositories, perms) in expected.items():
             with self.subTest(workflow=workflow, job=job):
                 step = job_steps(workflow, job)[name]
-                self.assertTrue(wv.step_uses(step).startswith(TOKEN_ACTION))
+                self.assertRegex(wv.step_uses(step), TOKEN_ACTION_RE)
                 self.assertEqual(pw.with_value(step, "repositories"), repositories)
                 self.assertEqual(permissions(step), perms)
 
